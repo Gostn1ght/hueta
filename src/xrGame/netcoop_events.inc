@@ -22,6 +22,18 @@ static bool accessible_corpse(xrClientData* CL, CSE_Abstract* entity)
 		!inventory->deadbody_closed_status() && actor->Position().distance_to(body->Position()) <= 3.f;
 }
 
+static bool accessible_companion(xrClientData* CL, CSE_Abstract* entity)
+{
+	if (!CL || !CL->owner || !entity || smart_cast<CSE_ALifeCreatureActor*>(entity)) return false;
+	CEntityAlive* npc = smart_cast<CEntityAlive*>(Level().Objects.net_Find(entity->ID));
+	CEntityAlive* actor = smart_cast<CEntityAlive*>(Level().Objects.net_Find(CL->owner->ID));
+	if (!npc || !npc->g_Alive() || !actor || !actor->g_Alive() || actor->Position().distance_to(npc->Position()) > 4.f) return false;
+	::luabind::functor<bool> access;
+	if (!ai().script_engine().functor("netcoop_server_compat.companion_inventory_access", access)) return false;
+	try { return access(int(CL->owner->ID), int(entity->ID)); }
+	catch (...) { return false; }
+}
+
 static bool corpse_item_reserved(CSE_Abstract* holder, u16 item_id)
 {
 	if (!holder || !smart_cast<CSE_ALifeCreatureActor*>(holder)) return false;

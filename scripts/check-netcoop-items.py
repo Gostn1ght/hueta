@@ -362,6 +362,7 @@ lua.execute('local f=assert(loadstring(...));individually_recruitable_companions
 start = server.index('-- Companions belong to the player who recruited them')
 start = server.rfind('------', 0, start)
 end = server.index('\nfunction on_game_start()', start)
+lua.execute("dialogs={who_is_npc=function(a,b)return b end,free_trade_with_npc=function()error('server UI used')end}")
 lua.execute(server[start:end] + '\ninstall_companions()')
 lua.execute(r'''
 local cls=sim_squad_scripted.sim_squad_scripted
@@ -390,11 +391,13 @@ assert(axr_companions.get_companion_count()==1,'same owner after reconnect still
 db.actor=nil;assert(axr_companions.get_companion_count()==99,'unbound world callback retains original count')
 -- Execute the installed addon's actual delayed clone recruitment. Another
 -- player's update drove the world queue before the clone became available.
-local function player(id)return {id=function()return id end,run_talk_dialog=function(self)talked_as=self:id()end}end
+local function player(id)return {id=function()return id end,alive=function()return true end,
+ position=function()return {distance_to=function()return access_distance or 2 end}end,
+ run_talk_dialog=function(self)talked_as=self:id()end}end
 objects[91]=player(91);objects[92]=player(92);objects[95]=player(95)
 local recruit={id=function()return 500 end,squad={id=320}}
 objects[60001]={id=function()return 60001 end,squad={id=321}}
-dialogs={who_is_npc=function(a,b)return b end}
+dialogs.who_is_npc=function(a,b)return b end
 dialogs_axr_companion={become_actor_companion=function(actor,npc)
  assert(actor==db.actor and AC_ID==actor:id());recruited_as=actor:id();axr_companions.add_to_actor_squad(npc)end}
 stalker_cloning_utility={clone_stalker=function()return 60001 end}
@@ -412,6 +415,18 @@ assert(not timer.callback(unpack(timer.args)) and not recruited_as,'offline recr
 online='92 95 '
 assert(timer.callback(unpack(timer.args)))
 assert(recruited_as==95 and talked_as==95 and companion_owner(321)=='ivan')
+clsid=clsid or {};clsid.script_stalker=2
+objects[60001].alive=function()return true end
+objects[60001].clsid=function()return 2 end
+objects[60001].has_info=function()return true end
+objects[60001].position=function()return {}end
+assert(companion_inventory_access(95,60001))
+assert(not companion_inventory_access(92,60001))
+access_distance=8;assert(not companion_inventory_access(95,60001));access_distance=2
+local sent_to
+netcoop_send_to_actor=function(id,channel,data)assert(channel=='companion_inventory' and data=='60001');sent_to=id end
+db.actor=objects[95];dialogs.free_trade_with_npc(db.actor,objects[60001]);assert(sent_to==95)
+db.actor=objects[92];sent_to=nil;dialogs.free_trade_with_npc(db.actor,objects[60001]);assert(not sent_to)
 assert(db.actor==objects[92] and AC_ID==92,'restore outer actor after callback')
 axr_companions.add_to_actor_squad(objects[60001])
 assert(companion_owner(321)=='ivan','second player cannot replace the owner of the recruited squad')

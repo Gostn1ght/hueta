@@ -21,6 +21,7 @@ def function(signature):
 access = function('static bool accessible_corpse(')
 reserved = function('static bool corpse_item_reserved(')
 script_access = function('static bool corpse_script_transfer_allowed(')
+companion_access = function('static bool accessible_companion(')
 assert 'protected_body' not in access
 assert 'holder != CL->owner && corpse_item_reserved(holder, item_id)' in events
 transfer = (root / 'src/xrGame/netcoop_transfer.inc').read_text(encoding='utf-8')
@@ -54,15 +55,15 @@ World& Level(){return world;}
 template<class To,class From>To smart_cast(From* value){return dynamic_cast<To>(value);}
 bool callback_available=true,callback_throws=false;
 std::set<std::pair<int,int>> retained;
-std::set<std::pair<int,int>> claimants;
-namespace luabind{template<class T>struct functor{bool claim=false;T operator()(int body,int item)const{
+std::set<std::pair<int,int>> claimants,companions;
+namespace luabind{template<class T>struct functor{bool claim=false,companion=false;T operator()(int body,int item)const{
  if(callback_throws)throw std::runtime_error("script error");
- return (claim?claimants:retained).count({body,item})!=0;
+ return (companion?companions:claim?claimants:retained).count({body,item})!=0;
 }};}
-struct Engine{template<class T>bool functor(const char* name,T& fn){fn.claim=std::strcmp(name,"netcoop_survival.can_transfer")==0;return callback_available;}}engine;
+struct Engine{template<class T>bool functor(const char* name,T& fn){fn.claim=std::strcmp(name,"netcoop_survival.can_transfer")==0;fn.companion=std::strcmp(name,"netcoop_server_compat.companion_inventory_access")==0;return callback_available;}}engine;
 struct AI{Engine& script_engine(){return engine;}}ai_state;
 AI& ai(){return ai_state;}
-''' + access + reserved + script_access + r'''
+''' + access + reserved + script_access + companion_access + r'''
 int main(){
  CSE_ALifeCreatureActor owner,corpse;owner.ID=1;corpse.ID=2;
  xrClientData client;client.owner=&owner;
@@ -87,6 +88,14 @@ int main(){
  callback_available=false;assert(corpse_item_reserved(&corpse,101));callback_available=true;
  callback_throws=true;assert(corpse_item_reserved(&corpse,101));callback_throws=false;
  retained.clear();assert(!corpse_item_reserved(&corpse,100)&&accessible_corpse(&client,&corpse));
+ CSE_Abstract companion;companion.ID=3;world.Objects.data[3]=&body;body.alive=true;companions.insert({1,3});
+ assert(accessible_companion(&client,&companion));
+ assert(!accessible_companion(&client,&corpse));
+ companions.clear();assert(!accessible_companion(&client,&companion));companions.insert({1,3});
+ body.pos.x=8;assert(!accessible_companion(&client,&companion));body.pos.x=2;
+ body.alive=false;assert(!accessible_companion(&client,&companion));body.alive=true;
+ callback_available=false;assert(!accessible_companion(&client,&companion));callback_available=true;
+ callback_throws=true;assert(!accessible_companion(&client,&companion));callback_throws=false;
  std::puts("PASS actual player corpse access: ordinary loot accessible during respawn reserve, retained originals blocked, living/closed/distant refused, script errors fail closed");
 }
 '''

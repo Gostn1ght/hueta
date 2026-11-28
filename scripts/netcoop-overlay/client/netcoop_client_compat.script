@@ -852,6 +852,9 @@ function on_script_message(channel, data)
 	elseif channel == "cooking_result" then
 		if netcoop_workshop_view then netcoop_workshop_view.on_cooking_result(data) end
 		return
+	elseif channel == "companion_inventory" then
+		if netcoop_companion_view then netcoop_companion_view.open_inventory(data) end
+		return
 	elseif channel == "companions_roster" then
 		if netcoop_companion_view then netcoop_companion_view.receive(data) end
 		return

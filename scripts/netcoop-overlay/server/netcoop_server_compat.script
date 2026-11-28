@@ -1385,6 +1385,15 @@ function companion_owner(squad_id)
 	return companion_owners()[squad_id]
 end
 
+function companion_inventory_access(actor_id, npc_id)
+	local actor, npc = level.object_by_id(actor_id), level.object_by_id(npc_id)
+	if not (actor and npc and actor:alive() and npc:alive() and npc:clsid() == clsid.script_stalker) then return false end
+	local squad = get_object_squad(npc)
+	local login = netcoop_actor_login(actor_id)
+	return login and login ~= "" and squad and companion_owners()[squad.id] == login and
+		npc:has_info("npcx_is_companion") and actor:position():distance_to(npc:position()) <= 4 or false
+end
+
 local companion_recruit_claims = {}
 local function recruit_allowed(npc)
 	local actor = db.actor
@@ -1399,6 +1408,14 @@ local function install_companions()
 	local class = sim_squad_scripted and sim_squad_scripted.sim_squad_scripted
 	if not (ac and class) or ac.__netcoop_owners then return end
 	ac.__netcoop_owners = true
+	if dialogs and dialogs.free_trade_with_npc then
+		dialogs.free_trade_with_npc = function(a, b)
+			local npc, actor = dialogs.who_is_npc(a, b), db.actor
+			if actor and npc and companion_inventory_access(actor:id(), npc:id()) and netcoop_send_to_actor then
+				netcoop_send_to_actor(actor:id(), "companion_inventory", tostring(npc:id()))
+			end
+		end
+	end
     local recruits = individually_recruitable_companions
     if recruits and CreateTimeEvent then
         for _, name in ipairs({"become_actor_companion_individually", "become_paid_actor_companion_individually_and_register"}) do

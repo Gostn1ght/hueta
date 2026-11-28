@@ -80,7 +80,8 @@ start = client.index("function on_script_message(channel, data)")
 route = client[start:client.index("-- Engine (netcoop.cpp) when the task list", start)]
 lua.execute(r"""
 local function actor(id)
-    return {id=function()return id end,position=function()return {}end}
+    return {id=function()return id end,alive=function()return true end,
+        position=function()return {distance_to=function()return inventory_distance or 2 end}end}
 end
 local function character(id)
     return {id=function()return id end,health=.75,clsid=function()return 2 end,alive=function()return true end,
@@ -119,6 +120,12 @@ load = lua.eval("function(text)local module=setmetatable({}, {__index=_G});setfe
 lua.globals().netcoop_companion_view = load((root / "client/netcoop_companion_view.script").read_text(encoding="utf-8"))
 lua.execute(r"""
 local slots=panel.companion_info
+inventory_opens=0
+objects[201].use=function(self,actor)assert(actor==db.actor);inventory_opens=inventory_opens+1 end
+on_script_message("companion_inventory","201")
+assert(inventory_opens==1)
+inventory_distance=8;on_script_message("companion_inventory","201");assert(inventory_opens==1)
+inventory_distance=2
 on_script_message("companions_roster","9|201.0.0,202.1.1")
 assert(slots[1].base.visible and slots[1].icon.image=="icon201")
 assert(activations==1,'first roster creates an absent companion sidebar')

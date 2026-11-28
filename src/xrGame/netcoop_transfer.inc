@@ -26,6 +26,7 @@ enum ETransferEnd
 	transfer_end_self, // the requesting player's own Actor
 	transfer_end_corpse, // a dead NPC or player within reach
 	transfer_end_box, // an inventory box (stash, container) within reach
+	transfer_end_companion, // a living companion owned by this player
 };
 
 static LPCSTR transfer_end_name(ETransferEnd end)
@@ -35,6 +36,7 @@ static LPCSTR transfer_end_name(ETransferEnd end)
 	case transfer_end_self: return "self";
 	case transfer_end_corpse: return "corpse";
 	case transfer_end_box: return "box";
+	case transfer_end_companion: return "companion";
 	default: return "invalid";
 	}
 }
@@ -45,6 +47,7 @@ static ETransferEnd transfer_end(xrServer* server, xrClientData* CL, u16 id, CAc
 	CSE_Abstract* entity = server->game->get_entity_from_eid(id);
 	if (!entity) return transfer_end_none;
 	if (accessible_corpse(CL, entity)) return transfer_end_corpse;
+	if (accessible_companion(CL, entity)) return transfer_end_companion;
 	CInventoryBox* box = smart_cast<CInventoryBox*>(Level().Objects.net_Find(id));
 	// Player-made stashes and storage furniture open only for their owner
 	// and the players on its access list (netcoop_server_compat.can_access).

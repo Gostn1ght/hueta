@@ -11,6 +11,16 @@ local function clear()
     roster = {}
 end
 
+function open_inventory(data)
+	local id = type(data) == "string" and data:match("^(%d+)$")
+	local npc = id and level.object_by_id(tonumber(id))
+	local actor = db and db.actor
+	if not (actor and npc and actor:alive() and npc:alive() and npc:clsid() == clsid.script_stalker and
+		actor:position():distance_to(npc:position()) <= 4) then return end
+	if hide_hud_inventory then hide_hud_inventory() end
+	npc:use(actor)
+end
+
 local function install_view()
     local view = axr_companions and axr_companions.UICompanionList
     if not view or type(view.Update) ~= "function" or hooked[view] then return end
