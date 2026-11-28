@@ -406,12 +406,19 @@ individually_recruitable_companions.become_actor_companion_individually(db.actor
 assert(CreateTimeEvent==create,'restore scheduler after queuing')
 local timer=recruit_timers.clone_become_companion_60001
 db.actor=objects[92];AC_ID=92;online='92 '
+assert(individually_recruitable_companions.become_actor_companion_individually(db.actor,recruit)==false,
+ 'second player cannot clone the same NPC while the first recruitment is pending')
 assert(not timer.callback(unpack(timer.args)) and not recruited_as,'offline recruiter: never recruit for the world-queue player')
 online='92 95 '
 assert(timer.callback(unpack(timer.args)))
 assert(recruited_as==95 and talked_as==95 and companion_owner(321)=='ivan')
 assert(db.actor==objects[92] and AC_ID==92,'restore outer actor after callback')
+axr_companions.add_to_actor_squad(objects[60001])
+assert(companion_owner(321)=='ivan','second player cannot replace the owner of the recruited squad')
+axr_companions.remove_from_actor_squad(objects[60001])
+assert(companion_owner(321)=='ivan','second player cannot dismiss the recruited squad')
 db.actor=objects[91];AC_ID=91
+recruit={id=function()return 501 end,squad={id=322}}
 individually_recruitable_companions.become_paid_actor_companion_individually_and_register(db.actor,recruit)
 timer=recruit_timers.clone_become_paid_companion_60001
 db.actor=objects[92];AC_ID=92

@@ -1374,6 +1374,8 @@ local function remember_owner(squad)
 	if not (squad and actor and netcoop_actor_login) then return end
 	local login = netcoop_actor_login(actor:id())
 	if login ~= "" then
+		local previous = companion_owners()[squad.id]
+		if previous and previous ~= login then return end
 		companion_owners()[squad.id] = login
 		printf("[Lost Zone][companions] squad %s now follows %s", squad.id, login)
 	end
@@ -1381,6 +1383,15 @@ end
 
 function companion_owner(squad_id)
 	return companion_owners()[squad_id]
+end
+
+local companion_recruit_claims = {}
+local function recruit_allowed(npc)
+	local actor = db.actor
+	local login = actor and netcoop_actor_login and netcoop_actor_login(actor:id())
+	local squad = npc and get_object_squad(npc)
+	local owner = squad and companion_owners()[squad.id]
+	return not owner or owner == login
 end
 
 local function install_companions()
@@ -1394,12 +1405,20 @@ local function install_companions()
             local original = recruits[name]
             if type(original) == "function" then
                 recruits[name] = function(...)
+					local actor_arg, npc_arg = ...
+					local npc = dialogs and dialogs.who_is_npc(actor_arg, npc_arg)
+					if not npc or not recruit_allowed(npc) then return false end
+					local claimed = companion_recruit_claims[npc:id()]
+					if claimed == npc then return false end
+					companion_recruit_claims[npc:id()] = npc
                     local actor = db.actor
                     local login = actor and netcoop_actor_login and netcoop_actor_login(actor:id())
                     if not login or login == "" then return original(...) end
                     local create = CreateTimeEvent
+					local queued = false
                     _G.CreateTimeEvent = function(event, key, delay, callback, ...)
                         if event == "clone_become_companion_event" or event == "clone_become_paid_companion_event" then
+							queued = true
                             local action = callback
                             callback = function(...)
                                 local id = online_actor_of(login)
@@ -1423,6 +1442,7 @@ local function install_companions()
                     end
                     local ok, result = pcall(original, ...)
                     _G.CreateTimeEvent = create
+					if not queued then companion_recruit_claims[npc:id()] = nil end
                     if not ok then error(result, 0) end
                     return result
                 end
@@ -1446,16 +1466,21 @@ local function install_companions()
     end
 	local add_npc = ac.add_to_actor_squad
 	ac.add_to_actor_squad = function(npc)
+		if not recruit_allowed(npc) then return false end
 		add_npc(npc)
 		remember_owner(npc and get_object_squad(npc))
 	end
 	local add_squad = ac.add_special_squad
 	ac.add_special_squad = function(squad, ...)
+		local owner = squad and companion_owners()[squad.id]
+		local actor = db.actor
+		if owner and (not actor or netcoop_actor_login(actor:id()) ~= owner) then return false end
 		add_squad(squad, ...)
 		remember_owner(squad)
 	end
 	local remove_npc = ac.remove_from_actor_squad
 	ac.remove_from_actor_squad = function(npc)
+		if not recruit_allowed(npc) then return false end
 		local squad = npc and get_object_squad(npc)
 		remove_npc(npc)
 		if squad and not ac.companion_squads[squad.id] then companion_owners()[squad.id] = nil end

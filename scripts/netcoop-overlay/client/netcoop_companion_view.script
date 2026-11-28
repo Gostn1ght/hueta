@@ -79,5 +79,9 @@ function receive(data)
     owner, received_at, roster = tonumber(id), time_global(), next_roster
     install_view()
     install_move_control()
+	if next_roster[1] and axr_companions and hooked[axr_companions.UICompanionList] and not axr_companions.HUD and
+		type(axr_companions.activate_hud) == "function" and get_hud and get_hud() then
+		axr_companions.activate_hud()
+	end
     if axr_companions and axr_companions.update_hud then axr_companions.update_hud() end
 end

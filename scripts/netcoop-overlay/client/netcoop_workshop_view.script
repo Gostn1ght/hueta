@@ -64,7 +64,18 @@ local function install_craft()
 			local base = wt[name]
 			if type(base) == "function" then
 				wt[name] = function(obj, ...)
-					opened_from = obj and obj.id and { kind = 1, id = obj:id() } or opened_from
+					local source = obj
+					if not source and db and db.actor and db.actor.iterate_inventory then
+						db.actor:iterate_inventory(function(_, item)
+							for index = 1, 10 do
+								if ini_sys:r_string_ex(item:section(), "use" .. index .. "_action_functor") == "workshop_tool." .. name then
+									if not source or item:id() < source:id() then source = item end
+									break
+								end
+							end
+						end)
+					end
+					opened_from = source and source.id and {kind = 1, id = source:id()} or nil
 					return base(obj, ...)
 				end
 			end
@@ -223,6 +234,24 @@ local function install_cooking()
 	if not cook or cook.__netcoop_cooking or type(cook.Update) ~= "function" or
 		type(cook.On_CC_Mouse1) ~= "function" then return end
 	cook.__netcoop_cooking = true
+	local reset = cook.Reset
+	if reset then
+		cook.Reset = function(self, obj, section)
+			self.netcoop_tool_id = obj and obj:id()
+			self.netcoop_tool_section = obj and obj:section()
+			return reset(self, obj, section)
+		end
+	end
+	cook.CollectValidItems = function(self, obj, section)
+		if obj ~= self.obj or section ~= self.section then return true end
+		local tool = self.netcoop_tool_id and level.object_by_id(self.netcoop_tool_id)
+		if not tool or tool:section() ~= self.netcoop_tool_section then return true end
+		local uses = self.cooking_limited and tool:get_remaining_uses() or 1
+		self.multiUseItemsUses = uses
+		self.multiUseItemsObj = {{[self.netcoop_tool_id] = uses}}
+		if self.cap_menu and ui_item then self.cap_menu:SetText(ui_item.get_sec_name(section) .. (self.cooking_limited and " (" .. uses .. ")" or "")) end
+		return true
+	end
 	local eat = _G.CInventory__eat
 	if eat and item_cooking.start then
 		-- Opening the kit is a UI action, so it costs no uses.
@@ -236,6 +265,10 @@ local function install_cooking()
 	end
 	local update, select_meal, close = cook.Update, cook.On_CC_Mouse1, cook.Close
 	cook.Update = function(self, ...)
+		if self.netcoop_tool_id and not level.object_by_id(self.netcoop_tool_id) then
+			self:Close()
+			return
+		end
 		local request = cooking_pending
 		if request and request.menu == self and time_global() >= request.expires then
 			cooking_pending = nil
@@ -257,6 +290,7 @@ local function install_cooking()
 			local fire = bind_campfire.get_nearby_campfire(1.5, true)
 			self.is_campfire = fire and fire:is_on() or false
 		end
+		if self.netcoop_tool_id then self:CollectValidItems(self.obj, self.section) end
 		local result = select_meal(self, ...)
 		local meal = self:GetSelectedMeal()
 		if self.btn_cook and self.CheckAvail_main then
@@ -305,6 +339,7 @@ local function install_cooking()
 	end
 	if close then
 		cook.Close = function(self, ...)
+			self.netcoop_tool_id, self.netcoop_tool_section = nil, nil
 			if cooking_pending and cooking_pending.menu == self then cooking_pending = nil end
 			return close(self, ...)
 		end

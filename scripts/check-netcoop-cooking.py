@@ -259,6 +259,10 @@ function RegisterScriptCallback(name, fn)
     if name == "actor_on_first_update" then install = fn end
 end
 local class = {
+    Reset=function(self, obj, section)
+        self.obj, self.section, self.closed = obj, section, false
+        return true
+    end,
     OnCook=function() error("base client cooking used") end,
     On_CC_Mouse1=function(self) self.selected = (self.selected or 0) + 1 end,
     Update=function(self) self.updated = (self.updated or 0) + 1 end,
@@ -318,6 +322,15 @@ assert(menu.hasCraftedItem and not menu.closed)
 clock = 4600
 menu:Update()
 assert(menu.closed and menu.updated == 3)
+local replacement = make(21, "cooking", 42, 2)
+assert(menu:Reset(replacement, "cooking"))
+menu:CollectValidItems(replacement, "cooking")
+assert(menu.multiUseItemsUses == 2 and menu.multiUseItemsObj[1][21] == 2)
+menu:CollectValidItems(kit, "cooking")
+assert(menu.multiUseItemsUses == 2, "stale timer from previous kit cannot replace the current count")
+objects[21] = nil
+menu:Update()
+assert(menu.closed and menu.updated == 3, "removed kit closes before updating obsolete UI")
 ''')
 client = (root / "client/netcoop_client_compat.script").read_text(encoding="cp1251")
 assert 'elseif channel == "cooking_result" then' in client

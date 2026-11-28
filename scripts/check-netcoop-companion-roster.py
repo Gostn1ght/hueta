@@ -108,6 +108,9 @@ for i=1,8 do
     end
 end
 axr_companions={UICompanionList=class,update_hud=function()panel:Update(true)end}
+activations=0
+function get_hud()return {}end
+axr_companions.activate_hud=function()activations=activations+1;axr_companions.HUD=panel end
 axr_companions.cycle_companions_move_mode=function()error("stock local command called")end
 commands={}
 function netcoop_command(command)commands[#commands+1]=command end
@@ -118,8 +121,10 @@ lua.execute(r"""
 local slots=panel.companion_info
 on_script_message("companions_roster","9|201.0.0,202.1.1")
 assert(slots[1].base.visible and slots[1].icon.image=="icon201")
+assert(activations==1,'first roster creates an absent companion sidebar')
 assert(slots[2].base.visible and slots[2].team_role.image=="ui_minimap_squad_leader")
 assert(slots[2].prog_health.progress==.75 and not slots[3].base.visible)
+assert(activations==1,'repeated roster never registers the same sidebar twice')
 axr_companions.cycle_companions_move_mode();assert(commands[1]=="companion_move wait")
 on_script_message("companions_roster","9|201.0.1,202.1.1")
 axr_companions.cycle_companions_move_mode();assert(commands[2]=="companion_move follow")

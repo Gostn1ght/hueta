@@ -260,11 +260,6 @@ void CUITalkWnd::Update()
 			StopTalk();
 			return;
 		}
-		if (m_netcoop_clear_questions)
-		{
-			m_netcoop_clear_questions = false;
-			UITalkDialogWnd->ClearQuestions();
-		}
 		UpdateNetcoopRemote();
 		if (!m_netcoop_remote)
 			return;
@@ -362,7 +357,8 @@ void CUITalkWnd::AskQuestion()
 			netcoop::client_talk_choose(UITalkDialogWnd->m_ClickedQuestionID.c_str());
 			m_netcoop_waiting = true;
 			m_netcoop_wait_until = Device.dwTimeGlobal + 3000;
-			m_netcoop_clear_questions = true;
+			// Keep the current choices visible until the authoritative reply.
+			// m_netcoop_waiting prevents another request during this interval.
 		}
 		return;
 	}
