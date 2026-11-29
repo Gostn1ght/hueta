@@ -1185,6 +1185,9 @@ function install_navigation_routes()
 		for index, entry in ipairs(network_sections) do
 			if entry[3] == section then
 				network_window():Select(index)
+				local menu = ActorMenu.get_pda_menu()
+				local tabs = menu and menu:GetTabControl()
+				if tabs and tabs:GetActiveId() ~= network_tab then tabs:SetActiveTab(network_tab) end
 				return network_tab
 			end
 		end

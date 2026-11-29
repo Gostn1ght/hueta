@@ -178,7 +178,7 @@ function get_hud() return hud end
 pda_open = true
 ActorMenu = {get_pda_menu = function() return {
     IsShown = function() return pda_open end, HideDialog = function() pda_open = false end,
-    GetTabControl = function() return {GetButtonById = function(_, id) tab_buttons[id] = tab_buttons[id] or new_widget(); return tab_buttons[id] end} end,
+    GetTabControl = function() return {GetActiveId=function() return active_tab end, SetActiveTab=function(_,id) active_tab=id end, GetButtonById = function(_, id) tab_buttons[id] = tab_buttons[id] or new_widget(); return tab_buttons[id] end} end,
     RebuildTabs = function() end} end}
 tab_buttons = {}
 pda = {set_active_subdialog = function() end}
@@ -448,7 +448,7 @@ ui.install_navigation_routes()
 assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptTaskboard'), hub) and hub.selected == 9
 assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptContacts'), hub) and hub.selected == 10
 resolved = g.pda.resolve_subdialog('eptTaskboard')
-assert resolved.startswith('ept_dynamic_') and hub.selected == 9
+assert resolved.startswith('ept_dynamic_') and hub.selected == 9 and g.active_tab == resolved
 assert g.pda.resolve_subdialog('eptTasks') == 'eptTasks'
 assert g.pda.resolve_subdialog('eptContacts') == resolved and hub.selected == 10
 native = (repo/'src/xrGame/ui/UIPdaWnd.cpp').read_text()
