@@ -1,10 +1,15 @@
 -- Balance actor_effects' shared hide counter and wait for the real holster.
 local pending
 
+local function owns_actor(request)
+	local actor = db.actor
+	return actor and actor:id() == request.id and db.storage[request.id] == request.storage
+end
+
 local function finish(request)
 	if pending ~= request then return end
 	pending = nil
-	if request.hidden and db.actor == request.actor then actor_effects.use_weapon(1) end
+	if request.hidden and owns_actor(request) then actor_effects.use_weapon(1) end
 end
 
 function reset()
@@ -13,13 +18,14 @@ end
 
 function play(section)
 	if pending or not (db.actor and actor_effects and actor_effects.use_weapon) then return false end
-	local request = {actor = db.actor, deadline = time_global() + 5000}
+	local request = {actor = db.actor, id = db.actor:id(), deadline = time_global() + 5000}
+	request.storage = db.storage[request.id]
 	pending = request
 	actor_effects.use_weapon(0)
 	request.hidden = true
 	CreateTimeEvent("netcoop_campfire_hands", "step", 0, function()
 		if pending ~= request then return true end
-		if db.actor ~= request.actor then pending = nil; return true end
+		if not owns_actor(request) then pending = nil; return true end
 		if not request.ends then
 			if request.actor:active_item() then
 				if time_global() >= request.deadline then finish(request); return true end

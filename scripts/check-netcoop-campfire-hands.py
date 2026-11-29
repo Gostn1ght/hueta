@@ -7,7 +7,7 @@ lua = LuaRuntime(unpack_returned_tuples=True)
 lua.execute('''
 clock=0; held=true; steps={}; motions={}; balance=0
 function time_global() return clock end
-actor={active_item=function() return held and {} or nil end};db={actor=actor}
+actor={id=function()return 7 end,active_item=function() return held and {} or nil end};db={actor=actor,storage={[7]={}}}
 actor_effects={use_weapon=function(value) balance=balance+value*2-1;assert(balance>=-1 and balance<=0);table.insert(steps,value) end}
 game={play_hud_motion=function(_,section) table.insert(motions,section);return 900 end}
 function CreateTimeEvent(_,_,_,fn) event=fn end
@@ -20,7 +20,10 @@ assert(not play('overlap'))
 held=false;clock=800;assert(not event() and motions[1]=='ignition')
 clock=1799;assert(not event() and balance==-1)
 clock=1800;assert(event() and balance==0 and steps[2]==1)
-assert(play('extinguish'));assert(not event() and motions[2]=='extinguish')
+assert(play('extinguish'))
+-- A new Lua wrapper for the same native actor remains the same lifetime.
+db.actor={id=actor.id,active_item=actor.active_item}
+assert(not event() and motions[2]=='extinguish')
 reset();assert(balance==0 and event())
 held=true;assert(play('timeout'));clock=6800;assert(event() and #motions==2 and balance==0)
 held=false;assert(play('teardown'));local old=event;reset();assert(balance==0 and old())
@@ -47,3 +50,9 @@ for _,h in ipairs({6,12,18}) do hour=h;assert(not evaluator.find_valid_target(np
 assert(delegated==4)
 ''')
 print('PASS real holster wait, distinct gestures, balanced restore, overlap, timeout, teardown and NPC nighttime delegation')
+
+compat=(root/'client/netcoop_client_compat.script').read_text()
+spawn=compat[compat.index('function on_actor_spawned'):compat.index('function on_actor_destroyed')]
+destroy=compat[compat.index('function on_actor_destroyed'):compat.index('-- A dead local actor')]
+assert spawn.index('netcoop_campfire_hands.reset()') < spawn.index('db.actor = obj')
+assert destroy.index('netcoop_campfire_hands.reset()') < destroy.index('rawset(db, "actor", nil)')
