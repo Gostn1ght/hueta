@@ -63,5 +63,27 @@ print('PASS real holster wait, distinct gestures, balanced restore, overlap, tim
 compat=(root/'client/netcoop_client_compat.script').read_text()
 spawn=compat[compat.index('function on_actor_spawned'):compat.index('function on_actor_destroyed')]
 destroy=compat[compat.index('function on_actor_destroyed'):compat.index('-- A dead local actor')]
-assert spawn.index('netcoop_campfire_hands.reset()') < spawn.index('db.actor = obj')
+assert spawn.index('netcoop_campfire_hands.before_actor_replaced()') < spawn.index('db.actor = obj')
 assert destroy.index('netcoop_campfire_hands.reset()') < destroy.index('rawset(db, "actor", nil)')
+
+# Exercise the real shipped helper shape, including its global Actor() restore boundary.
+lua.execute("""
+local hidden=0
+local restores=0
+actor_effects.use_weapon=function(value)
+ local before=hidden;hidden=hidden+value*2-1
+ if hidden==0 then db.actor:restore_weapon()
+ elseif before==0 then db.actor:hide_weapon() end
+end
+actor.hide_weapon=function() end
+actor.restore_weapon=function() restores=restores+1 end
+db.actor=setmetatable({}, {__index=actor});held=true;detector=false
+local original=db.actor
+assert(play('old-body'))
+before_actor_replaced()
+assert(hidden==0 and restores==0 and db.actor==original)
+held=false
+assert(play('new-body'));reset()
+assert(hidden==0 and restores==1)
+""")
+print('PASS actor replacement balances its shared hide counter without restoring the new native actor')

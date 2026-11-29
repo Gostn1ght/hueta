@@ -6,10 +6,19 @@ local function owns_actor(request)
 	return actor and actor:id() == request.id and db.storage[request.id] == request.storage
 end
 
-local function finish(request)
+local function finish(request, replacing_actor)
 	if pending ~= request then return end
 	pending = nil
-	if owns_actor(request) then
+	if replacing_actor and request.hidden then
+		-- use_weapon owns a shared Lua counter. Its restore_weapon binding
+		-- targets the engine's CURRENT actor, even when called on old userdata.
+		-- Balance this request without unblocking the replacement's slots.
+		local raw_actor = rawget(db, "actor")
+		rawset(db, "actor", {restore_weapon = function() end})
+		local ok, err = pcall(actor_effects.use_weapon, 1)
+		rawset(db, "actor", raw_actor)
+		if not ok then printf("! [Lost Zone] campfire hands cleanup: %s", tostring(err)) end
+	elseif owns_actor(request) then
 		if request.hidden then actor_effects.use_weapon(1) end
 		local device = request.detector and db.actor:item_in_slot(9)
 		if device and device:id() == request.detector then db.actor:show_detector(false) end
@@ -18,6 +27,10 @@ end
 
 function reset()
 	if pending then finish(pending) end
+end
+
+function before_actor_replaced()
+	if pending then finish(pending, true) end
 end
 
 function play(section)

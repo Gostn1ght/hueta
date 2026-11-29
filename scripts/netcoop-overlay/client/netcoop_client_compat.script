@@ -108,7 +108,7 @@ end
 
 -- Engine hook (Level_network_spawn.cpp) after the local Actor is assigned.
 function on_actor_spawned(obj)
-	if netcoop_campfire_hands then netcoop_campfire_hands.reset() end
+	if netcoop_campfire_hands then netcoop_campfire_hands.before_actor_replaced() end
 	controlled_actor = obj
 	player_state_ready = false
 	player_state_spawn_ready = false
