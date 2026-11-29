@@ -1397,6 +1397,7 @@ end
 local companion_recruit_claims = {}
 local function recruit_allowed(npc)
 	local actor = db.actor
+	if not actor then return true end -- trusted world cleanup / restore, outside a player request
 	local login = actor and netcoop_actor_login and netcoop_actor_login(actor:id())
 	local squad = npc and get_object_squad(npc)
 	local owner = squad and companion_owners()[squad.id]
@@ -1491,7 +1492,7 @@ local function install_companions()
 	ac.add_special_squad = function(squad, ...)
 		local owner = squad and companion_owners()[squad.id]
 		local actor = db.actor
-		if owner and (not actor or netcoop_actor_login(actor:id()) ~= owner) then return false end
+		if owner and actor and netcoop_actor_login(actor:id()) ~= owner then return false end
 		add_squad(squad, ...)
 		remember_owner(squad)
 	end

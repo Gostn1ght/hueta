@@ -389,6 +389,8 @@ assert(axr_companions.get_companion_count()==1,'other player does not fill my re
 db.actor={id=function()return 95 end}
 assert(axr_companions.get_companion_count()==1,'same owner after reconnect still has own companion')
 db.actor=nil;assert(axr_companions.get_companion_count()==99,'unbound world callback retains original count')
+axr_companions.remove_from_actor_squad(a_npc)
+assert(companion_owner(310)==nil,'unbound world cleanup can remove an expired companion')
 -- Execute the installed addon's actual delayed clone recruitment. Another
 -- player's update drove the world queue before the clone became available.
 local function player(id)return {id=function()return id end,alive=function()return true end,
