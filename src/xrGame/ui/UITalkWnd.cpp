@@ -263,6 +263,11 @@ void CUITalkWnd::Update()
 		UpdateNetcoopRemote();
 		if (!m_netcoop_remote)
 			return;
+		if (m_netcoop_waiting && Device.dwTimeGlobal > m_netcoop_wait_until)
+		{
+			StopTalk();
+			return;
+		}
 		inherited::Update();
 		UpdateCameraDirection(smart_cast<CGameObject*>(m_pOthersInvOwner));
 		UITalkDialogWnd->UpdateButtonsLayout(b_disable_break, m_netcoop_trade || UITalkDialogWnd->mechanic_mode);
@@ -352,11 +357,11 @@ void CUITalkWnd::AskQuestion()
 	{
 		// Called from the clicked choice's own mouse handler: removing the
 		// choices here would free the window that is still being iterated.
-		if ((!m_netcoop_waiting || Device.dwTimeGlobal > m_netcoop_wait_until) && UITalkDialogWnd->m_ClickedQuestionID.size())
+		if (!m_netcoop_waiting && UITalkDialogWnd->m_ClickedQuestionID.size())
 		{
 			netcoop::client_talk_choose(UITalkDialogWnd->m_ClickedQuestionID.c_str());
 			m_netcoop_waiting = true;
-			m_netcoop_wait_until = Device.dwTimeGlobal + 3000;
+			m_netcoop_wait_until = Device.dwTimeGlobal + 10000;
 			// Keep the current choices visible until the authoritative reply.
 			// m_netcoop_waiting prevents another request during this interval.
 		}
