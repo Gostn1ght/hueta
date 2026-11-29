@@ -29,7 +29,7 @@ struct {unsigned dwTimeGlobal=100;}Device;
 struct Particle {static unsigned stops,destroys;void Stop(bool){++stops;}};
 unsigned Particle::stops=0,Particle::destroys=0;
 struct CParticlesObject {static void Destroy(Particle*& p){delete p;p=nullptr;++Particle::destroys;}};
-class CZoneCampfire;
+struct CZoneCampfire;
 namespace netcoop {bool active=true,client=false;unsigned spawned=0;
  bool enabled(){return active;}bool pure_client(){return client;}void client_campfire_spawned(CZoneCampfire*){++spawned;}}
 struct Zone {bool spawn_ok=true;unsigned stopped=0,unlit=0,disabled=0;
