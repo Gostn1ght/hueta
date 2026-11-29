@@ -257,6 +257,7 @@ function alife_release_id() error("client removed item") end
 local install
 function RegisterScriptCallback(name, fn)
     if name == "actor_on_first_update" then install = fn end
+    if name == "actor_on_net_destroy" then actor_cleanup = fn end
 end
 local class = {
     Reset=function(self, obj, section)
@@ -331,6 +332,21 @@ assert(menu.multiUseItemsUses == 2, "stale timer from previous kit cannot replac
 objects[21] = nil
 menu:Update()
 assert(menu.closed and menu.updated == 3, "removed kit closes before updating obsolete UI")
+local fresh = make(22, "cooking", 42, 2)
+menu:Reset(fresh, "cooking")
+menu:OnCook()
+local before = #sends
+local old_id = sends[before][4]:match("^cook (%d+)")
+local reopened = setmetatable({cooking_limited=true,meals={meal},objs={},fuel={charcoal=1},
+    btn_cook={Enable=function()end}}, {__index=class})
+reopened:Reset(fresh, "cooking")
+reopened:OnCook()
+assert(#sends == before+1, "new window must not remain blocked by an obsolete pending request")
+netcoop_workshop_view.on_cooking_result(old_id .. "|ok")
+assert(not reopened.hasCraftedItem, "old window reply cannot complete a newer request")
+actor_cleanup()
+reopened:OnCook()
+assert(#sends == before+2, "reconnect clears pending request state")
 ''')
 client = (root / "client/netcoop_client_compat.script").read_text(encoding="cp1251")
 assert 'elseif channel == "cooking_result" then' in client

@@ -238,9 +238,12 @@ local function install_cooking()
 	local reset = cook.Reset
 	if reset then
 		cook.Reset = function(self, obj, section)
+			cooking_pending = nil
 			self.netcoop_tool_id = obj and obj:id()
 			self.netcoop_tool_section = obj and obj:section()
-			return reset(self, obj, section)
+			local result = reset(self, obj, section)
+			if not self.netcoop_tool_id then return false end
+			return result
 		end
 	end
 	cook.CollectValidItems = function(self, obj, section)
@@ -363,4 +366,8 @@ function on_game_start()
 	-- after every mod's on_game_start patched the workshop
 	RegisterScriptCallback("actor_on_first_update", install)
 	RegisterScriptCallback("physic_object_on_use_callback", on_use)
+	RegisterScriptCallback("actor_on_net_destroy", function()
+		cooking_pending = nil
+		opened_from = nil
+	end)
 end
