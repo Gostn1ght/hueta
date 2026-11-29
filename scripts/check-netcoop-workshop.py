@@ -468,6 +468,7 @@ panel.meal={};panel:Update();assert(panel.item_info.cleared==1 and panel.updates
 print("PASS cooking preview refreshes fuel from current inventory before the original checks and clears stale tooltips")
 g.workshop_tool.start_workshop_basic(kit)
 assert g.opened == "basic" and view.opened_from.kind == 1 and view.opened_from.id == kit._id
+view.opened_from = None
 g.workshop_tool.start_workshop_basic()
 assert view.opened_from and view.opened_from.id == kit._id, "actual GAMMA opener has no item argument"
 win = lua.eval("{craft_allow_r = true, last_type = 1, selected_index = 2, recipes={{false,ammo_recipe}}, btn_craft = {Enable = function() end}}")
