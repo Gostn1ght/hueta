@@ -1,0 +1,26 @@
+[
+  {
+    "source_file": "inventory_upgrades.script",
+    "source_sha256": "4018987b254e9357b36ba454231931f347dc50ed0ef8a392d4d53945c46bf538",
+    "fixture": "mechanic_repair_base.lua",
+    "fixture_sha256": "e6719de4023f625fb4c2a7adcd6b204e0cd3963512b972c30c8d284512806221",
+    "source_build_verified": false,
+    "transform": "CRLF to LF and trailing whitespace removed"
+  },
+  {
+    "source_file": "item_exo_device.script",
+    "source_sha256": "7ae0b6e57e4a9269923944a22552df0a663816e638254bc0f0ad1210096c7a26",
+    "fixture": "mechanic_repair_exo.lua",
+    "fixture_sha256": "2ea74d1e6c9d00d33bfe0e6857fdc0b08e811477e7ad7164eb9bc8344f3c474c",
+    "source_build_verified": false,
+    "transform": "CRLF to LF and trailing whitespace removed"
+  },
+  {
+    "source_file": "smooth_prog_mcm.script",
+    "source_sha256": "22ee105d7552f659134db34e8b1dc2e58702d1ed4763c9b46bdcd5e88d3e06e2",
+    "fixture": "mechanic_repair_smooth.lua",
+    "fixture_sha256": "f0930b138daf3413ee35cf67a226228eb470dbfee8fa177e1c633b420ca797af",
+    "source_build_verified": false,
+    "transform": "CRLF to LF and trailing whitespace removed"
+  }
+]

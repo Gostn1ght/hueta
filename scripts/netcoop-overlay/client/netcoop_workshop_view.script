@@ -158,6 +158,7 @@ local function refresh_later(self)
 end
 
 local function install_mechanic()
+	if netcoop_mechanic_policy then netcoop_mechanic_policy.install() end
 	local ui = ui_inventory and ui_inventory.UIInventory
 	if not ui or ui.__netcoop_mechanic then return end
 	ui.__netcoop_mechanic = true

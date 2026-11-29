@@ -1,0 +1,20 @@
+-- Restore equipment repair while retaining GAMMA pricing and item exclusions.
+local installed
+function install()
+    local exo = item_exo_device
+    local iu = inventory_upgrades
+    if not (iu and exo and type(exo.CanRepair) == "function" and type(iu.can_repair_item) == "function") then return end
+    if iu.can_repair_item == installed then return end
+    local original = iu.can_repair_item
+    installed = function(section, condition, mechanic)
+        local allowed = original(section, condition, mechanic)
+        if allowed then return allowed end
+        local actor = db and db.actor
+        local item = actor and actor:object(section)
+        if item and (IsOutfit(item) or IsHeadgear(item)) then
+            return exo.CanRepair(section, condition, mechanic)
+        end
+        return allowed
+    end
+    iu.can_repair_item = installed
+end

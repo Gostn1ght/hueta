@@ -1639,6 +1639,7 @@ local function install_world_glowsticks()
 end
 
 function on_game_start()
+	if netcoop_mechanic_policy then netcoop_mechanic_policy.install() end
 	install_world_glowsticks()
 	install_squad_witnesses()
 	RegisterScriptCallback("npc_on_hit_callback", on_camp_member_hit)
