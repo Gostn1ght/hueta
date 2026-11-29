@@ -1,25 +1,14 @@
--- Lost Zone: camp fires are the players' (owner 2026-10-24: "camp fires must
--- not burn by themselves; players light them and put them out, and everyone
--- sees the same").
---
--- Anomaly's axr_turn_on_campfire sent a camp NPC to every unlit fire of its
--- smart, so camps burned from the start and a fire put out was lit again;
--- since 2026-10-13 only in the evening and at night, which the owner still
--- saw as fires burning by themselves. NPCs no longer light camp fires. A
--- player lights one with matches and puts it out with "use" (the server
--- decides, netcoop_campfire.inc, and every client shows it); a fire burns
--- out after 3 game hours. Quest fires (Hidden Threat) and a player's own
--- placed campfire keep their scripts.
+-- Campfires spawn cold. Restore stock NPC approach/ignition at night,
+-- with its danger, combat, job and target-reservation checks intact.
+-- Player operations remain server-authoritative. Owner request 2026-11-29.
 
--- The NPC evaluator: never a fire to light; a selection left from before
--- (a saved state) is released.
-local function find_valid_target(self)
+-- Cancel obsolete selections outside the camp's evening/night period.
+local function release_target(self)
 	local selected = axr_turn_on_campfire.already_selected
 	if self.st.selected_id and selected[self.st.selected_id] == self.object:id() then
 		selected[self.st.selected_id] = nil
 	end
 	self.st.selected_id = nil
-	return false
 end
 
 function on_game_start()
@@ -27,6 +16,14 @@ function on_game_start()
 		printf("! [Lost Zone][campfire] axr_turn_on_campfire not found: NPCs may still light fires")
 		return
 	end
-	axr_turn_on_campfire.eva_turn_on_campfire.find_valid_target = find_valid_target
-	printf("[Lost Zone][campfire] NPCs do not light camp fires; players light and put them out")
+	local evaluator = axr_turn_on_campfire.eva_turn_on_campfire
+	if evaluator.__netcoop_npc_fire then return end
+	evaluator.__netcoop_npc_fire = true
+	local original = evaluator.find_valid_target
+	evaluator.find_valid_target = function(self)
+		local hour = level.get_time_hours()
+		if hour >= 6 and hour < 19 then release_target(self); return false end
+		return original(self)
+	end
+	printf("[Lost Zone][campfire] NPC campfire approach and ignition enabled in the evening and at night")
 end

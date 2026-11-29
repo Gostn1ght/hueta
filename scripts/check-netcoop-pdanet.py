@@ -326,8 +326,8 @@ import re, xml.etree.ElementTree as ET
 pda = (root / "client/configs/ui/pda_16.xml").read_bytes().decode("cp1251")
 ET.fromstring(pda.split("?>", 1)[1] if pda.startswith("<?xml") else pda)
 ids = re.findall(r'<button [^>]*id="(\w+)"', pda)
-assert ids == ["eptTasks", "eptTaskboard", "eptRanking", "eptRelations", "eptContacts", "eptEncyclopedia", "eptLogs"], ids
-assert all('width="137"' in b for b in re.findall(r"<button [^>]*>", pda))
+assert ids == ["eptTasks", "eptRanking", "eptRelations", "eptEncyclopedia", "eptLogs"], ids
+assert all('width="91"' in b for b in re.findall(r"<button [^>]*>", pda))
 pdxml = (root / "client/configs/ui/ui_netcoop_pdanet.xml").read_bytes().decode("cp1251")
 ET.fromstring(pdxml.split("?>", 1)[1])
 for tpl in set(re.findall(r'xml:Init(?:Static|EditBox|3tButton)\("(\w+)"', ui)) | set(re.findall(r'static\(self, "(\w+)"', ui)) | {"row", "button"}:
@@ -335,7 +335,7 @@ for tpl in set(re.findall(r'xml:Init(?:Static|EditBox|3tButton)\("(\w+)"', ui)) 
 used = set(re.findall(r'"(st_pdanet_[a-z_]+)"', ui + (root / "client/netcoop_pdanet_client.script").read_text(encoding="utf-8")))
 used.discard("st_pdanet_month_")
 used |= {f"st_pdanet_month_{i}" for i in range(1, 13)}
-used |= {t + "_soon" for t in used if t.startswith("st_pdanet_tab_") and t not in ("st_pdanet_tab_general", "st_pdanet_tab_chats", "st_pdanet_tab_contacts", "st_pdanet_tab_map")}
+used |= {t + "_soon" for t in used if t.startswith("st_pdanet_tab_") and t not in ("st_pdanet_tab_general", "st_pdanet_tab_chats", "st_pdanet_tab_contacts", "st_pdanet_tab_map", "st_pdanet_tab_network")}
 used.add("st_pdanet_tab_map")
 for lang in ("rus", "eng"):
     table = (root / f"client/configs/text/{lang}/st_netcoop.xml").read_bytes().decode("cp1251")

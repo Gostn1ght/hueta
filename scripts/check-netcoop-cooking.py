@@ -23,11 +23,11 @@ local rows = {
     {"x_meat_chimera", "2, false, mutant_part_chimera_meat,1"},
     {"x_meat_dog_a", "2, encyclopedia__notes_recipe_cooking_1, mutant_part_dog_meat,1,vodka,1"},
 }
-local tiers = {charcoal=1, kerosene=2, explo_balon_gas=2}
+local tiers = {charcoal=1, kerosene=2, explo_balon_gas=2, explo_jerrycan_fuel=2}
 local kits = {
     cooking={cooking_tool=true, cooking_limited=true, fuel={charcoal=true}},
     army_bowler={cooking_tool=true, cooking_limited=true, cooking_campfire=true, fuel={charcoal=true}},
-    fieldcooker={cooking_tool=true, fuel={kerosene=true, explo_balon_gas=true}},
+    fieldcooker={cooking_tool=true, fuel={kerosene=true, explo_balon_gas=true, explo_jerrycan_fuel=true}},
 }
 local sections = {
     meat_boar_b=true, meat_chimera=true, meat_dog_a=true,
@@ -211,6 +211,20 @@ entities[10].parent_id = 43
 assert(action(3) == "this is not an available cooking kit")
 assert(action(4, nil, 1, 10, 43) == "cooking is not available")
 
+-- Each finite liquid/gas fuel is accepted by the configured stove and charged once.
+for _, section in ipairs({'kerosene','explo_balon_gas','explo_jerrycan_fuel'}) do
+ reset()
+ make(10, 'fieldcooker', 42)
+ make(11, 'mutant_part_chimera_meat', 42)
+ local fuel=make(20, section, 42, 8)
+ assert(action(1, chimera)=='')
+ check_state(fuel,42,7)
+ assert(action(1, chimera)=='' and fuel.uses==7)
+ reset()
+ kit_inventory('cooking',3)
+ make(20,section,42,8)
+ assert(action(1)=='no compatible cooking fuel in inventory')
+end
 reset()
 make(10, "fieldcooker", 42)
 make(11, "mutant_part_chimera_meat", 42)
@@ -296,6 +310,17 @@ local menu = setmetatable({
 }, {__index=class})
 menu:On_CC_Mouse1()
 assert(menu.btn_cook.enabled and menu.objs.charcoal[13] == 3 and not menu.objs.charcoal[14])
+menu:On_CC_Mouse1({},1)
+assert(menu.last_cont and menu.last_idx==1)
+fuel.uses=0
+menu:Update()
+assert(not menu.btn_cook.enabled, 'spent fuel must disappear without reopening')
+fuel.uses=3
+clock=1500
+menu:Update()
+assert(menu.btn_cook.enabled, 'received fuel must appear without reopening')
+clock=1000
+menu.netcoop_next_preview=999999
 menu:OnCook()
 menu:OnCook()
 assert(#sends == 1 and not menu.btn_cook.enabled)
@@ -322,7 +347,7 @@ netcoop_workshop_view.on_cooking_result("1003|ok")
 assert(menu.hasCraftedItem and not menu.closed)
 clock = 4600
 menu:Update()
-assert(menu.closed and menu.updated == 3)
+assert(menu.closed and menu.updated == 5)
 local replacement = make(21, "cooking", 42, 2)
 assert(menu:Reset(replacement, "cooking"))
 menu:CollectValidItems(replacement, "cooking")
@@ -331,7 +356,7 @@ menu:CollectValidItems(kit, "cooking")
 assert(menu.multiUseItemsUses == 2, "stale timer from previous kit cannot replace the current count")
 objects[21] = nil
 menu:Update()
-assert(menu.closed and menu.updated == 3, "removed kit closes before updating obsolete UI")
+assert(menu.closed and menu.updated == 5, "removed kit closes before updating obsolete UI")
 local fresh = make(22, "cooking", 42, 2)
 menu:Reset(fresh, "cooking")
 menu:OnCook()

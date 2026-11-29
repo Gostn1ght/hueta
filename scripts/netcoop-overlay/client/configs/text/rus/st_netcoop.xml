@@ -1583,4 +1583,7 @@
   <string id="st_lz_task_handin_items"><text>Не хватает нужных предметов, их количества или состояния. Для квестовой вещи требуется оригинальный экземпляр.</text></string>
   <string id="st_lz_task_handin_giver"><text>Этот персонаж не принимает данное задание, либо задание больше не активно.</text></string>
   <string id="st_lz_task_handin_changed"><text>Передать предметы не удалось. Предложение не принято; попробуйте ещё раз.</text></string>
+  <string id="st_pdanet_tab_network"><text>Сеть</text></string>
+  <string id="st_pdanet_sections"><text>Разделы</text></string>
+  <string id="st_pdanet_nearby"><text>Сталкеры рядом</text></string>
 </string_table>

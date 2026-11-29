@@ -694,30 +694,16 @@ local function nw_hands_ready(section)
 	return game and game.play_hud_motion and ini_sys:section_exist(section)
 end
 
--- Lighting or putting out a camp fire: their hands with the matches instead
--- of GAMMA's matches effect (the weapon goes away first, as GAMMA's did).
-local function nw_ignition()
-	if actor_effects and actor_effects.use_weapon then actor_effects.use_weapon(0) end
-	CreateTimeEvent("netcoop_nw_hands", "ignition", 0.5, function()
-		local ms = tonumber(game.play_hud_motion(2, "anim_campfire_ignition_hud", "anm_ea_show", true, 1)) or 0
-		CreateTimeEvent("netcoop_nw_hands", "ignition_end", math.max(ms, 500) / 1000 + 0.1, function()
-			if actor_effects and actor_effects.use_weapon then actor_effects.use_weapon(1) end
-			return true
-		end)
-		return true
-	end)
-end
-
 local function install_campfire_hands()
 	local bc = bind_campfire
 	if not (bc and actor_effects and actor_effects.play_item_fx) or bc.__netcoop_hands then return end
 	if not nw_hands_ready("anim_campfire_ignition_hud") then return end
 	bc.__netcoop_hands = true
-	local function with_hands(fn)
+	local function with_hands(fn, section)
 		return function(...)
 			local fx = actor_effects.play_item_fx
 			actor_effects.play_item_fx = function(name, ...)
-				if name == "matches_script" then return nw_ignition() end
+				if name == "matches_script" then return netcoop_campfire_hands.play(section) end
 				return fx(name, ...)
 			end
 			local ok, result = pcall(fn, ...)
@@ -726,8 +712,8 @@ local function install_campfire_hands()
 			return result
 		end
 	end
-	bc.campfire_go_on = with_hands(bc.campfire_go_on)
-	bc.campfire_go_off = with_hands(bc.campfire_go_off)
+	bc.campfire_go_on = with_hands(bc.campfire_go_on, "anim_campfire_ignition_hud")
+	bc.campfire_go_off = with_hands(bc.campfire_go_off, "anim_campfire_extinguish_hud")
 end
 
 -- Doors: a client runs no binders of world objects, so "use" on a door did
@@ -1535,6 +1521,7 @@ function on_game_start()
 	install_weather_follow()
 	if AddUniqueCall then AddUniqueCall(campfires_near_update) end
 	install_campfire_hands()
+	RegisterScriptCallback("actor_on_net_destroy", netcoop_campfire_hands.reset)
 	-- Disguise is the server's (netcoop_factions, spec 7.2): GAMMA's switch on
 	-- the client cannot change a community here and printed its own messages.
 	if gameplay_disguise then gameplay_disguise.try_to_disguise = function() end end

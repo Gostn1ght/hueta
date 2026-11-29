@@ -1,0 +1,49 @@
+"""Execute real hand sequencing and NPC selector policy in Lua 5.1."""
+from pathlib import Path
+from lupa.lua51 import LuaRuntime
+
+root = Path(__file__).resolve().parent / 'netcoop-overlay'
+lua = LuaRuntime(unpack_returned_tuples=True)
+lua.execute('''
+clock=0; held=true; steps={}; motions={}; balance=0
+function time_global() return clock end
+actor={active_item=function() return held and {} or nil end};db={actor=actor}
+actor_effects={use_weapon=function(value) balance=balance+value*2-1;assert(balance>=-1 and balance<=0);table.insert(steps,value) end}
+game={play_hud_motion=function(_,section) table.insert(motions,section);return 900 end}
+function CreateTimeEvent(_,_,_,fn) event=fn end
+''')
+lua.execute((root/'client/netcoop_campfire_hands.script').read_text())
+lua.execute('''
+assert(play('ignition'))
+clock=600;assert(not event() and #motions==0 and balance==-1)
+assert(not play('overlap'))
+held=false;clock=800;assert(not event() and motions[1]=='ignition')
+clock=1799;assert(not event() and balance==-1)
+clock=1800;assert(event() and balance==0 and steps[2]==1)
+assert(play('extinguish'));assert(not event() and motions[2]=='extinguish')
+reset();assert(balance==0 and event())
+held=true;assert(play('timeout'));clock=6800;assert(event() and #motions==2 and balance==0)
+held=false;assert(play('teardown'));local old=event;reset();assert(balance==0 and old())
+assert(play('new'));assert(old() and balance==-1);reset();assert(balance==0)
+game.play_hud_motion=function() error('missing motion') end
+assert(play('failed'));assert(event() and balance==0)
+''')
+lua.execute('''
+hour=12;delegated=0
+level={get_time_hours=function() return hour end}
+function printf() end
+axr_turn_on_campfire={already_selected={[5]=1,[6]=2},eva_turn_on_campfire={find_valid_target=function() delegated=delegated+1;return true end}}
+''')
+lua.execute((root/'server/netcoop_campfires.script').read_text())
+lua.execute('''
+on_game_start();on_game_start()
+local evaluator=axr_turn_on_campfire.eva_turn_on_campfire
+local npc={st={selected_id=5},object={id=function()return 1 end}}
+assert(not evaluator.find_valid_target(npc) and delegated==0 and not npc.st.selected_id)
+assert(not axr_turn_on_campfire.already_selected[5] and axr_turn_on_campfire.already_selected[6]==2)
+for _,h in ipairs({0,5,19,23}) do hour=h;assert(evaluator.find_valid_target(npc)) end
+assert(delegated==4)
+for _,h in ipairs({6,12,18}) do hour=h;assert(not evaluator.find_valid_target(npc)) end
+assert(delegated==4)
+''')
+print('PASS real holster wait, distinct gestures, balanced restore, overlap, timeout, teardown and NPC nighttime delegation')

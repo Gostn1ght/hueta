@@ -307,8 +307,17 @@ void CUIPdaWnd::Update()
 	pUILogsWnd->PerformWork();
 }
 
-void CUIPdaWnd::SetActiveSubdialog(const shared_str& section)
+void CUIPdaWnd::SetActiveSubdialog(const shared_str& requested_section)
 {
+	shared_str section = requested_section;
+	// A script tool can live inside a primary tab. Resolve its owning tab
+	// before selecting the caption, so legacy shortcuts retain navigation.
+	::luabind::functor<LPCSTR> resolve;
+	if (ai().script_engine().functor("pda.resolve_subdialog", resolve))
+	{
+		LPCSTR target = resolve(section.c_str());
+		if (target && target[0]) section = target;
+	}
 	if (m_pActiveDialog)
 	{
 		//if (m_sActiveSection == section) return;

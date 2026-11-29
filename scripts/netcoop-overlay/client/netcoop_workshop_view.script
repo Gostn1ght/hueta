@@ -239,6 +239,7 @@ local function install_cooking()
 	if reset then
 		cook.Reset = function(self, obj, section)
 			cooking_pending = nil
+			self.last_cont, self.last_idx, self.netcoop_next_preview = nil, nil, 0
 			self.netcoop_tool_id = obj and obj:id()
 			self.netcoop_tool_section = obj and obj:section()
 			local result = reset(self, obj, section)
@@ -279,11 +280,17 @@ local function install_cooking()
 			if not request.replied then request.failed = true end
 			if not refresh_cooking(request) then return end
 		end
+		if not cooking_pending and self.last_cont and time_global() >= (self.netcoop_next_preview or 0) then
+			self.netcoop_next_preview = time_global() + 500
+			self:On_CC_Mouse1(self.last_cont, self.last_idx)
+		end
 		-- The base hover path returns early if a refresh removed the meal.
 		if self.item_info and not self:GetSelectedMeal() then self.item_info:Update() end
 		return update(self, ...)
 	end
 	cook.On_CC_Mouse1 = function(self, ...)
+		local cont, idx = ...
+		if cont and idx then self.last_cont, self.last_idx = cont, idx end
 		-- Fuel/ingredient IDs can change while the network inventory updates.
 		-- Rebuild the snapshot before the original kit and fuel-tier checks.
 		if self.objs and db and db.actor then
@@ -296,6 +303,16 @@ local function install_cooking()
 		end
 		if self.netcoop_tool_id then self:CollectValidItems(self.obj, self.section) end
 		local result = select_meal(self, ...)
+		if self.text_fuel_note and ui_item then
+			local entries = {}
+			for section in pairs(self.cooking_fuel or {}) do
+				local count = 0
+				for _, uses in pairs(self.objs[section] or {}) do count = count + uses end
+				entries[#entries + 1] = ui_item.get_sec_name(section) .. " (" .. count .. ")"
+			end
+			table.sort(entries)
+			self.text_fuel_note:SetText(game.translate_string("st_ui_cook_fuel_usable") .. ": " .. table.concat(entries, ", "))
+		end
 		local meal = self:GetSelectedMeal()
 		if self.btn_cook and self.CheckAvail_main then
 			local usable = self.obj and (not self.cooking_limited or self.obj:get_remaining_uses() > 0)

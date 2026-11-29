@@ -73,8 +73,9 @@ void CZoneCampfire::GoDisabledState()
 
 void CZoneCampfire::set_burning(bool on)
 {
-	if (psDeviceFlags.test(rsR2 | rsR3 | rsR4))
+	if (netcoop::enabled() || psDeviceFlags.test(rsR2 | rsR3 | rsR4))
 	{
+		if (m_turned_on == on) return;
 		m_turn_time = Device.dwTimeGlobal + OVL_TIME;
 		m_turned_on = on;
 		if (on) GoEnabledState();
@@ -115,7 +116,15 @@ BOOL CZoneCampfire::net_Spawn(CSE_Abstract* DC)
 	if (!inherited::net_Spawn(DC)) return FALSE;
 	if (netcoop::enabled())
 	{
+		m_turned_on = false;
 		m_turn_time = 0;
+		if (m_pEnablingParticles)
+		{
+			m_pEnablingParticles->Stop(FALSE);
+			CParticlesObject::Destroy(m_pEnablingParticles);
+		}
+		inherited::StopIdleParticles(true);
+		inherited::StopIdleLight();
 		inherited::GoDisabledState();
 		if (netcoop::pure_client()) netcoop::client_campfire_spawned(this);
 	}

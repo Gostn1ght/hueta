@@ -1102,9 +1102,11 @@ function pdanet_soon:Update()
 end
 
 ----------------------------------------------------------------------
--- Registration (the strip scrolls; 4 tabs visible in the PDA's top bar)
+-- One primary Network tab; its tools live in a collapsible drawer.
 ----------------------------------------------------------------------
 local windows = {}
+local network_sections = {}
+local network_tab
 local tab_ids, shown_captions = {}, {} -- caption key -> tab id / caption shown now
 local function window(key, make)
 	return function()
@@ -1113,10 +1115,96 @@ local function window(key, make)
 	end
 end
 
+class "pdanet_network" (CUIScriptWnd)
+function pdanet_network:__init() super()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self:SetAutoDelete(false)
+	self.pages = {}
+	self.nav = CUIScriptWnd()
+	self.nav:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self.nav:SetAutoDelete(false)
+	self.nav.xml, self.nav.ids = CScriptXmlInit(), 0
+	self.nav.xml:ParseFile(XML)
+	self:AttachChild(self.nav)
+	self.menu = CUIScriptWnd()
+	self.menu:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self.menu:SetAutoDelete(false)
+	self.menu.xml, self.menu.ids = self.nav.xml, 0
+	self.nav:AttachChild(self.menu)
+	static(self.menu, "panel", 36, 110, 248, 540)
+	self.section_buttons = {}
+	for index, section in ipairs(network_sections) do
+		self.section_buttons[index] = button(self.menu, tr(section[1]), 48, 122 + (index - 1) * 44, 224, 36,
+			function() self:Select(index) end)
+	end
+	self.menu:Show(false)
+	self.menu:Enable(false)
+	self.menu_button = button(self.nav, tr("st_pdanet_sections"), 36, 76, 132, 26, function() self:Menu(not self.menu_open) end)
+	self.section_title = static(self.nav, "hint_left", 184, 76, 592, 26)
+	self:Select(1)
+end
+function pdanet_network:Menu(show)
+	self.menu_open = show
+	self.menu:Show(show)
+	self.menu:Enable(show)
+	local page = self.pages[self.selected]
+	if page then page:Enable(not show) end
+end
+function pdanet_network:Select(index)
+	local section = network_sections[index]
+	if not section then return end
+	local page = self.pages[index]
+	if not page then
+		page = section[2]()
+		if not page then return end
+		page:SetAutoDelete(false)
+		self.pages[index] = page
+		self:AttachChild(page)
+	end
+	for key, view in pairs(self.pages) do view:Show(key == index); view:Enable(key == index) end
+	self.selected = index
+	text(self.section_title, tr(section[1]))
+	self:Menu(false)
+	-- The navigation stays above pages created later.
+	self:DetachChild(self.nav)
+	self:AttachChild(self.nav)
+end
+function pdanet_network:Update()
+	CUIScriptWnd.Update(self)
+end
+function network_window()
+	windows.network = windows.network or pdanet_network()
+	return windows.network
+end
+function install_navigation_routes()
+	if not network_tab or windows.navigation_route then return end
+	windows.navigation_route = true
+	local original = pda.set_active_subdialog
+	local resolve = pda.resolve_subdialog
+	pda.resolve_subdialog = function(section)
+		for index, entry in ipairs(network_sections) do
+			if entry[3] == section then
+				network_window():Select(index)
+				return network_tab
+			end
+		end
+		return resolve and resolve(section) or section
+	end
+	pda.set_active_subdialog = function(section)
+		for index, entry in ipairs(network_sections) do
+			if entry[3] == section then
+				local view = network_window()
+				view:Select(index)
+				return view
+			end
+		end
+		return original(section)
+	end
+end
 function on_game_start()
 	if not (netcoop_pure_client and netcoop_pure_client()) or not pda_dynamic_tabs then return end
+	if network_tab then return end
 	-- after "Карта местности" (eptTasks), in this order
-	local after = "eptTasks"
 	local dictaphone = function()
 		if netcoop_pdanet_voice and netcoop_pdanet_voice.dictaphone_window then return netcoop_pdanet_voice.dictaphone_window() end
 		return pdanet_soon("st_pdanet_tab_voice")
@@ -1129,29 +1217,31 @@ function on_game_start()
 		end
 	end
 	local tabs = {
-		{ "st_pdanet_tab_general", function() return pdanet_general() end },
 		{ "st_pdanet_tab_chats", function() return pdanet_chats() end },
 		{ "st_pdanet_tab_contacts", function() return pdanet_contacts() end },
+		{ "st_pdanet_tab_general", function() return pdanet_general() end },
 		{ "st_pdanet_tab_gallery", photo("gallery_window") },
 		{ "st_pdanet_tab_photo", photo("photo_window") },
 		{ "st_pdanet_tab_voice", dictaphone },
 		{ "st_pdanet_tab_notes", function() return pdanet_notes() end },
 		{ "st_pdanet_tab_storage", function() return pdanet_storage() end },
+		{ "pda_btn_taskboard", function() return ui_pda_taskboard_tab and ui_pda_taskboard_tab.get_ui() end, "eptTaskboard" },
+		{ "st_pdanet_nearby", function() return ui_pda_contacts_tab and ui_pda_contacts_tab.get_ui() end, "eptContacts" },
 	}
 	for _, t in ipairs(tabs) do
-		after = pda_dynamic_tabs.register(t[1], window(t[1], t[2]), after)
-		tab_ids[t[1]] = after
+		network_sections[#network_sections + 1] = {t[1], window(t[1], t[2]), t[3]}
 	end
+	network_tab = pda_dynamic_tabs.register("st_pdanet_tab_network", network_window, "eptLogs")
+	tab_ids.st_pdanet_tab_network = network_tab
+	RegisterScriptCallback("actor_on_first_update", install_navigation_routes)
 	net().on_change(unread_captions)
 end
 
 -- Unread marks on the tab captions: "Чаты (3)", "Контакты (1)".
 function unread_captions()
 	if not (pda_dynamic_tabs and pda_dynamic_tabs.set_caption) then return end
-	local chats, contacts = net().unread_total(), 0
-	for _, c in ipairs(net().contacts) do contacts = contacts + net().contact_unread(c.uid) end
-	contacts = contacts + #(net().requests or {})
-	for key, n in pairs({ st_pdanet_tab_chats = chats, st_pdanet_tab_contacts = contacts }) do
+	local chats, contacts = net().unread_total(), #(net().requests or {})
+	for key, n in pairs({ st_pdanet_tab_network = chats + contacts }) do
 		local caption = tr(key) .. (n > 0 and string.format(" (%d)", n) or "")
 		if tab_ids[key] and shown_captions[key] ~= caption then
 			shown_captions[key] = caption

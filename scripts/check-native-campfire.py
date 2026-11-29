@@ -108,6 +108,7 @@ int main(){using namespace netcoop;
  Device.dwTimeGlobal=4001;level.game_time=deadline;server_campfires_update(&server);
  assert(!fire.on && s_campfire_fuel_end.empty());
  request(1);assert(fire.on && matches.destroyed);request(0);assert(!fire.on && s_campfire_fuel_end.empty());
+ assert(broadcasts.back()=="netcoop_consumption 1|255|actor_name|anim_campfire_extinguish");
  request(1);assert(!fire.on);
  NET_Packet short_request{{7,0}};server_on_campfire(&server,&cl,short_request);assert(!fire.on);
  // Replication before spawn is deferred; malformed list is rejected atomically.

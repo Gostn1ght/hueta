@@ -1583,4 +1583,7 @@
   <string id="st_lz_task_handin_items"><text>The required items, quantity or condition are missing. Quest items must be their original instances.</text></string>
   <string id="st_lz_task_handin_giver"><text>This character does not accept this task, or the task is no longer active.</text></string>
   <string id="st_lz_task_handin_changed"><text>Item delivery failed. The hand-in was not accepted; please try again.</text></string>
+  <string id="st_pdanet_tab_network"><text>Network</text></string>
+  <string id="st_pdanet_sections"><text>Sections</text></string>
+  <string id="st_pdanet_nearby"><text>Nearby stalkers</text></string>
 </string_table>

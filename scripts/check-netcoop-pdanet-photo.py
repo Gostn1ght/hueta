@@ -139,11 +139,22 @@ end
 function Frect() return {set = function(self) return self end} end
 function vector2() return {set = function(self) return self end} end
 CUIScriptWnd = {}
+setmetatable(CUIScriptWnd, {__call=function() return setmetatable({}, {__index=CUIScriptWnd}) end})
+function CUIScriptWnd.AttachChild(self, child)
+ self.children=self.children or {}; assert(not child.parent); child.parent=self;table.insert(self.children,child)
+end
+function CUIScriptWnd.DetachChild(self,child)
+ assert(child.parent==self); child.parent=nil
+ for i,v in ipairs(self.children) do if v==child then table.remove(self.children,i);return end end
+ error('unknown child')
+end
+function CUIScriptWnd.Show(self,v) self.shown=v end
+function CUIScriptWnd.Enable(self,v) self.enabled=v end
 function CUIScriptWnd.SetWndRect() end
 function CUIScriptWnd.SetAutoDelete() end
 function CUIScriptWnd.Register(self, w, id) self._ids = self._ids or {}; self._ids[w] = id end
 function CUIScriptWnd.AddCallback(self, id, ev, fn) self._cb = self._cb or {}; self._cb[id] = fn end
-function CUIScriptWnd.IsShown() return true end
+function CUIScriptWnd.IsShown(self) return self.shown ~= false end
 function CUIScriptWnd.Update() end
 function CUIScriptWnd.OnKeyboard() return true end
 function super() end
@@ -422,15 +433,38 @@ g.commands = lua.table()
 contacts.SendTask(contacts)
 assert any(" task <st_task_find>" in c for c in g.commands.values())
 
+# One top-level tab; nested tools keep their windows and ownership.
+hub = ui.network_window()
+assert len(hub.section_buttons) == 10 and hub.selected == 1
+hub.Menu(hub, True)
+assert hub.menu.shown and not hub.pages[1].enabled
+hub.Select(hub, 4)
+assert hub.pages[4].prev is not None and not hub.pages[1].shown
+assert not hub.menu.shown and hub.pages[4].enabled
+hub.Select(hub, 5)
+assert hub.pages[5].last is not None and not hub.pages[4].enabled
+lua.execute("ui_pda_taskboard_tab={get_ui=function() return CUIScriptWnd() end};ui_pda_contacts_tab={get_ui=function() return CUIScriptWnd() end}")
+ui.install_navigation_routes()
+assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptTaskboard'), hub) and hub.selected == 9
+assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptContacts'), hub) and hub.selected == 10
+resolved = g.pda.resolve_subdialog('eptTaskboard')
+assert resolved.startswith('ept_dynamic_') and hub.selected == 9
+assert g.pda.resolve_subdialog('eptTasks') == 'eptTasks'
+assert g.pda.resolve_subdialog('eptContacts') == resolved and hub.selected == 10
+native = (repo/'src/xrGame/ui/UIPdaWnd.cpp').read_text()
+assert native.index('pda.resolve_subdialog') < native.index('if (m_pActiveDialog)', native.index('void CUIPdaWnd::SetActiveSubdialog'))
+hub.Select(hub, 1)
+assert lua.eval('function(a,b) return a==b end')(hub.children[len(hub.children)], hub.nav)
+
 # unread marks on the tab captions
 g.tab_buttons = lua.table()
 lua.execute("netcoop_pdanet_client.chats = {{id = 'x', unread = 3}, {id = 'd_" + min(ua, ub) + "_" + max(ua, ub) + "', unread = 2}}")
 ui.unread_captions()
 caps = sorted(w.text for w in g.tab_buttons.values())
-assert caps == ["<st_pdanet_tab_chats> (5)", "<st_pdanet_tab_contacts> (2)"], caps
+assert caps == ["<st_pdanet_tab_network> (5)"], caps
 lua.execute("netcoop_pdanet_client.chats = {}")
 ui.unread_captions()
-assert sorted(w.text for w in g.tab_buttons.values()) == ["<st_pdanet_tab_chats>", "<st_pdanet_tab_contacts>"]
+assert sorted(w.text for w in g.tab_buttons.values()) == ["<st_pdanet_tab_network>"]
 
 # ---------------------------------------------------------------- strings, templates, sounds
 used = set()
