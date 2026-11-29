@@ -85,5 +85,11 @@ assert(hidden==0 and restores==0 and db.actor==original)
 held=false
 assert(play('new-body'));reset()
 assert(hidden==0 and restores==1)
+assert(play('missing-lifecycle-hook'))
+db.storage[7]={}
+assert(event() and hidden==0 and restores==1)
+assert(play('late-cleanup'))
+db.storage[7]={}
+reset();assert(hidden==0 and restores==1)
 """)
 print('PASS actor replacement balances its shared hide counter without restoring the new native actor')

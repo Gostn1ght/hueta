@@ -26,7 +26,7 @@ local function finish(request, replacing_actor)
 end
 
 function reset()
-	if pending then finish(pending) end
+	if pending then finish(pending, not owns_actor(pending)) end
 end
 
 function before_actor_replaced()
@@ -47,7 +47,7 @@ function play(section)
 	end
 	CreateTimeEvent("netcoop_campfire_hands", "step", 0, function()
 		if pending ~= request then return true end
-		if not owns_actor(request) then pending = nil; return true end
+		if not owns_actor(request) then finish(request, true); return true end
 		if not request.ends then
 			if request.actor:active_item() or request.actor:active_detector() then
 				if time_global() >= request.deadline then finish(request); return true end
