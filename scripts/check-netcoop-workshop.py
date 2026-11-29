@@ -319,6 +319,48 @@ assert server.upgrade(0, kit, "upgrade 0 1.1") == "this item has no upgrades"
 assert server.upgrade(0, pm2, "upgrade 77 1.2") == "this is not a workshop"
 assert server.upgrade(0, pm2, "upgrade 0") == "nothing to install"
 
+def upgrade_kit_count():
+    return sum(obj._sec == "itm_upgrade_kit" for obj in g.objects.values())
+
+# An install can mutate the weapon before throwing. Charge only the
+# sections that actually landed, including this partial-error path.
+partial = item("wpn_pm")
+item("itm_upgrade_kit")
+item("itm_upgrade_kit")
+lua.execute(f'''
+installed={{}};partial_calls=0
+local o=objects[{partial._id}]
+function o:force_unload_magazine()end
+function o:install_upgrade(section)
+ partial_calls=partial_calls+1
+ if section=="up_seconda_pm" then error("second install refused") end
+ installed[section]=true
+end
+''')
+before_kits = upgrade_kit_count()
+try:
+    server.upgrade(0, partial, "upgrade 0 1.1 1.3")
+    raise AssertionError("partial native error was swallowed")
+except __import__('lupa.lua51', fromlist=['LuaError']).LuaError as error:
+    assert "second install refused" in str(error)
+assert g.installed["up_firsta_pm"] and not g.installed["up_seconda_pm"]
+assert upgrade_kit_count() == before_kits - 1
+assert server.upgrade(0, partial, "upgrade 0 1.1") == "this upgrade is installed"
+assert upgrade_kit_count() == before_kits - 1
+
+refused = item("wpn_pm")
+item("itm_upgrade_kit")
+lua.execute(f'''
+installed={{}}
+local o=objects[{refused._id}]
+function o:force_unload_magazine()end
+function o:install_upgrade()return false end
+''')
+before_kits = upgrade_kit_count()
+assert server.upgrade(0, refused, "upgrade 0 1.1") == "upgrade installation was refused"
+assert upgrade_kit_count() == before_kits and not g.installed["up_firsta_pm"]
+print("PASS workshop partial installation pays only completed upgrades; silent refusal and replay preserve kits")
+
 # A native-install exception happens after GAMMA sets the shared free-upgrade
 # flag and before its normal reset. Preserve the caller's exact nil/false/true
 # value, and ensure the existing UI helper restoration also survives.

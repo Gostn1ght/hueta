@@ -299,23 +299,58 @@ function upgrade(actor_id, obj, action)
 		for col in pairs(cols) do w.upgr_xml[row][col] = { btn = check_box(), txt = stub, itm = stub, itm_temp = stub, pic = stub } end
 	end
 	quietly(U.EvaluateUpgrades, w)
+	local charges = {}
 	for _, p in ipairs(picks) do
 		local cell = w.upgr_xml[p[1]] and w.upgr_xml[p[1]][p[2]]
 		local info = w.upgr[p[1]] and w.upgr[p[1]][p[2]]
 		if not (cell and info) then return "no such upgrade" end
 		if w.inst_upgr[info.section] then return "this upgrade is installed" end
 		if not cell.btn.enabled then return game.translate_string("st_upgr_disable") end
+		local first_cost = #w.upgr_tools_pick + 1
 		cell.btn.checked = true
 		quietly(U.EvaluateUpgrades, w)
 		if not w.inst_upgr[info.section] then return game.translate_string("st_upgr_disable") end
+		local costs = {}
+		for index = first_cost, #w.upgr_tools_pick do costs[#costs + 1] = w.upgr_tools_pick[index] end
+		charges[#charges + 1] = {section = info.section, costs = costs}
+	end
+	local required = {}
+	for _, charge in ipairs(charges) do
+		for _, id in ipairs(charge.costs) do required[id] = (required[id] or 0) + 1 end
+	end
+	for id, count in pairs(required) do
+		local item = level.object_by_id(id)
+		if not item or utils_item.get_item_remaining_uses(item) < count then return "upgrade resources changed" end
 	end
 	-- GAMMA sets this shared flag before native installation, then resets it
 	-- only on its normal return. A failed install must not make the next
 	-- actor's mechanic request skip price/precondition checks.
 	local previous_force = inventory_upgrades.force_upgrade
+	local discharge = utils_item.discharge
+	-- Defer the leaf's aggregate payment until the actual installed sections
+	-- are known. An exception after the first install must still pay for it.
+	utils_item.discharge = function(item, ...)
+		if item and required[item:id()] then return end
+		return discharge(item, ...)
+	end
 	local ok, err = pcall(quietly, U.Upgrade, w)
 	inventory_upgrades.force_upgrade = previous_force
+	utils_item.discharge = discharge
+	local installed = utils_item.get_upgrades_installed(obj, nil, true) or {}
+	local complete = true
+	for _, charge in ipairs(charges) do
+		if installed[charge.section] then
+			for _, id in ipairs(charge.costs) do
+				local item = level.object_by_id(id)
+				if not item then return "upgrade payment item disappeared" end
+				discharge(item)
+			end
+		else
+			complete = false
+		end
+	end
 	if not ok then error(err, 0) end
+	if not complete then return "upgrade installation was refused" end
 	printf("[Lost Zone][workshop] %s upgraded %s", tostring(actor_id), obj:section())
 	return ""
 end
