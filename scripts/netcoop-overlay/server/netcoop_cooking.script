@@ -127,25 +127,26 @@ local function cook(actor, section, plan)
     local holder = level.object_by_id(0)
     local moved, reduced = {}, {}
     local result_id
-    local ok = pcall(function()
+    local ok, failure = pcall(function()
         for _, row in ipairs(plan) do
-            assert(parent_of(row.id) == actor_id and portion_count(row.item) == row.before)
+            assert(parent_of(row.id) == actor_id and portion_count(row.item) == row.before, "ingredient owner or portions changed")
             if row.take == row.before then
-                assert(holder and holder:id() == 0)
+                assert(holder and holder:id() == 0, "cooking escrow is unavailable")
                 moved[#moved + 1] = row
                 actor:transfer_item(row.item, holder)
-                assert(parent_of(row.id) == 0)
+                assert(parent_of(row.id) == 0, "ingredient transfer was refused")
             else
                 reduced[#reduced + 1] = row
                 row.item:set_remaining_uses(row.before - row.take)
-                assert(row.item:get_remaining_uses() == row.before - row.take)
+                assert(row.item:get_remaining_uses() == row.before - row.take, "ingredient portion update was refused")
             end
         end
         local result = alife_create_item(section, actor)
         result_id = result and result.id
-        assert(result_id and result.parent_id == actor_id and result:section_name() == section)
+        assert(result_id and result.parent_id == actor_id and result:section_name() == section, "cooked meal was not created for this actor")
     end)
     if not ok then
+        printf("! [Lost Zone][cooking] actor %s meal %s failed: %s", tostring(actor_id), section, tostring(failure))
         -- Never refund while a failed result is still owned by the actor.
         if result_id and not release_item(result_id) then
             printf("! [Lost Zone][cooking] failed to withdraw result %s before refund", tostring(result_id))
