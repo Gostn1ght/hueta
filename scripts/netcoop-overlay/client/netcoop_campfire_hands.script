@@ -9,7 +9,11 @@ end
 local function finish(request)
 	if pending ~= request then return end
 	pending = nil
-	if request.hidden and owns_actor(request) then actor_effects.use_weapon(1) end
+	if owns_actor(request) then
+		if request.hidden then actor_effects.use_weapon(1) end
+		local device = request.detector and db.actor:item_in_slot(9)
+		if device and device:id() == request.detector then db.actor:show_detector(false) end
+	end
 end
 
 function reset()
@@ -23,6 +27,11 @@ function play(section)
 	pending = request
 	actor_effects.use_weapon(0)
 	request.hidden = true
+	local detector = request.actor:active_detector()
+	if detector then
+		request.detector = detector:id()
+		request.actor:hide_detector(false)
+	end
 	CreateTimeEvent("netcoop_campfire_hands", "step", 0, function()
 		if pending ~= request then return true end
 		if not owns_actor(request) then pending = nil; return true end

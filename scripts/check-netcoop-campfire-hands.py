@@ -5,10 +5,13 @@ from lupa.lua51 import LuaRuntime
 root = Path(__file__).resolve().parent / 'netcoop-overlay'
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.execute('''
-clock=0; held=true; detector=false; steps={}; motions={}; balance=0
+clock=0; held=true; detector=false; steps={}; motions={}; balance=0;device_hides=0;device_shows=0
 function time_global() return clock end
 actor={id=function()return 7 end,active_item=function() return held and {} or nil end,
-active_detector=function() return detector and {} or nil end};db={actor=actor,storage={[7]={}}}
+active_detector=function() return detector and {id=function()return 12 end} or nil end,
+hide_detector=function(_,fast)assert(not fast);device_hides=device_hides+1 end,
+show_detector=function(_,fast)assert(not fast);device_shows=device_shows+1 end,
+item_in_slot=function(_,slot)assert(slot==9);return {id=function()return 12 end} end};db={actor=actor,storage={[7]={}}}
 actor_effects={use_weapon=function(value) balance=balance+value*2-1;assert(balance>=-1 and balance<=0);table.insert(steps,value) end}
 game={play_hud_motion=function(_,section) table.insert(motions,section);return 900 end}
 function CreateTimeEvent(_,_,_,fn) event=fn end
@@ -23,14 +26,17 @@ clock=1799;assert(not event() and balance==-1)
 clock=1800;assert(event() and balance==0 and steps[2]==1)
 assert(play('extinguish'))
 -- A new Lua wrapper for the same native actor remains the same lifetime.
-db.actor={id=actor.id,active_item=actor.active_item,active_detector=actor.active_detector}
+db.actor=setmetatable({}, {__index=actor})
 assert(not event() and motions[2]=='extinguish')
 reset();assert(balance==0 and event())
 held=true;assert(play('timeout'));clock=6800;assert(event() and #motions==2 and balance==0)
 held=false;assert(play('teardown'));local old=event;reset();assert(balance==0 and old())
 assert(play('new'));assert(old() and balance==-1);reset();assert(balance==0)
-detector=true;assert(play('left-hand'));assert(not event() and #motions==2)
-detector=false;assert(not event() and motions[3]=='left-hand');reset();assert(balance==0)
+detector=true;assert(play('left-hand'));assert(not event() and #motions==2 and device_hides==1)
+detector=false;assert(not event() and motions[3]=='left-hand');reset();assert(balance==0 and device_shows==1)
+detector=true;assert(play('changed-device'));detector=false
+db.actor.item_in_slot=function()return {id=function()return 13 end} end
+reset();assert(balance==0 and device_shows==1, 'do not raise a replacement device')
 game.play_hud_motion=function() error('missing motion') end
 assert(play('failed'));assert(event() and balance==0)
 ''')
