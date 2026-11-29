@@ -27,7 +27,7 @@ function play(section)
 		if pending ~= request then return true end
 		if not owns_actor(request) then pending = nil; return true end
 		if not request.ends then
-			if request.actor:active_item() then
+			if request.actor:active_item() or request.actor:active_detector() then
 				if time_global() >= request.deadline then finish(request); return true end
 				return false
 			end
