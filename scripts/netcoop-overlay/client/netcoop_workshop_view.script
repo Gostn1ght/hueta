@@ -269,7 +269,11 @@ local function confirm_cooking(request)
 		if not result or result:section() ~= request.section or not owner or not db.actor or owner:id() ~= db.actor:id() then return false end
 	end
 	request.confirmed = true
-	if request.menu:IsShown() then request.menu.hasCraftedItem = true; operation_sound("cook") end
+	if request.menu:IsShown() then
+		request.menu.hasCraftedItem = true
+		request.menu.netcoop_cooked_sound = true
+		operation_sound("cook")
+	end
 	return true
 end
 
@@ -432,7 +436,7 @@ local function install_cooking()
 		local retry = cooking_retry and cooking_retry.tool == id and cooking_retry.key == key
 		if not retry then cooking_request = ((cooking_request or time_global()) % 999999999) + 1 end
 		local serial = retry and cooking_retry.id or cooking_request
-		if netcoop_item_action(kind, id, 65535, string.format("cook %d %s", serial, key)) then
+		if netcoop_item_action(kind, id, 65535, string.format("cook2 %d %s", serial, key)) then
 			cooking_retry = nil
 			cooking_pending = {menu = self, id = serial, tool = id, key = key, section = meal.sec, expires = time_global() + 3000,
 				spent_tool = self.cooking_limited and tool:get_remaining_uses() == 1}
@@ -441,6 +445,9 @@ local function install_cooking()
 	end
 	if close then
 		cook.Close = function(self, ...)
+			-- The confirmed operation already played its cooking sound. Avoid
+			-- starting the old sound/camera sequence again when closing the UI.
+			if self.netcoop_cooked_sound then self.hasCraftedItem = false; self.netcoop_cooked_sound = nil end
 			self.netcoop_tool_id, self.netcoop_tool_section = nil, nil
 			if cooking_pending and cooking_pending.menu == self then
 				if not cooking_pending.failed and not cooking_pending.confirmed then cooking_retry = cooking_pending end
