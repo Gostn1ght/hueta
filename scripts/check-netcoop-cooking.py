@@ -163,7 +163,7 @@ check_state(kit, 42, 2)
 check_state(other, 43, 7)
 assert(#releases == 1 and releases[1] == meat:id())
 assert(action(1) == "" and births == 1 and #releases == 1)
-assert(replies[1][1] == 42 and replies[1][2] == "1|ok" and replies[2][2] == "1|ok")
+assert(replies[1][1] == 42 and replies[1][2] == "1|ok|101" and replies[2][2] == "1|ok|101")
 assert(action(1, chimera) == "cooking request changed")
 assert(action(2) == "missing cooking ingredients")
 assert(action("002") == "bad cooking request")
@@ -246,7 +246,7 @@ known.recipe_cooking_1 = true
 assert(action(6, dog, 2, 30) == "" and births == 2)
 assert(entities[102].parent_id == 42 and entities[102]:section_name() == "meat_dog_a")
 check_state(objects[22], 42, 1)
-assert(#logs == 0)
+for _, line in ipairs(logs) do assert(not line:match("^!"), line) end
 ''')
 print("PASS server cooking validates exact recipe, owner, stove, campfire and fuel, consumes once and rolls back originals")
 
@@ -343,7 +343,8 @@ menu:Update()
 assert(menu.btn_cook.enabled and not menu.closed)
 menu:OnCook()
 assert(#sends == 3)
-netcoop_workshop_view.on_cooking_result("1003|ok")
+assert(sends[2][4] == sends[3][4], "timeout retry must not charge a second operation")
+netcoop_workshop_view.on_cooking_result("1002|ok")
 assert(menu.hasCraftedItem and not menu.closed)
 clock = 4600
 menu:Update()
@@ -364,7 +365,8 @@ local before = #sends
 local old_id = sends[before][4]:match("^cook (%d+)")
 local reopened = setmetatable({cooking_limited=true,meals={meal},objs={},fuel={charcoal=1},
     btn_cook={Enable=function()end}}, {__index=class})
-reopened:Reset(fresh, "cooking")
+local fresh2=make(23,"cooking",42,2)
+reopened:Reset(fresh2, "cooking")
 reopened:OnCook()
 assert(#sends == before+1, "new window must not remain blocked by an obsolete pending request")
 netcoop_workshop_view.on_cooking_result(old_id .. "|ok")
@@ -372,6 +374,33 @@ assert(not reopened.hasCraftedItem, "old window reply cannot complete a newer re
 actor_cleanup()
 reopened:OnCook()
 assert(#sends == before+2, "reconnect clears pending request state")
+-- The modern receipt names the actual result. Do not announce success or
+-- play cooking audio until that object belongs to this actor on the client.
+actor_cleanup()
+clock=9000;sounds={}
+xr_sound={set_sound_play=function(_,name)sounds[#sounds+1]=name end}
+local carried=make(24,'cooking',42,2)
+local receipt=setmetatable({cooking_limited=true,meals={meal},objs={},fuel={charcoal=1},
+ btn_cook={Enable=function(self,v)self.enabled=v end}}, {__index=class})
+receipt:Reset(carried,'cooking');receipt:OnCook()
+local request_text=sends[#sends][4]
+local serial=request_text:match('^cook (%d+)')
+netcoop_workshop_view.on_cooking_result(serial..'|ok|900')
+assert(not receipt.hasCraftedItem and #sounds==0)
+clock=9301;receipt:Update();assert(not receipt.hasCraftedItem and #sounds==0)
+local dish=make(900,'meat_boar_b',42)
+function dish:parent()return db.actor end
+clock=9402;receipt:Update()
+assert(receipt.hasCraftedItem and sounds[1]=='inv_cooking_cooker')
+netcoop_workshop_view.on_cooking_result(serial..'|ok|900');assert(#sounds==1)
+actor_cleanup();receipt.hasCraftedItem=nil
+receipt:Reset(carried,'cooking');receipt:OnCook()
+request_text=sends[#sends][4];serial=request_text:match('^cook (%d+)')
+netcoop_workshop_view.on_cooking_result(serial..'|ok|901')
+clock=15000;receipt:Update();assert(not receipt.hasCraftedItem and #sounds==1)
+receipt:OnCook();assert(sends[#sends][4]==request_text,'unconfirmed delivery retries the same transaction')
+actor_cleanup()
+
 ''')
 client = (root / "client/netcoop_client_compat.script").read_text(encoding="cp1251")
 assert 'elseif channel == "cooking_result" then' in client

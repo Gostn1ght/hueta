@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="st_netcoop_workshop_failed"><text>Операция не выполнена. Подробности записаны в журнал сервера.</text></string>
+  <string id="st_netcoop_upgrade_missing"><text>Не хватает комплекта модификации: %s</text></string>
+  <string id="st_netcoop_cooking_unconfirmed"><text>Получение блюда не подтверждено. Повторите тот же запрос — повторного расхода не будет.</text></string>
+</string_table>

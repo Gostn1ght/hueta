@@ -312,7 +312,15 @@ function upgrade(actor_id, obj, action)
 		local info = w.upgr[p[1]] and w.upgr[p[1]][p[2]]
 		if not (cell and info) then return "no such upgrade" end
 		if w.inst_upgr[info.section] then return "this upgrade is installed" end
-		if not cell.btn.enabled then return game.translate_string("st_upgr_disable") end
+		if not cell.btn.enabled then
+			local available = info.tool and w.upgr_tools[info.tool]
+			local uses = 0
+			for _, count in pairs(available or {}) do uses = uses + count end
+			if info.tool and uses == 0 then
+				return string.format(game.translate_string("st_netcoop_upgrade_missing"), ui_item.get_sec_name(info.tool))
+			end
+			return game.translate_string("st_upgr_disable")
+		end
 		local first_cost = #w.upgr_tools_pick + 1
 		cell.btn.checked = true
 		quietly(U.EvaluateUpgrades, w)

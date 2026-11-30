@@ -1586,4 +1586,9 @@
   <string id="st_pdanet_tab_network"><text>Network</text></string>
   <string id="st_pdanet_sections"><text>Sections</text></string>
   <string id="st_pdanet_nearby"><text>Nearby stalkers</text></string>
+  <string id="st_netcoop_workshop_failed"><text>Operation failed. Details are in the server log.</text></string>
+  <string id="st_netcoop_workshop_wait"><text>Wait for the previous operation to finish.</text></string>
+  <string id="st_netcoop_workshop_timeout"><text>Reply delayed. Click again to retry the same request without charging twice.</text></string>
+  <string id="st_netcoop_upgrade_missing"><text>Missing upgrade kit: %s</text></string>
+  <string id="st_netcoop_cooking_unconfirmed"><text>Meal delivery is not confirmed. Retry the same request without charging twice.</text></string>
 </string_table>

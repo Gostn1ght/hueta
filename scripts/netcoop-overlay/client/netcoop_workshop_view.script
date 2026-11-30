@@ -19,6 +19,71 @@ end
 -- The workshop the open window belongs to: { kind = 1|2, id }.
 opened_from = nil
 
+local workshop_pending, workshop_retry, workshop_serial
+local function operation_sound(kind)
+	if xr_sound and xr_sound.set_sound_play and db.actor then
+		pcall(xr_sound.set_sound_play, db.actor:id(), kind == "cook" and "inv_cooking_cooker" or "inv_repair_kit")
+	end
+end
+local function enable_operation(request, enabled)
+	if not request.menu then return end
+	local button = request.menu[request.operation == "craft" and "btn_craft" or "btn_upgrade"]
+	if button then button:Enable(enabled) end
+end
+local function send_workshop(menu, kind, item, action, operation)
+	local request = workshop_pending
+	if request then tip("st_netcoop_workshop_wait"); return end
+	request = workshop_retry
+	if request and request.kind == kind and request.item == item and request.action == action then
+		request.menu = menu; workshop_retry = nil
+	else
+		workshop_serial = ((workshop_serial or time_global()) % 999999999) + 1
+		request = {menu = menu, kind = kind, item = item, action = action, operation = operation, id = workshop_serial}
+	end
+	local payload = "ws " .. request.id .. " " .. action
+	if #payload > 63 then tip("st_netcoop_upgrade_too_many"); return end
+	if not netcoop_item_action(kind, item, 65535, payload) then tip("st_netcoop_workshop_failed"); return end
+	workshop_pending = request; enable_operation(request, false)
+	menu.netcoop_request = request
+	if CreateTimeEvent then CreateTimeEvent("netcoop_workshop", "reply", 7, function()
+		if workshop_pending ~= request then return true end
+		workshop_pending = nil; workshop_retry = request
+		enable_operation(request, true); tip("st_netcoop_workshop_timeout")
+		return true
+	end) end
+end
+
+function on_workshop_result(data)
+	local id, operation, result, reason = string.match(data or "", "^(%d+)|(%a+)|(%a+)|(.*)$")
+	local request = workshop_pending
+	if not request or tonumber(id) ~= request.id then request = workshop_retry end
+	if not request or tonumber(id) ~= request.id or operation ~= request.operation or (result ~= "ok" and result ~= "failed") then return end
+	if workshop_pending == request then workshop_pending = nil end
+	if workshop_retry == request then workshop_retry = nil end
+	if result == "ok" then operation_sound(operation)
+	elseif actor_menu and actor_menu.set_msg then actor_menu.set_msg(1, reason ~= "" and reason or game.translate_string("st_netcoop_workshop_failed"), 5) end
+	local menu = request.menu
+	if not menu then return end
+	if menu.IsShown and not menu:IsShown() then return end
+	enable_operation(request, true)
+	if CreateTimeEvent and menu.UpdateUi then CreateTimeEvent("netcoop_workshop", "refresh", 0.3, function()
+		if request.menu == menu and (not menu.IsShown or menu:IsShown()) then pcall(menu.UpdateUi, menu, menu.last_cont, menu.last_idx) end
+		return true
+	end) end
+end
+
+local function detach_workshop(menu)
+	if menu and menu.netcoop_request then menu.netcoop_request.menu = nil; menu.netcoop_request = nil end
+end
+local function guard_workshop_close(class)
+	local close = class and class.Close
+	if type(close) ~= "function" then return end
+	class.Close = function(self, ...)
+		detach_workshop(self); detach_workshop(self.dlg_craft); detach_workshop(self.dlg_upgrade)
+		return close(self, ...)
+	end
+end
+
 ----------------------------------------------------------------------
 -- Recipes
 ----------------------------------------------------------------------
@@ -56,6 +121,8 @@ local function install_craft()
 	local ws = ui_workshop and ui_workshop.UIWorkshopCraft
 	if not ws or ws.__netcoop then return end
 	ws.__netcoop = true
+	guard_workshop_close(ws)
+	guard_workshop_close(ui_workshop.UIWorkshop)
 	-- remember which workshop opened the window
 	local wt = workshop_tool
 	if wt then
@@ -97,15 +164,7 @@ local function install_craft()
 		local recipe = tab and tab[self.selected_index]
 		local key = netcoop_workshop_recipe and netcoop_workshop_recipe.key(recipe)
 		if not key then tip("st_netcoop_workshop_unknown") return end
-		if not netcoop_item_action(from.kind, from.id, 65535, string.format("craft_recipe %d %s", self.last_type, key)) then return end
-		if self.btn_craft then self.btn_craft:Enable(false) end
-		-- refresh the window once the server's result has arrived
-		if self.UpdateUi and self.last_cont and self.last_idx and CreateTimeEvent then
-			CreateTimeEvent("netcoop_craft", "update_ui", 0.6, function()
-				pcall(self.UpdateUi, self, self.last_cont, self.last_idx)
-				return true
-			end)
-		end
+		send_workshop(self, from.kind, from.id, string.format("craft_recipe %d %s", self.last_type, key), "craft")
 	end
 end
 
@@ -116,6 +175,7 @@ local function install_upgrades()
 	local up = ui_workshop and ui_workshop.UIWorkshopUpgrade
 	if not up or up.__netcoop then return end
 	up.__netcoop = true
+	guard_workshop_close(up)
 	up.Upgrade = function(self)
 		local obj = self.CC and self.CC:GetCell_Selected(true)
 		if not obj then return end
@@ -131,10 +191,7 @@ local function install_upgrades()
 		local stash = self.stashId or (self.owner and self.owner.stashId) or 0
 		local action = "upgrade " .. stash .. " " .. table.concat(picks, " ")
 		if #action > 63 then tip("st_netcoop_upgrade_too_many") return end
-		if netcoop_item_action(1, obj:id(), 65535, action) then
-			if utils_obj and utils_obj.play_sound then pcall(utils_obj.play_sound, "interface\\inv_properties_2") end
-		end
-		if self.Close then self:Close() end
+		send_workshop(self, 1, obj:id(), action, "upgrade")
 	end
 end
 
@@ -201,8 +258,20 @@ local function install_disassembly()
 	end
 end
 
-local cooking_pending
+local cooking_pending, cooking_retry
 local cooking_request
+
+local function confirm_cooking(request)
+	if request.confirmed then return true end
+	if request.output then
+		local result = level.object_by_id(request.output)
+		local owner = result and result:parent()
+		if not result or result:section() ~= request.section or not owner or not db.actor or owner:id() ~= db.actor:id() then return false end
+	end
+	request.confirmed = true
+	if request.menu:IsShown() then request.menu.hasCraftedItem = true; operation_sound("cook") end
+	return true
+end
 
 local function refresh_cooking(request)
 	local menu = request.menu
@@ -219,15 +288,15 @@ local function refresh_cooking(request)
 end
 
 function on_cooking_result(data)
-	local id, result = string.match(data or "", "^(%d+)|(%a+)$")
+	local id, result, output = string.match(data or "", "^(%d+)|(%a+)|?(%d*)$")
 	local request = cooking_pending
 	if not request or tonumber(id) ~= request.id or request.replied or (result ~= "ok" and result ~= "failed") then return end
 	request.replied = true
 	request.failed = result == "failed"
+	request.output = tonumber(output)
+	request.receipt_deadline = time_global() + 5000
 	request.expires = time_global() + 300
-	if result == "ok" and request.menu:IsShown() then
-		request.menu.hasCraftedItem = true
-	end
+	if result == "ok" then confirm_cooking(request) end
 end
 
 local function install_cooking()
@@ -238,6 +307,7 @@ local function install_cooking()
 	local reset = cook.Reset
 	if reset then
 		cook.Reset = function(self, obj, section)
+			if cooking_pending and not cooking_pending.failed and not cooking_pending.confirmed then cooking_retry = cooking_pending end
 			cooking_pending = nil
 			self.last_cont, self.last_idx, self.netcoop_next_preview = nil, nil, 0
 			self.netcoop_tool_id = obj and obj:id()
@@ -276,8 +346,16 @@ local function install_cooking()
 		end
 		local request = cooking_pending
 		if request and request.menu == self and time_global() >= request.expires then
+			if request.replied and not request.failed and not confirm_cooking(request) then
+				if time_global() < request.receipt_deadline then
+					request.expires = time_global() + 100
+					return update(self, ...)
+				end
+				request.failed = true; cooking_retry = request
+				tip("st_netcoop_cooking_unconfirmed")
+			end
 			cooking_pending = nil
-			if not request.replied then request.failed = true end
+			if not request.replied then request.failed = true; cooking_retry = request; tip("st_netcoop_workshop_timeout") end
 			if not refresh_cooking(request) then return end
 		end
 		if not cooking_pending and self.last_cont and time_global() >= (self.netcoop_next_preview or 0) then
@@ -350,10 +428,13 @@ local function install_cooking()
 		if not key then return end
 		local section = tool:section()
 		local kind = (section == "placeable_stove1" or section == "placeable_stove2") and 2 or 1
-		cooking_request = ((cooking_request or time_global()) % 999999999) + 1
 		local id = tool:id()
-		if netcoop_item_action(kind, id, 65535, string.format("cook %d %s", cooking_request, key)) then
-			cooking_pending = {menu = self, id = cooking_request, tool = id, expires = time_global() + 3000,
+		local retry = cooking_retry and cooking_retry.tool == id and cooking_retry.key == key
+		if not retry then cooking_request = ((cooking_request or time_global()) % 999999999) + 1 end
+		local serial = retry and cooking_retry.id or cooking_request
+		if netcoop_item_action(kind, id, 65535, string.format("cook %d %s", serial, key)) then
+			cooking_retry = nil
+			cooking_pending = {menu = self, id = serial, tool = id, key = key, section = meal.sec, expires = time_global() + 3000,
 				spent_tool = self.cooking_limited and tool:get_remaining_uses() == 1}
 			if self.btn_cook then self.btn_cook:Enable(false) end
 		end
@@ -361,7 +442,10 @@ local function install_cooking()
 	if close then
 		cook.Close = function(self, ...)
 			self.netcoop_tool_id, self.netcoop_tool_section = nil, nil
-			if cooking_pending and cooking_pending.menu == self then cooking_pending = nil end
+			if cooking_pending and cooking_pending.menu == self then
+				if not cooking_pending.failed and not cooking_pending.confirmed then cooking_retry = cooking_pending end
+				cooking_pending = nil
+			end
 			return close(self, ...)
 		end
 	end
@@ -385,6 +469,9 @@ function on_game_start()
 	RegisterScriptCallback("physic_object_on_use_callback", on_use)
 	RegisterScriptCallback("actor_on_net_destroy", function()
 		cooking_pending = nil
+		cooking_retry = nil
+		workshop_pending = nil
+		workshop_retry = nil
 		opened_from = nil
 	end)
 end

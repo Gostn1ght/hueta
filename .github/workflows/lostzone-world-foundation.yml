@@ -320,6 +320,7 @@ jobs:
           python scripts/check-native-hud-state-authority.py
           python scripts/check-native-ammo-import.py
           python scripts/check-native-stamina-recovery.py
+          python scripts/check-native-item-action-result.py
           python scripts/check-native-campfire.py
           python scripts/check-native-campfire-spawn.py
           python scripts/check-native-trade-policy.py
@@ -453,6 +454,7 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-stamina-recovery.py
           if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-item-action-result.py
           python scripts/check-native-campfire.py
           python scripts/check-native-campfire-spawn.py
           if errorlevel 1 exit /b %errorlevel%

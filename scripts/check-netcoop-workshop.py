@@ -463,6 +463,11 @@ assert 'cmd == "recipes"' in (root / "server/netanomaly_server.script").read_tex
 # ---------------------------------------------------------------- client
 lua.execute(r'''
 actions = {}
+clock=1000
+function time_global()return clock end
+function CreateTimeEvent()end
+sounds={}
+xr_sound={set_sound_play=function(_,name)sounds[#sounds+1]=name end}
 function netcoop_item_action(kind, id, target, action) actions[#actions + 1] = string.format("%d %d %d %s", kind, id, target, action); return true end
 commands = {}
 function netcoop_command(c) commands[#commands + 1] = c end
@@ -519,13 +524,19 @@ g.workshop_tool.start_workshop_basic()
 assert view.opened_from and view.opened_from.id == kit._id, "actual GAMMA opener has no item argument"
 win = lua.eval("{craft_allow_r = true, last_type = 1, selected_index = 2, recipes={{false,ammo_recipe}}, btn_craft = {Enable = function() end}}")
 g.ui_workshop.UIWorkshopCraft.Craft(win)
-assert g.actions[1] == f"1 {kit._id} 65535 craft_recipe 1 {ammo_key}", g.actions[1]
+assert g.actions[1] == f"1 {kit._id} 65535 ws 1001 craft_recipe 1 {ammo_key}", g.actions[1]
+view.on_workshop_result("1001|craft|ok|")
+assert len(g.sounds)==1
+view.on_workshop_result("1001|craft|ok|")
+assert len(g.sounds)==1
 g.ui_furniture_workshop.OpenWorkshop(stash._id)
 g.ui_workshop.UIWorkshopCraft.Craft(win)
-assert g.actions[2] == f"2 {stash._id} 65535 craft_recipe 1 {ammo_key}"
+assert g.actions[2] == f"2 {stash._id} 65535 ws 1002 craft_recipe 1 {ammo_key}"
+view.on_workshop_result("1002|craft|ok|")
 g.callbacks.physic_object_on_use_callback(vise, g.actor)
 g.ui_workshop.UIWorkshopCraft.Craft(win)
-assert g.actions[3] == f"2 {vise._id} 65535 craft_recipe 1 {ammo_key}"
+assert g.actions[3] == f"2 {vise._id} 65535 ws 1003 craft_recipe 1 {ammo_key}"
+view.on_workshop_result("1003|craft|ok|")
 g.item_parts.disassembly_weapon(pm, kit)
 assert g.actions[4] == f"1 {pm._id} {kit._id} disassemble"
 book3 = item("recipe_basic_1")
@@ -545,7 +556,7 @@ upwin = lua.eval("""function(obj)
 end""")(pm2)
 g.utils_obj = lua.eval("{play_sound = function() end}")
 g.ui_workshop.UIWorkshopUpgrade.Upgrade(upwin)
-assert g.actions[len(g.actions)] == f"1 {pm2._id} 65535 upgrade 0 1.3" and upwin.closed
+assert g.actions[len(g.actions)] == f"1 {pm2._id} 65535 ws 1004 upgrade 0 1.3" and not upwin.closed
 # the mechanic's window asks the server
 lua.execute("""ui_inventory = {UIInventory = {}}
 function CreateTimeEvent() end""")

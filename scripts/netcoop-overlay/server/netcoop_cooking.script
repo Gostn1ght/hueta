@@ -176,7 +176,8 @@ local function cook(actor, section, plan)
             printf("! [Lost Zone][cooking] consumed item %s could not be cleared", tostring(row.id))
         end
     end
-    return ""
+    printf("[Lost Zone][cooking] actor %s created %s id %s; charged %s inventory entries", tostring(actor_id), section, tostring(result_id), tostring(#plan))
+    return "", result_id
 end
 
 local function prepare(actor, kind, tool, key, login)
@@ -212,14 +213,15 @@ function request(actor_id, kind, tool, key, login, serial)
     local old = cache.replies[serial]
     if old then
         if old.kind ~= kind or old.tool ~= tool:id() or old.key ~= key then return "cooking request changed" end
-        return old.failure
+        return old.failure, old.result_id
     end
     local reply = {kind = kind, tool = tool:id(), key = key, failure = "cooking already in progress"}
     cache.replies[serial] = reply
     cache.order[#cache.order + 1] = serial
     if #cache.order > 32 then cache.replies[table.remove(cache.order, 1)] = nil end
-    local ok, result = pcall(prepare, actor, kind, tool, key, login)
+    local ok, result, result_id = pcall(prepare, actor, kind, tool, key, login)
     if not ok then printf("! [Lost Zone][cooking] actor %s: %s", tostring(actor_id), tostring(result)) end
     reply.failure = ok and result or "cooking failed"
-    return reply.failure
+    reply.result_id = result_id
+    return reply.failure, reply.result_id
 end

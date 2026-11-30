@@ -2303,6 +2303,30 @@ function keep_switch_distance()
 end
 
 function item_action(actor_id, kind, item_id, target_id, action, login)
+	if string.sub(action, 1, 3) == "ws " then
+		local serial, body = string.match(action, "^ws (%d+) (.+)$")
+		local operation = body and (string.match(body, "^craft_recipe %d+ [0-9a-f]+$") and "craft"
+			or string.match(body, "^upgrade %d+ [%d%. ]+$") and "upgrade")
+		if not operation or #serial > 9 or serial:sub(1, 1) == "0" or target_id ~= 65535 then return "bad workshop request" end
+		local storage = db.storage[actor_id]
+		if not storage then return "player is not available" end
+		local cache = storage.netcoop_workshop_requests
+		if not cache then cache = {order = {}, replies = {}}; storage.netcoop_workshop_requests = cache end
+		local fingerprint = tostring(kind) .. ":" .. item_id .. ":" .. body
+		local reply = cache.replies[serial]
+		if reply and reply.fingerprint ~= fingerprint then return "workshop request changed" end
+		if not reply then
+			reply = {fingerprint = fingerprint, failure = "workshop request is already running"}
+			cache.replies[serial] = reply; cache.order[#cache.order + 1] = serial
+			if #cache.order > 32 then cache.replies[table.remove(cache.order, 1)] = nil end
+			local ok, result = pcall(item_action, actor_id, kind, item_id, target_id, body, login)
+			if not ok then printf("! [Lost Zone][workshop] request %s failed: %s", serial, tostring(result)) end
+			reply.failure = ok and type(result) == "string" and result or game.translate_string("st_netcoop_workshop_failed")
+		end
+		if netcoop_send_to_actor then netcoop_send_to_actor(actor_id, "workshop_result",
+			serial .. "|" .. operation .. "|" .. (reply.failure == "" and "ok" or "failed") .. "|" .. reply.failure:gsub("[|\r\n]", " ")) end
+		return reply.failure
+	end
 	local item = level.object_by_id(item_id)
 	local target = target_id ~= 65535 and level.object_by_id(target_id) or nil
 	if not item or (target_id ~= 65535 and not target) then return "item is not available" end
@@ -2338,9 +2362,10 @@ function item_action(actor_id, kind, item_id, target_id, action, login)
 		if not request or #request > 9 or request:sub(1, 1) == "0" or #key ~= 16 or not netcoop_cooking then
 			return "bad cooking request"
 		end
-		local failure = netcoop_cooking.request(actor_id, kind, item, key, login, tonumber(request))
+		local failure, result_id = netcoop_cooking.request(actor_id, kind, item, key, login, tonumber(request))
 		if netcoop_send_to_actor then
-			netcoop_send_to_actor(actor_id, "cooking_result", request .. "|" .. (failure == "" and "ok" or "failed"))
+			netcoop_send_to_actor(actor_id, "cooking_result", request .. "|" .. (failure == "" and "ok" or "failed") ..
+				(result_id and ("|" .. result_id) or ""))
 		end
 		return failure
 	elseif (kind == 1 or kind == 2) and not target and
