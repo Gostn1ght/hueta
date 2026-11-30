@@ -225,16 +225,16 @@ function craft(actor_id, kind, obj, action)
 		end
 	end
 	if not r then return "no such recipe" end
-	if not knows(actor_id, r.rsp) then return game.translate_string("craft_warning_2") end
+	if not knows(actor_id, r.rsp) then return game.translate_string("st_ui_workshop_info_craft_warning_2") end
 	for n = 1, 4 do
 		if r[n] then quietly(ws.UpdateItem, w, n, r[n][1], r[n][2], false, nil, nil) end
 	end
 	quietly(ws.UpdateItem, w, nil, r.sec, 1, true, r.tool, ui_workshop.workshop_toolkits[r.tool])
 	if not w.craft_allow_r then
 		for n = 1, 4 do
-			if r[n] and not w.craft_allow[n] then return game.translate_string("craft_warning_4") end
+			if r[n] and not w.craft_allow[n] then return game.translate_string("st_ui_workshop_info_craft_warning_4") end
 		end
-		return game.translate_string("craft_warning_3")
+		return game.translate_string("st_ui_workshop_info_craft_warning_3")
 	end
 	quietly(ws.Craft, w)
 	printf("[Lost Zone][workshop] %s crafted %s", tostring(actor_id), r.sec)

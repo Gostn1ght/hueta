@@ -192,7 +192,7 @@ assert inv() == ["af_medusa", "bandage", "itm_basickit", "prt_i_fabrics"], inv()
 assert g.stats["items_crafted"] == 1
 # 2. not enough components: nothing changes
 before = inv()
-assert server.craft(0, 1, kit, "craft 1 1") == "<craft_warning_4>"
+assert server.craft(0, 1, kit, "craft 1 1") == "<st_ui_workshop_info_craft_warning_4>"
 assert inv() == before
 # 3. components in a stash within range are used (the player's own stash)
 stash = item("stash_box", 9999, _clsid=7, _pos=lua.table_from({"x": 3, "y": 0, "z": 4}))
@@ -204,7 +204,7 @@ assert not any(o._parent == stash._id for o in g.objects.values())
 assert g.objects[arty._id]            # the belt artefact is never an ingredient
 # 4. an unknown recipe, then the book teaches it once
 item("prt_i_fabrics"); item("prt_i_scrap")
-r = server.craft(0, 1, kit, "craft 1 2"); assert r == "<craft_warning_2>", r
+r = server.craft(0, 1, kit, "craft 1 2"); assert r == "<st_ui_workshop_info_craft_warning_2>", r
 book = item("recipe_basic_1")
 assert server.read_recipe(0, book) == ""
 assert book._id not in g.objects and g.sent[len(g.sent)] == "recipes|recipe_basic_1"
@@ -217,7 +217,7 @@ server.command(0, "get")
 assert g.sent[len(g.sent)] == "recipes|recipe_basic_1"
 # 5. a recipe for the advanced toolkit with only the basic one: no
 item("prt_i_scrap"); item("prt_i_fabrics")
-assert server.craft(0, 1, kit, "craft 1 3") == "<craft_warning_3>"
+assert server.craft(0, 1, kit, "craft 1 3") == "<st_ui_workshop_info_craft_warning_3>"
 assert "kolbasa" not in inv() and "prt_i_scrap" in inv()
 adv = item("itm_advancedkit")
 assert server.craft(0, 1, adv, "craft 1 3") == ""
@@ -259,7 +259,7 @@ assert server.craft(0, 1, ammo_kit, f"craft_recipe 1 {ammo_key}") == ""
 assert bad_box._id not in g.objects and all(p._id not in g.objects for p in parts)
 boxes = [o for o in g.objects.values() if o._sec == "ammo_9x18_fmj"]
 assert len(boxes) == 1 and boxes[0]._ammo == 10
-assert server.craft(0, 1, ammo_kit, f"craft_recipe 1 {ammo_key}") == "<craft_warning_4>"
+assert server.craft(0, 1, ammo_kit, f"craft_recipe 1 {ammo_key}") == "<st_ui_workshop_info_craft_warning_4>"
 print("PASS actual ammo crafting: recipe key independent of row, invalid key changes nothing, one full output box and exact parts consumed")
 
 # 7. disassembly: GAMMA's leaf for the item kind, after the tool check

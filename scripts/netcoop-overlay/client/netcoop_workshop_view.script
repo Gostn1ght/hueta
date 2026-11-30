@@ -30,6 +30,10 @@ local function enable_operation(request, enabled)
 	local button = request.menu[request.operation == "craft" and "btn_craft" or "btn_upgrade"]
 	if button then button:Enable(enabled) end
 end
+local function operation_hint(request, message)
+	local menu = request.menu
+	if menu and menu.info_text and (not menu.IsShown or menu:IsShown()) then menu.info_text:SetText(message) end
+end
 local function send_workshop(menu, kind, item, action, operation)
 	local request = workshop_pending
 	if request then tip("st_netcoop_workshop_wait"); return end
@@ -45,10 +49,12 @@ local function send_workshop(menu, kind, item, action, operation)
 	if not netcoop_item_action(kind, item, 65535, payload) then tip("st_netcoop_workshop_failed"); return end
 	workshop_pending = request; enable_operation(request, false)
 	menu.netcoop_request = request
+	operation_hint(request, game.translate_string("st_netcoop_workshop_wait"))
 	if CreateTimeEvent then CreateTimeEvent("netcoop_workshop", "reply", 7, function()
 		if workshop_pending ~= request then return true end
 		workshop_pending = nil; workshop_retry = request
 		enable_operation(request, true); tip("st_netcoop_workshop_timeout")
+		operation_hint(request, game.translate_string("st_netcoop_workshop_timeout"))
 		return true
 	end) end
 end
@@ -65,9 +71,13 @@ function on_workshop_result(data)
 	local menu = request.menu
 	if not menu then return end
 	if menu.IsShown and not menu:IsShown() then return end
+	if result == "failed" then operation_hint(request, reason) end
 	enable_operation(request, true)
 	if CreateTimeEvent and menu.UpdateUi then CreateTimeEvent("netcoop_workshop", "refresh", 0.3, function()
-		if request.menu == menu and (not menu.IsShown or menu:IsShown()) then pcall(menu.UpdateUi, menu, menu.last_cont, menu.last_idx) end
+		if request.menu == menu and (not menu.IsShown or menu:IsShown()) then
+			pcall(menu.UpdateUi, menu, menu.last_cont, menu.last_idx)
+			if result == "failed" then operation_hint(request, reason) end
+		end
 		return true
 	end) end
 end

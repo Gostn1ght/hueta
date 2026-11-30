@@ -40,6 +40,7 @@ events={}
 function CreateTimeEvent(_,name,_,fn)events[name]=fn end
 local recipe={sec='result',tool=1,rsp='',{'part',1}}
 panel={craft_allow_r=true,last_type=1,selected_index=1,recipes={{recipe}},
+ info_text={SetText=function(self,t)self.text=t end},
  btn_craft={Enable=function(self,b)self.enabled=b end},UpdateUi=function(self)self.refreshes=(self.refreshes or 0)+1 end}
 netcoop_workshop_view.opened_from={kind=1,id=7}
 ''')
@@ -57,7 +58,7 @@ assert g.actions[len(g.actions)]==command,'timeout retry must reuse the same req
 view.on_workshop_result('999999|craft|ok|')
 assert len(g.sounds)==sounds and not panel.btn_craft.enabled
 view.on_workshop_result(serial+'|craft|failed|need kit')
-assert len(g.sounds)==sounds and panel.btn_craft.enabled
+assert len(g.sounds)==sounds and panel.btn_craft.enabled and panel.info_text.text=="need kit"
 g.ui_workshop.UIWorkshopCraft.Craft(panel)
 new_serial=re.search(r' ws (\d+) ',g.actions[len(g.actions)])[1]
 assert new_serial!=serial
