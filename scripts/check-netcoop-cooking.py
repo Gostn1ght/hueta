@@ -402,6 +402,25 @@ netcoop_workshop_view.on_cooking_result(serial..'|ok|901')
 clock=15000;receipt:Update();assert(not receipt.hasCraftedItem and #sounds==1)
 receipt:OnCook();assert(sends[#sends][4]==request_text,'unconfirmed delivery retries the same transaction')
 actor_cleanup()
+-- A consumed final kit may disappear and close the window before the reply.
+-- Receipt tracking/sound must survive that closure without touching its widgets.
+events={};sounds={}
+function CreateTimeEvent(_,name,_,fn)events[name]=fn end
+local last=make(26,'cooking',42,1)
+local closed=setmetatable({cooking_limited=true,meals={meal},objs={},fuel={charcoal=1},
+ btn_cook={Enable=function()end}}, {__index=class})
+closed:Reset(last,'cooking');closed:OnCook()
+local id=sends[#sends][4]:match('^cook2 (%d+)')
+objects[26]=nil;closed:Update();assert(closed.closed)
+closed.IsShown=function()error('closed window must not be touched')end
+netcoop_workshop_view.on_cooking_result(id..'|ok|902');assert(#sounds==0)
+local delivered=make(902,'meat_boar_b',42)
+function delivered:parent()return db.actor end
+local poll=events['receipt_'..id]
+assert(poll() and sounds[1]=='inv_cooking_cooker')
+assert(poll() and #sounds==1)
+actor_cleanup()
+
 
 ''')
 client = (root / "client/netcoop_client_compat.script").read_text(encoding="cp1251")

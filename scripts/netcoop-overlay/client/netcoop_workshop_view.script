@@ -273,16 +273,17 @@ local cooking_request
 
 local function confirm_cooking(request)
 	if request.confirmed then return true end
+	if not db.actor or db.actor:id() ~= request.actor or db.storage[request.actor] ~= request.storage then return false end
 	if request.output then
 		local result = level.object_by_id(request.output)
 		local owner = result and result:parent()
 		if not result or result:section() ~= request.section or not owner or not db.actor or owner:id() ~= db.actor:id() then return false end
 	end
 	request.confirmed = true
-	if request.menu:IsShown() then
+	operation_sound("cook")
+	if request.menu and request.menu:IsShown() then
 		request.menu.hasCraftedItem = true
 		request.menu.netcoop_cooked_sound = true
-		operation_sound("cook")
 	end
 	return true
 end
@@ -304,13 +305,26 @@ end
 function on_cooking_result(data)
 	local id, result, output = string.match(data or "", "^(%d+)|(%a+)|?(%d*)$")
 	local request = cooking_pending
+	if not request or tonumber(id) ~= request.id then request = cooking_retry end
 	if not request or tonumber(id) ~= request.id or request.replied or (result ~= "ok" and result ~= "failed") then return end
 	request.replied = true
 	request.failed = result == "failed"
+	if request.failed and cooking_retry == request then cooking_retry = nil end
 	request.output = tonumber(output)
 	request.receipt_deadline = time_global() + 5000
 	request.expires = time_global() + 300
-	if result == "ok" then confirm_cooking(request) end
+	if result == "ok" then
+		if confirm_cooking(request) and cooking_retry == request then cooking_retry = nil end
+		if not request.confirmed and CreateTimeEvent then CreateTimeEvent("netcoop_cooking", "receipt_" .. id, 0, function()
+			if cooking_pending ~= request and cooking_retry ~= request then return true end
+			if not db.actor or db.actor:id() ~= request.actor or db.storage[request.actor] ~= request.storage then return true end
+			if confirm_cooking(request) then
+				if cooking_retry == request then cooking_retry = nil end
+				return true
+			end
+			return time_global() >= request.receipt_deadline
+		end) end
+	end
 end
 
 local function install_cooking()
@@ -449,6 +463,7 @@ local function install_cooking()
 		if netcoop_item_action(kind, id, 65535, string.format("cook2 %d %s", serial, key)) then
 			cooking_retry = nil
 			cooking_pending = {menu = self, id = serial, tool = id, key = key, section = meal.sec, expires = time_global() + 3000,
+				actor = db.actor:id(), storage = db.storage[db.actor:id()],
 				spent_tool = self.cooking_limited and tool:get_remaining_uses() == 1}
 			if self.btn_cook then self.btn_cook:Enable(false) end
 		end
@@ -461,6 +476,7 @@ local function install_cooking()
 			self.netcoop_tool_id, self.netcoop_tool_section = nil, nil
 			if cooking_pending and cooking_pending.menu == self then
 				if not cooking_pending.failed and not cooking_pending.confirmed then cooking_retry = cooking_pending end
+				cooking_pending.menu = nil
 				cooking_pending = nil
 			end
 			return close(self, ...)
