@@ -19,6 +19,17 @@ stub = setmetatable({}, {
 	end,
 })
 
+-- Only visual controls may be no-ops. Missing data (notably stashId) must
+-- stay nil; a catch-all UI stub became a table-valued stash ID in GAMMA.
+local visual = {}
+for _, key in ipairs({"itm_name", "itm_num", "itm_ico", "itm_ico_temp", "itm_name_r", "itm_num_r",
+	"itm_ico_r", "itm_ico_temp_r", "itm_name_t", "itm_ico_t", "itm_ico_temp_t", "info_text", "btn_craft",
+	"btn_upgrade", "itm_num_rq", "itm_ico_rq", "itm_ico_temp_rq"}) do visual[key] = true end
+local function headless_index(class, key)
+	if visual[key] then return stub end
+	return class[key]
+end
+
 -- GAMMA's craft code with its icon/sound/list helpers turned off.
 local function quietly(fn, ...)
 	local xml, obj, ws = utils_xml, utils_obj, ui_workshop
@@ -185,7 +196,7 @@ local function craft_window(stash_id, kits)
 		toolkits_state = kits, stashId = stash_id,
 		owner = { stashId = stash_id, Close = function() end },
 		last_cont = false, last_idx = false,
-	}, { __index = function() return stub end })
+	}, { __index = function(_, key) return headless_index(ui_workshop.UIWorkshopCraft, key) end })
 end
 
 -- "craft_recipe <type> <key>" from the workshop object (kind 1: a toolkit carried,
@@ -284,11 +295,7 @@ function upgrade(actor_id, obj, action)
 		inst_upgr = {}, inst_upgr_xml = {}, upgr = {}, upgr_xml = {}, upgr_idx = {}, upgr_tools = {},
 		upgr_tools_pick = {}, upgr_flags = {}, upgr_order = upgrade_order(), update_cache = {},
 		toolkits_state = {}, stashId = stash_id, last_cont = false, last_idx = false, step = 0,
-	}, { __index = function(_, k)
-		local m = U[k]
-		if m ~= nil then return m end
-		return stub
-	end })
+	}, { __index = function(_, key) return headless_index(U, key) end })
 	w.inst_upgr = utils_item.get_upgrades_installed(obj, nil, true)
 	w.upgr_toolkit = w:GetWorkshopkit(obj) or "na"
 	w.upgr_tools = w:CollectUpgradekits(w.upgr_toolkit)

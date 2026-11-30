@@ -97,7 +97,11 @@ function actor:has_info(i) return infos[i] or false end
 function actor:position() return {x = 0, y = 0, z = 0} end
 db = {actor = actor, storage = {}}
 level = {object_by_id = function(id) if id == 0 then return actor end return objects[id] end}
-get_object_by_id = level.object_by_id
+function get_object_by_id(id)
+    -- Deployed _g_patches: a table is an error, not a missing object.
+    if id == nil or id > 65535 then return nil end
+    return level.object_by_id(id)
+end
 function distance_between_safe(a, b) local p = b:position(); return math.sqrt(p.x * p.x + p.z * p.z) end
 function alife_release_id(id) objects[id] = nil end
 function alife_release(obj) objects[obj:id()] = nil end

@@ -840,7 +840,7 @@ void server_on_item_action(xrServer* server, xrClientData* CL, NET_Packet& P)
 			{
 				LPCSTR result = run(int(CL->owner->ID), int(kind), int(item), int(target), (LPCSTR)action,
 					CL->netcoop_login.c_str());
-				failure = result ? result : "";
+				failure = result ? result : "server item action returned no result";
 			}
 			catch (...) { failure = "server script error"; }
 		}
