@@ -37,7 +37,7 @@ def raw_crc32c(path):
     return value
 
 class Archive:
-    def __init__(self, path, key, role):
+    def __init__(self, path, key, role, allow_legacy_duplicates=False):
         self.path = Path(path)
         with self.path.open('rb') as stream: magic = stream.read(8)
         self.reader = lzpack.Reader(self.path, key) if magic == lzpack.MAGIC else None
@@ -64,6 +64,7 @@ class Archive:
         entry = entry.strip('\\')
         if '$' in entry or (entry and not safe(entry)): raise ValueError('Unknown archive mount: ' + self.path.name)
         self.files = {}
+        self.legacy_duplicates = []
         offset = 0
         while offset < len(table):
             if offset + 2 > len(table): raise ValueError('Truncated archive row')
@@ -77,7 +78,13 @@ class Archive:
             if not safe(name) or real > 1024**3 or at+packed > self.size:
                 raise ValueError(f'Invalid archive row {self.path.name}: {name!r}, offset={at}, real={real}, packed={packed}, archive={self.size}')
             virtual = (entry+'\\' if entry else '') + name
-            if virtual in self.files: raise ValueError('Duplicate archive path')
+            if virtual in self.files:
+                if not allow_legacy_duplicates or self.reader:
+                    raise ValueError('Duplicate archive path')
+                # Legacy Anomaly base archives can repeat a row. Match the
+                # engine's registration order when auditing those archives;
+                # protected release archives remain strictly unique.
+                self.legacy_duplicates.append(virtual)
             self.files[virtual] = (at, real, packed, crc)
             offset += length
 

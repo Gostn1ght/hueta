@@ -302,7 +302,7 @@ void destroyEngine()
 static void apply_lost_zone_graphics()
 {
 	if (g_dedicated_server) return;
-	const int version = 1;
+	const int version = 2;
 	string_path marker;
 	FS.update_path(marker, "$app_data_root$", "lz_graphics_preset.txt");
 	int applied = 0;
@@ -314,10 +314,18 @@ static void apply_lost_zone_graphics()
 		FS.r_close(reader);
 	}
 	if (applied >= version) return;
-	string_path preset;
-	FS.update_path(preset, "$fs_root$", "client\\configs\\netcoop\\graphics_gamma.ltx");
-	if (!FS.exist(preset)) return;
-	Console->Execute("cfg_load client\\configs\\netcoop\\graphics_gamma");
+	// Role configs now live in protected archives mounted at $game_config$.
+	// The retired client/configs directory is absent from portable clients;
+	// cfg_load's appdata/root search does not resolve this config alias.
+	IReader* preset = FS.r_open("$game_config$", "netcoop\\graphics_gamma.ltx");
+	if (!preset) return;
+	string1024 command;
+	while (!preset->eof())
+	{
+		preset->r_string(command, sizeof(command));
+		Console->Execute(command);
+	}
+	FS.r_close(preset);
 	Console->Execute("cfg_save");
 	if (IWriter* writer = FS.w_open(marker))
 	{
