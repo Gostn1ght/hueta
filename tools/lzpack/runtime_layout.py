@@ -79,11 +79,12 @@ class Archive:
                 raise ValueError(f'Invalid archive row {self.path.name}: {name!r}, offset={at}, real={real}, packed={packed}, archive={self.size}')
             virtual = (entry+'\\' if entry else '') + name
             if virtual in self.files:
-                if not allow_legacy_duplicates or self.reader:
+                if not allow_legacy_duplicates:
                     raise ValueError('Duplicate archive path')
                 # Legacy Anomaly base archives can repeat a row. Match the
                 # engine's registration order when auditing those archives;
-                # protected release archives remain strictly unique.
+                # ordinary release validation keeps the strict default. Old
+                # base archives may themselves have a protection wrapper.
                 self.legacy_duplicates.append(virtual)
             self.files[virtual] = (at, real, packed, crc)
             offset += length

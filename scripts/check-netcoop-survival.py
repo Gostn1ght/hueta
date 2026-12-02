@@ -122,3 +122,44 @@ for seed=1,64 do
 end
 ''')
 print("PASS actual survival: half of gear, guaranteed same PDA until final death, stable draw, pending missing item, no partial mutation, physical transfer, repeat safe, corpse unlock, 64 complete five-life sequences")
+
+# Match the actual native signature, including the mandatory bool argument.
+api = (Path(__file__).parents[1]/"src/xrGame/script_game_object.h").read_text(encoding="utf-8-sig", errors="replace")
+assert "MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id, bool doNotActivate)" in api
+lua.execute(r'''
+state={};actors={};items={}
+local function make(id)
+ local a={_id=id,_name="Nickname",equipped={}}
+ for k,v in pairs(body)do if type(v)=='function'then a[k]=v end end
+ function a:item_in_slot(slot)return self.equipped[slot]end
+ actors[id]=a;return a
+end
+local corpse=make(30);local fresh=make(31)
+for id=100,102 do
+ local item={_id=id,owner=corpse,id=function(self)return self._id end,parent=function(self)return self.owner end}
+ items[id]=item
+end
+corpse.equipped[8]=items[100]
+assert(prepare(corpse,4))
+local queued={};local calls=0
+function fresh:move_to_slot(item,slot,doNotActivate)
+ assert(type(doNotActivate)=='boolean','native move_to_slot requires its third argument')
+ assert(doNotActivate and item.owner==self);calls=calls+1;queued[slot]=item
+end
+assert(claim(fresh)=='pending' and calls==1)
+fresh.equipped=queued
+assert(claim(fresh)~='pending' and calls==1)
+complete(fresh)
+-- A refused or throwing optional slot must not strand originals or admission.
+state={};for _,item in pairs(items)do item.owner=corpse end
+assert(prepare(corpse,4))
+fresh.equipped={};function fresh:move_to_slot()error('slot unavailable')end
+assert(claim(fresh)~='pending')
+for _,id in ipairs(state.netcoop_survival.user_1.items)do assert(items[id].owner==fresh)end
+assert(state.netcoop_survival.user_1.slot_tries[100]==11)
+complete(fresh);assert(next(state.netcoop_survival)==nil)
+-- An empty reservation has no dependency on a corpse being online.
+state.netcoop_survival.user_1={name='Nickname',body=65500,items={},slots={}}
+assert(claim(fresh)=='-')
+''')
+print("PASS real slot API arity, asynchronous equipment, refused slot retains originals, and empty reservation without corpse")

@@ -3352,6 +3352,20 @@ function InteractPrompt:UpdatePrimaryInteractText()
 end
 
 function InteractPrompt:CheckForStuckTutorial()
+	if self.campfire_tut and netcoop_pure_client and netcoop_pure_client() then
+		-- The network interaction prompt replaces the SP tutorial. Its
+		-- lifetime follows the fire, not the native tutorial window, which
+		-- may remain inactive and used to destroy/recreate this marker.
+		self:CheckCampfireStates()
+		if self.destroyed then return end
+		local obj = get_nearby_campfire(5, false)
+		local fire = obj and obj:get_campfire()
+		local extinguish = (self.args.tutorial or ""):find("extinguish", 1, true) ~= nil
+		if not fire or fire:is_on() ~= extinguish then
+			self:Destroy("network campfire changed state or left range")
+		end
+		return
+	end
 	_ = (not self.init_done) and vl("Updates for this type are handled in main loop")
 	if self.args.tutorial and (time_global() - self.init_done > 1000) then
 		local monitor_active = state_monitor(self.args.tutorial)

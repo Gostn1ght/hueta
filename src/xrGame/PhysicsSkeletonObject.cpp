@@ -3,6 +3,7 @@
 //#include "PhysicsShell.h"
 #include "../xrphysics/physicsshell.h"
 #include "phsynchronize.h"
+#include "netcoop.h"
 #include "xrserver_objects_alife.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "../xrEngine/xr_collide_form.h"
@@ -25,6 +26,7 @@ BOOL CPhysicsSkeletonObject::net_Spawn(CSE_Abstract* DC)
 	xr_delete(collidable.model);
 	collidable.model = xr_new<CCF_Skeleton>(this);
 	CPHSkeleton::Spawn(e);
+	netcoop_apply_debris_collision();
 	setVisible(TRUE);
 	setEnabled(TRUE);
 	if (!PPhysicsShell() || !PPhysicsShell()->isBreakable())

@@ -900,7 +900,7 @@ LPCSTR script_players()
 		void operator()(IClient* client)
 		{
 			xrClientData* CL = static_cast<xrClientData*>(client);
-			if (CL == server->GetServerClient() || !CL->owner || !CL->netcoop_login.size()) return;
+			if (CL == server->GetServerClient() || !CL->flags.bConnected || !CL->owner || !CL->netcoop_login.size()) return;
 			string16 id; xr_sprintf(id, "%u ", CL->owner->ID);
 			*out += id;
 		}

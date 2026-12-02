@@ -4,6 +4,7 @@
 #include "xrServer_Objects_ALife.h"
 #include "Level.h"
 #include "netcoop.h"
+#include "netcoop_debris_state.h"
 #include "entity_alive.h"
 #include "../xrphysics/PHDefs.h"
 #include "../xrphysics/PhysicsShell.h"
@@ -431,6 +432,10 @@ void CPHSkeleton::InitServerObject(CSE_Abstract* D)
 	CPhysicsShellHolder* obj = PPhysicsShellHolder();
 	CSE_ALifeDynamicObject* l_tpALifeDynamicObject = smart_cast<CSE_ALifeDynamicObject*>(D);
 	R_ASSERT(l_tpALifeDynamicObject);
+	if (netcoop::enabled()) {
+		std::string ini = l_tpALifeDynamicObject->m_ini_string.size() ? l_tpALifeDynamicObject->m_ini_string.c_str() : "";
+		netcoop_debris::mark(ini); l_tpALifeDynamicObject->m_ini_string = ini.c_str();
+	}
 	CSE_ALifePHSkeletonObject* l_tpALifePhysicObject = smart_cast<CSE_ALifePHSkeletonObject*>(D);
 	R_ASSERT(l_tpALifePhysicObject);
 

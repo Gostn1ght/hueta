@@ -439,6 +439,7 @@ public:
 	void MakeItemActive(CScriptGameObject* pItem);
 	void MoveItemToRuck(CScriptGameObject* pItem);
 	void MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id, bool doNotActivate);
+	void MoveItemToSlot(CScriptGameObject* pItem, u16 slot_id) { MoveItemToSlot(pItem, slot_id, false); }
 	void MoveItemToBelt(CScriptGameObject* pItem);
 	void ItemAllowTrade(CScriptGameObject* pItem);
 	void ItemDenyTrade(CScriptGameObject* pItem);

@@ -941,6 +941,11 @@ static bool actor_collision_damage_local(CObject* initiator, CObject* contact = 
     // vehicle motion. Neither host nor replica penetration impulses are hits.
     if (!netcoop::enabled()) return true;
     if (smart_cast<CCar*>(initiator) || smart_cast<CCar*>(contact)) return false;
+    // Tagged destruction debris is not a projectile hit. Contact with its
+    // resting/replicated collider must not generate penetration damage.
+    CPhysicsShellHolder* source_shell = smart_cast<CPhysicsShellHolder*>(initiator);
+    CPhysicsShellHolder* contact_shell = smart_cast<CPhysicsShellHolder*>(contact);
+    if ((source_shell && source_shell->netcoop_is_debris()) || (contact_shell && contact_shell->netcoop_is_debris())) return false;
     // Interpolated props/fragments use fixed local ODE bodies. The contact
     // solver sees their artificial mass, not the original fragment mass;
     // walking onto a resting piece must not create a client-authored hit.

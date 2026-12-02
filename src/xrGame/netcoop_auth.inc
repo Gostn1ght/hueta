@@ -11,7 +11,7 @@ struct LoginInUse
 	bool operator()(IClient* client) const
 	{
 		xrClientData* other = static_cast<xrClientData*>(client);
-		if (other == self || !other->netcoop_login.size())
+		if (other == self || !other->flags.bConnected || !other->netcoop_login.size())
 			return false;
 		xr_string name = other->netcoop_login.c_str();
 		to_lower(name);
@@ -673,6 +673,8 @@ bool server_requires_login(xrServer* server, xrClientData* CL)
 
 static xrCriticalSection s_pending_lock;
 static xr_vector<u16> s_pending_actor_destroy;
+struct DisconnectedSession { xr_string login; u8 slot; u16 actor; };
+static xr_vector<DisconnectedSession> s_pending_session_leave;
 static xr_map<u16, u32> s_actor_destroy_retry;
 static void server_release_task_manager(u16 actor_id);
 
@@ -702,6 +704,22 @@ void server_on_client_disconnect(xrClientData* CL)
 	if (!enabled() || !CL)
 		return;
 	if (CL->owner) server_voice_forget(CL->owner->ID);
+	if (!CL->flags.bLocal)
+	{
+		// A disconnected transport must disappear from online lists even
+		// while its durable inventory cleanup is waiting on the main thread.
+		CL->flags.bConnected = FALSE;
+		if (CL->netcoop_login.size()) {
+			DisconnectedSession session = {CL->netcoop_login.c_str(), CL->netcoop_character_slot, CL->owner ? CL->owner->ID : u16(-1)};
+			to_lower(session.login);
+			s_pending_lock.Enter();
+			const auto duplicate = std::find_if(s_pending_session_leave.begin(), s_pending_session_leave.end(), [&](const DisconnectedSession& value) {
+				return value.login == session.login && value.slot == session.slot && value.actor == session.actor;
+			});
+			if (duplicate == s_pending_session_leave.end()) s_pending_session_leave.push_back(session);
+			s_pending_lock.Leave();
+		}
+	}
 	// Remove the player's Actor instead of migrating it to the server, so a
 	// reconnect does not leave an abandoned body in the world. This runs on
 	// the transport thread; the game object is destroyed from server_update.
@@ -869,6 +887,29 @@ struct StoreMoney
 {
 	void operator()(IClient* client) const { store_money(static_cast<xrClientData*>(client)); }
 };
+
+static void release_disconnected_sessions(xrServer* server)
+{
+	xr_vector<DisconnectedSession> pending, retry;
+	s_pending_lock.Enter(); pending.swap(s_pending_session_leave); s_pending_lock.Leave();
+	for (const auto& session : pending) {
+		LoginInUse live; live.login = session.login; live.self = nullptr;
+		if (server->FindClient(live)) continue; // never release a replacement connection
+		bool busy = session.actor != u16(-1) && s_character_restore.find(session.actor) != s_character_restore.end();
+		const xr_string prefix = session.login + ":";
+		for (const auto& tracked : s_actor_character) {
+			xr_string key = tracked.second; to_lower(key);
+			if (key.compare(0, prefix.size(), prefix) == 0) { busy = true; break; }
+		}
+		if (busy) { retry.push_back(session); continue; } // save/rollback must finish first
+		if (s_cluster_ownership.find(cluster_login_key(session.login.c_str())) == s_cluster_ownership.end()) continue;
+		if (session.slot) admission_leave(character_key(session.login.c_str(), session.slot));
+		cluster_lease_release(session.login.c_str());
+	}
+	s_pending_lock.Enter();
+	s_pending_session_leave.insert(s_pending_session_leave.end(), retry.begin(), retry.end());
+	s_pending_lock.Leave();
+}
 
 void server_talk_prune(xrServer* server);
 
@@ -1088,6 +1129,7 @@ void server_frame_update(xrServer* server)
 		admission_update();
 		admission_departures_update(server);
 		destroy_pending_actors(server);
+		release_disconnected_sessions(server);
 		characters_restore_update();
 	}
 	server_drop_config_cache();

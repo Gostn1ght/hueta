@@ -1,4 +1,4 @@
-"""Legacy duplicate-order auditing never relaxes protected release validation."""
+"""Explicit legacy audit order; plain and protected validation stay strict by default."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import sys
@@ -28,9 +28,12 @@ with TemporaryDirectory() as name:
     protected = root / "protected.db0"
     lzpack.protect(raw, protected, key)
     try:
-        Archive(protected, key, "client", allow_legacy_duplicates=True)
+        Archive(protected, key, "client")
     except ValueError as exc:
         assert "Duplicate" in str(exc)
     else:
-        raise AssertionError("Legacy audit opt-in weakened protected archive validation")
-print("PASS legacy archive registration order, strict default and strict protected-path uniqueness")
+        raise AssertionError("Protected release validation accepted duplicate paths by default")
+    wrapped = Archive(protected, key, "client", allow_legacy_duplicates=True)
+    wrapped.extract("gamedata\\textures\\sample.dds", root / "wrapped-extracted")
+    assert (root / "wrapped-extracted").read_bytes() == last.read_bytes()
+print("PASS explicit legacy registration order, wrapped base archives and strict default validation")

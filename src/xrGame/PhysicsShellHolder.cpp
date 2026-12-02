@@ -1,5 +1,7 @@
 #include "pch_script.h"
 #include "PhysicsShellHolder.h"
+#include "xrserver_objects_alife.h"
+#include "netcoop_debris_state.h"
 #include "../xrphysics/PhysicsShell.h"
 #include "xrMessages.h"
 #include "ph_shell_interface.h"
@@ -238,6 +240,12 @@ BOOL CPhysicsShellHolder::net_Spawn(CSE_Abstract* DC)
 	st_enable_state = (u8)stNotDefitnite;
 	b_sheduled = true;
 	BOOL ret = inherited::net_Spawn(DC); //load
+	const auto* source = smart_cast<CSE_ALifeObject*>(DC);
+	const auto* skeleton = smart_cast<CSE_PHSkeleton*>(DC);
+	const bool physics_prop = smart_cast<CSE_ALifeObjectPhysic*>(DC) || smart_cast<CSE_ALifePHSkeletonObject*>(DC);
+	m_netcoop_debris = netcoop::enabled() && physics_prop &&
+		((source && source->m_ini_string.size() && netcoop_debris::marked(source->m_ini_string.c_str())) ||
+		 (skeleton && skeleton->source_id != 0 && skeleton->source_id != u16(-1)));
 	//create_physic_shell			();
 	if (PPhysicsShell() && PPhysicsShell()->isFullActive())
 	{
@@ -683,6 +691,12 @@ static float netcoop_physics_height(float a, float b, float va, float vb, float 
         _abs(vb - va + gravity * seconds) <= .05f + gravity * seconds * .1f &&
         _abs(b - a - (va + vb) * .5f * seconds) <= .005f + .05f * gravity * seconds * seconds;
     return netcoop_physics_coordinate(a, b, va, vb, seconds, t, apex);
+}
+
+void CPhysicsShellHolder::netcoop_apply_debris_collision()
+{
+	if (netcoop::pure_client() && m_netcoop_debris && PPhysicsShell())
+		PPhysicsShell()->collide_class_bits().set(CLClassBits(1) << 5, TRUE);
 }
 
 void CPhysicsShellHolder::netcoop_physics_update()

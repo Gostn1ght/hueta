@@ -51,9 +51,24 @@ void server_physics_update(xrServer* server)
 	if (previous && now - previous < 50) return;
 	previous = now;
 	++tick;
-	static u32 level_started = 0; // props settle on the ground while the level starts
-	if (!level_started) level_started = now;
-	const bool settling = now - level_started < 30000;
+	// Each newly ready view needs a baseline, including sleeping props.
+	// The old 30-second silence let boxes move only on the client and snap back.
+	static xr_map<u32, u16> ready_clients;
+	xr_map<u32, u16> current_clients;
+	struct CollectReady {
+		xrServer* server; xr_map<u32, u16>* clients;
+		void operator()(IClient* client) const {
+			auto* CL = static_cast<xrClientData*>(client);
+			if (CL != server->GetServerClient() && CL->flags.bConnected && CL->gamma_snapshot_ready && CL->owner)
+				(*clients)[CL->ID.value()] = CL->owner->ID;
+		}
+	} collect_ready = {server, &current_clients};
+	server->ForEachClientDo(collect_ready);
+	for (const auto& client : current_clients) {
+		const auto prior = ready_clients.find(client.first);
+		if (prior == ready_clients.end() || prior->second != client.second) { s_physics_sent.clear(); break; }
+	}
+	ready_clients.swap(current_clients);
 	if (tick % 200 == 0)
 		for (auto it = s_physics_sent.begin(); it != s_physics_sent.end();)
 			it = Level().Objects.net_Find(it->first) ? std::next(it) : s_physics_sent.erase(it);
@@ -96,10 +111,6 @@ void server_physics_update(xrServer* server)
 		if (!item_or_corpse && !prop && !vehicle) continue;
 		if (vehicle) platform_record(smart_cast<CCar*>(object));
 		const bool projectile = smart_cast<CMissile*>(object) || smart_cast<CCustomRocket*>(object);
-		if (prop && s_physics_sent.find(holder->ID()) == s_physics_sent.end())
-		{
-			if (settling) continue;
-		}
 		const u16 count = holder->PHGetSyncItemsNumber();
 		if (!count || count > 128) continue;
 		// Client replica colliders are fixed; only the authority integrates
@@ -113,11 +124,25 @@ void server_physics_update(xrServer* server)
 			if (vehicle || projectile || (creature && server_corpse_dragging(object))) break;
 			for (u16 i = 0; i < count; ++i)
 			{
+				CPhysicsElement* contact_element = holder->PPhysicsShell()->get_ElementByStoreOrder(i);
+				if (contact_element->isFixed()) continue;
 				SPHNetState body; holder->PHGetSyncItem(i)->get_State(body);
 				Fvector gap; gap.sub(body.position, foot.position);
-				if (gap.y < -0.2f || gap.y > 0.8f) continue;
+				// Use the collider surface: the centre of a large crate remains
+				// outside the old 0.6 m threshold while the player touches it.
+				Fvector axis; float low[3], high[3];
+				for (int axis_index = 0; axis_index < 3; ++axis_index) {
+					axis.set(axis_index == 0 ? 1.f : 0.f, axis_index == 1 ? 1.f : 0.f, axis_index == 2 ? 1.f : 0.f);
+					contact_element->get_Extensions(axis, 0.f, low[axis_index], high[axis_index]);
+				}
+				if (!_valid(low[0]) || !_valid(low[1]) || !_valid(low[2]) ||
+					!_valid(high[0]) || !_valid(high[1]) || !_valid(high[2]) ||
+					low[0] > high[0] || low[1] > high[1] || low[2] > high[2]) continue;
+				if (high[1] < foot.position.y - .2f || low[1] > foot.position.y + .8f) continue;
+				const float dx = _max(low[0] - foot.position.x, _max(0.f, foot.position.x - high[0]));
+				const float dz = _max(low[2] - foot.position.z, _max(0.f, foot.position.z - high[2]));
 				gap.y = 0.f;
-				if (gap.square_magnitude() > 0.36f || gap.dotproduct(foot.direction) < -0.05f) continue;
+				if (dx * dx + dz * dz > .35f * .35f || gap.dotproduct(foot.direction) < -0.05f) continue;
 				// Small item drops must not shoot away under the player's feet.
 				// A corpse needs a whole-body nudge: pushing one light limb at
 				// 0.28 m/s could not overcome the ground friction of the full body.
@@ -145,8 +170,7 @@ void server_physics_update(xrServer* server)
 		const bool awake = holder->PPhysicsShell()->isEnabled();
 		if ((prop || vehicle) && s_physics_sent.find(holder->ID()) == s_physics_sent.end())
 		{
-			if (!awake) continue; // untouched props still consume no pose traffic
-			Msg("[Lost Zone][physics] prop %s (%u) moved: its pose goes to the players", holder->cName().c_str(), holder->ID());
+			Msg("[Lost Zone][physics] prop %s (%u): initial authoritative pose", holder->cName().c_str(), holder->ID());
 		}
 		if (awake && !creature && !vehicle && !projectile)
 		{

@@ -25,6 +25,7 @@ source=r'''
 #include <vector>
 using u8=uint8_t;using u16=uint16_t;using u32=uint32_t;
 constexpr bool TRUE=true,FALSE=false;constexpr float EPS_S=0.00001f;
+bool _valid(float v){return std::isfinite(v);}
 template<class A,class B>using xr_map=std::map<A,B>;
 template<class T>using xr_vector=std::vector<T>;
 template<class T>T _min(T a,T b){return a<b?a:b;}
@@ -46,7 +47,9 @@ struct Fvector{
 struct Fmatrix{Fvector i,k;void rotateY(float angle){i.set(std::cos(angle),0,-std::sin(angle));k.set(std::sin(angle),0,std::cos(angle));}};
 struct SPHNetState{Fvector position,linear_vel;struct{float x=0,y=0,z=0,w=1;}quaternion;bool enabled=false;};
 struct CPhysicsElement{
- SPHNetState state;float mass=8;unsigned impulses=0;float last_impulse=0;
+ SPHNetState state;float mass=8;unsigned impulses=0;float last_impulse=0;bool fixed=false;Fvector half{.1f,.1f,.1f};
+ bool isFixed(){return fixed;}
+ void get_Extensions(const Fvector& axis,float projection,float& lo,float& hi){float centre=state.position.dotproduct(axis)-projection;float extent=std::fabs(axis.x)*half.x+std::fabs(axis.y)*half.y+std::fabs(axis.z)*half.z;lo=centre-extent;hi=centre+extent;}
  void get_State(SPHNetState& out){out=state;}
  float getMass(){return mass;}
  void applyImpulse(const Fvector& d,float impulse){++impulses;last_impulse=impulse;Fvector v=d;v.mul(impulse/mass);state.linear_vel.add(v);}
@@ -87,8 +90,9 @@ template<class T>T smart_cast(CObject* o){return dynamic_cast<T>(o);}
 struct NET_Packet{void w_begin(int){}void w_u16(u16){}void w_u32(u32){}void w_u8(u8){}void w_vec3(const Fvector&){}void w_float(float){}};
 constexpr int M_NETCOOP_PHYSICS=4;int net_flags(bool,bool){return 0;}
 struct IClient{virtual ~IClient()=default;};
-struct Owner{Fvector o_Position;};
-struct xrClientData:IClient{struct{bool bConnected=true;}flags;bool gamma_snapshot_ready=true;Owner* owner=nullptr;u32 ID=1;};
+struct Owner{Fvector o_Position;u16 ID=1;};
+struct ClientID{u32 id=1;u32 value()const{return id;}operator u32()const{return id;}};
+struct xrClientData:IClient{struct{bool bConnected=true;}flags;bool gamma_snapshot_ready=true;Owner* owner=nullptr;ClientID ID;};
 struct xrServer{
  xrClientData host,remote;Owner remote_owner;unsigned sends=0;bool room=true;
  xrServer(){remote.owner=&remote_owner;}
@@ -119,8 +123,8 @@ int main(){
  xrServer server;CActor actor;actor.id=9;
  CPhysicObject untouched;place(untouched,10,0.2f,5.f);
  world.Objects.values={&actor,&untouched};netcoop::server_physics_update(&server);fixture_now+=31000;
- tick(server);assert(!untouched.shell.enabled&&server.sends==0);
- assert(netcoop::s_physics_sent.empty());
+ tick(server);assert(!untouched.shell.enabled&&server.sends==1);
+ assert(netcoop::s_physics_sent.count(10)==1);
  CPhysicObject barrel;place(barrel,11);barrel.shell.elements[0].mass=80;
  CPhysicsSkeletonObject fragment;place(fragment,12);
  CInventoryItem dropped;place(dropped,13);
@@ -139,7 +143,7 @@ int main(){
  // ragdoll; the old single-limb impulse was below that threshold.
  const float momentum=corpse.shell.elements[0].last_impulse+corpse.shell.elements[1].last_impulse;
  assert(momentum>corpse.shell.getMass()*9.81f*.8f*.05f);
- assert(!untouched.shell.enabled&&netcoop::s_physics_sent.count(10)==0&&server.sends==4);
+ assert(!untouched.shell.enabled&&netcoop::s_physics_sent.count(10)==1&&server.sends==5);
  for(unsigned i=0;i<64;++i)tick(server);
  assert(fragment.shell.elements[0].state.linear_vel.z<=0.5f&&barrel.shell.elements[0].state.linear_vel.z<=0.5f);
  assert(barrel.shell.elements[0].mass==80);
@@ -167,6 +171,12 @@ int main(){
  assert(loose.shell.elements[0].state.linear_vel.x==12);
  assert(grenade.shell.elements[0].state.linear_vel.x==24&&bolt.shell.elements[0].state.linear_vel.x==24);
  assert(rocket.shell.elements[0].state.linear_vel.x==24&&rocket.shell.elements[0].impulses==0);
+ CPhysicObject wide;place(wide,20,0.2f,1.f);wide.shell.elements[0].half.z=.75f;world.Objects.values={&actor,&wide};actor.move=mcFwd;
+ tick(server);assert(wide.shell.wakes==1);
+ CPhysicObject fixed;place(fixed,21);fixed.shell.elements[0].fixed=true;world.Objects.values={&actor,&fixed};tick(server);assert(fixed.shell.wakes==0);
+ actor.move=0;CPhysicObject baseline;place(baseline,22,0.2f,5.f);world.Objects.values={&actor,&baseline};unsigned before=server.sends;
+ tick(server);assert(server.sends==before+1);tick(server);assert(server.sends==before+1);
+ ++server.remote_owner.ID;tick(server);assert(server.sends==before+2);
  std::puts("PASS actual server physics: authority pushes, real masses, corpse limbs, final sleeping pose, loose-item velocity limit and grenade/bolt/rocket ballistics retained without foot nudges.");
 }
 '''

@@ -17,7 +17,7 @@ source=r'''
 using u32=unsigned;
 using u16=unsigned short;
 struct CObject{bool removed=false;virtual ~CObject()=default;bool getDestroy(){return removed;}};
-struct CPhysicsShellHolder:CObject{bool buffered=false;bool netcoop_physics_buffered(){return buffered;}};
+struct CPhysicsShellHolder:CObject{bool buffered=false,debris=false;bool netcoop_is_debris(){return debris;}bool netcoop_physics_buffered(){return buffered;}};
 struct CCar:CPhysicsShellHolder{};
 template<class T>T smart_cast(CObject* p){return dynamic_cast<T>(p);}
 namespace netcoop{bool client=false,active=false;bool enabled(){return active;}bool pure_client(){return client;}}
@@ -72,6 +72,9 @@ int main(){
  car.removed=true;assert(!character.CollisionObject());car.removed=false;
  world.objects.items.clear();assert(!character.CollisionObject());
  netcoop::client=false;assert(!actor_collision_damage_local(&driver,&car));
+ fragment.debris=true;netcoop::client=false;assert(!actor_collision_damage_local(&ground,&fragment));
+ netcoop::client=true;fragment.buffered=false;assert(!actor_collision_damage_local(&fragment));
+ fragment.debris=false;assert(actor_collision_damage_local(&ground,&fragment));
  netcoop::active=false;assert(actor_collision_damage_local(&driver,&car));
  assert(valid_vertex(0)&&valid_vertex(9)&&!valid_vertex(10)&&!valid_vertex(~0u));
  puts("PASS actual destroy progress/authorization/graph, host/replica-car damage exclusion, respawn vertex API");

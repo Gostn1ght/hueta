@@ -59,6 +59,7 @@ BOOL CPhysicObject::net_Spawn(CSE_Abstract* DC)
 
 
 	CPHSkeleton::Spawn(e);
+	netcoop_apply_debris_collision();
 	setVisible(TRUE);
 	setEnabled(TRUE);
 

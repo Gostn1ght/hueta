@@ -49,6 +49,7 @@ end
 function claim(actor)
  local r=records()[char_of(actor)]
  if not r or r.name~=actor:character_name() then return "legacy" end
+ if #r.items==0 then return "-" end
  local body=level.object_by_id(r.body)
  if not body then
   local se=alife():object(r.body)
@@ -73,7 +74,16 @@ function claim(actor)
    local equipped=actor:item_in_slot(r.slots[id])
    if not equipped or equipped:id()~=id then
     r.slot_tries=r.slot_tries or {};r.slot_tries[id]=(r.slot_tries[id] or 0)+1
-    if r.slot_tries[id]<=10 then actor:move_to_slot(item,r.slots[id]);pending=true
+    if r.slot_tries[id]<=10 then
+     -- The native API requires its third doNotActivate argument. Equipment
+     -- placement must not abort an already completed ownership transfer and
+     -- strand admission until the whole character restore times out.
+     local ok,err=pcall(actor.move_to_slot,actor,item,r.slots[id],true)
+     if ok then pending=true
+     else
+      r.slot_tries[id]=11
+      printf("! [diag][survival] item=%s slot=%s placement failed; retained in rucksack: %s",id,r.slots[id],tostring(err))
+     end
     elseif r.slot_tries[id]==11 then printf("! [diag][survival] item=%s slot=%s refused; kept in rucksack",id,r.slots[id]) end
    end
   end

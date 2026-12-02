@@ -1,4 +1,6 @@
 #include "stdafx.h"
+#include "netcoop.h"
+#include "netcoop_debris_state.h"
 #include "alife_space.h"
 #include "hit.h"
 #include "phdestroyable.h"
@@ -80,6 +82,10 @@ void CPHDestroyable::InitServerObject(CSE_Abstract* D)
 	CPhysicsShellHolder* obj = PPhysicsShellHolder();
 	CSE_ALifeDynamicObjectVisual* l_tpALifeDynamicObject = smart_cast<CSE_ALifeDynamicObjectVisual*>(D);
 	VERIFY(l_tpALifeDynamicObject);
+	if (netcoop::enabled()) {
+		std::string ini = l_tpALifeDynamicObject->m_ini_string.size() ? l_tpALifeDynamicObject->m_ini_string.c_str() : "";
+		netcoop_debris::mark(ini); l_tpALifeDynamicObject->m_ini_string = ini.c_str();
+	}
 
 
 	l_tpALifeDynamicObject->m_tGraphID = obj->ai_location().game_vertex_id();
