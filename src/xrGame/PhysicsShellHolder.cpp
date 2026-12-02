@@ -664,6 +664,12 @@ u32 CPhysicsShellHolder::netcoop_interpolation_time(u32 interval)
     return m_netcoop_render_time;
 }
 
+void CPhysicsShellHolder::netcoop_apply_debris_collision()
+{
+	if (netcoop::pure_client() && m_netcoop_debris && PPhysicsShell())
+		PPhysicsShell()->collide_class_bits().set(CLClassBits(1) << 5, TRUE);
+}
+
 static float netcoop_physics_coordinate(float a, float b, float va, float vb, float seconds, float t, bool free_apex = false)
 {
     const float distance = b - a;
@@ -691,12 +697,6 @@ static float netcoop_physics_height(float a, float b, float va, float vb, float 
         _abs(vb - va + gravity * seconds) <= .05f + gravity * seconds * .1f &&
         _abs(b - a - (va + vb) * .5f * seconds) <= .005f + .05f * gravity * seconds * seconds;
     return netcoop_physics_coordinate(a, b, va, vb, seconds, t, apex);
-}
-
-void CPhysicsShellHolder::netcoop_apply_debris_collision()
-{
-	if (netcoop::pure_client() && m_netcoop_debris && PPhysicsShell())
-		PPhysicsShell()->collide_class_bits().set(CLClassBits(1) << 5, TRUE);
 }
 
 void CPhysicsShellHolder::netcoop_physics_update()
