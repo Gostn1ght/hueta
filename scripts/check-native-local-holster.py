@@ -18,7 +18,7 @@ struct Object{virtual ~Object()=default;};
 struct LevelType{Object* control=nullptr;Object* CurrentControlEntity(){return control;}}level;
 LevelType& Level(){return level;}
 namespace netcoop{bool client=true;bool pure_client(){return client;}}
-struct Owner{Object* value;Object& object(){return *value;}};
+struct Owner{Object* value;Object* cast_game_object(){return value;}};
 struct CInventory{
  Owner* m_pOwner=nullptr;bool server=false;unsigned counts[3]={};unsigned hidden=0,restored=0;
  bool OnServer(){return server;}u16 FirstSlot(){return 0;}u16 LastSlot(){return 2;}

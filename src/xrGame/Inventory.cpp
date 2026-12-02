@@ -1512,7 +1512,7 @@ void CInventory::Items_SetCurrentEntityHud(bool current_entity)
 void CInventory::SetSlotsBlocked(u16 mask, bool bBlock)
 {
 	R_ASSERT(OnServer() || (netcoop::pure_client() && m_pOwner &&
-		&m_pOwner->object() == Level().CurrentControlEntity()));
+		m_pOwner->cast_game_object() == Level().CurrentControlEntity()));
 
 	for (u16 i = FirstSlot(), ie = LastSlot(); i <= ie; ++i)
 	{
