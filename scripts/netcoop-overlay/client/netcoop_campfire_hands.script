@@ -33,7 +33,7 @@ function before_actor_replaced()
 	if pending then finish(pending, true) end
 end
 
-function play(section)
+function play(section, contact)
 	if pending or not (db.actor and actor_effects and actor_effects.use_weapon) then return false end
 	local request = {actor = db.actor, id = db.actor:id(), deadline = time_global() + 5000}
 	request.storage = db.storage[request.id]
@@ -56,6 +56,12 @@ function play(section)
 			local ok, ms = pcall(game.play_hud_motion, 2, section, "anm_ea_show", true, 1)
 			if not ok or not tonumber(ms) or tonumber(ms) <= 0 then finish(request); return true end
 			request.ends = time_global() + tonumber(ms) + 100
+			request.contact_at = time_global() + math.min(tonumber(ms) * 0.5, 900)
+		end
+		if contact and not request.contacted and time_global() >= request.contact_at then
+			request.contacted = true
+			local ok, err = pcall(contact)
+			if not ok then printf("! [Lost Zone] campfire contact: %s", tostring(err)) end
 		end
 		if time_global() >= request.ends then finish(request); return true end
 		return false

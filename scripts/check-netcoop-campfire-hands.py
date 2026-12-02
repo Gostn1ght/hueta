@@ -18,12 +18,15 @@ function CreateTimeEvent(_,_,_,fn) event=fn end
 ''')
 lua.execute((root/'client/netcoop_campfire_hands.script').read_text())
 lua.execute('''
-assert(play('ignition'))
+contacted=0
+assert(play('ignition',function()contacted=contacted+1 end))
 clock=600;assert(not event() and #motions==0 and balance==-1)
 assert(not play('overlap'))
-held=false;clock=800;assert(not event() and motions[1]=='ignition')
+held=false;clock=800;assert(not event() and motions[1]=='ignition' and contacted==0)
+clock=1249;assert(not event() and contacted==0)
+clock=1250;assert(not event() and contacted==1)
 clock=1799;assert(not event() and balance==-1)
-clock=1800;assert(event() and balance==0 and steps[2]==1)
+clock=1800;assert(event() and balance==0 and steps[2]==1 and contacted==1)
 assert(play('extinguish'))
 -- A new Lua wrapper for the same native actor remains the same lifetime.
 db.actor=setmetatable({}, {__index=actor})

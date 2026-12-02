@@ -484,6 +484,7 @@ jobs:
           if errorlevel 1 set LZ_WINDOWS_CHECKS_FAILED=1
           python scripts/check-native-stamina-recovery.py
           if errorlevel 1 set LZ_WINDOWS_CHECKS_FAILED=1
+          python scripts/check-native-local-holster.py
           python scripts/check-native-item-action-result.py
           python scripts/check-native-campfire.py
           python scripts/check-native-campfire-spawn.py

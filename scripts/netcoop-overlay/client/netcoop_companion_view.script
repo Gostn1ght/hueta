@@ -2,6 +2,7 @@
 -- Use the existing sidebar widgets with locally replicated characters.
 local owner, received_at
 local roster = {}
+local portraits = {}
 local hooked = setmetatable({}, {__mode = "k"})
 local registered = false
 local control_hook
@@ -9,6 +10,7 @@ local control_hook
 local function clear()
     owner, received_at = nil, nil
     roster = {}
+    portraits = {}
 end
 
 function open_inventory(data)
@@ -37,8 +39,10 @@ local function install_view()
             local npc = visible and row and level.object_by_id(row.id)
             local widget = self.companion_info[i]
             if npc and npc:clsid() == clsid.script_stalker and npc:alive() then
-                local icon = npc:character_icon()
+                local icon = portraits[row.id] or npc:character_icon()
                 widget.icon:InitTexture(icon and icon ~= "" and icon or "ui\\ui_noise")
+                widget.icon:SetStretchTexture(true)
+                widget.icon:Show(true)
                 widget.distance:SetText(string.format("%.2f M", npc:position():distance_to(actor:position())))
                 local symbol = row.leader and "ui_minimap_squad_leader" or "ui_minimap_point"
                 widget.team_role:InitTexture(symbol)
@@ -57,6 +61,21 @@ local function install_view()
         RegisterScriptCallback("actor_on_net_destroy", clear)
         registered = true
     end
+end
+
+function receive_portraits(data)
+    if not (db and db.actor) or type(data) ~= "string" or #data > 1536 then return end
+    local id, text = data:match("^(%d+)|(.*)$")
+    if tonumber(id) ~= db.actor:id() then return end
+    local next_icons = {}
+    for row in text:gmatch("[^;]+") do
+        local npc, icon = row:match("^(%d+)=([%w_./\\%-]+)$")
+        npc = tonumber(npc)
+        if not npc or npc <= 0 or npc >= 65535 or #icon > 160 or not icon:match("^[%w_]") or icon:find("..", 1, true) or next_icons[npc] then return end
+        next_icons[npc] = icon
+    end
+    portraits = next_icons
+    if axr_companions and axr_companions.update_hud then axr_companions.update_hud() end
 end
 
 local function install_move_control()

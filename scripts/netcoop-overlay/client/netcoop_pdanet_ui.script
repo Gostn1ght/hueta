@@ -1231,11 +1231,10 @@ function unread_captions()
 	for key, n in pairs({ st_pdanet_tab_network = chats + contacts }) do
 		local caption = tr(key) .. (n > 0 and string.format(" (%d)", n) or "")
 		if tab_ids[key] and shown_captions[key] ~= caption then
-			shown_captions[key] = caption
 			local menu = ActorMenu.get_pda_menu()
 			local control = menu and menu:GetTabControl()
 			local button = control and control:GetButtonById(tab_ids[key])
-			if button then text(button, caption) end
+			if button then text(button, caption); shown_captions[key] = caption end
 		end
 	end
 end

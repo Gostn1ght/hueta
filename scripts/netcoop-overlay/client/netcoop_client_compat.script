@@ -701,21 +701,34 @@ local function install_campfire_hands()
 	if not (bc and actor_effects and actor_effects.play_item_fx) or bc.__netcoop_hands then return end
 	if not nw_hands_ready("anim_campfire_ignition_hud") then return end
 	bc.__netcoop_hands = true
-	local function with_hands(fn, section)
-		return function(...)
-			local fx = actor_effects.play_item_fx
-			actor_effects.play_item_fx = function(name, ...)
-				if name == "matches_script" then return netcoop_campfire_hands.play(section) end
-				return fx(name, ...)
-			end
-			local ok, result = pcall(fn, ...)
-			actor_effects.play_item_fx = fx
-			if not ok then printf("! [Lost Zone] campfire: %s", tostring(result)) end
-			return result
+	local function with_hands(fn, section, ignition)
+		return function(first, second)
+			local fire = ignition and (second or bc.get_nearby_campfire(2, true)) or (first or bc.get_nearby_campfire(2, true))
+			if not fire or fire:is_on() == ignition then return false end
+			local fire_id
+			for id, entry in pairs(bc.campfires_all or {}) do if entry.campfire == fire then fire_id = id; break end end
+			if not fire_id then return false end
+			local item_id = ignition and first and first:id()
+			local item_section = item_id and first:section()
+			return netcoop_campfire_hands.play(section, function()
+				local object = level.object_by_id(fire_id)
+				local item = item_id and level.object_by_id(item_id)
+				if not object or not db.actor or object:position():distance_to(db.actor:position()) > 3 then return end
+				if ignition and (not item or item:section() ~= item_section or not item:parent() or item:parent():id() ~= db.actor:id()) then return end
+				local current = object:get_campfire()
+				if not current then return end
+				local fx = actor_effects.play_item_fx
+				actor_effects.play_item_fx = function(name, ...)
+					if name ~= "matches_script" then return fx(name, ...) end
+				end
+				local ok, result = pcall(fn, ignition and item or current, ignition and current or nil)
+				actor_effects.play_item_fx = fx
+				if not ok then printf("! [Lost Zone] campfire: %s", tostring(result)) end
+			end)
 		end
 	end
-	bc.campfire_go_on = with_hands(bc.campfire_go_on, "anim_campfire_ignition_hud")
-	bc.campfire_go_off = with_hands(bc.campfire_go_off, "anim_campfire_extinguish_hud")
+	bc.campfire_go_on = with_hands(bc.campfire_go_on, "anim_campfire_ignition_hud", true)
+	bc.campfire_go_off = with_hands(bc.campfire_go_off, "anim_campfire_extinguish_hud", false)
 end
 
 -- Doors: a client runs no binders of world objects, so "use" on a door did
@@ -845,6 +858,9 @@ function on_script_message(channel, data)
 		return
 	elseif channel == "companion_inventory" then
 		if netcoop_companion_view then netcoop_companion_view.open_inventory(data) end
+		return
+	elseif channel == "companion_portraits" then
+		if netcoop_companion_view then netcoop_companion_view.receive_portraits(data) end
 		return
 	elseif channel == "companions_roster" then
 		if netcoop_companion_view then netcoop_companion_view.receive(data) end

@@ -51,6 +51,7 @@ function axr_companions.set_companion_squad_move_mode(mode,npc,squad)
 end
 function printf()end
 function netcoop_send_to_actor(id,channel,data)
+    if channel=="companion_portraits" then return true end
     assert(channel=="companions_roster")
     if fail then return false end
     sent[id]=data
@@ -98,6 +99,7 @@ function RegisterScriptCallback(event,fn)assert(not callbacks[event]);callbacks[
 local function widget()
     return {Show=function(self,v)self.visible=v end,InitTexture=function(self,v)self.image=v end,
         SetText=function(self,v)self.text=v end,SetTextureColor=function(self,v)self.color=v end,
+        SetStretchTexture=function(self,v)self.stretch=v end,
         SetProgressPos=function(self,v)self.progress=v end}
 end
 local class={Update=function()error("stock ALife path called")end}
@@ -129,6 +131,10 @@ inventory_distance=2
 on_script_message("companions_roster","9|201.0.0,202.1.1")
 assert(slots[1].base.visible and slots[1].icon.image=="icon201")
 assert(activations==1,'first roster creates an absent companion sidebar')
+on_script_message('companion_portraits','9|201=server_portrait_201')
+assert(slots[1].icon.image=='server_portrait_201' and slots[1].icon.stretch and slots[1].icon.visible)
+on_script_message('companion_portraits','10|201=foreign_portrait')
+assert(slots[1].icon.image=='server_portrait_201')
 assert(slots[2].base.visible and slots[2].team_role.image=="ui_minimap_squad_leader")
 assert(slots[2].prog_health.progress==.75 and not slots[3].base.visible)
 assert(activations==1,'repeated roster never registers the same sidebar twice')

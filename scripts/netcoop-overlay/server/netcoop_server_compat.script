@@ -1526,7 +1526,7 @@ local function companion_roster_update()
 	for id in string.gmatch(netcoop_players(), "%d+") do
 		id = tonumber(id)
 		local login = netcoop_actor_login(id)
-		if login and login ~= "" then owners[login] = {id = id, members = {}} end
+		if login and login ~= "" then owners[login] = {id = id, members = {}, portraits = {}} end
 	end
 	if not next(owners) then
 		companion_roster_previous = {}
@@ -1546,6 +1546,8 @@ local function companion_roster_update()
 						local leader = member.id == commander and 1 or 0
 						local waiting = npc:has_info("npcx_beh_wait") and 1 or 0
 						owner.members[member.id] = string.format("%d.%d", leader, waiting)
+						local icon = npc.character_icon and npc:character_icon()
+						if icon and #icon > 0 and #icon <= 160 and icon:match("^[%w_][%w_./\\%-]*$") and not icon:find("..", 1, true) then owner.portraits[member.id] = icon end
 					end
 				end
 			end
@@ -1554,20 +1556,23 @@ local function companion_roster_update()
 
 	local current = {}
 	for login, owner in pairs(owners) do
-		local ids, rows = {}, {}
+		local ids, rows, icons = {}, {}, {}
 		for id in pairs(owner.members) do ids[#ids + 1] = id end
 		table.sort(ids)
 		for i = 1, math.min(#ids, 8) do
 			local id = ids[i]
 			rows[#rows + 1] = string.format("%d.%s", id, owner.members[id])
+			if owner.portraits[id] then icons[#icons + 1] = id .. "=" .. owner.portraits[id] end
 		end
 		local data = tostring(owner.id) .. "|" .. table.concat(rows, ",")
+		local portrait_data = tostring(owner.id) .. "|" .. table.concat(icons, ";")
 		local previous = companion_roster_previous[login]
 		if #rows > 0 or previous then
-			local changed = not previous or previous.data ~= data
+			local changed = not previous or previous.data ~= data or previous.portraits ~= portrait_data
 			local heartbeat = #rows > 0 and previous and now - previous.sent >= 5000
 			if (changed or heartbeat) and netcoop_send_to_actor(owner.id, "companions_roster", data) then
-				previous = #rows > 0 and {data = data, sent = now} or nil
+				netcoop_send_to_actor(owner.id, "companion_portraits", portrait_data)
+				previous = #rows > 0 and {data = data, portraits = portrait_data, sent = now} or nil
 			end
 			current[login] = previous
 		end
