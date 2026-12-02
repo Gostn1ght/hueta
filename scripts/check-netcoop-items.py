@@ -429,6 +429,9 @@ local sent_to
 netcoop_send_to_actor=function(id,channel,data)assert(channel=='companion_inventory' and data=='60001');sent_to=id end
 db.actor=objects[95];dialogs.free_trade_with_npc(db.actor,objects[60001]);assert(sent_to==95)
 db.actor=objects[92];sent_to=nil;dialogs.free_trade_with_npc(db.actor,objects[60001]);assert(not sent_to)
+db.actor=objects[95];sent_to=nil;axr_companions.start_trade(db.actor,objects[60001]);assert(sent_to==95)
+sent_to=nil;axr_companions.start_trade(objects[60001]);assert(sent_to==95)
+db.actor=objects[92];sent_to=nil;axr_companions.start_trade(db.actor,objects[60001]);assert(not sent_to)
 assert(db.actor==objects[92] and AC_ID==92,'restore outer actor after callback')
 axr_companions.add_to_actor_squad(objects[60001])
 assert(companion_owner(321)=='ivan','second player cannot replace the owner of the recruited squad')

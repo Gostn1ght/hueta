@@ -1409,14 +1409,19 @@ local function install_companions()
 	local class = sim_squad_scripted and sim_squad_scripted.sim_squad_scripted
 	if not (ac and class) or ac.__netcoop_owners then return end
 	ac.__netcoop_owners = true
-	if dialogs and dialogs.free_trade_with_npc then
-		dialogs.free_trade_with_npc = function(a, b)
-			local npc, actor = dialogs.who_is_npc(a, b), db.actor
-			if actor and npc and companion_inventory_access(actor:id(), npc:id()) and netcoop_send_to_actor then
-				netcoop_send_to_actor(actor:id(), "companion_inventory", tostring(npc:id()))
-			end
+	local function open_owned_inventory(a, b)
+		local actor = db.actor
+		local npc = actor and a and a:id() ~= actor:id() and a or b
+		if actor and npc and companion_inventory_access(actor:id(), npc:id()) and netcoop_send_to_actor then
+			netcoop_send_to_actor(actor:id(), "companion_inventory", tostring(npc:id()))
 		end
 	end
+	if dialogs and dialogs.free_trade_with_npc then
+		dialogs.free_trade_with_npc = open_owned_inventory
+	end
+	-- The other backpack choice and the quick command use this entrypoint,
+	-- whose single-player implementation treats every nonzero ID as an NPC.
+	ac.start_trade = open_owned_inventory
     local recruits = individually_recruitable_companions
     if recruits and CreateTimeEvent then
         for _, name in ipairs({"become_actor_companion_individually", "become_paid_actor_companion_individually_and_register"}) do

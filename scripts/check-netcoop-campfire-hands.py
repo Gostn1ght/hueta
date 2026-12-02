@@ -96,3 +96,32 @@ db.storage[7]={}
 reset();assert(hidden==0 and restores==1)
 """)
 print('PASS actor replacement balances its shared hide counter without restoring the new native actor')
+
+# Exercise the real bind_campfire adapter: no world change during holstering.
+compat=(root/'client/netcoop_client_compat.script').read_text(encoding='utf-8')
+a=compat.index('local function nw_hands_ready(');b=compat.index('-- Doors:',a)
+lua.execute(r''' 
+game.play_hud_motion=function()end
+ini_sys={section_exist=function()return true end}
+fire_on=false;requests=0;motions_requested=0;flame_distance=1
+local fire={is_on=function()return fire_on end}
+local obj={position=function()return {distance_to=function()return flame_distance end} end,get_campfire=function()return fire end}
+local matches={id=function()return 41 end,section=function()return 'matches' end,parent=function()return db.actor end}
+level.object_by_id=function(id)if id==50 then return obj elseif id==41 then return matches end end
+actor.position=function()return {}end
+actor_effects.play_item_fx=function()error('duplicate matches animation')end
+bind_campfire={campfires_all={[50]={object=obj,campfire=fire}},get_nearby_campfire=function()return fire end,
+ campfire_go_on=function(item,zone)assert(item==matches and zone==fire);actor_effects.play_item_fx('matches_script');requests=requests+1;fire_on=true end,
+ campfire_go_off=function(zone)assert(zone==fire);actor_effects.play_item_fx('matches_script');requests=requests+1;fire_on=false end}
+netcoop_campfire_hands={play=function(section,contact)motions_requested=motions_requested+1;deferred_contact=contact;return true end}
+function start_ignition()return bind_campfire.campfire_go_on(matches,fire)end
+function start_extinguish()return bind_campfire.campfire_go_off(fire)end
+''' + compat[a:b] + r'''
+install_campfire_hands()
+assert(start_ignition() and requests==0 and not fire_on)
+deferred_contact();assert(requests==1 and fire_on and motions_requested==1)
+assert(start_extinguish() and requests==1 and fire_on)
+deferred_contact();assert(requests==2 and not fire_on and motions_requested==2)
+flame_distance=5;assert(start_ignition());deferred_contact();assert(requests==2 and not fire_on)
+''')
+print('PASS actual campfire adapter waits for contact, suppresses duplicate motion and rechecks reach')
