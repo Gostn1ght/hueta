@@ -494,6 +494,14 @@ bool CCustomZone::BlowoutState()
 {
 	if (m_iStateTime >= m_StateTime[eZoneStateBlowout])
 	{
+		// A dedicated frame may span an entire short blowout (Electra: 100 ms).
+		// Switching state resets both interval endpoints. Deliver the pending
+		// authoritative hit before that reset, including an event at the end
+		// of the blowout; AffectObjects still enforces the once-per-frame gate.
+		if (netcoop::enabled() && !netcoop::pure_client() &&
+			m_dwBlowoutExplosionTime >= (u32)m_iPreviousStateTime &&
+			m_dwBlowoutExplosionTime <= (u32)m_iStateTime)
+			AffectObjects();
 
 		if (m_zone_flags.test(eBlowoutDisableIdle))
 			PlayIdleParticles();

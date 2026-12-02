@@ -204,6 +204,8 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-zone-move.py
           if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-zone-blowout.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-script-transfer.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-corpse-loot-access.py
@@ -321,8 +323,11 @@ jobs:
           python scripts/check-native-ammo-import.py
           python scripts/check-native-stamina-recovery.py
           python scripts/check-native-local-holster.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-item-action-result.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-campfire.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-campfire-spawn.py
           python scripts/check-native-trade-policy.py
       - name: Protected archives, portable release and authoritative mines
@@ -456,8 +461,11 @@ jobs:
           python scripts/check-native-stamina-recovery.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-local-holster.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-item-action-result.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-campfire.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-campfire-spawn.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-trade-policy.py
