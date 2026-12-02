@@ -356,60 +356,117 @@ jobs:
         run: |
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
           python scripts/check-netcoop-scheduler.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-bot-gap.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-bot-target.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-world-clock.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-spatial-grid.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-simulation-lod.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-world-bridge.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-world-writer.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-entry-route.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-admission.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-world-store.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-corpse-inventory.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-item-lifetime.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-replication-index.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-transit-queue.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-player-transfer.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-account-store.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-session-ownership.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-character-commits.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-character-restore.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-physics-save.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-breakable-save.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-destroyable-save.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-failed-start-input.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-dialog-update.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-exit-log.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-hud-stop.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-console-capture.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-script-watchdog.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-rp-input.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-physics-replica.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-admin-god.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-admin-teleport.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-relation-null.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-environment-clock.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-level-transition.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-physics-push.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-perception-shot.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-fragment-lifetime.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-mark-material.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-crow-enemy.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-monster-snapshot.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-host-stop.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-barrel-fuse.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-projectile-shot.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-voice-resources.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-pda-notifications.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-inventory-hands.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-hud-state-authority.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-ammo-import.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-stamina-recovery.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-local-holster.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-item-action-result.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-campfire.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-campfire-spawn.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-trade-policy.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-character-checksum.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-netcoop-alife-clock.py
