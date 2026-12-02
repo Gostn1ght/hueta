@@ -50,6 +50,7 @@ struct CCustomZone {
     void Affect(Contact*){++hits;}
     bool feel_touch_contact(CGameObject*){return true;}
     void PlayIdleParticles(){}
+    void StopIdleParticles(){}
     void ZoneDisable(){disabled=true;}
     void SwitchZoneState(int){++transitions;m_iPreviousStateTime=m_iStateTime=0;}
     void UpdateBlowout(){
