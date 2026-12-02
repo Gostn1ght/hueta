@@ -318,6 +318,7 @@ end
 function persist_current_weapon()
 	if cgd.id and cgd.has_parts then
 		local saved_parts = se_load_var(cgd.id, nil, "parts")
+		if type(saved_parts) ~= "table" then return end
 		for k,v in pairs(cgd.parts) do
 			saved_parts[k] = v
 		end
@@ -365,6 +366,16 @@ local function actor_on_update()
 		return false
 	end
 
+	-- Network parts arrive after the weapon. Do not iterate nil or mark an
+	-- incomplete cache as usable while the authoritative table is pending.
+	local saved_parts = item_parts.get_parts_con(gun, nil, true)
+	if type(saved_parts) ~= "table" then
+		empty_table(cgd)
+		cgd.parts = {}
+		cgd.has_parts = false
+		return
+	end
+
 	cgd.id = gun:id()
 	cgd.has_parts = true
 	print_dbg("Current gun changed to %s (%s)", cgd.id, gun:section())
@@ -380,7 +391,6 @@ local function actor_on_update()
 	cgd.parts = {}
 	cgd.heat = 0
 
-	local saved_parts = item_parts.get_parts_con(gun, nil, true)
 	for k, v in pairs(saved_parts) do
 		print_dbg("Part: %s, condition of part: %s", k, v)
 		if is_trigger(k) then

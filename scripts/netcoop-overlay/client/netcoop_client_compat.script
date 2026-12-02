@@ -706,7 +706,9 @@ local function install_campfire_hands()
 			local fire = ignition and (second or bc.get_nearby_campfire(2, true)) or (first or bc.get_nearby_campfire(2, true))
 			if not fire or fire:is_on() == ignition then return false end
 			local fire_id
-			for id, entry in pairs(bc.campfires_all or {}) do if entry.campfire == fire then fire_id = id; break end end
+			-- The binder passes its stored userdata. CZoneCampfire has no Lua
+			-- __eq operator: comparing another nearby fire throws in luabind.
+			for id, entry in pairs(bc.campfires_all or {}) do if rawequal(entry.campfire, fire) then fire_id = id; break end end
 			if not fire_id then return false end
 			local item_id = ignition and first and first:id()
 			local item_section = item_id and first:section()

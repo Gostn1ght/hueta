@@ -184,3 +184,40 @@ src = (here.parent / "src/xrGame/netcoop_items.inc").read_text(encoding="utf-8",
 assert "LPCSTR script_item_uid(u16 id)" in src
 assert 'def("netcoop_item_uid", &netcoop::script_item_uid)' in (here.parent / "src/xrGame/level_script.cpp").read_text(encoding="utf-8", errors="replace")
 print("Weapon parts: server authority by uid, wear only down, maintenance/strip/install on the server: PASS")
+
+# The real jamming callback can run before the asynchronous parts reply.
+jam = (root / "client/arti_jamming.script").read_text(encoding="utf-8")
+persist = jam[jam.index("function persist_current_weapon()"):jam.index("function current_id()")]
+update = jam[jam.index("local timeout = 1000"):jam.index("-- individually calculate jam")]
+pending = LuaRuntime(unpack_returned_tuples=True)
+pending.execute(r'''
+local cgd={id=99,has_parts=true,parts={stale=1},barrel_name='stale',barrel_con=1}
+clock=0;supplied=nil;stored=nil;writes=0
+function time_global()return clock end
+function empty_table(t)for k in pairs(t)do t[k]=nil end end
+function print_dbg()end
+function has_parts()return true end
+function SYS_GetParam()return nil end
+function str_explode()return {'-1'}end
+function invert_table()return {['-1']=true}end
+function is_trigger(k)return k=='trigger'end
+function is_barrel(k)return k=='barrel'end
+function is_part(k)return k=='trigger' or k=='spring'end
+function se_load_var()return stored end
+item_parts={get_parts_con=function()return supplied end,set_parts_con=function()writes=writes+1 end}
+local gun={id=function()return 7 end,section=function()return 'wpn_test'end}
+db={actor={active_item=function()return gun end}}
+''' + persist + update + r'''
+actor_on_update()
+assert(cgd.id==nil and not cgd.has_parts and next(cgd.parts)==nil and cgd.barrel_name==nil)
+persist_current_weapon();assert(writes==0)
+supplied={trigger=70,spring=80,barrel=90};clock=1001;actor_on_update()
+assert(cgd.id==7 and cgd.has_parts and cgd.parts.trigger==70 and cgd.parts.spring==80)
+assert(cgd.barrel_name=='barrel' and cgd.barrel_con==90)
+-- A vanished saved table must not be fabricated or written over the server.
+persist_current_weapon();assert(writes==0)
+stored={trigger=70,spring=80,barrel=90};persist_current_weapon();assert(writes==1)
+supplied=false;clock=2002;actor_on_update()
+assert(cgd.id==nil and not cgd.has_parts and next(cgd.parts)==nil)
+''')
+print("PASS actual jamming callback waits for parts, clears stale cache, accepts the late table and preserves server authority")

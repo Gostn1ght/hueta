@@ -100,23 +100,43 @@ print('PASS actor replacement balances its shared hide counter without restoring
 # Exercise the real bind_campfire adapter: no world change during holstering.
 compat=(root/'client/netcoop_client_compat.script').read_text(encoding='utf-8')
 a=compat.index('local function nw_hands_ready(');b=compat.index('-- Doors:',a)
-lua.execute(r''' 
+adapter_environment = r'''
+game=game or {};actor_effects=actor_effects or {};level=level or {}
+actor=actor or {id=function()return 7 end};db={actor=actor}
+function printf()end
 game.play_hud_motion=function()end
 ini_sys={section_exist=function()return true end}
 fire_on=false;requests=0;motions_requested=0;flame_distance=1
-local fire={is_on=function()return fire_on end}
+local fire=newproxy(true)
+getmetatable(fire).__index={is_on=function()return fire_on end}
+getmetatable(fire).__eq=function()error('No such operator [__eq] defined in class [CZoneCampfire]')end
+local other=newproxy(fire)
 local obj={position=function()return {distance_to=function()return flame_distance end} end,get_campfire=function()return fire end}
 local matches={id=function()return 41 end,section=function()return 'matches' end,parent=function()return db.actor end}
 level.object_by_id=function(id)if id==50 then return obj elseif id==41 then return matches end end
 actor.position=function()return {}end
 actor_effects.play_item_fx=function()error('duplicate matches animation')end
-bind_campfire={campfires_all={[50]={object=obj,campfire=fire}},get_nearby_campfire=function()return fire end,
+bind_campfire={campfires_all={[49]={campfire=other},[50]={object=obj,campfire=fire}},get_nearby_campfire=function()return fire end,
  campfire_go_on=function(item,zone)assert(item==matches and zone==fire);actor_effects.play_item_fx('matches_script');requests=requests+1;fire_on=true end,
  campfire_go_off=function(zone)assert(zone==fire);actor_effects.play_item_fx('matches_script');requests=requests+1;fire_on=false end}
 netcoop_campfire_hands={play=function(section,contact)motions_requested=motions_requested+1;deferred_contact=contact;return true end}
 function start_ignition()return bind_campfire.campfire_go_on(matches,fire)end
 function start_extinguish()return bind_campfire.campfire_go_off(fire)end
-''' + compat[a:b] + r'''
+local original_pairs=pairs
+function pairs(t)
+ if t~=bind_campfire.campfires_all then return original_pairs(t)end
+ local i=0;return function()i=i+1;if i==1 then return 49,t[49] elseif i==2 then return 50,t[50] end end
+end
+'''
+# Reproduce the reported luabind failure with the old comparison first.
+legacy = LuaRuntime(unpack_returned_tuples=True)
+old_adapter = compat[a:b].replace('rawequal(entry.campfire, fire)', 'entry.campfire == fire')
+legacy.execute(adapter_environment + old_adapter + r'''
+install_campfire_hands()
+local ok,err=pcall(start_ignition)
+assert(not ok and tostring(err):find('CZoneCampfire',1,true))
+''')
+lua.execute(adapter_environment + compat[a:b] + r'''
 install_campfire_hands()
 assert(start_ignition() and requests==0 and not fire_on)
 deferred_contact();assert(requests==1 and fire_on and motions_requested==1)
