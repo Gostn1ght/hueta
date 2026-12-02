@@ -1293,6 +1293,23 @@ void CScriptGameObject::PhantomSetEnemy(CScriptGameObject* enemy)
 //Allows to force use an object if passed obj is the actor
 bool CScriptGameObject::Use(CScriptGameObject* obj)
 {
+	if (!obj) return false;
+	if (netcoop::pure_client())
+	{
+		CActor* actor = smart_cast<CActor*>(&obj->object());
+		CInventoryOwner* other = smart_cast<CInventoryOwner*>(&object());
+		CUIGameSP* ui = smart_cast<CUIGameSP*>(CurrentGameUI());
+		if (actor && actor == Level().CurrentControlEntity() && other && !smart_cast<CActor*>(&object()) && ui)
+		{
+			if (actor->Position().distance_to(object().Position()) > 4.f) return false;
+			// This API explicitly opens an inventory. Re-running the NPC use
+			// callback would start another conversation. ActorMenu hiding alone
+			// leaves TalkMenu as TopInputReceiver and StartCarBody refuses it.
+			ui->HideShownDialogs();
+			ui->StartCarBody(actor, other);
+			return true;
+		}
+	}
 	bool ret = object().use(&obj->object());
 
 	CActor* actor = smart_cast<CActor*>(&obj->object());

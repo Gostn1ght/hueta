@@ -36,7 +36,8 @@ void CZoneCampfire::Load(LPCSTR section)
 
 void CZoneCampfire::GoEnabledState()
 {
-	inherited::GoEnabledState();
+	if (netcoop::enabled()) inherited::OnStateSwitch(eZoneStateIdle);
+	else inherited::GoEnabledState();
 
 	if (m_pDisabledParticles)
 	{
@@ -55,7 +56,8 @@ void CZoneCampfire::GoEnabledState()
 
 void CZoneCampfire::GoDisabledState()
 {
-	inherited::GoDisabledState();
+	if (netcoop::enabled()) inherited::OnStateSwitch(eZoneStateDisabled);
+	else inherited::GoDisabledState();
 
 	R_ASSERT(NULL==m_pDisabledParticles);
 	LPCSTR str = pSettings->r_string(cNameSect(), "disabled_particles");
@@ -125,7 +127,7 @@ BOOL CZoneCampfire::net_Spawn(CSE_Abstract* DC)
 		}
 		inherited::StopIdleParticles(true);
 		inherited::StopIdleLight();
-		inherited::GoDisabledState();
+		inherited::OnStateSwitch(eZoneStateDisabled);
 		if (netcoop::pure_client()) netcoop::client_campfire_spawned(this);
 	}
 	return TRUE;
@@ -134,6 +136,14 @@ BOOL CZoneCampfire::net_Spawn(CSE_Abstract* DC)
 void CZoneCampfire::netcoop_apply(bool on)
 {
 	if (on != m_turned_on) set_burning(on);
+	else if (!on)
+	{
+		// A default false flag must also reconcile an inherited idle state,
+		// including a fire spawned far away before the actor arrives.
+		inherited::OnStateSwitch(eZoneStateDisabled);
+		inherited::StopIdleParticles(true);
+		inherited::StopIdleLight();
+	}
 }
 
 bool CZoneCampfire::is_on()

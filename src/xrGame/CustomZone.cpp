@@ -659,6 +659,11 @@ void CCustomZone::shedule_Update(u32 dt)
 		float act_distance = control_entity
 			? control_entity->Position().distance_to(P) - s.R
 			: flt_max;
+		const float visual_distance = act_distance;
+		// A dedicated host's story Actor is not the remote player entering
+		// this anomaly. Keep its simulation fast near any living player.
+		if (netcoop::enabled() && !netcoop::pure_client())
+			act_distance = netcoop::server_nearest_player_distance(P) - s.R;
 		if (act_distance > FASTMODE_DISTANCE && !m_zone_flags.test(eAlwaysFastmode))
 			o_switch_2_slow();
 		else
@@ -667,7 +672,7 @@ void CCustomZone::shedule_Update(u32 dt)
 		if (!m_zone_flags.test(eFastMode))
 			UpdateWorkload(dt);
 
-		if (act_distance < ps_ssfx_int_grass_params_1.w)
+		if (visual_distance < ps_ssfx_int_grass_params_1.w)
 			GrassZoneUpdate();
 		else
 		{

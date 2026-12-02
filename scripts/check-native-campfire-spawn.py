@@ -32,9 +32,9 @@ struct CParticlesObject {static void Destroy(Particle*& p){delete p;p=nullptr;++
 struct CZoneCampfire;
 namespace netcoop {bool active=true,client=false;unsigned spawned=0;
  bool enabled(){return active;}bool pure_client(){return client;}void client_campfire_spawned(CZoneCampfire*){++spawned;}}
-struct Zone {bool spawn_ok=true;unsigned stopped=0,unlit=0,disabled=0;
+struct Zone {enum {eZoneStateDisabled=3};bool spawn_ok=true;unsigned stopped=0,unlit=0,disabled=0;
  bool net_Spawn(CSE_Abstract*){return spawn_ok;}
- void StopIdleParticles(bool){++stopped;}void StopIdleLight(){++unlit;}void GoDisabledState(){++disabled;}};
+ void StopIdleParticles(bool){++stopped;}void StopIdleLight(){++unlit;}void GoDisabledState(){++disabled;}void OnStateSwitch(int){++disabled;}};
 struct CZoneCampfire:Zone {using inherited=Zone;
  bool m_turned_on=true;unsigned m_turn_time=90,enables=0,disables=0;Particle* m_pEnablingParticles=nullptr;
  void GoEnabledState(){++enables;}void GoDisabledState(){++disables;}

@@ -119,6 +119,17 @@
 				<h r="170" g="170" b="170"/>
 			</text_color>
 		</button>
+
+		<button x="455" y="0" width="91" height="27" id="eptNetwork" frame_mode="0">
+			<text align="c" vert_align="c" x="0" y="0" font="letterica16">st_pdanet_tab_network</text>
+            <texture>ui_inGame2_pda_button</texture>
+			<text_color>
+				<t r="255" g="255" b="255"/>
+				<d r="255" g="255" b="255"/>
+				<e r="200" g="200" b="200"/>
+				<h r="170" g="170" b="170"/>
+			</text_color>
+		</button>
 	</tab>
 	<!-- Edit ends here -->
 </w>

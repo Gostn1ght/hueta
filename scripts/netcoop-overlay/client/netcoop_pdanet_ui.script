@@ -1102,7 +1102,7 @@ function pdanet_soon:Update()
 end
 
 ----------------------------------------------------------------------
--- One primary Network tab; its tools live in a collapsible drawer.
+-- Six fixed primary tabs; Network tools are always visible in two compact rows.
 ----------------------------------------------------------------------
 local windows = {}
 local network_sections = {}
@@ -1121,34 +1121,18 @@ function pdanet_network:__init() super()
 	self:SetAutoDelete(false)
 	self.pages = {}
 	self.nav = CUIScriptWnd()
-	self.nav:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self.nav:SetWndRect(Frect():set(36, 76, 784, 142))
 	self.nav:SetAutoDelete(false)
 	self.nav.xml, self.nav.ids = CScriptXmlInit(), 0
 	self.nav.xml:ParseFile(XML)
 	self:AttachChild(self.nav)
-	self.menu = CUIScriptWnd()
-	self.menu:SetWndRect(Frect():set(0, 0, 1024, 768))
-	self.menu:SetAutoDelete(false)
-	self.menu.xml, self.menu.ids = self.nav.xml, 0
-	self.nav:AttachChild(self.menu)
-	static(self.menu, "panel", 36, 110, 248, 540)
 	self.section_buttons = {}
 	for index, section in ipairs(network_sections) do
-		self.section_buttons[index] = button(self.menu, tr(section[1]), 48, 122 + (index - 1) * 44, 224, 36,
+		local column, row = (index - 1) % 5, math.floor((index - 1) / 5)
+		self.section_buttons[index] = button(self.nav, tr(section[1]), column * 150, row * 33, 144, 28,
 			function() self:Select(index) end)
 	end
-	self.menu:Show(false)
-	self.menu:Enable(false)
-	self.menu_button = button(self.nav, tr("st_pdanet_sections"), 36, 76, 132, 26, function() self:Menu(not self.menu_open) end)
-	self.section_title = static(self.nav, "hint_left", 184, 76, 592, 26)
 	self:Select(1)
-end
-function pdanet_network:Menu(show)
-	self.menu_open = show
-	self.menu:Show(show)
-	self.menu:Enable(show)
-	local page = self.pages[self.selected]
-	if page then page:Enable(not show) end
 end
 function pdanet_network:Select(index)
 	local section = network_sections[index]
@@ -1163,8 +1147,7 @@ function pdanet_network:Select(index)
 	end
 	for key, view in pairs(self.pages) do view:Show(key == index); view:Enable(key == index) end
 	self.selected = index
-	text(self.section_title, tr(section[1]))
-	self:Menu(false)
+	for key, control in ipairs(self.section_buttons) do control:Enable(key ~= index) end
 	-- The navigation stays above pages created later.
 	self:DetachChild(self.nav)
 	self:AttachChild(self.nav)
@@ -1194,6 +1177,7 @@ function install_navigation_routes()
 		return resolve and resolve(section) or section
 	end
 	pda.set_active_subdialog = function(section)
+		if section == network_tab then return network_window() end
 		for index, entry in ipairs(network_sections) do
 			if entry[3] == section then
 				local view = network_window()
@@ -1234,7 +1218,7 @@ function on_game_start()
 	for _, t in ipairs(tabs) do
 		network_sections[#network_sections + 1] = {t[1], window(t[1], t[2]), t[3]}
 	end
-	network_tab = pda_dynamic_tabs.register("st_pdanet_tab_network", network_window, "eptLogs")
+	network_tab = "eptNetwork"
 	tab_ids.st_pdanet_tab_network = network_tab
 	RegisterScriptCallback("actor_on_first_update", install_navigation_routes)
 	net().on_change(unread_captions)
@@ -1248,7 +1232,10 @@ function unread_captions()
 		local caption = tr(key) .. (n > 0 and string.format(" (%d)", n) or "")
 		if tab_ids[key] and shown_captions[key] ~= caption then
 			shown_captions[key] = caption
-			pda_dynamic_tabs.set_caption(tab_ids[key], caption)
+			local menu = ActorMenu.get_pda_menu()
+			local control = menu and menu:GetTabControl()
+			local button = control and control:GetButtonById(tab_ids[key])
+			if button then text(button, caption) end
 		end
 	end
 end

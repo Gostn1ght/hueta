@@ -169,6 +169,13 @@ void CActor::SetWeaponHideState(u16 State, bool bSet)
 {
 	if (g_Alive() && this == Level().CurrentControlEntity())
 	{
+		// The legacy hide-state event is delivered only to SV_Client. The
+		// controlling co-op client must holster its own predicted hands here.
+		if (netcoop::pure_client())
+		{
+			inventory().SetSlotsBlocked(State, bSet);
+			return;
+		}
 		NET_Packet P;
 		u_EventGen(P, GEG_PLAYER_WEAPON_HIDE_STATE, ID());
 		P.w_u16(State);

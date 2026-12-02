@@ -383,7 +383,7 @@ void CUIPdaWnd::SetActiveCaption()
 			SetCaption(buf);
 			UITabControl->Show(true);
 			m_clock->Show(true);
-			m_caption->Show(true);
+			m_caption->Show(!netcoop::pure_client());
 			m_battery_bar->Show(true);
 			return;
 		}

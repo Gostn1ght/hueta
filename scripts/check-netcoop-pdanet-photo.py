@@ -436,11 +436,10 @@ assert any(" task <st_task_find>" in c for c in g.commands.values())
 # One top-level tab; nested tools keep their windows and ownership.
 hub = ui.network_window()
 assert len(hub.section_buttons) == 10 and hub.selected == 1
-hub.Menu(hub, True)
-assert hub.menu.shown and not hub.pages[1].enabled
+assert not hub.section_buttons[1].enabled and hub.pages[1].enabled
 hub.Select(hub, 4)
 assert hub.pages[4].prev is not None and not hub.pages[1].shown
-assert not hub.menu.shown and hub.pages[4].enabled
+assert hub.pages[4].enabled and not hub.section_buttons[4].enabled
 hub.Select(hub, 5)
 assert hub.pages[5].last is not None and not hub.pages[4].enabled
 lua.execute("ui_pda_taskboard_tab={get_ui=function() return CUIScriptWnd() end};ui_pda_contacts_tab={get_ui=function() return CUIScriptWnd() end}")
@@ -448,7 +447,7 @@ ui.install_navigation_routes()
 assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptTaskboard'), hub) and hub.selected == 9
 assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptContacts'), hub) and hub.selected == 10
 resolved = g.pda.resolve_subdialog('eptTaskboard')
-assert resolved.startswith('ept_dynamic_') and hub.selected == 9 and g.active_tab == resolved
+assert resolved == 'eptNetwork' and hub.selected == 9 and g.active_tab == resolved
 assert g.pda.resolve_subdialog('eptTasks') == 'eptTasks'
 assert g.pda.resolve_subdialog('eptContacts') == resolved and hub.selected == 10
 native = (repo/'src/xrGame/ui/UIPdaWnd.cpp').read_text()
