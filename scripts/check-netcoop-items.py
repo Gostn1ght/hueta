@@ -398,18 +398,19 @@ local function player(id)return {id=function()return id end,alive=function()retu
  run_talk_dialog=function(self)talked_as=self:id()end}end
 objects[91]=player(91);objects[92]=player(92);objects[95]=player(95)
 local recruit={id=function()return 500 end,squad={id=320}}
-objects[60001]={id=function()return 60001 end,squad={id=321}}
+
 dialogs.who_is_npc=function(a,b)return b end
 dialogs_axr_companion={become_actor_companion=function(actor,npc)
  assert(actor==db.actor and AC_ID==actor:id());recruited_as=actor:id();axr_companions.add_to_actor_squad(npc)end}
-stalker_cloning_utility={clone_stalker=function()return 60001 end}
+stalker_cloning_utility={clone_stalker=function()error('network recruitment must not clone NPCs')end}
+netcoop_recruit_in_place={split=function(target)target.squad={id=target:id()==500 and 321 or 322};objects[target:id()]=target;return target:id()end}
 function alife_release()end
 txr_paid_companions={register_paid_companion=function(actor)paid_as=actor:id()end}
 local create=CreateTimeEvent
 db.actor=objects[91];AC_ID=91
 individually_recruitable_companions.become_actor_companion_individually(db.actor,recruit)
 assert(CreateTimeEvent==create,'restore scheduler after queuing')
-local timer=recruit_timers.clone_become_companion_60001
+local timer=recruit_timers.clone_become_companion_500
 db.actor=objects[92];AC_ID=92;online='92 '
 assert(individually_recruitable_companions.become_actor_companion_individually(db.actor,recruit)==false,
  'second player cannot clone the same NPC while the first recruitment is pending')
@@ -418,29 +419,29 @@ online='92 95 '
 assert(timer.callback(unpack(timer.args)))
 assert(recruited_as==95 and talked_as==95 and companion_owner(321)=='ivan')
 clsid=clsid or {};clsid.script_stalker=2
-objects[60001].alive=function()return true end
-objects[60001].clsid=function()return 2 end
-objects[60001].has_info=function()return true end
-objects[60001].position=function()return {}end
-assert(companion_inventory_access(95,60001))
-assert(not companion_inventory_access(92,60001))
-access_distance=8;assert(not companion_inventory_access(95,60001));access_distance=2
+objects[500].alive=function()return true end
+objects[500].clsid=function()return 2 end
+objects[500].has_info=function()return true end
+objects[500].position=function()return {}end
+assert(companion_inventory_access(95,500))
+assert(not companion_inventory_access(92,500))
+access_distance=8;assert(not companion_inventory_access(95,500));access_distance=2
 local sent_to
-netcoop_send_to_actor=function(id,channel,data)assert(channel=='companion_inventory' and data=='60001');sent_to=id end
-db.actor=objects[95];dialogs.free_trade_with_npc(db.actor,objects[60001]);assert(sent_to==95)
-db.actor=objects[92];sent_to=nil;dialogs.free_trade_with_npc(db.actor,objects[60001]);assert(not sent_to)
-db.actor=objects[95];sent_to=nil;axr_companions.start_trade(db.actor,objects[60001]);assert(sent_to==95)
-sent_to=nil;axr_companions.start_trade(objects[60001]);assert(sent_to==95)
-db.actor=objects[92];sent_to=nil;axr_companions.start_trade(db.actor,objects[60001]);assert(not sent_to)
+netcoop_send_to_actor=function(id,channel,data)assert(channel=='companion_inventory' and data=='500');sent_to=id end
+db.actor=objects[95];dialogs.free_trade_with_npc(db.actor,objects[500]);assert(sent_to==95)
+db.actor=objects[92];sent_to=nil;dialogs.free_trade_with_npc(db.actor,objects[500]);assert(not sent_to)
+db.actor=objects[95];sent_to=nil;axr_companions.start_trade(db.actor,objects[500]);assert(sent_to==95)
+sent_to=nil;axr_companions.start_trade(objects[500]);assert(sent_to==95)
+db.actor=objects[92];sent_to=nil;axr_companions.start_trade(db.actor,objects[500]);assert(not sent_to)
 assert(db.actor==objects[92] and AC_ID==92,'restore outer actor after callback')
-axr_companions.add_to_actor_squad(objects[60001])
+axr_companions.add_to_actor_squad(objects[500])
 assert(companion_owner(321)=='ivan','second player cannot replace the owner of the recruited squad')
-axr_companions.remove_from_actor_squad(objects[60001])
+axr_companions.remove_from_actor_squad(objects[500])
 assert(companion_owner(321)=='ivan','second player cannot dismiss the recruited squad')
 db.actor=objects[91];AC_ID=91
 recruit={id=function()return 501 end,squad={id=322}}
 individually_recruitable_companions.become_paid_actor_companion_individually_and_register(db.actor,recruit)
-timer=recruit_timers.clone_become_paid_companion_60001
+timer=recruit_timers.clone_become_paid_companion_501
 db.actor=objects[92];AC_ID=92
 assert(timer.callback(unpack(timer.args)) and paid_as==95)
 dialogs_axr_companion.become_actor_companion=function()error('broken recruit')end

@@ -1,0 +1,45 @@
+-- Keep the same online NPC, inventory and portrait when splitting a squad.
+local function valid_icon(icon)
+ return type(icon)=="string" and #icon>0 and #icon<=160 and icon:match("^[%w_][%w_./\\%-]*$") and not icon:find("..",1,true)
+end
+local function cache()
+ local state=alife_storage_manager.get_state()
+ state.netcoop_companion_icons=state.netcoop_companion_icons or {}
+ return state.netcoop_companion_icons
+end
+function icon(npc)
+ local saved=cache()[npc:id()]
+ if saved and saved.name==npc:name() and valid_icon(saved.icon) then return saved.icon end
+ local value=npc.character_icon and npc:character_icon()
+ if not valid_icon(value) then
+  local se=alife_object(npc:id())
+  value=se and se.character_icon and se:character_icon()
+ end
+ if valid_icon(value) then return value end
+end
+function split(npc)
+ local id=npc:id()
+ local se=alife_object(id)
+ local source=get_object_squad(npc)
+ if not se or se.online==false or not source or not source.npc_count then return nil end
+ local portrait=icon(npc)
+ if portrait then cache()[id]={name=npc:name(),icon=portrait} end
+ if source:npc_count()<=1 then return id end
+ if not (source.remove_npc and source.section_name) then return nil end
+ local target=alife_create(source:section_name(),npc:position(),npc:level_vertex_id(),npc:game_vertex_id())
+ if not target then return nil end
+ if not (target.register_member and target.unregister_member and target.npc_count) or target:npc_count()~=0 then return nil end
+ local ok,err=pcall(function()
+  source:remove_npc(id,false)
+  target:register_member(id)
+ end)
+ if not ok then
+  if se.group_id==target.id then target:unregister_member(id) end
+  if se.group_id==65535 then source:register_member(id) end
+  if source.refresh then source:refresh() end
+  if target:npc_count()==0 then alife_release(target) end
+  printf("! [Lost Zone][companions] in-place squad transfer refused: %s",tostring(err))
+  return nil
+ end
+ return id
+end

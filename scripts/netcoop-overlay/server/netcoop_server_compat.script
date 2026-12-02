@@ -1432,7 +1432,7 @@ local function install_companions()
 					local npc = dialogs and dialogs.who_is_npc(actor_arg, npc_arg)
 					if not npc or not recruit_allowed(npc) then return false end
 					local claimed = companion_recruit_claims[npc:id()]
-					if claimed == npc then return false end
+					if claimed then return false end
 					companion_recruit_claims[npc:id()] = npc
                     local actor = db.actor
                     local login = actor and netcoop_actor_login and netcoop_actor_login(actor:id())
@@ -1463,7 +1463,31 @@ local function install_companions()
                         end
                         return create(event, key, delay, callback, ...)
                     end
+                    -- The SP addon cloned the stalker and released the original,
+                    -- visibly despawning it and replacing inventory identities.
+                    -- Keep its deferred dialogue/paid-registration flow, but
+                    -- move the existing online NPC to an empty squad instead.
+                    local cloning = stalker_cloning_utility
+                    local clone = cloning and cloning.clone_stalker
+                    local release = _G.alife_release
+                    local moved_in_place = false
+                    if type(clone)=="function" and type(release)=="function" then
+                        cloning.clone_stalker = function(target, ...)
+                            if target:id()~=npc:id() then return clone(target, ...) end
+                            local helper=netcoop_recruit_in_place
+                            local id=helper and helper.split and helper.split(target)
+                            moved_in_place=id~=nil
+                            return id
+                        end
+                        _G.alife_release = function(target, ...)
+                            local id=target and (type(target.id)=="function" and target:id() or target.id)
+                            if moved_in_place and id==npc:id() then return end
+                            return release(target, ...)
+                        end
+                    end
                     local ok, result = pcall(original, ...)
+                    if type(clone)=="function" then cloning.clone_stalker=clone end
+                    _G.alife_release=release
                     _G.CreateTimeEvent = create
 					if not queued then companion_recruit_claims[npc:id()] = nil end
                     if not ok then error(result, 0) end
@@ -1506,6 +1530,7 @@ local function install_companions()
 		if not recruit_allowed(npc) then return false end
 		local squad = npc and get_object_squad(npc)
 		remove_npc(npc)
+		if npc and npc.id then companion_recruit_claims[npc:id()] = nil end
 		if squad and not ac.companion_squads[squad.id] then companion_owners()[squad.id] = nil end
 	end
 	local target = class.get_script_target
@@ -1551,7 +1576,8 @@ local function companion_roster_update()
 						local leader = member.id == commander and 1 or 0
 						local waiting = npc:has_info("npcx_beh_wait") and 1 or 0
 						owner.members[member.id] = string.format("%d.%d", leader, waiting)
-						local icon = npc.character_icon and npc:character_icon()
+						local helper=netcoop_recruit_in_place
+						local icon = helper and helper.icon and helper.icon(npc) or (npc.character_icon and npc:character_icon())
 						if icon and #icon > 0 and #icon <= 160 and icon:match("^[%w_][%w_./\\%-]*$") and not icon:find("..", 1, true) then owner.portraits[member.id] = icon end
 					end
 				end
