@@ -22,16 +22,16 @@ source=r'''
 #include <cstdio>
 #include <cstring>
 using u16=unsigned short;using u32=unsigned;constexpr bool FALSE=false;
-struct CGameObject{virtual~CGameObject()=default;u16 id=42;u16 ID(){return id;}};
+struct CGameObject{virtual~CGameObject()=default;u16 fixture_id=42;u16 ID(){return fixture_id;}};
 struct CInventoryOwner:CGameObject{};struct CActor:CInventoryOwner{};
 template<class T,class U>T smart_cast(U* p){return dynamic_cast<T>(p);}
-bool enabled=true,hook=true,limited=false,local=true;
+bool enabled=true,hook=true,fixture_limited=false,local=true;
 u16 scoped_actor=0;unsigned hook_calls=0;
 namespace netcoop{
 bool enabled(){return ::enabled;}
 struct ServerVictimScope{u16 old;explicit ServerVictimScope(CActor*a):old(scoped_actor){scoped_actor=a->ID();}~ServerVictimScope(){scoped_actor=old;}};
 }
-namespace luabind{template<class T>struct functor{T operator()(u16 id){++hook_calls;assert(!enabled||id==scoped_actor);return limited;}};}
+namespace luabind{template<class T>struct functor{T operator()(u16 id){++hook_calls;assert(!enabled||id==scoped_actor);return fixture_limited;}};}
 struct Engine{Engine&script_engine(){return *this;}bool functor(const char*name,luabind::functor<bool>&){assert(!std::strcmp(name,"_G.CBolt__State"));return hook;}}engine;
 Engine&ai(){return engine;}
 float phTimefactor=1.f;
@@ -52,7 +52,7 @@ struct CBolt:CMissile{
 };
 '''+native+r'''
 int main(){
- CActor a,b;a.id=41;b.id=59;Inventory inv;inv.owner=&a;
+ CActor a,b;a.fixture_id=41;b.fixture_id=59;Inventory inv;inv.owner=&a;
  CBolt held;held.parent=&a;held.m_pInventory=&inv;
  // No hidden child on the owning client: still dispatch the throw request.
  held.Throw();assert(held.inherited_throws==1&&!held.m_thrown&&held.spawns==0);
@@ -64,7 +64,7 @@ int main(){
  assert(scoped_actor==0&&held.m_thrown);held.netcoop_thrown();held.netcoop_thrown();
  assert(!held.m_thrown&&held.next==0&&!held.destroyed&&held.spawns==0);
  // Limited mode consumes exactly once, in the correct second player's scope.
- limited=true;held.parent=&b;child.can_take=true;held.netcoop_arm(&child);
+ fixture_limited=true;held.parent=&b;child.can_take=true;held.netcoop_arm(&child);
  assert(child.can_take&&child.initiator==b.ID()&&scoped_actor==0);
  held.netcoop_thrown();held.netcoop_thrown();assert(held.next==1&&held.destroyed&&scoped_actor==0);
  // Invalid child/owner cannot consume inventory or overwrite unrelated state.
@@ -75,7 +75,7 @@ int main(){
  hook=false;CBolt fallback;fallback.parent=&a;child.can_take=true;fallback.netcoop_arm(&child);
  fallback.netcoop_thrown();assert(child.can_take&&child.deadline==1000&&!fallback.destroyed);
  // The single-player/NPC legacy path still needs its child and spawns the next.
- enabled=false;hook=true;limited=false;CBolt legacy;legacy.parent=&a;legacy.m_pInventory=&inv;
+ enabled=false;hook=true;fixture_limited=false;CBolt legacy;legacy.parent=&a;legacy.m_pInventory=&inv;
  legacy.Throw();assert(legacy.inherited_throws==0);
  legacy.m_fake_missile=&child;legacy.Throw();assert(legacy.inherited_throws==1&&legacy.spawns==1&&legacy.m_thrown);
  std::puts("PASS actual bolt throw: absent/late child, authority arming/TTL/initiator, limited and unlimited mode, A/B script scope, exactly-once consumption, invalid lifecycle and legacy path");
