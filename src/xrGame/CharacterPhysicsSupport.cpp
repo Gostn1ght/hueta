@@ -13,6 +13,7 @@
 
 
 #include "../xrphysics/PhysicsShell.h"
+#include "../xrphysics/ph_valid_ode.h"
 #include "../xrphysics/iActivationShape.h"
 //#include "../xrphysics/Extendedgeom.h"
 #include "../xrphysics/geometry.h"
@@ -184,6 +185,7 @@ void CCharacterPhysicsSupport::update_interactive_anims()
 
 void CCharacterPhysicsSupport::in_NetSpawn(CSE_Abstract* e)
 {
+	m_netcoop_mass_shell = nullptr;
 	m_sv_hit = SHit();
 	if (m_EntityAlife.use_simplified_visual())
 	{
@@ -345,6 +347,7 @@ void CCharacterPhysicsSupport::destroy_imotion()
 
 void CCharacterPhysicsSupport::in_NetDestroy()
 {
+	m_netcoop_mass_shell = nullptr;
 	destroy(m_interactive_motion);
 	m_PhysicMovementControl->DestroyCharacter();
 
@@ -610,6 +613,55 @@ void dbg_draw_geoms(xr_vector<CODEGeom*>& m_weapon_geoms)
 
 // A ragdoll drives physical bones, but decorative bones (ears, jaw, fingers)
 // still sample the old live motion if animation tracks keep advancing.
+void CCharacterPhysicsSupport::netcoop_update_corpse_mass()
+{
+	CPhysicsShell* shell = m_pPhysicsShell;
+	if (!netcoop::enabled() || netcoop::pure_client() || m_EntityAlife.g_Alive() || !shell ||
+		(m_eType != etActor && m_eType != etStalker))
+	{
+		m_netcoop_mass_shell = nullptr;
+		return;
+	}
+	CInventoryOwner* owner = smart_cast<CInventoryOwner*>(&m_EntityAlife);
+	if (!owner || !m_PhysicMovementControl) return;
+	const bool fresh = m_netcoop_mass_shell != shell;
+	// The first cache can still be -1 while a saved inventory is arriving.
+	// Take/drop already recalculate it, so subsequent frames do not scan loot.
+	const float load = fresh ? owner->inventory().CalcTotalWeight() : owner->inventory().TotalWeight();
+	const float base = m_PhysicMovementControl->GetMass();
+	if (!_valid(base) || base < 1.f || base > 1000.f || !_valid(load) || load < 0.f || load > 10000.f) return;
+	if (!fresh && _abs(m_netcoop_body_mass - base) < .001f && _abs(m_netcoop_inventory_mass - load) < .001f) return;
+	const u16 count = shell->get_ElementsNumber();
+	const float current = shell->getMass(), target = base + load;
+	if (!count || count > 128 || !_valid(current) || current <= 0.f) return;
+	if (_abs(current - target) > .01f)
+	{
+		// Keep the model's limb proportions and inertia axes. setMass1 would
+		// make a hand as heavy as the torso; setMass only updates cached data.
+		dMass adjusted[128];
+		for (u16 i = 0; i < count; ++i)
+		{
+			const dMass* original = shell->get_ElementByStoreOrder(i)->getMassTensor();
+			if (!original || !dMass_valide(original) || original->mass <= 0.f) return;
+			const float part = original->mass / current * target;
+			if (!_valid(part) || part <= 0.f) return;
+			adjusted[i] = *original;
+			dMassAdjust(&adjusted[i], part);
+			if (!dMass_valide(&adjusted[i]) || adjusted[i].mass <= 0.f ||
+				adjusted[i].I[0] <= 0.f || adjusted[i].I[5] <= 0.f || adjusted[i].I[10] <= 0.f) return;
+		}
+		// Validate every element before changing any live ODE body. setInertia
+		// also updates active bodies, while retaining fixed/animated flags.
+		for (u16 i = 0; i < count; ++i) shell->get_ElementByStoreOrder(i)->setInertia(adjusted[i]);
+		shell->Enable();
+		Msg("[diag][corpse_mass] id=%u base=%.3f inventory=%.3f total=%.3f elements=%u",
+			m_EntityAlife.ID(), base, load, target, count);
+	}
+	m_netcoop_mass_shell = shell;
+	m_netcoop_body_mass = base;
+	m_netcoop_inventory_mass = load;
+}
+
 // Block only track advancement: shell interpolation and bone callbacks remain
 // active. The static callback holds no entity pointer across model lifetimes.
 struct NetcoopCorpseTracks : IUpdateTracksCallback
@@ -636,6 +688,7 @@ static void netcoop_update_corpse_tracks(CEntityAlive& entity, bool has_shell)
 void CCharacterPhysicsSupport::in_UpdateCL()
 {
 	netcoop_update_corpse_tracks(m_EntityAlife, m_pPhysicsShell != nullptr);
+	netcoop_update_corpse_mass();
 	if (netcoop::pure_client() && m_EntityAlife.Remote() && m_EntityAlife.g_Alive() &&
 		m_PhysicMovementControl->CharacterExist())
 	{
@@ -1219,6 +1272,7 @@ void CCharacterPhysicsSupport::CreateShell(CObject* who, Fvector& dp, Fvector& v
 	R_ASSERT2(m_physics_skeleton, "No skeleton created!!");
 	m_pPhysicsShell = m_physics_skeleton;
 	m_physics_skeleton = NULL;
+	m_netcoop_mass_shell = nullptr; // a new shell may reuse the previous address
 	m_pPhysicsShell->set_Kinematics(K);
 	m_pPhysicsShell->RunSimulation();
 	m_pPhysicsShell->mXFORM.set(mXFORM);
@@ -1251,6 +1305,7 @@ void CCharacterPhysicsSupport::CreateShell(CObject* who, Fvector& dp, Fvector& v
 	m_pPhysicsShell->SetDeadBody();
 	m_pPhysicsShell->SetIgnoreSmall();
 	AddActiveWeaponCollision();
+	netcoop_update_corpse_mass();
 	netcoop_update_corpse_tracks(m_EntityAlife, true);
 }
 
@@ -1330,6 +1385,7 @@ if( dbg_draw_ragdoll_spawn )
 
 void CCharacterPhysicsSupport::in_ChangeVisual()
 {
+	m_netcoop_mass_shell = nullptr;
 	IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(m_EntityAlife.Visual());
 	if (m_ik_controller)
 	{

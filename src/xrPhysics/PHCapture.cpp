@@ -14,6 +14,7 @@
 #include "../xrengine/device.h"
 #include "mathutilsode.h"
 #include "phelement.h"
+#include <cmath>
 
 //#include "characterphysicssupport.h"
 ///////////////////////////////////////////////////////////////////////////////////
@@ -155,13 +156,26 @@ void CPHCapture::PullingUpdate()
 	m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(capture_bone_position);
 	m_taget_element->GetGlobalPositionDynamic(&dir);
 	dir.sub(capture_bone_position, dir);
-	float dist = dir.magnitude();
-	if (dist > m_pull_distance)
+	if (!_valid(dir) || !_valid(m_pull_distance) || m_pull_distance <= 0.f)
 	{
 		Release();
 		return;
 	}
-	dir.mul(1.f / dist);
+	// Avoid overflow in a corrupt/very distant target's squared float length.
+	const double length2 = double(dir.x) * dir.x + double(dir.y) * dir.y + double(dir.z) * dir.z;
+	if (length2 > double(m_pull_distance) * m_pull_distance)
+	{
+		Release();
+		return;
+	}
+	const float dist = float(std::sqrt(length2));
+	if (!_valid(dist) || dist > m_pull_distance)
+	{
+		Release();
+		return;
+	}
+	if (dist > EPS) dir.set(dir.x / dist, dir.y / dist, dir.z / dist);
+	else dir.set(1.f, 0.f, 0.f); // coincident anchors still need a valid motor basis
 	if (dist < m_capture_distance)
 	{
 		m_back_force = 0.f;
@@ -186,42 +200,11 @@ void CPHCapture::PullingUpdate()
 
 		dJointSetAMotorAxis(m_ajoint, 0, 1, dir.x, dir.y, dir.z);
 
-		if (dir.x > EPS)
-		{
-			if (dir.y > EPS)
-			{
-				float mag = dir.x * dir.x + dir.y * dir.y;
-				dJointSetAMotorAxis(m_ajoint, 2, 2, -dir.y / mag, dir.x / mag, 0.f);
-			}
-			else if (dir.z > EPS)
-			{
-				float mag = dir.x * dir.x + dir.z * dir.z;
-				dJointSetAMotorAxis(m_ajoint, 2, 2, -dir.z / mag, 0.f, dir.x / mag);
-			}
-			else
-			{
-				dJointSetAMotorAxis(m_ajoint, 2, 2, 1.f, 0.f, 0.f);
-			}
-		}
-		else
-		{
-			if (dir.y > EPS)
-			{
-				if (dir.z > EPS)
-				{
-					float mag = dir.y * dir.y + dir.z * dir.z;
-					dJointSetAMotorAxis(m_ajoint, 2, 2, 0.f, -dir.z / mag, dir.y / mag);
-				}
-				else
-				{
-					dJointSetAMotorAxis(m_ajoint, 2, 2, 0.f, 1.f, 0.f);
-				}
-			}
-			else
-			{
-				dJointSetAMotorAxis(m_ajoint, 2, 2, 0.f, 0.f, 1.f);
-			}
-		}
+		// Euler motor axes must be perpendicular for every direction, including
+		// negative X/Y/Z. The old sign branches could produce parallel axes.
+		Fvector up, right;
+		Fvector::generate_orthonormal_basis(dir, up, right);
+		dJointSetAMotorAxis(m_ajoint, 2, 2, up.x, up.y, up.z);
 		//float hi=-M_PI/2.f,lo=-hi;
 		//dJointSetAMotorParam(m_ajoint,dParamLoStop ,lo);
 		//dJointSetAMotorParam(m_ajoint,dParamHiStop ,hi);	

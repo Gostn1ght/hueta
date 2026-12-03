@@ -71,6 +71,10 @@ private:
 	Fmatrix& mXFORM;
 	CPhysicsShell*& m_pPhysicsShell;
 	CPhysicsShell* m_physics_skeleton;
+	CPhysicsShell* m_netcoop_mass_shell = nullptr;
+	float m_netcoop_body_mass = 0.f;
+	float m_netcoop_inventory_mass = -1.f;
+	void netcoop_update_corpse_mass();
 	CPHMovementControl* m_PhysicMovementControl;
 	CPHSoundPlayer m_ph_sound_player;
 	CIKLimbsController* m_ik_controller;
