@@ -8,8 +8,13 @@ if os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("Native checks must run in GitHub Actions")
 root = Path(__file__).resolve().parents[1]
 text = (root / "src/xrGame/Inventory.cpp").read_text(encoding="utf-8")
-start = text.index("void CInventory::netcoop_remove_from_hands(")
-end = text.index("bool CInventory::DropItem(", start)
+def actual_method(signature):
+    start=text.index(signature);brace=text.index('{',start);depth=1;end=brace+1
+    while depth:depth+=(text[end]=='{')-(text[end]=='}');end+=1
+    return text[start:end]
+
+hands = actual_method('void CInventory::netcoop_remove_from_hands(')
+hands += '\n' + actual_method('bool CInventory::netcoop_holster_in_vehicle(')
 for name in ("DropItem", "Slot", "Belt", "Ruck"):
     begin = text.index("bool CInventory::" + name + "(")
     stop = text.index("\n}", begin)
@@ -70,7 +75,7 @@ struct CInventory{
 device = (root / 'src/xrGame/CustomDevice.cpp').read_text(encoding='utf-8')
 device_start = device.index('void CCustomDevice::netcoop_holster()')
 device_end = device.index('void CCustomDevice::ToggleDevice(', device_start)
-source += device[device_start:device_end] + '\n' + text[start:end]
+source += device[device_start:device_end] + '\n' + hands
 source += r'''
 int main(){
  CActor actor;Owner npc;Item item;CInventory inv;inv.m_pOwner=&actor;

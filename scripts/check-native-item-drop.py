@@ -59,11 +59,11 @@ int main(){
  // Large weapons retain their real radius instead of being clipped to0.7m.
  NetcoopDropLayout mixed;std::vector<Fvector> big;
  for(int i=0;i<6;++i){assert(mixed.reserve(10,.9f,origin,forward,out,[](const Fvector&,float){return true;}));
-  for(const auto&p:big)assert(p.distance_to(out)>=1.84f-1e-5f);big.push_back(out);}
+  for(const auto&p:big){assert(p.distance_to(out)>=1.84f-1e-5f);}big.push_back(out);}
  // A ceiling rejects high candidates; reservations are not committed on refusal.
  NetcoopDropLayout ceiling;std::vector<Fvector> low;
  for(int i=0;i<80;++i){assert(ceiling.reserve(10,.08f,origin,forward,out,[](const Fvector&p,float r){return p.y+r<1.6f;}));
-  for(const auto&p:low)assert(p.distance_to(out)>=.2f-1e-5f);low.push_back(out);}
+  for(const auto&p:low){assert(p.distance_to(out)>=.2f-1e-5f);}low.push_back(out);}
  Fvector north={1,0,0};NetcoopDropLayout turn;
  assert(turn.reserve(10,.08f,origin,north,out,[](const Fvector&,float){return true;}));assert(out.x>origin.x);
  // Unsigned clock rollover does not strand reservations forever.
