@@ -664,6 +664,27 @@ u32 CPhysicsShellHolder::netcoop_interpolation_time(u32 interval)
     return m_netcoop_render_time;
 }
 
+static bool netcoop_inventory_obstacle(CPhysicsShellHolder* holder)
+{
+	if (!smart_cast<CInventoryItem*>(holder)) return false;
+	const LPCSTR section = holder->cNameSect().c_str();
+	if (pSettings->line_exist(section, "netcoop_block_character"))
+		return pSettings->r_bool(section, "netcoop_block_character");
+	// Weapons, clothes and thrown missiles keep their loose-item policy even
+	// when an addon gives their display model an oversized bounding box.
+	if (smart_cast<CWeapon*>(holder) || smart_cast<CCustomOutfit*>(holder) ||
+		smart_cast<CHelmet*>(holder) || smart_cast<CMissile*>(holder) || smart_cast<CEatableItem*>(holder)) return false;
+	if (!holder->Visual()) return false;
+	const Fbox& bounds = holder->Visual()->getVisData().box;
+	Fvector size; size.sub(bounds.vMax, bounds.vMin);
+	if (!_valid(size)) return false;
+	// Explosive barrels and unpacked large decor are inventory objects too.
+	// A bulky body must obstruct characters; the old blanket exception made
+	// them walk-through. Thin rifles and ordinary floor loot remain excluded.
+	return size.x >= .3f && size.y >= .3f && size.z >= .3f &&
+		_max(size.x, _max(size.y, size.z)) >= .6f;
+}
+
 void CPhysicsShellHolder::netcoop_apply_debris_collision()
 {
 	if (netcoop::pure_client() && m_netcoop_debris && PPhysicsShell())
@@ -742,7 +763,11 @@ void CPhysicsShellHolder::netcoop_physics_update()
 		// A fixed body weighs 1e8: an item on the floor stopped the player like
 		// a wall. Players walk into items and the server kicks them aside.
 		if (smart_cast<CInventoryItem*>(this))
-			shell->collide_class_bits().set(CLClassBits(1) << 5, TRUE); // CPHCollideValidator::cbNCClassCharacter
+		{
+			const bool obstacle = netcoop_inventory_obstacle(this);
+			shell->collide_class_bits().set(CLClassBits(1) << 5, !obstacle); // cbNCClassCharacter
+			if (obstacle) Msg("[diag][physics] id=%u section=%s large inventory collider blocks characters", ID(), cNameSect().c_str());
+		}
 		m_netcoop_replica_shell = shell;
 	}
 	shell->Enable(); // fixed replica bodies remain solid to the local player
