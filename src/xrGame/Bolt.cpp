@@ -9,6 +9,7 @@
 // Tronex
 #include "inventory.h"
 #include "actor.h"
+#include "netcoop.h"
 
 CBolt::CBolt(void)
 {
@@ -28,6 +29,13 @@ void CBolt::OnH_A_Chield()
 
 void CBolt::Throw()
 {
+	// Like grenades, player bolts are released by the server. Its hidden
+	// child may not have reached this client yet; that must not cancel input.
+	if (netcoop::enabled() && smart_cast<CActor*>(H_Parent()))
+	{
+		inherited::Throw();
+		return;
+	}
 	CMissile* l_pBolt = smart_cast<CMissile*>(m_fake_missile);
 	if (!l_pBolt) return;
 
@@ -49,6 +57,37 @@ void CBolt::Throw()
 
 	//DestroyObject();
 	m_thrown = true;
+}
+
+void CBolt::netcoop_arm(CMissile* thrown)
+{
+	CBolt* bolt = smart_cast<CBolt*>(thrown);
+	CActor* actor = smart_cast<CActor*>(H_Parent());
+	if (!bolt || !actor) return;
+	netcoop::ServerVictimScope scope(actor);
+	::luabind::functor<bool> limited;
+	m_netcoop_bolt_limited = false;
+	if (ai().script_engine().functor("_G.CBolt__State", limited))
+	{
+		m_netcoop_bolt_limited = limited(actor->ID());
+		if (!m_netcoop_bolt_limited) bolt->SetCanTake(FALSE);
+	}
+	bolt->SetInitiator(actor->ID());
+	bolt->set_destroy_time(u32(m_dwDestroyTimeMax / phTimefactor));
+	bolt->processing_activate();
+	m_thrown = true;
+}
+
+void CBolt::netcoop_thrown()
+{
+	if (!m_thrown || getDestroy()) return;
+	m_thrown = false;
+	if (!m_netcoop_bolt_limited) return; // the next request creates its own child
+	CActor* actor = smart_cast<CActor*>(H_Parent());
+	if (!actor) return;
+	netcoop::ServerVictimScope scope(actor);
+	PutNextToSlot();
+	if (Local()) DestroyObject();
 }
 
 bool CBolt::Useful() const

@@ -296,7 +296,7 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
 			Level().ObjectSpace.GetNearest(nearby, point, radius + .8f, pObj);
 			for (CObject* other : nearby)
 				if (!other->getDestroy() && !other->H_Parent() && smart_cast<CInventoryItem*>(other) &&
-					point.distance_to(other->Position()) < radius + _min(.7f, other->Radius()) + .04f) return false;
+					point.distance_to(other->Position()) < radius + other->Radius() + .04f) return false;
 			return true;
 		};
 		if (!m_netcoop_drop_layout.reserve(Device.dwTimeGlobal, pObj->Radius(), origin, forward, drop_start.c, free))

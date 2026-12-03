@@ -28,11 +28,14 @@ struct Fvector{float x=0,y=0,z=0;float distance_to(const Fvector&v)const{return 
 int main(){
  NetcoopDropLayout burst;Fvector origin={10,1,10},forward={0,0,1},out;
  std::vector<Fvector> placed;
- for(int i=0;i<64;++i){
+ bool stacked=false;
+ for(int i=0;i<128;++i){
   assert(burst.reserve(100,.08f,origin,forward,out,[](const Fvector&,float){return true;}));
   for(const auto&p:placed)assert(p.distance_to(out)>=.2f-1e-5f);
-  assert(out.y==1&&out.z>origin.z);placed.push_back(out);
+  assert(out.y>=origin.y&&out.y<=origin.y+2.5f&&out.z>origin.z);
+  stacked=stacked||out.y>origin.y+.01f;placed.push_back(out);
  }
+ assert(stacked); // a pile, rather than a single-height rectangular carpet
  // Reset after a quiet half-second; an inventory instance owns its own burst.
  assert(burst.reserve(1000,.08f,origin,forward,out,[](const Fvector&,float){return true;}));
  assert(out.distance_to(placed.front())<1e-5f);
@@ -45,17 +48,23 @@ int main(){
  assert(blocked.reserve(100,.08f,origin,forward,out,[](const Fvector&p,float){return p.z>=11.5f;}));
  assert(out.z>=11.5f);
  assert(!blocked.reserve(100,std::numeric_limits<float>::quiet_NaN(),origin,forward,out,[](const Fvector&,float){return true;}));
- // Weapon-sized objects reserve their real footprint instead of tiny grid cells.
+ // Large weapons retain their real radius instead of being clipped to0.7m.
  NetcoopDropLayout mixed;std::vector<Fvector> big;
- for(int i=0;i<6;++i){assert(mixed.reserve(10,.5f,origin,forward,out,[](const Fvector&,float){return true;}));
-  for(const auto&p:big)assert(p.distance_to(out)>=1.04f-1e-5f);big.push_back(out);}
+ for(int i=0;i<6;++i){assert(mixed.reserve(10,.9f,origin,forward,out,[](const Fvector&,float){return true;}));
+  for(const auto&p:big)assert(p.distance_to(out)>=1.84f-1e-5f);big.push_back(out);}
+ // A ceiling rejects high candidates; reservations are not committed on refusal.
+ NetcoopDropLayout ceiling;std::vector<Fvector> low;
+ for(int i=0;i<80;++i){assert(ceiling.reserve(10,.08f,origin,forward,out,[](const Fvector&p,float r){return p.y+r<1.6f;}));
+  for(const auto&p:low)assert(p.distance_to(out)>=.2f-1e-5f);low.push_back(out);}
+ Fvector north={1,0,0};NetcoopDropLayout turn;
+ assert(turn.reserve(10,.08f,origin,north,out,[](const Fvector&,float){return true;}));assert(out.x>origin.x);
  // Unsigned clock rollover does not strand reservations forever.
  NetcoopDropLayout wrap;
  assert(wrap.reserve(0xffffff00u,.1f,origin,forward,out,[](const Fvector&,float){return true;}));
  const Fvector first=out;
  assert(wrap.reserve(1000,.1f,origin,forward,out,[](const Fvector&,float){return true;}));
  assert(out.distance_to(first)<1e-5f);
- std::puts("PASS native drop layout: separated 64-item burst, large footprints, wall/existing-body rejection, per-inventory state, timeout/rollover; gentle velocity wired before physical activation");
+ std::puts("PASS native drop layout: separated 128-item pile, uncut large radii, ceiling/wall/existing-body rejection, direction, per-inventory state, timeout/rollover; gentle velocity wired before physical activation");
 }
 '''
 with TemporaryDirectory() as tmp:

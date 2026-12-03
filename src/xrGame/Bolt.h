@@ -18,6 +18,8 @@ public:
 	virtual u16 Initiator();
 
 	virtual void Throw();
+	void netcoop_arm(CMissile* thrown) override;
+	void netcoop_thrown() override;
 	virtual bool Action(u16 cmd, u32 flags);
 	virtual bool Useful() const;
 	virtual void activate_physic_shell();
@@ -29,5 +31,6 @@ public:
 	virtual IDamageSource* cast_IDamageSource() { return this; }
 
 private:
-	bool m_thrown;
+	bool m_thrown = false;
+	bool m_netcoop_bolt_limited = false;
 };
