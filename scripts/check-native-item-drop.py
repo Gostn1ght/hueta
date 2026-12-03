@@ -12,6 +12,9 @@ assert drop.index('m_netcoop_drop_layout.reserve')<drop.index('m_all.erase(')
 assert 'drop_velocity.mul(forward, .45f)' in drop and 'velocity.y += 1.5f' not in drop
 assert '!dont_create_shell && drop_actor && drop_actor->g_Alive()' in drop
 assert 'drop_holder->netcoop_set_throw(drop_start, drop_velocity)' in drop
+assert 'netcoop_drop_envelope(pObj)' in drop and 'netcoop_drop_envelope(other)' in drop
+begin=inventory.index('static float netcoop_drop_envelope(')
+envelope=inventory[begin:inventory.index('bool CInventory::DropItem(',begin)]
 shell=(root/'src/xrGame/PhysicsShellHolder.cpp').read_text(encoding='latin-1')
 assert 'spin.set(0.12f, 0.06f, 0.18f)' in shell
 source=r'''
@@ -24,8 +27,12 @@ template<class T>T _min(T a,T b){return a<b?a:b;}
 template<class T>T _max(T a,T b){return a>b?a:b;}
 bool _valid(float f){return std::isfinite(f);}
 struct Fvector{float x=0,y=0,z=0;float distance_to(const Fvector&v)const{return std::sqrt((x-v.x)*(x-v.x)+(y-v.y)*(y-v.y)+(z-v.z)*(z-v.z));}};
-'''+layout+r'''
+struct CObject{bool visual=true;Fvector position,center;float radius=.5f;
+ void*Visual(){return visual?this:nullptr;}void Center(Fvector&v){v=center;}float Radius(){return radius;}const Fvector&Position(){return position;}};
+'''+envelope+layout+r'''
 int main(){
+ CObject offset;offset.position={10,0,10};offset.center={10.75f,0,10};
+ assert(netcoop_drop_envelope(&offset)==1.25f);offset.visual=false;assert(netcoop_drop_envelope(&offset)<0);
  NetcoopDropLayout burst;Fvector origin={10,1,10},forward={0,0,1},out;
  std::vector<Fvector> placed;
  bool stacked=false;
@@ -48,6 +55,7 @@ int main(){
  assert(blocked.reserve(100,.08f,origin,forward,out,[](const Fvector&p,float){return p.z>=11.5f;}));
  assert(out.z>=11.5f);
  assert(!blocked.reserve(100,std::numeric_limits<float>::quiet_NaN(),origin,forward,out,[](const Fvector&,float){return true;}));
+ assert(!blocked.reserve(100,-1.f,origin,forward,out,[](const Fvector&,float){return true;}));
  // Large weapons retain their real radius instead of being clipped to0.7m.
  NetcoopDropLayout mixed;std::vector<Fvector> big;
  for(int i=0;i<6;++i){assert(mixed.reserve(10,.9f,origin,forward,out,[](const Fvector&,float){return true;}));

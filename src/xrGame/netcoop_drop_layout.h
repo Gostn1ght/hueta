@@ -15,7 +15,7 @@ public:
     {
         if (now - last_ > 500) spots_.clear();
         last_ = now;
-        if (!_valid(radius)) return false;
+        if (!_valid(radius) || radius < 0.f) return false;
         // Keep the real bounding radius: clipping a rifle to0.7m allowed
         // overlap before its shell was even added to the spatial index.
         radius = _max(.04f, radius);

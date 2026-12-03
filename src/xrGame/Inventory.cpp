@@ -263,6 +263,14 @@ bool CInventory::netcoop_holster_in_vehicle()
 	return true;
 }
 
+static float netcoop_drop_envelope(CObject* object)
+{
+	if (!object->Visual()) return -1.f;
+	Fvector center; object->Center(center);
+	const float radius = object->Radius() + center.distance_to(object->Position());
+	return _valid(radius) && radius > 0.f ? radius : -1.f;
+}
+
 bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont_create_shell)
 {
 	CInventoryItem* pIItem = smart_cast<CInventoryItem*>(pObj);
@@ -281,6 +289,9 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
 		drop_start.rotateY(-drop_actor->netcoop_model_yaw());
 		Fvector origin = drop_actor->Position(); origin.y += 1.f;
 		const Fvector forward = drop_start.k;
+		// Layout points are object origins. A rifle's visual sphere can be
+		// offset from its origin; include that offset in its reserved envelope.
+		const float drop_radius = netcoop_drop_envelope(pObj);
 		xr_vector<CObject*> nearby;
 		auto free = [&](const Fvector& point, float radius)
 		{
@@ -295,11 +306,13 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
 			nearby.clear();
 			Level().ObjectSpace.GetNearest(nearby, point, radius + .8f, pObj);
 			for (CObject* other : nearby)
-				if (!other->getDestroy() && !other->H_Parent() && smart_cast<CInventoryItem*>(other) &&
-					point.distance_to(other->Position()) < radius + other->Radius() + .04f) return false;
+				if (!other->getDestroy() && !other->H_Parent() && smart_cast<CInventoryItem*>(other)) {
+					const float other_radius = netcoop_drop_envelope(other);
+					if (other_radius < 0.f || point.distance_to(other->Position()) < radius + other_radius + .04f) return false;
+				}
 			return true;
 		};
-		if (!m_netcoop_drop_layout.reserve(Device.dwTimeGlobal, pObj->Radius(), origin, forward, drop_start.c, free))
+		if (!m_netcoop_drop_layout.reserve(Device.dwTimeGlobal, drop_radius, origin, forward, drop_start.c, free))
 		{
 			// Ownership rejection has already been accepted by xrServer. Do not
 			// leave runtime inventory attached after the shared entity detached.
