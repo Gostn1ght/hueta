@@ -100,7 +100,7 @@ local factor = {
 	["speed"]              = true,
 	["speed_factor"]       = 1,
 	["distance"]           = true,
-	["distance_factor"]    = 5,		-- [meters] suspicion will raise when the distance between actor and npc goes below this value 
+	["distance_factor"]    = 5,		-- [meters] suspicion will raise when the distance between actor and npc goes below this value
 	["stay_time"]          = true,
 	["stay_time_factor"]   = 20,	-- [real seconds] suspicion will raise after stay_time exceed this value
 }
@@ -109,7 +109,7 @@ function update_feature_state(old_state, new_state)
 	if (not default_comm) or (not db.actor) then
 		return
 	end
-	
+
 	if old_state and (not new_state) then -- if the feature has been disabled
 		local curr_comm = character_community(db.actor):sub(7)
 		if (curr_comm ~= default_comm) then
@@ -126,7 +126,7 @@ function toggle_feature(val)
 	if val and (not is_enabled) then
 		is_enabled = true
 		update_feature_state(was_enabled, is_enabled)
-		
+
 	elseif (not val) and is_enabled then
 		is_enabled = false
 		update_feature_state(was_enabled, is_enabled)
@@ -137,7 +137,7 @@ function update_settings()
 	local was_enabled = is_enabled
 	is_enabled 				   = ui_options.get("gameplay/disguise/state")
 	update_feature_state(was_enabled, is_enabled)
-	
+
 	factor.active_item         = ui_options.get("gameplay/disguise/active_item")
 	factor.active_item_factor  = ui_options.get("gameplay/disguise/active_item_factor")
 	factor.weapon              = ui_options.get("gameplay/disguise/weapon")
@@ -191,7 +191,7 @@ function update_default(comm, now)
 	end
 	default_comm = comm
 	alife_storage_manager.get_state().default_faction = comm
-	
+
 	if now or (not is_disguised) then
 		db.actor:set_character_community("actor_"..comm, 0, 0)
 	end
@@ -212,14 +212,14 @@ end
 function has_comms()
 	local could_communicate = can_communicate
 	can_communicate = false
-	db.actor:iterate_inventory( 
+	db.actor:iterate_inventory(
 		function(temp, obj)
 			if list_contains(comms_list, obj:section()) then
 				can_communicate = true
 			end
-		end 
+		end
 	)
-	
+
 	-- Change player actor_faction relation according to communication possibilities
 	local curr_comm = character_community(db.actor):sub(7)
 	if (not could_communicate) and can_communicate then -- Picked up comms equipment
@@ -236,21 +236,21 @@ function set_comm(new_comm)
 		return
 	end
 	--debug_memory()
-	
+
 	local curr_comm = character_community(db.actor):sub(7) -- current community
 	if default_comm and (new_comm ~= curr_comm) then -- if default_comm is initialized and you are changing disguise
-		
+
 		if curr_comm ~= default_comm then -- from one disguise into another disguise or remove disguise
 			game_relations.save_relation( "actor_"..curr_comm , default_comm, previous_relation ) -- Restores the old relation
 		end
-		
+
 		previous_relation = relation_registry.community_relation(default_comm, "actor_"..new_comm) -- Saves the original relation before putting on the disguise
-		
+
 		if can_communicate then
 			game_relations.save_relation( default_comm , "actor_"..new_comm, 300 ) -- You are neutral to your default faction, 300 is the default value
 		end
 	end
-	
+
 	--[[
 	printdbg("Banjaji, can communicate: "..tostring(can_communicate))
 	printdbg("Banjaji, previous relations: "..tostring(previous_relation))
@@ -259,7 +259,7 @@ function set_comm(new_comm)
 	printdbg("Banjaji, relations: "..tostring(relation_registry.community_relation(default_comm, "actor_"..new_comm)))
 	printdbg("Banjaji, monolith - disguised duty: "..tostring(relation_registry.community_relation("monolith", "actor_dolg")))
 	--]]
-	
+
 	db.actor:set_character_community("actor_" .. new_comm, 0, 0)
 	is_disguised = default_comm and (new_comm ~= default_comm) and true or false
 end
@@ -274,7 +274,7 @@ function is_actor_disguised()
 end
 
 local tg_susp1 		    = 2000 	-- [ms] timer for suspicion cooldown when undisguised
-local tg_susp1_step		= 20000	
+local tg_susp1_step		= 20000
 local tg_susp2 		    = 0		-- [ms] timer for suspicion cooldown when npc not seeing you
 local tg_susp2_step	    = 2000
 local susp_cool         = 5		-- suspicion cool-down step. visuals only
@@ -285,12 +285,12 @@ function moniter_highest_suspicion(tg)
 	if (not is_disguised) and (tg > tg_susp1) then
 		tg_susp1 = tg + tg_susp1_step
 		highest_suspicion.value = highest_suspicion.value - susp_cool
-		
+
 	elseif highest_suspicion.id and (tg > tg_susp2) then
 		tg_susp2 = tg + tg_susp2_step
 		local id = highest_suspicion.id
 		local npc = db.storage[id] and db.storage[id].object or level.object_by_id(id)
-		
+
 		if npc and IsStalker(npc) and npc:alive() then
 			-- if npc doesn't see the player, reduce
 			if (not npc:see( db.actor )) then
@@ -302,13 +302,13 @@ function moniter_highest_suspicion(tg)
 			highest_suspicion.value = 0
 		end
 	end
-	
+
 	-- Clear aware NPC if no suspicion happens
 	highest_suspicion.value = clamp(highest_suspicion.value, 0, 100)
 	if (highest_suspicion.value == 0) then
 		highest_suspicion.id = false
 	end
-	
+
 	if enable_debug then
 		printf("% Disguise highest_suspicion = %s", highest_suspicion.value)
 	end
@@ -322,7 +322,7 @@ function moniter_memories(tg)
 		return
 	end
 	tg_memo = tg + tg_memo_step
-	
+
 	local curr_time = game.get_game_time()
 	local time_passed, hs_clean
 	for k,v in pairs(npcs_memory) do
@@ -393,12 +393,12 @@ function inside_disguise_zone()
 		--return true
 	--end
 
-	for i=1,#disguise_zones do 
+	for i=1,#disguise_zones do
 		if (db.actor_inside_zones[disguise_zones[i]]) then
 			return true
 		end
 	end
-	
+
 	return false
 end
 
@@ -409,9 +409,9 @@ end
 
 function get_outfit_comm(section)
 	local new_comm = default_comm
-	
+
 	local outfit_comm = ini_sys:r_string_ex(section,"community")
-	if outfit_comm and (outfit_comm ~= "") then --and possible_factions[outfit_comm] then 
+	if outfit_comm and (outfit_comm ~= "") then --and possible_factions[outfit_comm] then
 		new_comm = outfit_comm
 	end
 
@@ -423,7 +423,7 @@ function get_patch(faction, only_sec)
 	if ini_sys:section_exist(patch) then
 		return only_sec and patch or db.actor:object(patch)
 	end
-	return 
+	return
 end
 
 function clear_patch(id)
@@ -485,25 +485,25 @@ local function npc_on_update(npc)
 	if (not is_enabled) or (not default_comm) or (not db.actor) then
 		return
 	end
-	
+
 	local id = npc:id()
 	local npc_squad = get_object_squad(npc)
 	--printf("-NPC Update | id: %s - comm: %s - name: %s", id, comm, npc:character_name())
 
 	if npc:see(db.actor) and not (npc_squad and axr_companions.companion_squads[npc_squad.id]) then
-		
+
 		-- Ignore in Arena fight
 		if inside_disguise_zone() then
 			return
 		end
-		
+
 		local comm = character_community(npc)
 		local curr_comm = character_community(db.actor):sub(7)
 		local curr_time = game.get_game_time()
 		local moment = ctime_to(curr_time) -- time table
 		local pos = npc:position()
 		local sec = npc:section()
-	
+
 		-- Set up NPC's memory
 		if (not npcs_memory[id]) then
 			npcs_memory[id] = {}
@@ -514,7 +514,7 @@ local function npc_on_update(npc)
 		end
 		npcs_memory[id].first_seen = npcs_memory[id].first_seen or moment
 		npcs_memory[id].last_seen = moment
-		
+
 		if is_disguised and (not game_relations.is_factions_enemies(curr_comm,comm)) then
 			-- Set up and calculate NPC's suspicion
 			local thoughts_on_actor = {}
@@ -524,39 +524,39 @@ local function npc_on_update(npc)
 			thoughts_on_actor.helmet      = examinate_helmet()      -- 0~100
 			thoughts_on_actor.backpack    = examinate_backpack()    -- 0~100
 			thoughts_on_actor.inventory   = examinate_inventory()   -- 0~100
-			
+
 			thoughts_on_actor.speed       = examinate_speed()       -- meters/sec
 			thoughts_on_actor.distance    = examinate_distance(pos)    -- meters
 			thoughts_on_actor.stay_time   = examinate_stay_time(npcs_memory[id].first_seen, npcs_memory[id].last_seen) -- 0~1
-			
+
 			npcs_memory[id].suspicion = calculate_npc_suspicion(npc, id, thoughts_on_actor, npcs_memory[id].awareness)
-			
+
 			-- if NPC's suspicion is bigger than highest suspicion, tag him
-			if (npcs_memory[id].suspicion > highest_suspicion.value) then 
+			if (npcs_memory[id].suspicion > highest_suspicion.value) then
 				highest_suspicion.value = npcs_memory[id].suspicion
 				highest_suspicion.id = id
-			
+
 			-- if tagged NPC has less suspicion now, reduce the highest suspicion
 			elseif (id == highest_suspicion.id) and (npcs_memory[id].suspicion < highest_suspicion.value) then
 				highest_suspicion.value = highest_suspicion.value - susp_cool
 			end
-			
+
 			-- if the highest suspicion has reach the limit, expose the actor
 			if (highest_suspicion.value > break_point) then
 				expose_actor(npc, comm, npcs_memory[id].is_enem)
 			end
-			
+
 			-- Statistic
 			increment_disguise_statistic(curr_time)
-		
+
 			if enable_debug then
 				debug_disguise(npc,npcs_memory[id],thoughts_on_actor)
 			end
 		end
-		
+
 	-- NPC will forget you after enough time
-	elseif npcs_memory[id] then 
-	
+	elseif npcs_memory[id] then
+
 		npcs_memory[id].first_seen = nil
 		local last_seen = ctime_from(npcs_memory[id].last_seen)
 		local time_passes = game.get_game_time():diffSec(last_seen)
@@ -589,28 +589,28 @@ function get_npc_awareness(sec)
 	elseif string.find(sec,"_5") then
 		awareness = npc_awareness["v_5"]
 	end
-	
+
 	return awareness
 end
 
 function examinate_active_item() -- { id , condition , factor }
 	if (not factor.active_item) then return 0 end
-	
+
 	local active_item = db.actor:active_item()
 	local section = active_item and active_item:section() or false
-	
+
 	if (not active_item) then
 		disguise_actor["active_item"] = {}
 		return 100
 	end
-	
+
 	if (not disguise_actor["active_item"]) then disguise_actor["active_item"] = {} end
-	
+
 	-- no need to check again if nothing changed
 	if disguise_actor["active_item"].id and (disguise_actor["active_item"].id == active_item:id()) and (disguise_actor["active_item"].condition == active_item:condition()) then
 		return disguise_actor["active_item"].factor
 	end
-	
+
 	-- Calculate factor
 	disguise_actor["active_item"].condition = active_item:condition()
 	local factor = 100
@@ -623,7 +623,7 @@ function examinate_active_item() -- { id , condition , factor }
 			factor = 30
 		end
 	end
-	
+
 	factor = math.floor(clamp(factor,20,99))
 	disguise_actor["active_item"].factor = factor
 	return factor
@@ -631,26 +631,26 @@ end
 
 function examinate_weapon() -- { id , condition , factor}
 	if (not factor.weapon) then return 0 end
-	
+
 	local weapon = db.actor:item_in_slot(3) or db.actor:item_in_slot(2)
 	local section = weapon and weapon:section() or false
-	
-	if (not weapon) then	
+
+	if (not weapon) then
 		disguise_actor["weapon"] = {}
 		return 80 -- carrying weapon is not necessary
 	end
-	
+
 	if (not disguise_actor["weapon"]) then disguise_actor["weapon"] = {} end
-	
+
 	-- no need to check again if nothing changed
 	if disguise_actor["weapon"].id and (disguise_actor["weapon"].id == weapon:id()) and (disguise_actor["weapon"].condition == weapon:condition()) then
 		return disguise_actor["weapon"].factor
 	end
-	
+
 	-- Calculate factor
 	disguise_actor["weapon"].condition = weapon:condition()
-	
-	
+
+
 	local factor = disguise_actor["weapon"].condition * 100
 	factor = math.floor(clamp(factor,50,99))
 	disguise_actor["weapon"].factor = factor
@@ -659,25 +659,25 @@ end
 
 function examinate_outfit() -- { id , condition , pre-helmet , factor}
 	if (not factor.outfit) then return 0 end
-	
+
 	local outfit = db.actor:item_in_slot(7)
 	local section = outfit and outfit:section() or false
-	
+
 	if (not outfit) then
 		return 1
 	end
-	
+
 	if (not disguise_actor["outfit"]) then disguise_actor["outfit"] = {} end
-	
+
 	-- no need to check again if nothing changed
 	if disguise_actor["outfit"].id and (disguise_actor["outfit"].id == outfit:id()) and (disguise_actor["outfit"].condition == outfit:condition()) then
 		return disguise_actor["outfit"].factor
 	end
-	
+
 	-- Calculate factor
 	disguise_actor["outfit"].pre_helmet = (ini_sys:r_bool_ex(section, "helmet_avaliable") == false)
 	disguise_actor["outfit"].condition = outfit:condition()
-	
+
 	local factor = disguise_actor["outfit"].condition * 100
 	factor = math.floor(clamp(factor,1,99))
 	disguise_actor["outfit"].factor = factor
@@ -686,29 +686,29 @@ end
 
 function examinate_helmet() -- { id , condition , factor}
 	if (not factor.helmet) then return 0 end
-	
+
 	local helmet = db.actor:item_in_slot(12)
 	local section = helmet and helmet:section() or false
-	
+
 	if disguise_actor["outfit"] and disguise_actor["outfit"].pre_helmet then
 		return disguise_actor["outfit"].factor
 	end
-	
+
 	if (not helmet) then
 		disguise_actor["helmet"] = {}
 		return 1
 	end
-	
+
 	if (not disguise_actor["helmet"]) then disguise_actor["helmet"] = {} end
-	
+
 	-- no need to check again if nothing changed
 	if disguise_actor["helmet"].id and (disguise_actor["helmet"].id == helmet:id()) and (disguise_actor["helmet"].condition == helmet:condition()) then
 		return disguise_actor["helmet"].factor
 	end
-	
+
 	-- Calculate factor
 	disguise_actor["helmet"].condition = helmet:condition()
-	
+
 	local factor = disguise_actor["helmet"].condition * 100
 	factor = math.floor(clamp(factor,1,99))
 	disguise_actor["helmet"].factor = factor
@@ -717,31 +717,31 @@ end
 
 function examinate_backpack() -- { id , condition , factor}
 	if (not factor.backpack) then return 0 end
-	
+
 	local backpack = db.actor:item_in_slot(13)
 	local section = backpack and backpack:section() or false
-	
+
 	if (not backpack) then
 		disguise_actor["backpack"] = {}
 		return 60 -- backpack is not necessary
 	end
-	
+
 	if (not disguise_actor["backpack"]) then disguise_actor["backpack"] = {} end
-	
+
 	-- no need to check again if nothing changed
 	if disguise_actor["backpack"].id and (disguise_actor["backpack"].id == backpack:id()) and (disguise_actor["backpack"].condition == backpack:condition()) then
 		return disguise_actor["backpack"].factor
 	end
-	
+
 	need_inv_scan = true -- inventory need a rescan after backpack changes
-	
+
 	-- Calculate factor
 	disguise_actor["backpack"].condition = backpack:condition()
 	local con = disguise_actor["backpack"].condition * 100
 	local carry_weight = ini_sys:r_float_ex(section, "additional_inventory_weight")
 	local cw_f = carry_weight and carry_weight > 30 and 30 or 1 -- big backpacks are more suspicious
 	local factor = con - cw_f
-	
+
 	factor = math.floor(clamp(factor,50,99))
 	disguise_actor["backpack"].factor = factor
 	return factor
@@ -756,7 +756,7 @@ function examinate_inventory() -- { num , num_big, weight , factor }
 	if (not need_inv_scan) and (disguise_actor["inventory"].num) and (disguise_actor["inventory"].num_big) and (disguise_actor["inventory"].weight) then
 		return disguise_actor["inventory"].factor
 	end
-	
+
 	-- Collect total inv weight and items number
 	local total_weight = 0
 	local total_num = 0
@@ -766,19 +766,19 @@ function examinate_inventory() -- { num , num_big, weight , factor }
 		local weight = ini_sys:r_float_ex(sec,"weight") or 0
 		local grid_width = ini_sys:r_float_ex(sec,"inv_grid_width") or 1
 		local grid_height = ini_sys:r_float_ex(sec,"inv_grid_height") or 1
-		
+
 		total_num = total_num + 1
 		total_weight = total_weight + weight
 		total_num_big = (grid_width >= 2) and (grid_height >=2) and (total_num_big + 1) or total_num_big
 	end
 	db.actor:iterate_inventory(iterate,nil)
-	
+
 	need_inv_scan = false
 
 	disguise_actor["inventory"].weight = total_weight
 	disguise_actor["inventory"].num = total_num
 	disguise_actor["inventory"].num_big = total_num_big
-	
+
 	local factor = 100
 	local is_messy = false
 	if (total_weight > inventory_specs[1]) then
@@ -793,10 +793,10 @@ function examinate_inventory() -- { num , num_big, weight , factor }
 		factor = factor - (total_num - inventory_specs[3])
 		is_messy = true
 	end
-	if is_messy and (not (disguise_actor["backpack"] and disguise_actor["backpack"].id)) then -- no backpack 
+	if is_messy and (not (disguise_actor["backpack"] and disguise_actor["backpack"].id)) then -- no backpack
 		factor = factor - 50
 	end
-	
+
 	factor = math.floor(clamp(factor,30,99))
 	disguise_actor["inventory"].factor = factor
 	return factor
@@ -804,7 +804,7 @@ end
 
 function examinate_speed()
 	if (not factor.speed) then return 1 end
-	
+
 	local speed = (pos_diff/update_step_seconds)  -- [meter/second]
 	speed = (speed > 1) and (speed < 10) and math.floor(speed) or 1
 	local result = (9 + speed) / 10
@@ -813,7 +813,7 @@ end
 
 function examinate_distance(pos)
 	if (not factor.distance) or (not pos) then return 1 end
-	
+
 	local distance = db.actor:position():distance_to(pos) -- meters
 	local factor = factor.distance_factor
 	distance = distance > 1 and distance or 1 -- make sure its not small fraction
@@ -823,7 +823,7 @@ end
 
 function examinate_stay_time(first_seen, last_seen)
 	if (not factor.stay_time) then return 1 end
-	
+
 	first_seen = ctime_from(first_seen)
 	last_seen = ctime_from(last_seen)
 	local stay_time = last_seen:diffSec(first_seen)
@@ -836,16 +836,16 @@ end
 
 function calculate_npc_suspicion(npc, id, t, awareness)
 	local be = npc:best_enemy()
-	
+
 	local fraction = (factor.active_item and 1 or 0) + (factor.weapon and 1 or 0) + (factor.outfit and 1 or 0) + (factor.helmet and 1 or 0) + (factor.backpack and 1 or 0) + (factor.inventory and 1 or 0)
 	local item_factor
 	if fraction > 0 then
 		itm_factor = (
-		  (t.active_item * factor.active_item_factor) 
-		+ (t.weapon      * factor.weapon_factor) 
-		+ (t.outfit      * factor.outfit_factor) 
-		+ (t.helmet      * factor.helmet_factor) 
-		+ (t.backpack    * factor.backpack_factor) 
+		  (t.active_item * factor.active_item_factor)
+		+ (t.weapon      * factor.weapon_factor)
+		+ (t.outfit      * factor.outfit_factor)
+		+ (t.helmet      * factor.helmet_factor)
+		+ (t.backpack    * factor.backpack_factor)
 		+ (t.inventory   * factor.inventory_factor)
 		) / fraction
 		itm_factor = 100 - itm_factor
@@ -862,7 +862,7 @@ function calculate_npc_suspicion(npc, id, t, awareness)
 		printf("% Disguise calc | suspicion [%s] = (awareness [%s] x ( t.stay_time [%s] x t.distance [%s] x t.speed [%s]) x itm_factor [%s]) + spike [%s] - best enemy [%s]", suspicion, awareness , t.stay_time , t.distance , t.speed ,itm_factor,((game_achievements.has_achievement("unforeseen_guest")) and clamp(spike-15,0,spike) or spike), (be and (be:id() ~= AC_ID) and 50 or 0))
 		printf("-------------------------------------------------------------")
 	end
-	
+
 	return math.floor(clamp(suspicion,1,100))
 end
 
@@ -938,11 +938,11 @@ end
 function try_to_disguise(new_comm, naked, no_patch)
 	local curr_comm = character_community(db.actor):sub(7)
 	--printf("/ Disguise | current comm: %s - new comm: %s", curr_comm, new_comm)
-	
+
 	if (new_comm == curr_comm) then
 		return
 	end
-	
+
 	if no_patch then
     make_npcs_forget_actor_in_engine()
 
@@ -962,7 +962,7 @@ function try_to_disguise(new_comm, naked, no_patch)
 	else
 		if naked then
       make_npcs_forget_actor_in_engine()
-      
+
 			set_msg("ui_st_disguse_naked", default_comm)
 			set_comm(default_comm)
 		elseif start_record then
@@ -975,7 +975,7 @@ end
 function expose_actor(npc, comm, is_enem)
 	set_msg("st_disguse_actor_exposed",default_comm)
 	set_comm(default_comm)
-	
+
 	-- News
 	if npc and (not inside_disguise_zone()) then
 		local str = ""
@@ -1000,14 +1000,14 @@ function expose_actor(npc, comm, is_enem)
 		local se = strformat("%s%s", npc:character_name(), string.find(comm_name,"_6") and comm_name or "")
 		dynamic_news_helper.send_tip(msg,se,2,nil,npc:character_icon(),nil,"npc")
 	end
-	
+
 	-- long-term memory
 	for k,v in pairs(npcs_memory) do
 		if v then
 			v.memo = v.memo * memory_multi
 		end
 	end
-	
+
 	is_disguised = nil
 end
 
@@ -1019,10 +1019,10 @@ local function actor_on_first_update()
 	default_comm = alife_storage_manager.get_state().default_faction or character_community(db.actor):sub(7) or "stalker"
 	printdbg("- Default community: %s",default_comm)
 	time_f = level.get_time_factor()
-	
+
 	-- Control feature by its options
 	update_settings()
-	
+
 	if (previous_relation == nil) and is_disguised then -- initialize previous_relation in case of old save games
 		previous_relation = relation_registry.community_relation(default_comm, character_community(db.actor):sub(7)) -- read (actor_faction1 and faction2) relation from (faction1 and faction2) relation
 	end
@@ -1035,35 +1035,35 @@ local function actor_on_update()
 	if (not is_enabled) or (not default_comm) or (not db.actor) then
 		return
 	end
-	
+
 	-- Less hooks
 	local tg = time_global()
 	if (tg < last_update) then
 		return
 	end
 	last_update = tg + update_step -- 2 sec
-	
+
 	-- Update suspicion
 	moniter_highest_suspicion(tg)
-	
+
 	-- Update NPCs memories
 	moniter_memories(tg)
-	
+
 	-- Reset suspicion spike
-	spike = 0 
-	
+	spike = 0
+
 	-- Update disguise bar
 	hud_update()
-	
+
 	-- not in arena fight
 	if (not inside_disguise_zone()) then
-	
+
 		-- Speed calculation
 		local curr_pos = db.actor:position()
 		pos_diff = curr_pos:distance_to(old_pos or curr_pos)
 		old_pos = curr_pos
 		--printf("-Actor Speed = " .. tostring(pos_diff/update_step_seconds))
-		
+
 		-- Scan equipment for changes
 		for i=1,13 do
 			if (i ~= 10) and (i ~= 11) then
@@ -1080,7 +1080,7 @@ local function actor_on_update()
 						else
 							comm = get_outfit_comm(item:section())
 						end
-						
+
 						try_to_disguise( comm , (id == 0) , state )
 					end
 				end
@@ -1091,14 +1091,14 @@ end
 
 local function actor_on_item_take(obj)
 	need_inv_scan = true
-	
+
 	if actor_is_loaded then has_comms() end -- Otherwise it seems that this callback happens before actor_on_first_update
 end
 
 local function actor_on_item_drop(obj)
 	need_inv_scan = true
 	spike = 15
-	
+
 	if actor_is_loaded then has_comms() end -- Otherwise it seems that this callback happens before actor_on_first_update
 end
 
@@ -1120,9 +1120,9 @@ local function save_state(m_data)
 	--m_data.disguise_default_comm = default_comm
 	m_data.disguise_state = is_disguised
 	m_data.disguise_highest_suspicion = highest_suspicion
-	
+
 	m_data.disguise_npcs_memory = npcs_memory
-	
+
 	-- Banjaji
 	m_data.disguise_previous_relation = previous_relation
 	m_data.disguise_can_communicate = can_communicate
@@ -1132,9 +1132,9 @@ local function load_state(m_data)
 	--default_comm = m_data.disguise_default_comm
 	is_disguised = m_data.disguise_state
 	highest_suspicion = m_data.disguise_highest_suspicion or highest_suspicion
-	
+
 	npcs_memory = m_data.disguise_npcs_memory or {}
-	
+
 	-- Banjaji
 	previous_relation = m_data.disguise_previous_relation
 	can_communicate = m_data.disguise_can_communicate or false
@@ -1148,12 +1148,12 @@ function on_game_start()
 	RegisterScriptCallback("npc_on_update",npc_on_update)
 	RegisterScriptCallback("npc_on_death_callback", npc_on_death_callback)
 	RegisterScriptCallback("on_before_level_changing",on_before_level_changing)
-	
+
 	RegisterScriptCallback("actor_on_item_take",actor_on_item_take)
 	RegisterScriptCallback("actor_on_item_drop",actor_on_item_drop)
 	RegisterScriptCallback("actor_on_weapon_zoom_in",actor_on_weapon_zoom_in)
 	RegisterScriptCallback("on_key_press",on_key_press)
-	
+
 	RegisterScriptCallback("on_option_change",update_settings)
 end
 
@@ -1169,14 +1169,14 @@ function menu_patch(obj) -- display option for tear patch
 	if comm and (comm ~= "") and possible_factions[comm] then
 		local id = obj:id()
 		local obj_patch = get_patch(comm)
-		
+
 		-- if patch is torn from this outfit, and there's an available patch in inventory
 		local state = se_load_var(id, obj:name(), "unpatched")
 		if state and obj_patch then
 			local str = game.translate_string("st_item_attach_patch")
 			local str_patch = ui_item.get_sec_name(get_patch(comm,true))
 			return strformat(str, str_patch)
-			
+
 		-- if patch is not torn from this outfit
 		elseif (state == nil) then
 			local str = game.translate_string("st_item_tear_patch")
@@ -1194,33 +1194,33 @@ function menu_patch_action(obj)
 	if comm and (comm ~= "") and possible_factions[comm] then
 		local id = obj:id()
 		local obj_patch = get_patch(comm)
-		
+
 		-- if patch is torn from this outfit, and there's an available patch in inventory
 		local state = se_load_var(id, obj:name(), "unpatched")
 		if state and obj_patch then
 			se_save_var( id, obj:name(), "unpatched", nil )
 			--alife_release(obj_patch)
 			actor_effects.play_item_fx("disguise_tear_patch")
-			
+
 			local str = game.translate_string("ui_st_disguse_patch_attach_now")
 			local str_patch = ui_item.get_sec_name(get_patch(comm,true))
 			disguise_equipment[7] = 0
 			--actor_menu.set_msg(1,  strformat(str,str_patch), 10 )
-			
+
 			if enable_debug then
 				printf("/ Disguise | attached patch to %s", section)
 			end
-			
+
 		-- if patch is not torn from this outfit
 		elseif (state == nil) then
 			se_save_var( id, obj:name(), "unpatched", true )
 			actor_effects.play_item_fx("disguise_tear_patch")
-			
+
 			local str = game.translate_string("ui_st_disguse_patch_torn_now")
 			local str_patch = ui_item.get_sec_name(get_patch(comm,true))
 			disguise_equipment[7] = 0
 			--actor_menu.set_msg(1,  strformat(str,str_patch), 10 )
-			
+
 			if enable_debug then
 				printf("/ Disguise | torn patch of %s", section)
 			end
@@ -1242,7 +1242,7 @@ function hud_update()
 	local hud = get_hud()
 	local hud_d = hud:GetCustomStatic("bar_disguise")
 	local wnd
-	
+
 	if (not is_disguised) or (db.actor:is_talking()) then
 		if (hud_d ~= nil) then
 			hud:RemoveCustomStatic("bar_disguise")
@@ -1250,7 +1250,7 @@ function hud_update()
 		end
 		return
 	end
-	
+
 	if (hud_d == nil) then
 		hud:AddCustomStatic("bar_disguise",true)
 		hud_d = hud:GetCustomStatic("bar_disguise")
@@ -1259,7 +1259,7 @@ function hud_update()
 			wnd:SetAutoDelete(true)
 		end
 	end
-	
+
 	-- Update time
 	local tg = time_global()
 	if h_tmr >= tg then
@@ -1267,10 +1267,10 @@ function hud_update()
 	else
 		h_tmr = tg + h_time
 	end
-	
+
 	if (hud_d ~= nil) then
 		wnd = hud_d:wnd()
-		
+
 		-- Sliding bar
 		local val = highest_suspicion.value
 		if (val > h_val) and (val - h_val > h_step) then
@@ -1279,7 +1279,7 @@ function hud_update()
 			h_val = h_val - h_step
 		end
 		h_val = clamp(h_val,0,100)
-		
+
 		-- Color
 		local str = hud_val_to_str(h_val)
 		local green = math.floor(255 * ((100 - h_val)/100))

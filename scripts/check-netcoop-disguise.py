@@ -6,7 +6,8 @@ root=Path(__file__).resolve().parents[1]/'scripts/netcoop-overlay/server'
 source=(root/'netcoop_disguise_freeplay.script').read_text(encoding='utf-8')
 body=source.split('local function initialise()\n',1)[1].rsplit('\nend\n\nfunction new(environment)',1)[0]
 original=body.replace('if (id == 0) or state then','if (id == AC_ID) or state then').replace('try_to_disguise( comm , (id == 0) , state )','try_to_disguise( comm , (id == AC_ID) , state )')
-assert hashlib.sha256(original.encode()).hexdigest()=='91bb204df0c2d07ab71e5a91af435546aa2ddd9f32ee79c44c05b7a3ae30d52a'
+canonical='\n'.join(line.rstrip() for line in original.splitlines()).rstrip()+'\n'
+assert hashlib.sha256(canonical.encode()).hexdigest()=='b3e1c18676a77db4d3e422f37ad453e289e2a46df140c17de912f92a51fc46c8'
 lua=LuaRuntime(unpack_returned_tuples=True)
 lua.execute(r'''
 tg=10000;state={};actors={};objects={};messages={};diplo=0;goodwill={};errors={}

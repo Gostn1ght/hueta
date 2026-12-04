@@ -16,4 +16,3 @@ function is_actor_friend(actor,npc)
 
 	return npc:relation(db.actor) == game_object.friend
 end
-

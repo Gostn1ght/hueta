@@ -20,4 +20,3 @@ function is_room_for_one_in_actor_squad(actor, npc)
 	end
 	return false
 end
-
