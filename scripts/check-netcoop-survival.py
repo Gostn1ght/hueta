@@ -163,3 +163,36 @@ state.netcoop_survival.user_1={name='Nickname',body=65500,items={},slots={}}
 assert(claim(fresh)=='-')
 ''')
 print("PASS real slot API arity, asynchronous equipment, refused slot retains originals, and empty reservation without corpse")
+
+lua.execute(r'''
+-- A TAKE can arrive after SELL detached the runtime parent. Dispatch the
+-- entire validated batch without indexing nil or serializing38 retries.
+state={};actors={};items={}
+local function make(id)
+ local a={_id=id,_name='Nickname'}
+ for k,v in pairs(body)do if type(v)=='function'then a[k]=v end end
+ actors[id]=a;return a
+end
+local old=make(700);local fresh=make(701);local queued={}
+for id=200,273 do
+ local item={_id=id,owner=old,id=function(self)return self._id end,parent=function(self)return self.owner end}
+ items[id]=item
+end
+assert(prepare(old,4));local r=state.netcoop_survival.user_1
+function old:transfer_item(item,to)
+ assert(item.owner==self);item.owner=nil;queued[#queued+1]={item,to}
+end
+assert(claim(fresh)=='pending' and #queued==#r.items)
+for _,event in ipairs(queued)do event[1].owner=event[2]end
+-- Once every original is on the new body, the old corpse is unnecessary.
+actors[old:id()]=nil
+local answer=claim(fresh);assert(answer~='pending' and answer~='legacy')
+for _,id in ipairs(r.items)do assert(items[id].owner==fresh)end
+assert(claim(fresh)==answer)
+complete(fresh);assert(state.netcoop_survival.user_1==nil)
+-- Still require the corpse when at least one original is actually there.
+actors[old:id()]=old;for _,item in pairs(items)do item.owner=old end
+assert(prepare(old,3));actors[old:id()]=nil
+assert(claim(fresh)=='pending')
+''')
+print('PASS interrupted runtime reparent: entire retained batch dispatched, late TAKE, no corpse dependency after complete transfer, original UID conservation and repeated claim')

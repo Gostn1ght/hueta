@@ -4512,7 +4512,6 @@ function scan_nearby_object(obj, id)
 			_ = debuglogs and dl("Tried to initialize marker for %s, but its current distance (%s) is outside the maximum (%s)", nameid(obj), distance_to_nearby_object(obj), end_radius())
 			return
 		end
-		scanned[id] = name
 		local name_id = nameid(name, id)
 		_ = debuglogs and dl("Scanning unmarked object %s | clsid %s | [%s]", name_id, cls, sec)
 		local args  = get_args_for_valid_objects(id)
@@ -4535,6 +4534,10 @@ function scan_nearby_object(obj, id)
 		end
 		args.ret_value = nil
 		setup_marker_for_object(id, args)
+		-- Classification may run before inventory metadata or an addon table
+		-- has arrived on a network client. Only cache successful markers;
+		-- otherwise that startup miss permanently hid every existing object.
+		if hmm:GetMarker(m_id) then scanned[id] = name end
 	end
 end
 
@@ -5552,7 +5555,10 @@ function check_tutorial_states()
 			cfg.tutorials_cleared = false
 		elseif (not cfg.tutorials_cleared) then
 			for k,v in pairs(cfg.tutorial_hints) do
-				if cfg.markers[k] then
+				local mark = cfg.markers[k]
+				local network_fire = netcoop_pure_client and netcoop_pure_client() and
+					(mark and mark.campfire_tut or tostring(k):find("campfire", 1, true))
+				if mark and not network_fire then
 					destroy_prompt(k, "destroying orphaned tutorial prompt")
 				end
 			end

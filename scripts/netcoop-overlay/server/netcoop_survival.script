@@ -46,30 +46,47 @@ function reserved(char, name)
  local r=records()[char]
  return r and r.name==name and true or false
 end
+local claim_reports = {}
+local function waiting(actor, reason, id)
+ local now = time_global and time_global() or 0
+ local previous = claim_reports[actor:id()]
+ local key = reason .. ":" .. tostring(id or "-")
+ if not previous or previous.key ~= key or now - previous.at >= 5000 then
+  printf("[diag][survival] actor=%s waiting=%s item=%s", actor:id(), reason, tostring(id or "-"))
+  claim_reports[actor:id()] = {key=key,at=now}
+ end
+ return "pending"
+end
 function claim(actor)
  local r=records()[char_of(actor)]
- if not r or r.name~=actor:character_name() then return "legacy" end
+ if not r then waiting(actor,"reservation_missing");return "legacy" end
+ if r.name~=actor:character_name() then waiting(actor,"character_identity_changed");return "legacy" end
  if #r.items==0 then return "-" end
- local body=level.object_by_id(r.body)
- if not body then
-  local se=alife():object(r.body)
-  if se then alife():set_switch_online(r.body,true) end
-  return "pending"
- end
+ local needs_body = false
  for _,id in ipairs(r.items) do
   local item=level.object_by_id(id)
-  if not item then return "pending" end
+  if not item then return waiting(actor,"original_not_online",id) end
   local parent=item:parent()
   if not parent or (parent:id()~=r.body and parent:id()~=actor:id()) then
-   printf("! [diag][survival] retained item=%s left reserved corpse=%s; restore refused",id,r.body)
-   return "pending"
+   return waiting(actor,parent and "original_parent_changed" or "ownership_in_flight",id)
   end
+  if parent:id()==r.body then needs_body=true end
+ end
+ local body=needs_body and level.object_by_id(r.body)
+ if needs_body and not body then
+  local se=alife():object(r.body)
+  if se then alife():set_switch_online(r.body,true) end
+  return waiting(actor,"corpse_not_online")
  end
  local pending=false
  for _,id in ipairs(r.items) do
   local item=level.object_by_id(id)
-  if item:parent():id()==r.body then body:transfer_item(item,actor) end
-  if item:parent():id()~=actor:id() then pending=true
+  local parent=item and item:parent()
+  if parent and parent:id()==r.body then body:transfer_item(item,actor) end
+  -- Ownership messages may have detached the old parent before TAKE runs.
+  -- Do not throw out of the whole claim and advance only one item per second.
+  parent=item and item:parent()
+  if not parent or parent:id()~=actor:id() then pending=true
   elseif r.slots and r.slots[id] and actor.move_to_slot then
    local equipped=actor:item_in_slot(r.slots[id])
    if not equipped or equipped:id()~=id then
@@ -88,7 +105,8 @@ function claim(actor)
    end
   end
  end
- if pending then return "pending" end
+ if pending then return waiting(actor,"ownership_or_equipment") end
+ claim_reports[actor:id()]=nil
  return #r.items>0 and table.concat(r.items,",") or "-"
 end
 -- An interrupted restore must not destroy the retained originals with the

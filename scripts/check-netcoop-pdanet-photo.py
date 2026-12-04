@@ -435,6 +435,7 @@ assert any(" task <st_task_find>" in c for c in g.commands.values())
 
 # One top-level tab; nested tools keep their windows and ownership.
 hub = ui.network_window()
+assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptNetwork'), hub), 'Network route exists before actor_on_first_update'
 assert len(hub.section_buttons) == 10 and hub.selected == 1
 assert not hub.section_buttons[1].enabled and hub.pages[1].enabled
 hub.Select(hub, 4)
@@ -450,6 +451,22 @@ resolved = g.pda.resolve_subdialog('eptTaskboard')
 assert resolved == 'eptNetwork' and hub.selected == 9 and g.active_tab == resolved
 assert g.pda.resolve_subdialog('eptTasks') == 'eptTasks'
 assert g.pda.resolve_subdialog('eptContacts') == resolved and hub.selected == 10
+# Another addon may replace the dispatch function after our startup callback.
+# Rebind once, preserve its fallback, and do not stack wrappers every frame.
+lua.execute('''
+local previous=pda.set_active_subdialog
+function pda.set_active_subdialog(section)
+ if section=='foreign_tab' then return 'foreign_ui' end
+ return previous(section)
+end
+''')
+ui.install_navigation_routes()
+assert g.pda.set_active_subdialog('foreign_tab') == 'foreign_ui'
+assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptNetwork'), hub)
+saved_setter = g.pda.set_active_subdialog
+for _ in range(100):
+    ui.install_navigation_routes()
+assert lua.eval('function(a,b) return a==b end')(saved_setter,g.pda.set_active_subdialog)
 native = (repo/'src/xrGame/ui/UIPdaWnd.cpp').read_text()
 assert native.index('pda.resolve_subdialog') < native.index('if (m_pActiveDialog)', native.index('void CUIPdaWnd::SetActiveSubdialog'))
 hub.Select(hub, 1)

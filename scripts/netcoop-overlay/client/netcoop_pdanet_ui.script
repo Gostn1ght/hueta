@@ -742,8 +742,8 @@ function pdanet_contacts:__init() super()
 	self.card_icon:Show(false)
 	self.card_name = layout(self, "nw_contacts:my_nick", nil, 36, 150)
 	self.card_info = layout(self, "nw_contacts:my_uid", nil, 36, 150)
-	self.card_money = static(self, "money", 560, 114, 214, 30)
-	self.pw_btn = button(self, tr("st_pdanet_password"), 330, 116, 220, 28, function() self:Password(not self.pw_open) end)
+	self.card_money = static(self, "money", 560, 210, 214, 28)
+	self.pw_btn = button(self, tr("st_pdanet_password"), 36, 210, 220, 28, function() self:Password(not self.pw_open) end)
 	text(layout(self, "nw_contacts:add_caption", nil, 36, 150), "UID")
 	self.uid = layout(self, "nw_contacts:add_edit", "EditBox", 36, 150)
 	layout_button(self, "nw_contacts:btn_add", tr("st_pdanet_add"), function()
@@ -773,14 +773,14 @@ function pdanet_contacts:__init() super()
 		local r = self:Request()
 		if r then net().deny_request(r.uid); self.selected = nil end
 	end)
-	layout(self, "nw_contacts:list_frame", "Frame")
+	at(layout(self, "nw_contacts:list_frame", "Frame"), 36, 246, 748, 378)
 	self.rows = {}
 	for r = 1, CONTACT_ROWS do
-		local y = 218 + (r - 1) * 36
-		self.rows[r] = { btn = button(self, "", 40, y, 700, 33, function() if self:Entries()[self.scroll + r] then self.selected = self.scroll + r; self:Fill() end end, "row"),
+		local y = 250 + (r - 1) * 33
+		self.rows[r] = { btn = button(self, "", 40, y, 700, 30, function() if self:Entries()[self.scroll + r] then self.selected = self.scroll + r; self:Fill() end end, "row"),
 			icon = static(self, "icon", 700, y + 2, 36, 28) }
 	end
-	button(self, "^", 748, 218, 30, 30, function() self.scroll = math.max(0, self.scroll - 3); self:Fill() end)
+	button(self, "^", 748, 250, 30, 30, function() self.scroll = math.max(0, self.scroll - 3); self:Fill() end)
 	button(self, "v", 748, 586, 30, 30, function() self.scroll = self.scroll + 3; self:Fill() end)
 	self.empty = layout(self, "nw_contacts:empty")
 	-- "Отправить задание": one of the player's active tasks to the contact
@@ -909,7 +909,7 @@ function pdanet_notes:__init() super()
 	base(self, "st_pdanet_tab_notes")
 	self.scroll = 0
 	layout(self, "nw_notes:list_frame", "Frame")
-	text(layout(self, "nw_notes:t_list_caption"), tr("st_pdanet_notes_title"))
+	layout(self, "nw_notes:t_list_caption"):Show(false) -- navigation occupies the old caption row
 	self.rows = {}
 	for r = 1, NOTE_ROWS do
 		self.rows[r] = button(self, "", 44, 158 + (r - 1) * 44, 196, 40, function() self:Pick(self.scroll + r) end, "row")
@@ -917,7 +917,7 @@ function pdanet_notes:__init() super()
 	button(self, "^", 244, 158, 28, 30, function() self.scroll = math.max(0, self.scroll - 3); self:Fill() end)
 	button(self, "v", 244, 586, 28, 30, function() self.scroll = self.scroll + 3; self:Fill() end)
 	layout_button(self, "nw_notes:btn_new", tr("st_pdanet_notes_new"), function() self:Pick(nil) end)
-	text(layout(self, "nw_notes:t_title_caption"), tr("st_pdanet_notes_title"))
+	layout(self, "nw_notes:t_title_caption"):Show(false)
 	self.title_edit = layout(self, "nw_notes:title_editbox", "EditBox")
 	layout(self, "nw_notes:text_frame", "Frame")
 	self.body_edit = at(self.xml:InitEditBox("edit_note", self), 296, 204, 476, 30)
@@ -1107,6 +1107,7 @@ end
 local windows = {}
 local network_sections = {}
 local network_tab
+local navigation_setter, navigation_resolver
 local tab_ids, shown_captions = {}, {} -- caption key -> tab id / caption shown now
 local function window(key, make)
 	return function()
@@ -1160,11 +1161,11 @@ function network_window()
 	return windows.network
 end
 function install_navigation_routes()
-	if not network_tab or windows.navigation_route then return end
-	windows.navigation_route = true
+	if not network_tab then return end
+	if pda.set_active_subdialog == navigation_setter and pda.resolve_subdialog == navigation_resolver then return end
 	local original = pda.set_active_subdialog
 	local resolve = pda.resolve_subdialog
-	pda.resolve_subdialog = function(section)
+	navigation_resolver = function(section)
 		for index, entry in ipairs(network_sections) do
 			if entry[3] == section then
 				network_window():Select(index)
@@ -1176,7 +1177,7 @@ function install_navigation_routes()
 		end
 		return resolve and resolve(section) or section
 	end
-	pda.set_active_subdialog = function(section)
+	navigation_setter = function(section)
 		if section == network_tab then return network_window() end
 		for index, entry in ipairs(network_sections) do
 			if entry[3] == section then
@@ -1187,6 +1188,8 @@ function install_navigation_routes()
 		end
 		return original(section)
 	end
+	pda.resolve_subdialog = navigation_resolver
+	pda.set_active_subdialog = navigation_setter
 end
 function on_game_start()
 	if not (netcoop_pure_client and netcoop_pure_client()) or not pda_dynamic_tabs then return end
@@ -1220,7 +1223,11 @@ function on_game_start()
 	end
 	network_tab = "eptNetwork"
 	tab_ids.st_pdanet_tab_network = network_tab
+	-- The PDA can open before character restore/actor_on_first_update. Do
+	-- not leave its fixed Network button routed to a previous addon window.
+	install_navigation_routes()
 	RegisterScriptCallback("actor_on_first_update", install_navigation_routes)
+	RegisterScriptCallback("actor_on_update", install_navigation_routes)
 	net().on_change(unread_captions)
 end
 
