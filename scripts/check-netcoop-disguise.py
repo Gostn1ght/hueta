@@ -149,6 +149,12 @@ enemy.hostile=true;assert(not adapter.can_talk(14,60));enemy.hostile=false
 local friendly=make_npc(61,'freedom');assert(adapter.can_talk(14,61))
 visitor.outfit=nil;tg=tg+2100;adapter.visible(visitor,'stalker','stalker');assert(not adapter.can_talk(14,60))
 assert(not adapter.can_talk(65500,60))
+-- Removing/reattaching the patch does not change the outfit UID. Drive the
+-- original try_to_disguise conditions when the server's desired cover changes.
+db.OnlineStalkers={};local patched=make_actor(15,.99);tg=tg+2100
+assert(adapter.visible(patched,'stalker','bandit')=='bandit');tg=tg+2100
+assert(adapter.visible(patched,'stalker','stalker')=='stalker');tg=tg+2100
+assert(adapter.visible(patched,'stalker','bandit')=='bandit','same outfit UID can regain a patch/cover using original witness rules')
 -- A witness must have actually seen both nearby players. Their real factions
 -- do not trigger exposure just because they wear the same cover faction.
 db.OnlineStalkers={};local ally=make_actor(20,.99);local exposed=make_actor(21,.05);local distant=make_actor(22,.99)

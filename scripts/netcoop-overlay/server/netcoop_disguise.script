@@ -136,7 +136,9 @@ local function calculate(actor, own, desired)
  local entry=contexts[key]
  if not entry or entry.actor_id~=actor:id() or entry.actor_name~=actor:name() then entry=create(actor,own,record);contexts[key]=entry end
  local module, callbacks=entry.module,entry.callbacks
- if record.default_faction~=own then module.update_default(own,true);record.default_faction=own end
+ if record.default_faction~=own then
+  module.update_default(own,true);module.set_comm(own);record.default_faction=own;entry.desired=nil
+ end
  local held=actor:active_item()
  local weapon=held and held.cast_Weapon and held:cast_Weapon()
  local zoomed=weapon and weapon:IsZoomed() or false
@@ -156,7 +158,9 @@ local function calculate(actor, own, desired)
   if entry.zoom_spike and callbacks.actor_on_weapon_zoom_in then callbacks.actor_on_weapon_zoom_in(held) end
   entry.zoom_spike=false
   -- Policy-disabled factions/unpatched outfits must never remain disguised.
-  if desired==own then module.try_to_disguise(own,true,true) end
+  if desired==own then module.try_to_disguise(own,true,true)
+  elseif entry.desired~=desired then module.try_to_disguise(desired,false,false) end
+  entry.desired=desired
   callbacks.save_state(record) -- expose the original memory table before per-NPC identity guards
   local online=db.OnlineStalkers or {}
   for _,id in pairs(online) do
