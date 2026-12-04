@@ -676,7 +676,7 @@ static bool netcoop_inventory_obstacle(CPhysicsShellHolder* holder)
 		smart_cast<CHelmet*>(holder) || smart_cast<CMissile*>(holder) || smart_cast<CEatableItem*>(holder)) return false;
 	if (!holder->Visual()) return false;
 	const Fbox& bounds = holder->Visual()->getVisData().box;
-	Fvector size; size.sub(bounds.vMax, bounds.vMin);
+	Fvector size; size.sub(bounds.max, bounds.min);
 	if (!_valid(size)) return false;
 	// Explosive barrels and unpacked large decor are inventory objects too.
 	// A bulky body must obstruct characters; the old blanket exception made
