@@ -4,7 +4,7 @@ import hashlib
 from lupa.lua51 import LuaRuntime, lua_type
 root=Path(__file__).resolve().parents[1]/'scripts/netcoop-overlay/server'
 source=(root/'netcoop_disguise_freeplay.script').read_text(encoding='utf-8')
-body=source.split('local function initialise()\n',1)[1].rsplit('\nend\n\nfunction new(environment)',1)[0]
+body=source.split('local function initialise()\n',1)[1].rsplit('\nend\n\nfunction new(environment)',1)[0].split('-- NETCOOP ADAPTER INPUT',1)[0]
 original=body.replace('if (id == 0) or state then','if (id == AC_ID) or state then').replace('try_to_disguise( comm , (id == 0) , state )','try_to_disguise( comm , (id == AC_ID) , state )')
 canonical='\n'.join(line.rstrip() for line in original.splitlines()).rstrip()+'\n'
 assert hashlib.sha256(canonical.encode()).hexdigest()=='b3e1c18676a77db4d3e422f37ad453e289e2a46df140c17de912f92a51fc46c8'
@@ -27,7 +27,8 @@ local function time(s)return setmetatable({seconds=s},CT)end
 game={get_game_time=function()return time(tg*.006)end,translate_string=function(s)return s end}
 utils_data={CTime_to_table=function(t)return {seconds=t.seconds,h=0,m=0,s=0}end,CTime_from_table=function(t)return time(t.seconds)end}
 local options={state=true,active_item=true,weapon=true,outfit=true,helmet=true,backpack=true,inventory=true,speed=true,distance=true,stay_time=true,
- active_item_factor=1,weapon_factor=1,outfit_factor=1,helmet_factor=1,backpack_factor=1,inventory_factor=1,speed_factor=1,distance_factor=5,stay_time_factor=20}
+ active_item_factor=1,weapon_factor=1,outfit_factor=1,helmet_factor=1,backpack_factor=1,inventory_factor=1,speed_factor=1,distance_factor=5,stay_time_factor=20,
+ association_distance=8,association_memory=10,association_spike=15,association_cooldown=30}
 function ini_file(path)return {r_float_ex=function()return nil end,r_float=function(_,_,key)assert(options[key]~=nil,key);return options[key]end,r_bool=function(_,_,key)assert(options[key]~=nil,key);return options[key]end}end
 ini_sys={r_string_ex=function(_,_,key)if key=='community'then return 'bandit'end end,r_bool_ex=function(_,_,key)if key=='helmet_avaliable'then return false end end,r_float_ex=function(_,_,key)if key=='inv_grid_width'or key=='inv_grid_height'then return 1 end;return 0 end}
 ui_options={get=function()return nil end}
@@ -45,6 +46,9 @@ alife_storage_manager={get_state=function()return state end}
 db={storage={},OnlineStalkers={},zone_by_name={}}
 AC_ID=0
 clsid={script_stalker=7}
+game_object={enemy=2,neutral=1,friend=0}
+netcoop_factions={true_faction=function(actor)return actor.own or 'stalker'end}
+netcoop_traders={is_trade_service=function(npc)return npc.merchant==true end}
 level={name=function()return 'l01_escape'end,object_by_id=function(id)return objects[id]or actors[id]end,get_time_factor=function()return 6 end}
 axr_companions={companion_squads={}}
 game_relations={is_factions_enemies=function(a,b)return (a=='stalker'and b=='bandit')or(a=='bandit'and b=='stalker')end,
@@ -77,6 +81,7 @@ function make_npc(id,community)
  function n:clsid()return clsid.script_stalker end
  function n:alive()return true end
  function n:see()return self.visible end
+ function n:relation()return self.hostile and game_object.enemy or game_object.neutral end
  function n:position()return self.position_value end
  function n:best_enemy()return nil end
  function n:section()return 'sim_default_stalker_4'end
@@ -133,9 +138,37 @@ c.active={kind='weapon',id=function()return 4000 end,section=function()return 'r
  cast_Weapon=function()return {IsZoomed=function()return zoomed end}end}
 db.OnlineStalkers={50};observer.visible=true;tg=tg+2100
 assert(adapter.visible(c,'stalker','bandit')=='stalker','original zoom spike participates in exposure')
+-- Only a real merchant of an enemy faction can be approached under an
+-- undisclosed disguise. Generic barter/ordinary NPCs do not grant access.
+db.OnlineStalkers={};local visitor=make_actor(14,.99);tg=tg+2100
+assert(adapter.visible(visitor,'stalker','bandit')=='bandit')
+local enemy=make_npc(60,'bandit')
+assert(not adapter.can_talk(14,60))
+enemy.merchant=true;assert(adapter.can_talk(14,60))
+enemy.hostile=true;assert(not adapter.can_talk(14,60));enemy.hostile=false
+local friendly=make_npc(61,'freedom');assert(adapter.can_talk(14,61))
+visitor.outfit=nil;tg=tg+2100;adapter.visible(visitor,'stalker','stalker');assert(not adapter.can_talk(14,60))
+assert(not adapter.can_talk(65500,60))
+-- A witness must have actually seen both nearby players. Their real factions
+-- do not trigger exposure just because they wear the same cover faction.
+db.OnlineStalkers={};local ally=make_actor(20,.99);local exposed=make_actor(21,.05);local distant=make_actor(22,.99)
+exposed.own='freedom';distant.position_value=vector():set(40,0,0);tg=tg+2100
+assert(adapter.visible(ally,'stalker','bandit')=='bandit'and adapter.visible(exposed,'freedom','bandit')=='bandit'and adapter.visible(distant,'stalker','bandit')=='bandit')
+db.OnlineStalkers={50};observer.visible=true;tg=tg+2100
+adapter.visible(ally,'stalker','bandit');adapter.visible(distant,'stalker','bandit')
+local before_ally=state.netcoop_disguise.player_20.disguise_highest_suspicion.value
+local before_distant=state.netcoop_disguise.player_22.disguise_highest_suspicion.value
+assert(adapter.visible(exposed,'freedom','bandit')=='freedom')
+assert(ally.community=='actor_bandit'and distant.community=='actor_bandit','no automatic accomplice exposure')
+tg=tg+2100
+assert(adapter.visible(ally,'stalker','bandit')=='bandit')
+assert(state.netcoop_disguise.player_20.disguise_highest_suspicion.value>before_ally,'same witness investigates observed nearby associate')
+assert(adapter.visible(distant,'stalker','bandit')=='bandit')
+assert(state.netcoop_disguise.player_22.disguise_highest_suspicion.value<=before_distant,'no investigation across distance or hidden faction metadata')
 -- The sole original random memory draw changes duration, not a made-up
 -- per-frame lottery that depends on NPC update frequency.
 print('PASS original freeplay disguise: source hash/formulas, two-player state, close-range exposure, personal penalties, no faction diplomacy edits, witness memory/random duration, empty outfit/nonzero actor, offline/reconnect and exception scope')
+print('PASS MP disguise: enemy ordinary dialogue denied, real merchant requires live disguise, hostility denied, same cover across factions, witnessed nearby association only and no automatic group disclosure')
 ''')
 
 # Only data, never closures/UI/native object pointers, enter world snapshots.

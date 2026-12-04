@@ -198,3 +198,11 @@ for _,bucket in ipairs({"ratings","bounties","goodwill"}) do assert(next(store_g
 assert(reset_life(reborn) and true_faction(reborn)=="stalker","new-life reset is idempotent")
 ''')
 print("Factions: membership, authority, cross-server changes, disguise and new-life faction/ratings/goodwill reset PASS")
+b.execute(r'''
+-- A disconnect can leave one stale player ID during the current list pass.
+players[65000]=false
+netcoop_server_compat={character_is_ready=function(id)assert(level.object_by_id(id));return true end}
+now_ms=now_ms+6000;update_online()
+players[65000]=nil
+''')
+print('PASS online faction update ignores a stale disconnected body before querying readiness')

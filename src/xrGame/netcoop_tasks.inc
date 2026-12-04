@@ -251,6 +251,16 @@ static void talk_speaker(u16 npc_id)
 	catch (...) { Msg("! [Lost Zone] netcoop_server_compat.talk_speaker failed"); }
 }
 
+static bool can_open_disguise_talk(CActor* actor, u16 npc_id)
+{
+	if (!actor || npc_id==u16(-1)) return false;
+	::luabind::functor<bool> allowed;
+	if (!ai().script_engine().functor("netcoop_disguise.can_talk",allowed)) return false;
+	ServerVictimScope scope(actor);
+	try { return allowed(int(actor->ID()),int(npc_id)); }
+	catch (...) { Msg("! [diag][talk] disguise policy failed actor=%u npc=%u; conversation refused",actor->ID(),npc_id);return false; }
+}
+
 static bool can_open_talk_upgrade(CActor* actor, CInventoryOwner* npc)
 {
 	return actor->IsTalking() && actor->GetTalkPartner() == npc &&
@@ -327,6 +337,12 @@ static void server_on_talk_dialogue(xrServer* server, xrClientData* CL, NET_Pack
 	const bool valid = npc && npc_alive && npc_alive->g_Alive() && actor->g_Alive() && our && other &&
 		!smart_cast<CActor*>(npc_object) &&
 		actor->Position().distance_to(npc_object->Position()) <= talk_max_distance;
+	if (valid && !can_open_disguise_talk(actor,npc_id))
+	{
+		talk_close(CL,actor,npc);
+		send_talk_state(server,CL,state);
+		return;
+	}
 	if (op == talk_upgrade)
 	{
 		if (valid && found != s_talk_sessions.end() && can_open_talk_upgrade(actor, npc))

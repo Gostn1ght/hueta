@@ -22,6 +22,39 @@ local function scope(actor, action)
  return result
 end
 local function delegate(base, overrides) return setmetatable(overrides, {__index=base}) end
+local function mp_value(key,low,high)
+ local value=config():r_float("multiplayer",key)
+ return math.max(low,math.min(high,value))
+end
+local function associate(entry)
+ local now=os.time()
+ local observer=entry.record.disguise_highest_suspicion and entry.record.disguise_highest_suspicion.id
+ local witness=observer and entry.record.disguise_npcs_memory and entry.record.disguise_npcs_memory[observer]
+ if not witness or not witness.observed then return end
+ local cooldown=mp_value("association_cooldown",1,300)
+ if entry.last_incident and now-entry.last_incident<cooldown then return end
+ entry.last_incident=now
+ local age_limit=mp_value("association_memory",1,60)
+ local radius=mp_value("association_distance",1,20)
+ for _,other in pairs(contexts) do
+  if other~=entry and other.module.is_actor_disguised() then
+   local memory=other.record.disguise_npcs_memory and other.record.disguise_npcs_memory[observer]
+   local age=memory and memory.observed_at and now-memory.observed_at
+   if memory and memory.observed and memory.npc_name==witness.npc_name and memory.level==witness.level and age and age>=0 and age<=age_limit then
+    local dx=memory.observed.x-witness.observed.x
+    local dy=memory.observed.y-witness.observed.y
+    local dz=memory.observed.z-witness.observed.z
+    if dx*dx+dy*dy+dz*dz<=radius*radius then
+     other.checks=other.checks or {}
+     local previous=other.checks[observer]
+     if not previous or now-previous.at>=cooldown then
+      other.checks[observer]={at=now,until_time=now+age_limit,name=witness.npc_name,level=witness.level}
+     end
+    end
+   end
+  end
+ end
+end
 
 local function create(actor, own, record)
  local callbacks = {}
@@ -71,6 +104,11 @@ local function create(actor, own, record)
   if netcoop_send_to_actor then netcoop_send_to_actor(actor:id(),"disguise_notice",message) end
  end}
  local module=netcoop_disguise_freeplay.new(environment)
+ local original_message=module.set_msg
+ module.set_msg=function(key,...)
+  if key=="st_disguse_actor_exposed" then record.exposure_revision=(record.exposure_revision or 0)+1 end
+  return original_message(key,...)
+ end
  module.hud_update=function() end -- the authority sends the measured value
  module.inside_disguise_zone=function()
   for _,name in ipairs({"bar_arena_surge_hide_a1","bar_arena_ug_surge_hide_a1"}) do
@@ -107,6 +145,7 @@ local function calculate(actor, own, desired)
  local now=time_global()
  if now>=entry.next or now+2500<entry.next then
   entry.next=now+2000
+  local exposure_revision=record.exposure_revision or 0
   -- Original equipment/behaviour updates and original random memory duration.
   if callbacks.actor_on_item_take then callbacks.actor_on_item_take() end
   if callbacks.actor_on_update then callbacks.actor_on_update() end
@@ -126,12 +165,31 @@ local function calculate(actor, own, desired)
     local memories=record.disguise_npcs_memory
     local memory=memories and memories[id]
     if memory and ((memory.npc_name and memory.npc_name~=npc:name()) or (memory.level and memory.level~=level.name())) then memories[id]=nil end
-    callbacks.npc_on_update(npc)
+    local check=entry.checks and entry.checks[id]
+    local before_spike
+    if check then
+     if os.time()>check.until_time or check.name~=npc:name() or check.level~=level.name() then entry.checks[id]=nil
+     elseif npc:see(actor) then
+      before_spike=module.network_spike()
+      module.network_spike(math.max(before_spike,mp_value("association_spike",0,30)))
+      entry.checks[id]=nil
+     end
+    end
+    local ok,err=pcall(callbacks.npc_on_update,npc)
+    if before_spike then module.network_spike(before_spike) end
+    if not ok then error(err,0) end
     memory=record.disguise_npcs_memory and record.disguise_npcs_memory[id]
-    if memory then memory.npc_name,memory.level=npc:name(),level.name() end
+    if memory then
+     memory.npc_name,memory.level=npc:name(),level.name()
+     if memory.first_seen then
+      local position=actor:position()
+      memory.observed={x=position.x,y=position.y,z=position.z};memory.observed_at=os.time()
+     end
+    end
    end
   end
   callbacks.save_state(record)
+  if (record.exposure_revision or 0)>exposure_revision then associate(entry) end
   local suspicion=record.disguise_highest_suspicion and record.disguise_highest_suspicion.value or 0
   if netcoop_send_to_actor then
    netcoop_send_to_actor(actor:id(),"disguise_meter",string.format("%d|%d|%d",actor:id(),module.is_actor_disguised() and 1 or 0,math.floor(suspicion)))
@@ -168,9 +226,25 @@ function reset(actor)
  if key and key~="" then contexts[key]=nil;saved()[key]=nil end
  failures[actor:id()]=nil
 end
+function can_talk(actor_id,npc_id)
+ local actor,npc=level.object_by_id(actor_id),level.object_by_id(npc_id)
+ if not actor or not npc or not actor:alive() or not npc:alive() then return false end
+ if npc:relation(actor)==game_object.enemy then return false end
+ local own=netcoop_factions.true_faction(actor)
+ local other=(character_community(npc) or ""):gsub("^actor_", "")
+ if not own or own=="" or other=="" then return false end
+ if not game_relations.is_factions_enemies(own,other) then return true end
+ -- Disguise is access to an actual merchant, never to enemy recruitment,
+ -- quests or casual conversation. Generic NPC barter does not make a trader.
+ if not (netcoop_traders and netcoop_traders.is_trade_service(npc)) then return false end
+ local entry=contexts[character(actor)]
+ return entry and entry.actor_id==actor_id and entry.module.is_actor_disguised() and
+  (character_community(actor) or ""):gsub("^actor_", "")~=own or false
+end
 function on_npc_death(npc)
  if not npc then return end
  for _,entry in pairs(contexts) do
+  if entry.checks then entry.checks[npc:id()]=nil end
   local callback=entry.callbacks.npc_on_death_callback
   if callback then callback(npc) end
  end

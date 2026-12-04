@@ -82,7 +82,7 @@ local function invite(obj, char, target_name)
 	local target, target_obj = find_online(target_name)
 	if not target then return "! no such player online: " .. tostring(target_name) end
 	if target == char then return "! you cannot invite yourself" end
-	if faction_of(target_obj) ~= LONERS then return "! " .. target_obj:character_name() .. " is not a Loner" end
+	if faction_of(target_obj) ~= LONERS then return "! This player cannot join the squad" end
 	if squad_id_of(target) then return "! " .. target_obj:character_name() .. " is already in a squad" end
 	local id = squad_id_of(char) or char
 	local ok, message = store().store_update("squads", id, function(data)
@@ -191,7 +191,8 @@ function ui_lines(obj)
 	end
 	local near = 0
 	for other, mate in pairs(live) do
-		if near < 5 and other ~= char and faction_of(mate) == LONERS and not squad_id_of(other) and
+		local shown=(character_community(mate) or ""):gsub("^actor_", "")
+		if near < 5 and other ~= char and shown == LONERS and not squad_id_of(other) and
 			mate:position():distance_to(obj:position()) <= 50 then
 			near = near + 1
 			lines[#lines + 1] = table.concat({ "Q", "near", other, clean(mate:character_name()) }, "|")

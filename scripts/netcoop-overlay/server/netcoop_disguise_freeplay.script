@@ -1299,6 +1299,13 @@ function hud_val_to_str(val)
 end
 
 
+-- NETCOOP ADAPTER INPUT (original formulas above remain unchanged)
+function network_spike(value)
+ local previous=spike
+ if value~=nil then spike=clamp(value,0,100) end
+ return previous
+end
+-- END NETCOOP ADAPTER INPUT
 end
 
 function new(environment)

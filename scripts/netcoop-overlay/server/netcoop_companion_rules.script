@@ -9,9 +9,10 @@ local function wrap(original)
   local actor=actor_object(a) and a or actor_object(b) and b or nil
   if not actor and actor_object(db.actor) and netcoop_actor_login(db.actor:id())~="" then actor=db.actor end
   local npc=actor_object(a) and b or a
-  if not actor or not npc or not actor:alive() or not npc:alive() then return false end
+  if not actor or not npc or actor_object(npc) or not actor:alive() or not npc:alive() then return false end
   local login=netcoop_actor_login(actor:id())
   if not login or login=="" then return false end
+  if netcoop_disguise and netcoop_disguise.can_talk and not netcoop_disguise.can_talk(actor:id(),npc:id()) then return false end
   local squad=get_object_squad(npc)
   local owner=squad and netcoop_server_compat.companion_owner(squad.id)
   if owner and owner~=login then return false end

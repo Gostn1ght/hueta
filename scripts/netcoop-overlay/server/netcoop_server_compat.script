@@ -479,6 +479,7 @@ function prepare_trade(npc_id, dialog_trade)
 	end
 	if refusal == "" and xr_wounded and xr_wounded.is_wounded(npc) then refusal = "Trader is wounded" end
 	if refusal == "" and npc:relation(db.actor) == game_object.enemy then refusal = "Trader is hostile to your character" end
+	if refusal == "" and netcoop_disguise and netcoop_disguise.can_talk and not netcoop_disguise.can_talk(db.actor:id(),npc:id()) then refusal="Trading is unavailable" end
 	if refusal == "" then npc:enable_trade() else npc:disable_trade() end
 	if cfg and netcoop_send_to_actor then
 		-- The conditions this server picked (they follow the player's infos,

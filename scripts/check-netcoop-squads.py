@@ -67,7 +67,12 @@ assert(not has(s.ui_lines(a), "Q|near|duty_1|Dima"), "not a Loner: not offered")
 assert(s.command(a, "invite Boris"):find("^~"), "invite")
 assert(has(s.ui_lines(b), "Q|invite|Anna"), "Boris sees the invitation in F6")
 assert(not s.command(b, ""):find("squad:"), "invited is not a member yet")
-assert(s.command(a, "invite Dima"):find("not a Loner"), "only Loners")
+assert(s.command(a, "invite Dima"):find("cannot join"), "only Loners; refusal does not disclose a hidden faction")
+assert(netcoop_factions.store_update("char_faction","duty_1",function(data)data.faction="dolg";return true end))
+d.community="actor_stalker"
+assert(has(s.ui_lines(a),"Q|near|duty_1|Dima"),"public nearby list uses visible cover rather than revealing true membership")
+assert(s.command(a,"invite Dima")=="! This player cannot join the squad")
+d.community="actor_dolg"
 assert(s.command(b, "accept"):find("joined"), "accept")
 assert(has(s.ui_lines(a), "Q|in|Boris|1"), "squad listed in F6")
 assert(s.command(a, ""):find("Anna") and s.command(a, ""):find("Boris"), "both in the squad")

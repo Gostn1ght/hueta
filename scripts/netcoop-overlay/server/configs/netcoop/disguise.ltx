@@ -20,3 +20,11 @@ distance = true
 distance_factor = 5
 stay_time = true
 stay_time_factor = 20
+
+; A witness may investigate somebody it actually saw beside an exposed player.
+; This is a bounded suspicion input, never an automatic identity disclosure.
+[multiplayer]
+association_distance = 8
+association_memory = 10
+association_spike = 15
+association_cooldown = 30

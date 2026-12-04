@@ -34,6 +34,7 @@ on:
       - 'scripts/check-native-corpse-mass.py'
       - 'scripts/check-native-capture-basis.py'
       - 'scripts/check-native-inventory-obstacle.py'
+      - 'scripts/check-native-disguise-talk.py'
       - 'scripts/check-native-item-drop.py'
       - 'scripts/check-native-voice-resources.py'
       - 'scripts/check-native-pda-notifications.py'
@@ -325,6 +326,7 @@ jobs:
           python scripts/check-native-corpse-mass.py
           python scripts/check-native-capture-basis.py
           python scripts/check-native-inventory-obstacle.py
+          python scripts/check-native-disguise-talk.py
           python scripts/check-native-item-drop.py
           python scripts/check-native-voice-resources.py
           python scripts/check-native-pda-notifications.py
@@ -465,6 +467,8 @@ jobs:
           python scripts/check-native-capture-basis.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-inventory-obstacle.py
+          if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-disguise-talk.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-item-drop.py
           if errorlevel 1 exit /b %errorlevel%

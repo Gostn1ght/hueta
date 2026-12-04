@@ -36,15 +36,23 @@ end
 
 -- Stock GAMMA service NPCs use level_spot in their live logic. Do not
 -- classify every stalker with a generic barter inventory as a trader.
-function is_service_npc(npc)
-	if not npc then return false end
-	if is_lost_zone_trader(npc:id()) or npc:character_community() == "trader" then return true end
+function service_role(npc)
+	if not npc then return nil end
+	if is_lost_zone_trader(npc:id()) or npc:character_community() == "trader" then return "trader" end
 	local st = db.storage[npc:id()]
-	if not (st and st.ini and xr_logic) then return false end
+	if not (st and st.ini and xr_logic) then return nil end
 	local cond = st.section_logic and st.ini:r_string_to_condlist(st.section_logic, "level_spot")
 		or st.active_section and st.ini:r_string_to_condlist(st.active_section, "level_spot")
 	local role = cond and xr_logic.pick_section_from_condlist(db.actor, npc, cond)
+	return role
+end
+function is_service_npc(npc)
+	local role=service_role(npc)
 	return role == "trader" or role == "mechanic" or role == "barman"
+end
+function is_trade_service(npc)
+	local role=service_role(npc)
+	return role=="trader" or role=="barman"
 end
 
 local function trade_config()

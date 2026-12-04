@@ -566,7 +566,7 @@ function update_online()
 		online_cursor = online_cursor % #ids + 1
 		local obj = level.object_by_id(ids[online_cursor])
 		local char = obj and char_of(obj)
-		local ready=not (netcoop_server_compat and netcoop_server_compat.character_is_ready) or netcoop_server_compat.character_is_ready(obj:id())
+		local ready=obj and (not (netcoop_server_compat and netcoop_server_compat.character_is_ready) or netcoop_server_compat.character_is_ready(obj:id()))
 		if char and char ~= "" and obj:alive() and ready then
 			local wanted = (deserialize(netcoop_store_read("char_faction", char)) or {}).faction
 			local own = wanted or true_faction(obj)
