@@ -27,6 +27,8 @@
 #include "CustomDevice.h"
 #include "Torch.h"
 #include "PDA.h"
+#include "Actor.h"
+#include "../xrPhysics/ExtendedGeom.h"
 
 //#include "phactivationshape.h"
 #include "../xrphysics/iphworld.h"
@@ -139,10 +141,13 @@ static int netcoop_item_profile(CPhysicsShellHolder* holder)
 	return netcoop_profile_small;
 }
 
+static void netcoop_item_actor_contact(bool& collide, bool bo1, dContact& contact, SGameMtl*, SGameMtl*);
+
 static void netcoop_apply_item_profile(CPhysicsShellHolder* holder, CPhysicsShell* shell)
 {
 	const int index = netcoop_item_profile(holder);
 	shell->add_ObjectContactCallback(s_netcoop_profile_contacts[index]);
+	shell->add_ObjectContactCallback(netcoop_item_actor_contact);
 	float linear = 0.f, angular = 0.f;
 	shell->GetAirResistance(linear, angular);
 	shell->SetAirResistance(linear, angular * s_netcoop_profiles[index].angular);
@@ -683,6 +688,24 @@ static bool netcoop_inventory_obstacle(CPhysicsShellHolder* holder)
 	// them walk-through. Thin rifles and ordinary floor loot remain excluded.
 	return size.x >= .3f && size.y >= .3f && size.z >= .3f &&
 		_max(size.x, _max(size.y, size.z)) >= .6f;
+}
+
+static void netcoop_item_actor_contact(bool& collide, bool bo1, dContact& contact, SGameMtl*, SGameMtl*)
+{
+	if (!collide || !netcoop::enabled() || netcoop::pure_client()) return;
+	const dxGeomUserData* own = PHRetrieveGeomUserData(bo1 ? contact.geom.g1 : contact.geom.g2);
+	const dxGeomUserData* other = PHRetrieveGeomUserData(bo1 ? contact.geom.g2 : contact.geom.g1);
+	if (!own || !other || !PHIsShellHolderLive(own->ph_ref_object) || !PHIsShellHolderLive(other->ph_ref_object)) return;
+	CPhysicsShellHolder* holder = smart_cast<CPhysicsShellHolder*>(own->ph_ref_object);
+	CActor* actor = smart_cast<CActor*>(other->ph_ref_object);
+	if (!holder || !actor || !netcoop::server_player_copy(actor) || !smart_cast<CInventoryItem*>(holder) ||
+		smart_cast<CMissile*>(holder) || smart_cast<CCustomRocket*>(holder) || netcoop_inventory_obstacle(holder)) return;
+	// The remote capsule is placed at each accepted owner pose, not swept
+	// through the scene by the solver. Letting it depenetrate loose loot can
+	// force a thin item down through the floor when standing/crouching on it.
+	// Bounded horizontal foot pushes run once on server_physics_update instead.
+	// Static ground, NPCs, projectiles and bulky inventory obstacles stay solid.
+	collide = false;
 }
 
 void CPhysicsShellHolder::netcoop_apply_debris_collision()
