@@ -1,0 +1,67 @@
+# Restore, PDA, world markers and multiplayer disguise for94
+
+The owner's93 test confirmed bolts working in that scenario and reported a repeat restore timeout, disappearing/missing dotmarks, unavailable map pins and broken Network navigation/layout. A later instruction requested original freeplay recruitment/disguise rules, hostile dialogue restrictions and witness-based multiplayer behaviour. NPC corpse removal from camps and the ADS lighting screenshots were explicitly deferred.
+
+The following is implementation evidence, not game acceptance. Native source is `a9c8e226784994c2e9a56354d935def5934d4952`; resource source is `fcdcb9428cbd9b70e1a70e2795dfeb06599cb859`. Full native and package/delivery outcomes are recorded after completion below.
+
+## Character restore
+
+The available3 December log records38 retained original items moved from corpse23809 to actor26112, then a timeout with `inventory_complete=1 /expected_items=0`. It does not establish a unique cause of the complete reported failure. The claim stage had two concrete lifetime hazards: reading `item:parent():id()` immediately after ownership transfer without handling a transient detached parent, and requiring the corpse online even after all originals were already owned by the new actor.
+
+The actual Lua claim now validates every original before mutation, dispatches the whole validated batch despite an intermediate nil parent, and requires the old body only while at least one original is still there. Identity, reserved-item and foreign-parent checks remain. Wait diagnostics distinguish missing reservation/identity, missing originals, ownership in flight, corpse availability and equipment progress; they are rate limited. No save reset, replacement item creation or timeout increase is used.
+
+Actual-script Lua5.1 tests cover64 five-life sequences, original UID conservation, missing originals, asynchronous ownership, optional slots, repeated claims and rollback. A74-item starting inventory exercises batch transfer with a transient nil parent, late TAKE and an unavailable old corpse after transfer. These are fixtures, not a repeated in-game death. Both world snapshot slots were copied before read-only decoding.
+
+## World dotmarks and map pins
+
+The original HUD marker manager has separate ALife checks at construction and update. A network client has runtime replicas without server ALife entities. Bolts already skipped one server-entity check, explaining an important difference in the source. Recognized client runtime objects now request `skip_online_checks`, `skip_seobj_check` and `validate_game_object`. The latter still removes picked-up/destroyed runtime objects. Single-player policy remains unchanged.
+
+Global orphan-tutorial cleanup also removed network campfire prompts even after their individual lifetime check was fixed. The network campfire is excluded from that SP cleanup. Failed initial item classification is no longer permanently entered in `scanned`; only an actually registered marker is cached. Tests cover100 cleanup cycles, metadata becoming available later, runtime/server-entity boundaries, pickup and missing runtime objects.
+
+PAW's local script-zone stand-ins are explicitly admitted through the engine's exported `clsid.script_zone`; numeric112/140 from an older executable are not relied on. Existing physical-PDA UID isolation, bounded data parser, acknowledged save/retry and reconnect persistence tests pass. Real map right-click creation remains an owner acceptance scenario.
+
+## Network UI
+
+Routing is installed at module startup, before actor-first-update/restore completion, and repaired if another addon replaces the dispatcher.100 repeated installs do not stack wrappers and preserve another addon's fallback. Ten tools remain inside the one Network tab; the six primary tabs remain fixed.
+
+Contact money/password controls were in the navigation row and are moved into content space. Contact rows/frames fit below them; duplicate Notes captions under navigation are hidden. Chat photo/map actions no longer cover paging buttons. The previous UI fixture ignored positions/sizes; it now loads actual XML geometry, checks navigation bounds/non-overlap and all eight built-in tool pages' visible labels/actions against navigation. This does not simulate font rasterization or prove the actual rendered screen correct.
+
+## Original disguise calculator, isolated by character
+
+`netcoop_disguise_freeplay.script` wraps the original local Anomaly/GAMMA `gameplay_disguise` module in a factory. Original authors/credits remain. Original UTF-8 source SHA256 is `91bb204df0c2d07ab71e5a91af435546aa2ddd9f32ee79c44c05b7a3ae30d52a`; canonical trailing-whitespace-normalized source SHA256 is `b3e1c18676a77db4d3e422f37ad453e289e2a46df140c17de912f92a51fc46c8`. The test reconstructs/checks that source after the explicit network adaptation: absent equipment has sentinel0, independently of a nonzero Actor ID. A separate adapter input can temporarily supply a witness suspicion spike; it does not replace the original formula.
+
+Each character receives private original closures, equipment cache, NPC memories, timers and suspicion. Original equipment/condition, inventory, speed, distance, observation time, awareness, breakpoint and randomized80–120% memory duration remain. Equipment/zoom inputs come from server inventory/native replicated weapon state. Witnessed disguise minutes are recorded per character; unrelated process-global SP achievements are not credited to everyone during migration. The original300-minute disguise benefit and50000-rank Patriarch requirement are evaluated individually.
+
+Shared SP disguise callbacks are suppressed on the authority. The adapter executes private original callbacks, restores `db.actor/AC_ID` after exceptions, keeps serializable state in the world and prunes offline closures. NPC death cleanup and name/level checks avoid stale witness identity. Exposure reputation/goodwill changes apply to that actor, while one player does not rewrite faction-wide diplomacy. The sole existing faction publisher observes/broadcasts transitions. The original HUD widget consumes actor-bound authoritative samples, retaining smoothing/colours and removing itself on death/dialogue/off.
+
+Lua5.1 tests use the actual original module and adapter: two players, good/damaged outfits, exposure, personal penalties, witness memory, randomized duration, nonzero Actor IDs without an outfit, zoom spike, offline/reconnect, exception scope, persisted data types and client HUD lifecycle. New gameplay acceptance is still required.
+
+## Multiplayer witnesses and dialogue policy
+
+Real factions are not used to automatically expose players sharing a cover. A witness that exposed one player may investigate another only from actual recent co-observation nearby. Defaults8m/10seconds/15 suspicion input/30-second cooldown are proposed server tuning values, not measured balance or a promised detection probability. The extra input applies only to the same living/reidentified witness when it sees the second player, expires, is bounded and does not automatically reveal a group. Tests distinguish a nearby observed associate and a distant player; a good second disguise survives. Losing sight is not omniscient group disclosure.
+
+The native authority checks `netcoop_disguise.can_talk` before start, choice and upgrade. Missing/throwing policy refuses and closes the session. Currently hostile NPCs remain inaccessible. A true-faction enemy ordinary NPC does not become available for conversation/quests/recruitment through disguise. Only an actual trader/barman role is excepted while the disguise remains live and the NPC is not currently hostile; generic NPC barter and hostile mechanics are not silently classified as merchants. Trade-state and recruitment predicates apply the same policy. Public squad-nearby lists use visible community; failed membership invitations no longer state the target's hidden faction. Actual membership still uses its authoritative rule.
+
+Original freeplay rank/friend/capacity predicates are retained as test fixtures and invoked for the actual requesting speaker. The strict `actor_rank > npc_rank *1.5`, friendship and per-player capacity/Patriarch rules are preserved; stale authority-actor state and foreign ownership cannot grant recruitment. Reversed speakers, two-player state, exception restoration and idempotent installation are tested.
+
+## Physics and deferred work
+
+The same candidate includes equipment-aware human corpse mass, preserving original limb/inertia proportions and updating live ODE tensors; sleeping scheduled updates refresh after looting. Capture math handles coincident/huge/invalid deltas and uses perpendicular Euler axes in every direction. Bulky inventory props retain character collision; ordinary loose loot excludes depenetration by network-positioned remote capsules and keeps the separate bounded server foot push. Static ground, NPCs, projectiles, ordinary props and non-network paths retain their policies. Earlier full-build failure from incorrect Fbox member names was fixed against the real `min/max` header. Passing fixtures do not establish a unique cause/fix for every reported floor penetration or jitter.
+
+NPC corpse dragging is a future open task with server reservation, player/quest/restore protection, physical movement, safe path/destination, cancellation/restart and UID conservation criteria. No implementation or exact OP2.2 source correspondence is claimed. ADS lighting remains a separate deferred observation.
+
+## Validation and delivery status
+
+[Foundation47338111891](https://github.com/Gostn1ght/hueta/actions/runs/47338111891) passed all four jobs. [Full native47338118728](https://github.com/Gostn1ght/hueta/actions/runs/47338118728) passed DX11, DX8, checks and shaders. [Final resources47341590038](https://github.com/Gostn1ght/hueta/actions/runs/47341590038) passed on fcdcb9428cbd9b70e1a70e2795dfeb06599cb859. No native source changed after a9c8e226784994c2e9a56354d935def5934d4952. Native compilations and fixtures ran only on GitHub Actions; local checks were Lua/Python/data/package operations.
+
+Release94 /2026.12.04.1 is installed and published. Signed manifest SHA256 is `534ce7d07b04fe36d889b40729eee33fdb30c0436eccd16f0fa1de3fcd1faf98`. The named server ZIP has95 files, SHA256 `60511666357c5de7be0dac833fffae186ac93ea953cdab4aaa3bf0e049980206`. DX11 SHA256 is `56e128df333cef925488f8fe4f0ea8f6a282d24a02cc313339677b16ab8b4934`; DX8 is `d98acd2b4f909b7ed9bc729d90d8eb231590396b95a7f43741f510085ae729eb`. Source, matching PDB GUID/age, private archive key identity, CRC, SHA and static PE imports/exports were checked before delivery. The old reviewed Master executable was retained rather than replaced by an unrelated output.
+
+Protected role archives were extracted and compared with the exact resource source. Signed chunk reconstruction and pack bounds cover80–85,87,88,90–93. The canonical standalone builder passed. Client mastercopy, standalone server, combined server addon and `J:/LostZone_Work/Lost Zone Server.zip` have the reviewed bytes and correct client/server roles. Payload was published before the signed latest pointer. The owned distribution helper was restarted with its existing identity and relay readiness; no game or World Master process was terminated.
+
+Complete actual P2P93→94 passed without new-asset preseed, as did repeat, appdata sentinel, full signed file-mirror install and the actual master-copy updater. Fixtures85/84-partial are historical directory names, not the source installed version;93 was asserted immediately before running each updater. The delta required17.16MiB of network chunks. GUI and game were not launched. Delivery receipts remain separate from gameplay acceptance.
+
+The initial ZIP replacement failed because a preflight DELETE-access handle itself prevented MoveFileEx replacement on this filesystem. Its finally block closed it. A recovery helper checked all already-installed replacement bytes, the old/rollback ZIP identity and the complete prepared temporary ZIP, then atomically replaced the named ZIP and rechecked its SHA. The old ZIP is retained through a rollback hardlink; no user data was reset. The first refusal was not presented as successful delivery.
+
+The final reviewed stage is `J:/LostZone_Work/_work/release_20261204_000094_reviewed`. Native artifacts, the new build ZIP and chunk reconstruction used the private C workspace to reduce new J storage. A superseded private unpublished86c ZIP was moved to C with its checksum verified and backup preserved, freeing2986516480 bytes on J. Earlier deletion of obsolete81–83 ZIPs was rejected by automatic approval review with only “blocked by policy”; deletion was not retried. Overall cleanup remains incomplete.
+
+The Obsidian B11/B12 intake preserves all four owner screenshots and the reported bolt success within its scope. The earlier historical191-task registry bookkeeping error was repaired from the archived original, with the bad output retained separately; no game file was touched. Release receipts,144 canonical tasks, links/IDs, coverage and all472 current personal checkbox lines were verified after the release update. The468 original personal checkbox lines were already checked unchanged during intake. Native/resource/delivery PASS does not set any game acceptance flag. Future NPC corpse dragging and ADS lighting remain open.
