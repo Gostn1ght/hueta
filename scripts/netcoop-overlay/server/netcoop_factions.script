@@ -146,13 +146,25 @@ local function disguise_of(obj, own)
 	return comm
 end
 
+local function calculated_disguise(obj, own)
+	local desired=disguise_of(obj,own)
+	local original=netcoop_disguise
+	local previous=visible_faction(obj)
+	local shown=original and original.visible and original.visible(obj,own,desired) or own
+	-- The original calculator changes the Actor community while evaluating.
+	-- Restore the previous projection so the existing sole publisher observes
+	-- the transition and broadcasts it to every client, including the owner.
+	if visible_faction(obj)~=previous then obj:set_character_community("actor_"..previous,0,0) end
+	return shown
+end
+
 -- A character snapshot carries its own faction while the shared-store cache
 -- is warming. Recompute disguise only after restored outfit placement.
 function character_ready(obj)
     local own = true_faction(obj)
     local st = db.storage[obj:id()]
     if st then st.pstor = st.pstor or {}; st.pstor.netcoop_own_faction = own end
-    local shown = disguise_of(obj, own)
+    local shown = calculated_disguise(obj, own)
     show_faction(obj, shown)
     if netcoop_send_to_actor then netcoop_send_to_actor(obj:id(), "disguise", shown == own and ("off|" .. own) or ("on|" .. shown)) end
 end
@@ -166,7 +178,7 @@ local function apply_now(char)
 		local obj = level.object_by_id(tonumber(id))
 		if obj and char_of(obj) == char then
 			if netcoop_set_character_faction then netcoop_set_character_faction(obj:id(), wanted) end
-			local shown = disguise_of(obj, wanted)
+			local shown = calculated_disguise(obj, wanted)
 			if visible_faction(obj) ~= shown then show_faction(obj, shown) end
 			if netcoop_send_to_actor then netcoop_send_to_actor(obj:id(), "faction", wanted) end
 			printf("[Lost Zone][factions] %s is now %s%s", char, wanted, shown ~= wanted and (" (in " .. shown .. " outfit)") or "")
@@ -207,6 +219,7 @@ function reset_life(obj)
 	local ok = update("char_faction", char, function(data) data.faction = "stalker"; return true end)
 	if not ok then return false end
 	disguised[char] = nil
+	if netcoop_disguise and netcoop_disguise.reset then netcoop_disguise.reset(obj) end
 	if netcoop_set_character_faction then netcoop_set_character_faction(obj:id(), "stalker") end
 	local st = db and db.storage and db.storage[obj:id()]
 	if st then st.pstor = st.pstor or {}; st.pstor.netcoop_own_faction = "stalker" end
@@ -548,14 +561,16 @@ function update_online()
 	next_check = time_global() + 500
 	local ids = {}
 	for id in string.gmatch(netcoop_players and netcoop_players() or "", "%d+") do ids[#ids + 1] = tonumber(id) end
+	if netcoop_disguise and netcoop_disguise.reconcile then netcoop_disguise.reconcile(ids) end
 	for _ = 1, math.min(8, #ids) do
 		online_cursor = online_cursor % #ids + 1
 		local obj = level.object_by_id(ids[online_cursor])
 		local char = obj and char_of(obj)
-		if char and char ~= "" and obj:alive() then
+		local ready=not (netcoop_server_compat and netcoop_server_compat.character_is_ready) or netcoop_server_compat.character_is_ready(obj:id())
+		if char and char ~= "" and obj:alive() and ready then
 			local wanted = (deserialize(netcoop_store_read("char_faction", char)) or {}).faction
 			local own = wanted or true_faction(obj)
-			local shown = disguise_of(obj, own)
+			local shown = calculated_disguise(obj, own)
 			if shown ~= visible_faction(obj) then
 				if shown ~= own or disguised[char] then
 					-- the first disguise of a character without a record keeps his own faction

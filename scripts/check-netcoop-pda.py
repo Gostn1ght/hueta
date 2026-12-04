@@ -31,7 +31,7 @@ def runtime():
     sent = {}
     function netcoop_command(text) sent[#sent + 1] = text end
     -- A minimal PAW: its pin path as in tasks_placeable_waypoints.
-    tasks_placeable_waypoints = setmetatable({pins = {}}, {__index = _G})
+    tasks_placeable_waypoints = setmetatable({pins = {},valid_clsids={[112]=true,[140]=true}}, {__index = _G})
     -- As PAW's own load_state: pins come from the saved pawsys.
     function tasks_placeable_waypoints.load_state(data) tasks_placeable_waypoints.pins = data.pawsys.pins end
     function tasks_placeable_waypoints.show_all_pins() end
@@ -80,6 +80,7 @@ local paw = tasks_placeable_waypoints
 local pos = vector():set(120.5, 2, -310.25)
 local se = paw.alife_create("script_zone", pos, 4567, 89)   -- PAW: register_script_zone
 assert(se and se.id >= 64000, "a pin id without ALife")
+assert(paw.valid_clsids[se:clsid()], "PAW accepts the exported script-zone class even when legacy numeric IDs differ")
 assert(spots[se.id] and spots[se.id][4] == "k00_marsh", "the engine knows the pin position")
 assert(paw.alife_object(se.id):name() == "paw_pin_" .. se.id, "PAW finds its pin object")
 paw.pins[se.id] = {id = se.id, name = "Тайник у вышки", icon = "bwhr_loot", text = "мой тайник"}

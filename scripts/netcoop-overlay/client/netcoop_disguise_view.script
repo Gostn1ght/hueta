@@ -1,0 +1,45 @@
+-- Present the authority's suspicion in the original disguise HUD widget.
+local actor_id, active, value, displayed, next_draw = nil,false,0,1,0
+local function hide()
+ local hud=get_hud and get_hud()
+ if hud and hud:GetCustomStatic("bar_disguise") then hud:RemoveCustomStatic("bar_disguise") end
+end
+function reset()
+ actor_id,active,value,displayed,next_draw=nil,false,0,1,0
+ hide()
+end
+function receive(data)
+ local id,on,suspicion=(data or ""):match("^(%d+)|([01])|(%d+)$")
+ id,on,suspicion=tonumber(id),tonumber(on),tonumber(suspicion)
+ if not db.actor or id~=db.actor:id() or not suspicion or suspicion>100 then return end
+ if actor_id~=id then displayed,next_draw=1,0 end
+ actor_id,active,value=id,on==1,suspicion
+ update()
+end
+function update()
+ if not db.actor or actor_id~=db.actor:id() or not db.actor:alive() or not active or db.actor:is_talking() then hide();return end
+ local now=time_global()
+ if now<next_draw then return end
+ next_draw=now+500
+ if value>displayed and value-displayed>10 then displayed=displayed+10
+ elseif value<displayed and displayed-value>10 then displayed=displayed-10 end
+ displayed=math.max(0,math.min(100,displayed))
+ local hud=get_hud and get_hud()
+ if not hud then return end
+ local bar=hud:GetCustomStatic("bar_disguise")
+ if not bar then hud:AddCustomStatic("bar_disguise",true);bar=hud:GetCustomStatic("bar_disguise") end
+ local wnd=bar and bar:wnd()
+ if not wnd then return end
+ wnd:SetAutoDelete(true)
+ local bars=displayed>5 and math.floor(displayed*.15) or 0
+ wnd:TextControl():SetTextST(string.rep("=",bars))
+ wnd:TextControl():SetTextColor(GetARGB(255,math.floor(255*displayed/100),math.floor(255*(100-displayed)/100),50))
+end
+function on_game_start()
+ if not (netcoop_pure_client and netcoop_pure_client()) then return end
+ -- Original actor callbacks must not erase/recompute this shared widget
+ -- from their single-player suspicion cache between server samples.
+ if gameplay_disguise then gameplay_disguise.hud_update=update end
+ RegisterScriptCallback("actor_on_update",update)
+ RegisterScriptCallback("actor_on_net_destroy",reset)
+end

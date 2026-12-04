@@ -1,0 +1,180 @@
+-- Authoritative adapter for the original Anomaly/GAMMA disguise module.
+-- Each character has its own original closures, equipment cache and memories.
+local contexts = {}
+local failures = {}
+local settings
+local function config()
+ settings = settings or ini_file("netcoop\\disguise.ltx")
+ return settings
+end
+local function saved()
+ local state = alife_storage_manager.get_state()
+ state.netcoop_disguise = state.netcoop_disguise or {}
+ return state.netcoop_disguise
+end
+local function character(actor) return netcoop_actor_character(actor:id()) end
+local function scope(actor, action)
+ local previous, previous_id = db.actor, AC_ID
+ db.actor, _G.AC_ID = actor, actor:id()
+ local ok, result = pcall(action)
+ db.actor, _G.AC_ID = previous, previous_id
+ if not ok then error(result, 0) end
+ return result
+end
+local function delegate(base, overrides) return setmetatable(overrides, {__index=base}) end
+
+local function create(actor, own, record)
+ local callbacks = {}
+ local environment = {
+  db = db,
+  alife_storage_manager = {get_state=function() return record end},
+  RegisterScriptCallback = function(name, callback) callbacks[name]=callback end,
+  UnregisterScriptCallback = function() end,
+ }
+ environment.ui_options = delegate(ui_options, {get=function(path)
+  local key = path:match("^gameplay/disguise/(.+)$")
+  if key then
+   if key:match("_factor$") then return config():r_float("options",key) end
+   return config():r_bool("options",key)
+  end
+  -- Diplomacy is a shared world policy, whereas an exposure belongs to one
+  -- player. Do not let one disguised player rewrite faction-wide relations.
+  if path=="alife/general/dynamic_relations" then return false end
+  return ui_options and ui_options.get and ui_options.get(path)
+ end})
+ environment.game_relations = delegate(game_relations, {
+  save_relation=function() end,
+  change_faction_relations=function() end,
+  change_factions_community_num=function(faction, _, amount)
+   if relation_registry and relation_registry.change_community_goodwill then
+    relation_registry.change_community_goodwill(faction, actor:id(), amount)
+   end
+  end,
+ })
+ record.statistics=record.statistics or {}
+ environment.game_statistics = delegate(game_statistics, {
+  increment_statistic=function(key, amount) record.statistics[key]=(record.statistics[key] or 0)+(amount or 1) end,
+  increment_reputation=function(amount) actor:change_character_reputation(amount) end,
+ })
+ environment.game_achievements = delegate(game_achievements, {has_achievement=function(key)
+  -- The original requirement is300 witnessed minutes, not another player's
+  -- process-global achievement cache. Previously unowned SP stats are not
+  -- attributed to a network character during migration.
+  if key=="unforeseen_guest" then return (record.statistics.minutes_disguised or 0)>=300 end
+  if key=="patriarch" then return actor:character_rank()>=50000 end
+  return false
+ end})
+ environment.actor_menu = {set_msg=function(_,message,duration)
+  if netcoop_send_to_actor then netcoop_send_to_actor(actor:id(),"disguise_notice",message) end
+ end}
+ environment.dynamic_news_helper = {send_tip=function(message)
+  if netcoop_send_to_actor then netcoop_send_to_actor(actor:id(),"disguise_notice",message) end
+ end}
+ local module=netcoop_disguise_freeplay.new(environment)
+ module.hud_update=function() end -- the authority sends the measured value
+ module.inside_disguise_zone=function()
+  for _,name in ipairs({"bar_arena_surge_hide_a1","bar_arena_ug_surge_hide_a1"}) do
+   local zone=db.zone_by_name and db.zone_by_name[name]
+   if zone and zone:inside(actor:position()) then return true end
+  end
+  return false
+ end
+ module.on_game_start()
+ record.default_faction=own
+ if callbacks.load_state then callbacks.load_state(record) end
+ if callbacks.actor_on_first_update then callbacks.actor_on_first_update() end
+ module.update_default(own,false)
+ if callbacks.on_key_press then callbacks.on_key_press(0) end -- server admission replaces SP's first key
+ return {actor_id=actor:id(),actor_name=actor:name(),module=module,callbacks=callbacks,record=record,next=0}
+end
+
+local function calculate(actor, own, desired)
+ local key=character(actor)
+ if not key or key=="" then return own end
+ local record=saved()[key]
+ if not record or record.name~=actor:character_name() then
+  record={name=actor:character_name(),default_faction=own};saved()[key]=record
+ end
+ local entry=contexts[key]
+ if not entry or entry.actor_id~=actor:id() or entry.actor_name~=actor:name() then entry=create(actor,own,record);contexts[key]=entry end
+ local module, callbacks=entry.module,entry.callbacks
+ if record.default_faction~=own then module.update_default(own,true);record.default_faction=own end
+ local held=actor:active_item()
+ local weapon=held and held.cast_Weapon and held:cast_Weapon()
+ local zoomed=weapon and weapon:IsZoomed() or false
+ if zoomed and not entry.zoomed then entry.zoom_spike=true end
+ entry.zoomed=zoomed
+ local now=time_global()
+ if now>=entry.next or now+2500<entry.next then
+  entry.next=now+2000
+  -- Original equipment/behaviour updates and original random memory duration.
+  if callbacks.actor_on_item_take then callbacks.actor_on_item_take() end
+  if callbacks.actor_on_update then callbacks.actor_on_update() end
+  local count=0
+  actor:iterate_inventory(function() count=count+1 end)
+  if entry.inventory_count and count<entry.inventory_count and callbacks.actor_on_item_drop then callbacks.actor_on_item_drop() end
+  entry.inventory_count=count
+  if entry.zoom_spike and callbacks.actor_on_weapon_zoom_in then callbacks.actor_on_weapon_zoom_in(held) end
+  entry.zoom_spike=false
+  -- Policy-disabled factions/unpatched outfits must never remain disguised.
+  if desired==own then module.try_to_disguise(own,true,true) end
+  callbacks.save_state(record) -- expose the original memory table before per-NPC identity guards
+  local online=db.OnlineStalkers or {}
+  for _,id in pairs(online) do
+   local npc=type(id)=="number" and level.object_by_id(id)
+   if npc and npc:alive() and npc:clsid()==clsid.script_stalker and callbacks.npc_on_update then
+    local memories=record.disguise_npcs_memory
+    local memory=memories and memories[id]
+    if memory and ((memory.npc_name and memory.npc_name~=npc:name()) or (memory.level and memory.level~=level.name())) then memories[id]=nil end
+    callbacks.npc_on_update(npc)
+    memory=record.disguise_npcs_memory and record.disguise_npcs_memory[id]
+    if memory then memory.npc_name,memory.level=npc:name(),level.name() end
+   end
+  end
+  callbacks.save_state(record)
+  local suspicion=record.disguise_highest_suspicion and record.disguise_highest_suspicion.value or 0
+  if netcoop_send_to_actor then
+   netcoop_send_to_actor(actor:id(),"disguise_meter",string.format("%d|%d|%d",actor:id(),module.is_actor_disguised() and 1 or 0,math.floor(suspicion)))
+  end
+ end
+ return (character_community(actor) or ""):gsub("^actor_", "")
+end
+
+function visible(actor, own, desired)
+ local result
+ local ok,err=pcall(function() result=scope(actor,function() return calculate(actor,own,desired) end) end)
+ if ok then failures[actor:id()]=nil;return result end
+ -- Preserve the true faction on an unavailable dependency, never grant an
+ -- unlimited disguise because a calculation failed.
+ local now=time_global()
+ local failure=failures[actor:id()]
+ if not failure or failure.reason~=tostring(err) or now-failure.at>=5000 then
+  failures[actor:id()]={reason=tostring(err),at=now}
+  printf("! [diag][disguise] actor=%s evaluation failed: %s",actor:id(),tostring(err))
+ end
+ return own
+end
+
+function reconcile(actor_ids)
+ local online={}
+ for _,id in ipairs(actor_ids) do
+  local key=netcoop_actor_character(id)
+  if key and key~="" then online[key]=true end
+ end
+ for key in pairs(contexts) do if not online[key] then contexts[key]=nil end end
+end
+function reset(actor)
+ local key=character(actor)
+ if key and key~="" then contexts[key]=nil;saved()[key]=nil end
+ failures[actor:id()]=nil
+end
+function on_npc_death(npc)
+ if not npc then return end
+ for _,entry in pairs(contexts) do
+  local callback=entry.callbacks.npc_on_death_callback
+  if callback then callback(npc) end
+ end
+end
+function on_game_start()
+ RegisterScriptCallback("npc_on_death_callback",on_npc_death)
+end

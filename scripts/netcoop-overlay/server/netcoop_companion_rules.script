@@ -1,0 +1,59 @@
+-- Keep the installed freeplay predicates/formulas, but evaluate their global
+-- db.actor/AC_ID references for the actual network dialogue speaker.
+local installed={}
+local function actor_object(object)
+ return object and object.clsid and object:clsid()==clsid.script_actor
+end
+local function wrap(original)
+ return function(a,b,...)
+  local actor=actor_object(a) and a or actor_object(b) and b or nil
+  if not actor and actor_object(db.actor) and netcoop_actor_login(db.actor:id())~="" then actor=db.actor end
+  local npc=actor_object(a) and b or a
+  if not actor or not npc or not actor:alive() or not npc:alive() then return false end
+  local login=netcoop_actor_login(actor:id())
+  if not login or login=="" then return false end
+  local squad=get_object_squad(npc)
+  local owner=squad and netcoop_server_compat.companion_owner(squad.id)
+  if owner and owner~=login then return false end
+  local previous,previous_id=db.actor,AC_ID
+  local achievements=game_achievements
+  local has_achievement=achievements and achievements.has_achievement
+  db.actor,_G.AC_ID=actor,actor:id()
+  if type(has_achievement)=="function" then
+   achievements.has_achievement=function(key)
+    -- Original freeplay Patriarch requirement, independently for each player.
+    if key=="patriarch" then return actor:character_rank()>=50000 end
+    return has_achievement(key)
+   end
+  end
+  local ok,result=pcall(original,a,b,...)
+  if type(has_achievement)=="function" then achievements.has_achievement=has_achievement end
+  db.actor,_G.AC_ID=previous,previous_id
+  if not ok then
+   printf("! [diag][companions] actor=%s npc=%s eligibility failed: %s",actor:id(),npc:id(),tostring(result))
+   return false
+  end
+  return result
+ end
+end
+function install()
+ local sources={
+  dialogs_axr_companion={"is_actor_friend","is_room_in_actor_squad","is_not_hostage_task_giver"},
+  dialogs_axr_companion2={"is_actor_friend","is_room_in_actor_squad","is_not_hostage_task_giver"},
+  grok_get_companions={"is_actor_stronger"},
+  individually_recruitable_companions={"is_room_for_one_in_actor_squad","get_is_actor_stronger_if_script_is_available"},
+  txr_paid_companions={"is_actor_natural","is_squad_competent","is_not_dangerous_map"},
+ }
+ for name,functions in pairs(sources) do
+  local module=_G[name]
+  if module then
+   installed[name]=installed[name] or {}
+   for _,key in ipairs(functions) do
+    local original=module[key]
+    if type(original)=="function" and installed[name][key]~=original then
+     local wrapped=wrap(original);installed[name][key]=wrapped;module[key]=wrapped
+    end
+   end
+  end
+ end
+end

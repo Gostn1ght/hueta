@@ -65,6 +65,12 @@ function ini_file() return {
     section_exist = function(_, s) return SECTIONS[s] ~= nil end,
     r_string_ex = function(_, s, k) return SECTIONS[s] and SECTIONS[s][k] end } end
 players, chars, sent, saved = {}, {}, {}, {}
+-- This fixture exercises the faction publisher; the original suspicion
+-- calculator and two-player memories have their own actual-module fixture.
+netcoop_disguise={visible=function(object,_,desired)
+ object:set_character_community("actor_"..desired,0,0)
+ return desired
+end,reset=function()end,reconcile=function()end}
 function netcoop_players() local t = {} for id in pairs(players) do t[#t + 1] = id end return table.concat(t, " ") end
 function netcoop_actor_character(id) return chars[id] or "" end
 function netcoop_actor_login(id) return chars[id] end

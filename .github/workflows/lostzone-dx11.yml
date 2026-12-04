@@ -89,6 +89,8 @@ jobs:
           python scripts/check-netcoop-transit.py
           python scripts/check-netcoop-lua-scope.py
           python scripts/check-netcoop-factions.py
+          python scripts/check-netcoop-disguise.py
+          python scripts/check-netcoop-companion-rules.py
           python scripts/check-netcoop-cluster-weather.py
           python scripts/check-netcoop-master-weather.py
           python scripts/check-netcoop-weather-edit.py

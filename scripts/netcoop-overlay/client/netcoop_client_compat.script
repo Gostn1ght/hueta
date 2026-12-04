@@ -980,6 +980,12 @@ function on_script_message(channel, data)
 			show_text(game.translate_string("st_netcoop_faction_changed") .. " " .. game.translate_string(data))
 		end
 		return
+	elseif channel == "disguise_meter" then
+		if netcoop_disguise_view then netcoop_disguise_view.receive(data) end
+		return
+	elseif channel == "disguise_notice" then
+		if type(data)=="string" and #data<=2048 and actor_menu and actor_menu.set_msg then actor_menu.set_msg(1,data,10) end
+		return
 	elseif channel == "disguise" then
 		-- The server shows this player in another faction's outfit, or his own
 		-- again (netcoop_factions, GAMMA's texts).

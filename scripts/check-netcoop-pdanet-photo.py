@@ -118,9 +118,9 @@ function new_widget()
     function w:IsShown() return self.shown end
     function w:InitTexture(t) self.texture = t end
     function w:Enable(v) self.enabled = v end
-    function w:SetWndPos() end
-    function w:SetWndSize() end
-    function w:GetWndPos() return {x=0,y=0} end
+    function w:SetWndPos(p) self.x,self.y=p.x,p.y end
+    function w:SetWndSize(p) self.width,self.height=p.x,p.y end
+    function w:GetWndPos() return {x=self.x or 0,y=self.y or 0} end
     function w:SetCheck(value) self.checked=value end
     function w:GetText() return self.text end
     function w:SetText(t) self.text = t end
@@ -129,15 +129,18 @@ end
 function CScriptXmlInit()
     local x = {}
     function x:ParseFile() end
-    function x:InitStatic() return new_widget() end
-    function x:InitFrame() return new_widget() end
-    function x:InitCheck() return new_widget() end
-    function x:Init3tButton() return new_widget() end
-    function x:InitEditBox() return new_widget() end
+    local function init(_,path,parent)
+     local w=new_widget();local shape=xml_shapes and xml_shapes[path]
+     if shape then w.x,w.y,w.width,w.height=shape.x,shape.y,shape.width,shape.height end
+     w.template=path
+     if parent then parent.widgets=parent.widgets or {};table.insert(parent.widgets,w) end
+     return w
+    end
+    x.InitStatic,x.InitFrame,x.InitCheck,x.Init3tButton,x.InitEditBox=init,init,init,init,init
     return x
 end
-function Frect() return {set = function(self) return self end} end
-function vector2() return {set = function(self) return self end} end
+function Frect() return {set = function(self,x,y,r,b) self.x,self.y,self.r,self.b=x,y,r,b;return self end} end
+function vector2() return {set = function(self,x,y) self.x,self.y=x,y;return self end} end
 CUIScriptWnd = {}
 setmetatable(CUIScriptWnd, {__call=function() return setmetatable({}, {__index=CUIScriptWnd}) end})
 function CUIScriptWnd.AttachChild(self, child)
@@ -150,7 +153,7 @@ function CUIScriptWnd.DetachChild(self,child)
 end
 function CUIScriptWnd.Show(self,v) self.shown=v end
 function CUIScriptWnd.Enable(self,v) self.enabled=v end
-function CUIScriptWnd.SetWndRect() end
+function CUIScriptWnd.SetWndRect(self,r) self.x,self.y,self.width,self.height=r.x,r.y,r.r-r.x,r.b-r.y end
 function CUIScriptWnd.SetAutoDelete() end
 function CUIScriptWnd.Register(self, w, id) self._ids = self._ids or {}; self._ids[w] = id end
 function CUIScriptWnd.AddCallback(self, id, ev, fn) self._cb = self._cb or {}; self._cb[id] = fn end
@@ -223,6 +226,17 @@ function tasks_placeable_waypoints.load_state(data) tasks_placeable_waypoints.pi
 netcoop_pda.receive("fixture901|901|1/1|")
 ''')
 device_uid = 'fixture901'
+import xml.etree.ElementTree as ET
+xml_root=ET.parse(root/'client/configs/ui/ui_netcoop_pdanet.xml').getroot()
+shapes={}
+def collect_shapes(node,prefix=''):
+    for child in node:
+        path=prefix+child.tag
+        if all(key in child.attrib for key in ('x','y','width','height')):
+            shapes[path]=lua.table_from({key:float(child.attrib[key]) for key in ('x','y','width','height')})
+        collect_shapes(child,path+':')
+collect_shapes(xml_root)
+g.xml_shapes=lua.table_from(shapes)
 ui = load("netcoop_pdanet_ui", root / "client/netcoop_pdanet_ui.script")
 client.on_game_start()
 photo.on_game_start()
@@ -437,6 +451,19 @@ assert any(" task <st_task_find>" in c for c in g.commands.values())
 hub = ui.network_window()
 assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptNetwork'), hub), 'Network route exists before actor_on_first_update'
 assert len(hub.section_buttons) == 10 and hub.selected == 1
+nav_rects=[]
+for widget in hub.section_buttons.values():
+    rect=(hub.nav.x+widget.x,hub.nav.y+widget.y,widget.width,widget.height)
+    assert 36<=rect[0] and rect[0]+rect[2]<=784 and 76<=rect[1] and rect[1]+rect[3]<=142
+    nav_rects.append(rect)
+def overlaps(a,b):
+    return a[0]<b[0]+b[2] and b[0]<a[0]+a[2] and a[1]<b[1]+b[3] and b[1]<a[1]+a[3]
+for index,rect in enumerate(nav_rects):
+    assert all(not overlaps(rect,other) for other in nav_rects[index+1:])
+for widget in (contacts.card_name,contacts.card_info,contacts.card_money,contacts.pw_btn,contacts.uid):
+    rect=(widget.x,widget.y,widget.width,widget.height)
+    assert all(not overlaps(rect,nav) for nav in nav_rects), (widget.template,rect,'navigation overlap')
+assert all(row.btn.y>=246 and row.btn.y+row.btn.height<=624 for row in contacts.rows.values())
 assert not hub.section_buttons[1].enabled and hub.pages[1].enabled
 hub.Select(hub, 4)
 assert hub.pages[4].prev is not None and not hub.pages[1].shown

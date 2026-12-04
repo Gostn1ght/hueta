@@ -190,6 +190,10 @@ local function install_paw()
 	m.alife_object = object_se
 	m.alife_release = stand_in_release
 	m.alife = function() return sim_stand_in end
+	-- PAW's legacy whitelist contains numeric class IDs from another binary.
+	-- Script-zone IDs are assigned by this engine's object factory; the local
+	-- stand-in must use the exported class rather than depending on112/140.
+	if type(m.valid_clsids) == "table" and clsid.script_zone then m.valid_clsids[clsid.script_zone] = true end
 	return true
 end
 

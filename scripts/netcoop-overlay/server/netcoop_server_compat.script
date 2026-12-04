@@ -90,6 +90,10 @@ local function isolate_callbacks()
 		local wrapper = by_name[handler]
 		if not wrapper then
 			wrapper = function(...)
+				-- The shared SP disguise cache has one Actor. Its replacement
+				-- executes the original handlers in isolated per-character closures.
+				local disguise=rawget(_G,"gameplay_disguise")
+				if disguise and type(handler)=="function" and getfenv and getfenv(handler)==disguise then return end
 				local ok, err
 				if type(handler) == "function" then
 					ok, err = pcall(handler, ...)
@@ -325,6 +329,8 @@ function restore_character_state(actor, encoded, respawn, item_ids)
 end
 
 -- The engine calls this only after saved items, progress and equipment are ready.
+function character_is_ready(actor_id) return restored_players[actor_id]==true end
+
 function character_ready(actor, new_life)
     local id = actor:id()
     if new_life then
@@ -1405,6 +1411,7 @@ local function recruit_allowed(npc)
 end
 
 local function install_companions()
+	if netcoop_companion_rules and netcoop_companion_rules.install then netcoop_companion_rules.install() end
 	local ac = axr_companions
 	local class = sim_squad_scripted and sim_squad_scripted.sim_squad_scripted
 	if not (ac and class) or ac.__netcoop_owners then return end
