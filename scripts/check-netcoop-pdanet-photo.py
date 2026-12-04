@@ -423,6 +423,8 @@ assert not gallery.viewing and gallery.send_btn.shown
 tab = photo.photo_window()
 assert tab.last.texture.startswith("netcoop_photos\\g") and tab.count.text == "<st_pdanet_photo_count>"
 chats = ui.pdanet_chats()
+for message_row in chats.msgs.values():
+    assert message_row.mark.x+message_row.mark.width<=748 and message_row.view.x+message_row.view.width<=748,'message actions must not cover paging controls'
 chats.chat = cid
 chats.Dialog(chats, "point")
 assert chats.dlg.rows[1].text.endswith("<st_pdanet_point_here>")
@@ -498,6 +500,16 @@ native = (repo/'src/xrGame/ui/UIPdaWnd.cpp').read_text()
 assert native.index('pda.resolve_subdialog') < native.index('if (m_pActiveDialog)', native.index('void CUIPdaWnd::SetActiveSubdialog'))
 hub.Select(hub, 1)
 assert lua.eval('function(a,b) return a==b end')(hub.children[len(hub.children)], hub.nav)
+for index in range(1,9):
+    hub.Select(hub,index)
+    page=hub.pages[index]
+    for widget in (page.widgets.values() if page.widgets is not None else []):
+        interactive=page._ids is not None and page._ids[widget] is not None
+        labelled=widget.text is not None and widget.text!=''
+        if widget.shown and (interactive or labelled) and widget.width is not None and widget.height is not None:
+            rect=(widget.x or 0,widget.y or 0,widget.width,widget.height)
+            assert all(not overlaps(rect,nav) for nav in nav_rects),(index,widget.template,widget.text,rect,'navigation overlap')
+hub.Select(hub,1)
 
 # unread marks on the tab captions
 g.tab_buttons = lua.table()

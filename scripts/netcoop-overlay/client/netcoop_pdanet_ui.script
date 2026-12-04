@@ -408,9 +408,9 @@ function pdanet_chats:__init() super()
 		m.head = static(self, "msg_head", 340, y, 260, 20)
 		m.body = static(self, "msg_text", 340, y + 20, 408, 30)
 		m.own = static(self, "msg_own", 398, y + 20, 350, 30)
-		m.mark = button(self, tr("st_pdanet_mark"), 620, y + 2, 156, 22, function() self:Mark(r) end)
+		m.mark = button(self, tr("st_pdanet_mark"), 620, y + 2, 124, 22, function() self:Mark(r) end)
 		m.play = button(self, ">", 620, y + 2, 40, 22, function() self:Play(r) end)
-		m.view = button(self, tr("st_pdanet_photo_open"), 620, y + 2, 156, 22, function() self:ViewPhoto(r) end)
+		m.view = button(self, tr("st_pdanet_photo_open"), 620, y + 2, 124, 22, function() self:ViewPhoto(r) end)
 		self.msgs[r] = m
 	end
 	button(self, "^", 750, 222, 30, 26, function() self.msg_scroll = self.msg_scroll + 2; self:Fill() end)
