@@ -69,3 +69,31 @@ ready=true;scan_nearby_object(nil,333);assert(scans==2 and scanned[333]=='world_
 scan_nearby_object(nil,333);assert(scans==2)
 ''')
 print('PASS global tutorial cleanup preserves network campfire100 cycles; initial unclassified world objects retry and cache only a successful marker')
+
+policy=text[text.index('function netcoop_runtime_marker('):text.index('function get_args_for_valid_objects(')]
+assert 'args=netcoop_runtime_marker(args,obj)' in text
+lua.execute(policy+r'''
+client=true
+local runtime={parent=function()return nil end}
+local args=netcoop_runtime_marker({},runtime)
+assert(args.skip_online_checks and args.skip_seobj_check and args.validate_game_object)
+-- The original HMM construction/update conditions: both SE checks are
+-- separate, so bypassing only one still removes the marker on a client.
+local function survives(marker,obj,se)
+ if not(marker.skip_online_checks or marker.locked_world_pos or marker.locked_screen_pos)then
+  if not se then return false end
+ end
+ if(marker.validate_game_object and not obj)or(obj and obj:parent()~=nil)then return false end
+ if not(marker.locked_world_pos or marker.locked_screen_pos or marker.skip_seobj_check)then
+  if not se then return false end
+ end
+ return true
+end
+assert(survives(args,runtime,nil))
+assert(not survives(args,nil,nil),'destroyed runtime object never leaves a ghost dot')
+runtime.parent=function()return {}end
+assert(not survives(args,runtime,nil),'picked-up item loses its marker')
+client=false;local sp=netcoop_runtime_marker({},runtime)
+assert(not sp.skip_online_checks and not sp.skip_seobj_check and not sp.validate_game_object)
+''')
+print('PASS network world marker policy skips both unavailable ALife checks, retains live-runtime/pickup validation and leaves SP unchanged')

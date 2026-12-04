@@ -3865,6 +3865,18 @@ function is_object_scannable(item_class)
 end
 
 --- @param id number
+function netcoop_runtime_marker(args,obj)
+	if args and obj and netcoop_pure_client and netcoop_pure_client() then
+		-- Network clients have runtime objects, never server ALife entities.
+		-- Keep live-object/ownership validation instead of destroying every
+		-- non-bolt marker at construction or on its first update.
+		args.skip_online_checks=true
+		args.skip_seobj_check=true
+		args.validate_game_object=true
+	end
+	return args
+end
+
 function get_args_for_valid_objects(id)
 	local obj 	= get_game_object(id)
 	if not obj then return end
@@ -3949,6 +3961,7 @@ function get_args_for_valid_objects(id)
 		_ = debuglogs and dl("No args found for %s, no marker init | section %s | clsid %s | kind %s", nameid(nil, id), sec, cls, kind)
 		return
 	end
+	args=netcoop_runtime_marker(args,obj)
 
 	local method_txt = (method > 3) and "callback" or (method > 2) and "addon" or (method > 1) and "iteration" or (method > 0) and "kind" or "section"
 	_ = debuglogs and dl("[DotMarks] get_args_for_valid_objects: %s classification is %s (matched by %s) | section %s | kind %s", nameid(obj), args.logged_type, method_txt, sec, kind)
