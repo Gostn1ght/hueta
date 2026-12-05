@@ -232,13 +232,13 @@ static ItemRecord& item_record_create(CObject* object, const item_state::State& 
 	record.version = 1;
 	record.owner = owner;
 	record.sent = captured;
-	record.sent.uid = item_identity_read(object->ID());
-	if (!record.sent.uid) record.sent.uid = item_new_uid();
+	const u64 identity = item_identity_read(object->ID());
+	record.sent.uid = identity ? identity : item_new_uid();
 	restored = false;
 	auto offline = s_item_offline.find(object->ID());
 	if (offline != s_item_offline.end())
 	{
-		if (offline->second.section == object->cNameSect())
+		if (identity && offline->second.uid == identity && offline->second.section == object->cNameSect())
 		{
 			if (offline->second.have_state)
 			{

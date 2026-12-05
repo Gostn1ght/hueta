@@ -67,6 +67,10 @@ int main(){
  assert(restored&&character.sent.uid==777&&character.sent.uses==1&&character.sent.rounds==5&&item_identity_read(10)==777);
  ItemOffline offline;offline.uid=777;offline.section=object.section;offline.have_state=true;offline.state=saved;offline.state.rounds=3;
  s_item_offline[10]=offline;auto&online=item_record_create(&object,captured,65535,restored);assert(online.sent.uid==777&&online.sent.rounds==3&&online.sent.uses==1);
+ // A stale offline cache cannot attach old UID/state to a new same-section entity at the same ID.
+ s_item_offline[10]=offline;loaded.m_ini_string=original;s_item_records.clear();object.live=captured;
+ auto&fresh=item_record_create(&object,captured,65535,restored);
+ assert(fresh.sent.uid!=777&&fresh.sent.uses==captured.uses&&fresh.sent.rounds==captured.rounds&&!restored);
  CSE_Abstract unrelated;game.objects[10]=&unrelated;assert(!item_identity_entity(10)&&!item_identity_store(10,99));
  game.objects[10]=&loaded;loaded.m_ini_string=std::string(NET_PacketSizeLimit,'x');const auto oversized=loaded.m_ini_string;
  assert(!item_identity_store(10,999)&&loaded.m_ini_string==oversized);
