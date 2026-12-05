@@ -17,7 +17,7 @@ struct Settings{Fvector size,center;bool has_center=true,has_type=true;
  Fvector r_fvector3(LPCSTR,LPCSTR key){return std::string(key)=="bounding_box_size"?size:center;}
 }settings;Settings*pSettings=&settings;
 Fobb captured;unsigned builds=0;void*P_BuildStaticGeomShellBox(void*,void*,Fobb box){captured=box;++builds;return &captured;}
-struct CInventoryBox{void*m_netcoop_solid=nullptr;std::string section="placeable_arti_display";const std::string&cNameSect(){return section;}void build();};
+struct CInventoryBox{void*m_netcoop_solid=nullptr;std::string fixture_section="placeable_arti_display";const std::string&cNameSect(){return fixture_section;}void build();};
 void CInventoryBox::build(){
 '''+body+r'''
 }

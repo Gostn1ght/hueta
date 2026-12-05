@@ -26,10 +26,10 @@ function create(section,pos,rotation,lvid,gvid)
   if init then init(obj.id) end
   local class=cfg(section,"class")
   if class=="O_PHYS_S" or class=="O_PHYSIC" then
-   local data=utils_stpk.get_physic_data(obj)
-   if not data then error("missing physics state") end
-   data.object_flags=bit_and(data.object_flags,bit_not(128))
-   utils_stpk.set_physic_data(data,obj)
+   local physics=utils_stpk.get_physic_data(obj)
+   if not physics then error("missing physics state") end
+   physics.object_flags=bit_and(physics.object_flags,bit_not(128))
+   utils_stpk.set_physic_data(physics,obj)
   end
   SendScriptCallback("hf_on_furniture_spawn",obj.id)
  end)
