@@ -54,6 +54,7 @@ struct World{void* Server=this;u64 now=100000;u64 GetGameTime(){return now;}
  u64 timeServer(){return now;}float GetGameTimeFactor(){return 10;}}world;
 World& Level(){return world;}void* g_pGameLevel=&world;
 namespace netcoop{
+ struct ServerVictimScope{template<class T>explicit ServerVictimScope(T*){} ~ServerVictimScope(){}};
  bool active=true,client=false;bool enabled(){return active;}bool pure_client(){return client;}
  struct Restore{bool rejected=false;};std::map<u16,Restore>s_character_restore;
 ''' + pending + r'''
@@ -68,6 +69,7 @@ struct BaseCondition{
 struct CActorCondition:BaseCondition{
  using inherited=BaseCondition;CActor* m_object;int updates=0;
  explicit CActorCondition(CActor* actor):m_object(actor){}
+ CActor& object(){return *m_object;}
  CWound* ConditionHit(SHit*);void UpdateCondition();
 };
 ''' + condition_hit + update_prefix + '++updates;\n}\n' + hit_prefix + r'''
