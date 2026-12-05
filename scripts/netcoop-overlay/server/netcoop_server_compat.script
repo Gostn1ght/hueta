@@ -1900,6 +1900,18 @@ end
 
 function can_access(object_id, login)
 	local entry = owned()[object_id]
+	-- A workshop's actual box lives under the map. Its permissions belong
+	-- to the visible furniture, not to an apparently unowned hidden box.
+	if not entry then
+		local m=alife_storage_manager.get_state()
+		for anchor,box in pairs(m.workshop_stashes or {}) do
+			if box==object_id then
+				if anchor==object_id then return false end
+				entry=owned()[anchor]
+				break
+			end
+		end
+	end
 	if not entry then return true end
 	if entry.bag_phase == "deploy" or entry.bag_phase == "pack" then return false end
 	return entry.owner == login or (entry.access ~= nil and entry.access[login] == true)
@@ -1979,14 +1991,14 @@ local function zone_faction(pos)
 	return best
 end
 
-local function furniture_forbidden(pos, actor)
+local function furniture_forbidden(pos, actor, section)
 	local zone = in_safe_zone(pos)
 	if zone then
 		local faction = zone_faction(pos)
 		if faction and actor and netcoop_factions and netcoop_factions.may_place_in_zone(actor, faction) then return nil end
 		return "furniture cannot be placed in a safe zone (" .. zone .. ")"
 	end
-	if not indoor(pos) then return "furniture can be placed only indoors" end
+	if not indoor(pos) and not (section and netcoop_furniture and netcoop_furniture.outdoors(section)) then return "furniture can be placed only indoors" end
 	return nil
 end
 
@@ -2002,11 +2014,12 @@ local function furniture_place(actor, item, args, login)
 	if pos:distance_to(actor:position()) > FURNITURE_REACH then return "too far to place" end
 	local section = ini_sys:r_string_ex(item:section(), "placeable_section")
 	if not section then return "this item is not furniture" end
-	local why = furniture_forbidden(pos, actor)
+	local why = furniture_forbidden(pos, actor, section)
 	if why then return why end
 	local pf = placeable_furniture
 	if not (pf and pf.create_object) then return "furniture is not loaded on the server" end
-	local id = pf.create_object(section, pos, vector():set(h, p, b), actor:level_vertex_id(), actor:game_vertex_id())
+	local create=netcoop_furniture and netcoop_furniture.create or pf.create_object
+	local id = create(section, pos, vector():set(h, p, b), actor:level_vertex_id(), actor:game_vertex_id())
 	if not id then return "could not place" end
 	pf.transfer_item_data(item:id(), id)
 	owned()[id] = { owner = login, kind = "furniture", section = item:section(), access = {} }
@@ -2017,13 +2030,18 @@ local function furniture_place(actor, item, args, login)
 end
 
 local function furniture_pickup(actor, obj, login)
+	if not alife_object(obj:id()) then return "this furniture is no longer available" end
 	local entry = owned()[obj:id()]
 	if entry and entry.owner ~= login then return "only the player who placed it can pick it up" end
 	local wrapper = bind_hf_base and bind_hf_base.get_wrapper(obj:id())
 	if not wrapper then return "this is not furniture" end
 	if not wrapper:is_pickupable() then return "this cannot be picked up" end
+	local m=alife_storage_manager.get_state()
+	local stash_id=m.workshop_stashes and m.workshop_stashes[obj:id()]
+	local stash=stash_id and level.object_by_id(stash_id)
+	if stash_id and (not stash or not stash:is_inv_box_empty()) then return "empty the workshop storage before packing it" end
 	if obj:clsid() == clsid.inventory_box and not obj:is_inv_box_empty() then return "empty it first" end
-	wrapper:pickup()
+	if wrapper:pickup()==false then return "could not pack furniture; original retained" end
 	owned()[obj:id()] = nil
 	printf("[Lost Zone][furniture] %s picked up %s (%s)", login, obj:section(), obj:id())
 	return ""
@@ -2396,6 +2414,8 @@ function item_action(actor_id, kind, item_id, target_id, action, login)
 		return netcoop_mutant_loot.action(level.object_by_id(actor_id), item, action) or "unknown item action"
 	elseif kind == 2 and action == "furniture_pickup" then
 		return furniture_pickup(level.object_by_id(actor_id), item, login or "")
+	elseif kind == 2 and string.sub(action,1,3)=="hf " then
+		return netcoop_furniture.action(actor_id,item,action,login or "")
 	elseif kind == 2 and string.match(action, "^access ") then
 		return access_change(item, string.sub(action, 8), login or "")
 	elseif kind == 1 and (action == "arty_pack" or action == "arty_unpack" or action == "combine" or action == "package" or string.match(action, "^withdraw %d+$")) then

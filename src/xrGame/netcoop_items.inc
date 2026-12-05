@@ -819,7 +819,9 @@ void server_on_item_action(xrServer* server, xrClientData* CL, NET_Packet& P)
 		// A placed object in the world (furniture): within reach of the player.
 		CObject* object = Level().Objects.net_Find(item);
 		if (!object || object->getDestroy()) failure = "object is not available";
-		else if (actor->Position().distance_to(object->Position()) > 5.f) failure = "too far away";
+		else if (!server_object_access(item, CL)) failure = "you do not have access to this object";
+		else if (actor->Position().distance_to(object->Position()) > 5.f &&
+			!(smart_cast<CInventoryBox*>(object) && box_anchor_within_reach(item, actor->Position()))) failure = "too far away";
 		else if (!strncmp(action, "mrepair ", 8) || !strncmp(action, "mupgrade ", 9))
 		{
 			const auto* mechanic = smart_cast<CInventoryOwner*>(object);

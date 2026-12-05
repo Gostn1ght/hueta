@@ -1,0 +1,111 @@
+-- Client UI/replica side only. Inventory, tools, placement and ownership stay server-owned.
+local states,proxies={},{}
+local pending_open
+local function obj(id) return level.object_by_id(tonumber(id)) end
+local function request(id,verb) return netcoop_item_action(2,id,65535,"hf "..verb) end
+local function cfg(sec,key) return ini_sys:r_string_ex(sec,key) end
+local function kind(o)
+ local sec=o:section();local item=cfg(sec,"item_section")
+ return cfg(sec,"placeable_type") or (item and cfg(item,"placeable_type"))
+end
+local function current(id)
+ local o=obj(id);local s=states[id]
+ return o and s and o:section()==s.section and s or nil
+end
+local function pickup(id) return netcoop_item_action(2,id,65535,"furniture_pickup") end
+function state(data)
+ if type(data)~="string" or #data>6000 then return end
+ install()
+ for line in data:gmatch("[^\n]+") do
+  local id,sec,on,fuel,world=line:match("^(%d+)|([%w_%.%-]+)|([01])|([%d%.]+)|([01])$")
+  id,fuel=tonumber(id),tonumber(fuel)
+  if id and id>0 and id<65535 and fuel and fuel>=0 and fuel<=1 and #sec<=128 then
+   states[id]={section=sec,is_on=on=="1",condition=fuel,is_world_obj=world=="1"}
+   local o=obj(id)
+   if o and o:section()==sec then
+    local w=bind_hf_base.get_wrapper(id)
+    if w then w.fuel,w.last_state=fuel,on=="1" end
+    if kind(o)=="light" and o.get_hanging_lamp then
+     local ok,lamp=pcall(o.get_hanging_lamp,o)
+     if ok and lamp then
+      if on=="1" and fuel>0 then pcall(lamp.turn_on,lamp) else pcall(lamp.turn_off,lamp) end
+     end
+    end
+   end
+  end
+ end
+end
+function open(data)
+ if type(data)~="string" then return end
+ local actor,anchor,box,mode=data:match("^(%d+)|(%d+)|(%d+)|(%a+)$")
+ actor,anchor,box=tonumber(actor),tonumber(anchor),tonumber(box)
+ if not actor or not anchor or not box or anchor>=65535 or box>=65535 or (mode~="storage" and mode~="workshop") then return end
+ pending_open={actor=actor,anchor=anchor,box=box,mode=mode,until_time=time_global()+5000}
+ update()
+end
+function update()
+ local p=pending_open;if not p then return false end
+ local a=db and db.actor;local anchor=obj(p.anchor)
+ if not a or not a:alive() or a:id()~=p.actor or not anchor or a:position():distance_to(anchor:position())>5 or time_global()>p.until_time then pending_open=nil;return false end
+ local box=obj(p.box);if not box then return false end
+ pending_open=nil
+ if p.mode=="workshop" then ui_furniture_workshop.OpenWorkshop(p.box)
+ else if hide_hud_inventory then hide_hud_inventory() end;box:use(a) end
+ return false
+end
+function install()
+ if not (netcoop_pure_client and netcoop_pure_client()) then return end
+ local manager=hf_obj_manager
+ if manager and not manager.__netcoop_view then
+  manager.__netcoop_view=true;local original=manager.get_data
+  manager.get_data=function(id)
+   local s=current(id);if s then return s end
+   local ok,d=pcall(original,id)
+   return ok and d or {is_on=false,condition=1}
+  end
+ end
+ local base=bind_hf_base
+ if base and not base.__netcoop_view then
+  base.__netcoop_view=true;local original=base.get_wrapper
+  base.get_wrapper=function(id)
+   local w=original(id);if w then return w end
+   local o=obj(id);if not o or not kind(o) then return nil end
+   local p=proxies[id]
+   if not p or p.object~=o then
+    p={object=o,is_frozen=true,fuel=1,last_state=false,max_duration=(tonumber(cfg(o:section(),"fuel_duration")) or 0)*3600}
+    function p:is_pickupable() local s=current(self.object:id());return s and not s.is_world_obj or false end
+    function p:pickup() return pickup(self.object:id()) end
+    function p:use_callback() local f=base.get_function_from_field(self.object,"ui_on_interaction");if f then f(self.object:id()) end end
+    function p:use_callback_simple()
+     if kind(self.object)=="light" then local s=current(self.object:id());if s then request(self.object:id(),"light "..(s.is_on and "0" or "1")) end
+     else local f=base.get_function_from_field(self.object,"ui_on_simple_interaction");if f then f(self.object:id()) end end
+    end
+    proxies[id]=p
+   end
+   return p
+  end
+ end
+ local light=ui_furniture_light
+ if light and not light.__netcoop_view then
+  light.__netcoop_view=true
+  light.toggle_light=function(id) local s=current(id);if s then return request(id,"light "..(s.is_on and "0" or "1")) end end
+  if light.UIFurnitureLight then
+   light.UIFurnitureLight.Pickup=function(self) pickup(self.light_id);self:Close() end
+   light.UIFurnitureLight.Refuel=function(self) request(self.light_id,"refuel");self:Close() end
+  end
+ end
+ local workshop=ui_furniture_workshop
+ if workshop and not workshop.__netcoop_view then
+  workshop.__netcoop_view=true
+  workshop.UseWorkshop=function(id) return request(id,"open workshop") end
+  if workshop.UIFurnitureWorkshop then
+   workshop.UIFurnitureWorkshop.AccessStash=function(self) request(self.obj_id,"open storage");self:Close() end
+   workshop.UIFurnitureWorkshop.Pickup=function(self) pickup(self.obj_id);self:Close() end
+  end
+ end
+end
+function on_game_start()
+ if AddUniqueCall then AddUniqueCall(update) end
+ RegisterScriptCallback("actor_on_first_update",install)
+ install()
+end

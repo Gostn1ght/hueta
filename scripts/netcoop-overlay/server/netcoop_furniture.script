@@ -1,0 +1,136 @@
+-- Authoritative adapters for Aoldri Hideout Furniture. Original type
+-- initializers/UI remain in use; lamp/invbox STATE packets are not physics packets.
+local function cfg(sec,key) return ini_sys:r_string_ex(sec,key) end
+function kind(sec)
+ local item=cfg(sec,"item_section")
+ return cfg(sec,"placeable_type") or (item and cfg(item,"placeable_type"))
+end
+function outdoors(sec)
+ local t=kind(sec)
+ return t=="prop" or t=="stash" or t=="workshop" or t=="tent" or t=="bed"
+  or sec=="itm_tent" or sec=="placeable_tent" or sec=="placeable_metal_torch"
+  or sec=="placeable_gas_lamp" or sec=="placeable_gas_lamp_gamma" or sec=="placeable_light_altar"
+end
+function create(section,pos,rotation,lvid,gvid)
+ if not section or not pos or not rotation then return nil end
+ for _,v in ipairs({pos.x,pos.y,pos.z,rotation.x,rotation.y,rotation.z}) do
+  if type(v)~="number" or v~=v or v==math.huge or v==-math.huge then return nil end
+ end
+ local obj=alife_create(section,pos,lvid,gvid)
+ if not obj then return nil end
+ local ok,err=pcall(function()
+  obj.angle=rotation.w and rotation:to_euler_angles() or vector():set(rotation.x,rotation.y,rotation.z)
+  hf_obj_manager.set_data(obj.id,{})
+  local t=cfg(section,"placeable_type") or "prop"
+  local init=hf_furniture_types.get_func(t)
+  if init then init(obj.id) end
+  local class=cfg(section,"class")
+  if class=="O_PHYS_S" or class=="O_PHYSIC" then
+   local data=utils_stpk.get_physic_data(obj)
+   if not data then error("missing physics state") end
+   data.object_flags=bit_and(data.object_flags,bit_not(128))
+   utils_stpk.set_physic_data(data,obj)
+  end
+  SendScriptCallback("hf_on_furniture_spawn",obj.id)
+ end)
+ if not ok then
+  printf("! [Lost Zone][furniture] create %s failed: %s",section,tostring(err))
+  alife_release(obj)
+  return nil
+ end
+ return obj.id
+end
+local function data(id) return hf_obj_manager.get_data(id) or {} end
+local function placed(obj)
+ return obj and obj.parent and not obj:parent() and cfg(obj:section(),"item_section")~=nil
+end
+local next_sync,last_image,resend=0,nil,0
+function update(force)
+ local now=time_global()
+ if not force and now<next_sync then return end
+ next_sync=now+2000
+ if not netcoop_players or netcoop_players()=="" then return end
+ if not game_objects_iter then return end
+ local lines={}
+ for obj in game_objects_iter() do
+  if placed(obj) and kind(obj:section()) then
+   local d=data(obj:id())
+   local wrapper=bind_hf_base.get_wrapper(obj:id())
+   local fuel=wrapper and tonumber(wrapper.fuel) or tonumber(d.condition) or 1
+   fuel=math.max(0,math.min(1,fuel==fuel and fuel or 1))
+   lines[#lines+1]=string.format("%d|%s|%d|%.6f|%d",obj:id(),obj:section(),d.is_on and 1 or 0,fuel,d.is_world_obj and 1 or 0)
+  end
+ end
+ table.sort(lines)
+ local image=table.concat(lines,"\n")
+ if not force and image==last_image and now<resend then return end
+ last_image,resend=image,now+5000
+ local chunk=""
+ for _,line in ipairs(lines) do
+  if #chunk+#line+1>6000 then netcoop_broadcast("hf_state",chunk);chunk="" end
+  chunk=chunk..line.."\n"
+ end
+ if chunk~="" then netcoop_broadcast("hf_state",chunk) end
+end
+local function access(obj,login)
+ return netcoop_server_compat.can_access(obj:id(),login)
+end
+function action(actor_id,obj,command,login)
+ local actor=level.object_by_id(actor_id)
+ if not actor or not actor:alive() or not obj or actor:position():distance_to(obj:position())>5 then return "furniture is too far away" end
+ if not placed(obj) then return "this is not placed furniture" end
+ if not access(obj,login) then return "you do not have access to this furniture" end
+ local t=kind(obj:section())
+ if command=="hf refuel" then
+  if t~="light" or cfg(obj:section(),"class")~="SO_HLAMP" then return "this is not a light" end
+  local w=bind_hf_base.get_wrapper(obj:id())
+  if not w then return "light is not ready" end
+  if w.infinite_fuel or (tonumber(w.fuel) or 1)>=1 then return "" end
+  local fuel=actor:object(cfg(obj:section(),"fuel_section") or "charcoal")
+  local se=fuel and alife_object(fuel:id())
+  if not se or se.parent_id~=actor_id then return "you do not have the required light fuel" end
+  alife_release(fuel)
+  if alife_object(fuel:id()) then return "could not consume light fuel" end
+  w.fuel=1;hf_obj_manager.update_data(obj:id(),{condition=1})
+  update(true);return ""
+ end
+ local desired=command:match("^hf light ([01])$")
+ if desired then
+  if t~="light" or cfg(obj:section(),"class")~="SO_HLAMP" then return "this is not a light" end
+  local d=data(obj:id());local on=desired=="1"
+  if (d.is_on==true)==on then return "" end
+  -- Original tool requirements and degradation, scoped to the authenticated actor.
+  local previous=db.actor;db.actor=actor
+  local ok,err=pcall(ui_furniture_light.toggle_light,obj:id())
+  db.actor=previous
+  if not ok then printf("! [Lost Zone][furniture] light failed: %s",tostring(err));return "could not switch light" end
+  if (data(obj:id()).is_on==true)~=on then return game.translate_string("st_ui_campfire_prereq") end
+  update(true);return ""
+ end
+ local mode=command:match("^hf open (workshop)$") or command:match("^hf open (storage)$")
+ if mode then
+  if t~="workshop" and cfg(obj:section(),"script_binding")~="bind_workshop_furniture.init" then return "this is not a furniture workshop" end
+  local stash=ui_furniture_workshop.GetStash(obj:id())
+  if not stash then return "workshop storage unavailable" end
+  netcoop_box_anchor(stash,obj:id())
+  netcoop_send_to_actor(actor_id,"hf_open",string.format("%d|%d|%d|%s",actor_id,obj:id(),stash,mode))
+  return ""
+ end
+ return "unsupported furniture action"
+end
+function on_game_start()
+ if netcoop_pure_client and netcoop_pure_client() then return end
+ local base=bind_hf_base and bind_hf_base.hf_binder_wrapper
+ if base and not base.__netcoop_safe_pack then
+  base.__netcoop_safe_pack=true
+  base.pickup=function(self)
+   local sec=cfg(self.object:section(),"item_section")
+   if not sec or not db.actor then return false end
+   local packed=alife_create_item(sec,db.actor,{cond=self.fuel or data(self.object:id()).condition})
+   if not packed then return false end
+   alife_release(self.object)
+   return true
+  end
+ end
+ if AddUniqueCall then AddUniqueCall(function() update(false);return false end) end
+end

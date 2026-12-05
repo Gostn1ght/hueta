@@ -293,6 +293,11 @@ assert(owned_t()[id].owner=='ivan' and access(id,'ivan') and not access(id,'petr
 assert(access(12345,'petr'),'unowned objects stay open')
 roof=false
 assert(f_place(player, chair, "1.00 0.00 2.00 0.000 0.000 0.000", "ivan")=='furniture can be placed only indoors')
+netcoop_furniture={outdoors=function(sec)return sec=='chair_phy'end,create=placeable_furniture.create_object}
+assert(f_place(player,chair,"1.00 0.00 2.00 0 0 0","ivan")=='','appropriate outdoor furniture is admitted')
+state.workshop_stashes={[id]=7000}
+assert(access(7000,'ivan')and not access(7000,'petr'),'hidden workshop storage inherits owner access')
+state.workshop_stashes=nil
 roof=true
 assert(string.find(f_place(player, chair, "150.00 0.00 2.00 0 0 0", "ivan"), 'too far'),'reach')
 player.position=function() return vector():set(149,0,2) end
