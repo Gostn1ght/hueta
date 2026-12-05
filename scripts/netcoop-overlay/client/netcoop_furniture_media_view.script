@@ -40,6 +40,7 @@ function note(data)
   voice={path=path,sound=sound_object(path)};voices[#voices+1]=voice
  end
  voice.sound:play_at_pos(o,o:position(),0,sound_object.s3d);voice.sound.volume=volume
+ voice.owner,voice.section=id,sec
 end
 function open(data)
  local actor,id,sec,mode=(data or ""):match("^(%d+)|(%d+)|([%w_%.%-]+)|(%a+)$")
@@ -50,6 +51,10 @@ end
 function update()
  local now=time_global();if now<next_update then return false end;next_update=now+250
  local a=db and db.actor
+ for _,v in ipairs(voices) do
+  local instrument=obj(v.owner)
+  if not instrument or instrument:section()~=v.section then v.sound:stop() end
+ end
  for id,d in pairs(radios) do
   local o=obj(id)
   if not o or o:section()~=d.section or now-d.seen>10000 or now<d.seen then stop(d);radios[id]=nil
