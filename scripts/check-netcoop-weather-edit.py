@@ -20,10 +20,12 @@ lua = LuaRuntime(unpack_returned_tuples=True)
 g = lua.globals()
 lua.execute(r'''
 store = {}
+swap_calls=0
 function netcoop_store_read(b, k) return (store[b] or {})[k] or "" end
 function netcoop_store_swap(b, k, old, new)
     store[b] = store[b] or {}
     if (store[b][k] or "") ~= old then return false end
+    swap_calls=swap_calls+1
     store[b][k] = new ~= "" and new or nil
     return true
 end
@@ -52,6 +54,13 @@ assert edit[0]("vec sky_color 0.1 0.2 0.3").startswith("*")
 assert edit[0]("vec hemisphere_color 1 1 1 0.5").startswith("*")
 assert edit[0](r"str sky_texture sky\sky_9_cube").startswith("!")
 assert edit[0]("sun 18 30").startswith("*")
+before_swaps=g.swap_calls
+before_state=lua.eval("netcoop_store_read('weather_edit','zone')")
+for _ in range(120):
+    assert edit[0]("pause 1").startswith("*")
+    assert edit[0]("num fog_density 0.8").startswith("*")
+    assert edit[0]("sun 18 30").startswith("*")
+assert g.swap_calls==before_swaps and lua.eval("netcoop_store_read('weather_edit','zone')")==before_state, 'unchanged GUI reset values must not rewrite the shared store or advance sequence'
 for bad in ("num fog_density nan", "num fog_density 1e400", "vec sky_color 1 2", "str sky_texture a b", "num bad;name 1",
             "sun 25 0", "pause 2", "spawn x", "num fog_density 1.1", "num rain_density -1", "num far_plane 0", "vec sky_color -1 1 1", "num unknown 1"):
     assert edit[0](bad).startswith("!"), bad

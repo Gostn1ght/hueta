@@ -229,6 +229,7 @@ void CWeaponMagazined::Load(LPCSTR section)
 
 void CWeaponMagazined::FireStart()
 {
+	if (H_Parent() && netcoop::server_character_restoring(H_Parent()->ID())) return;
 	if (!IsMisfire())
 	{
 		if (IsValid())
@@ -752,6 +753,7 @@ bool CWeaponMagazined::cycleDownCheck() {
 
 void CWeaponMagazined::state_Fire(float dt)
 {
+	if (H_Parent() && netcoop::server_character_restoring(H_Parent()->ID())) { StopShooting(); return; }
 	if (iAmmoElapsed > 0)
 	{
 		VERIFY(fOneShotTime > 0.f);

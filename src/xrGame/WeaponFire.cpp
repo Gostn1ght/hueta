@@ -100,6 +100,7 @@ void CWeapon::netcoop_consume_projectile()
 
 void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
 {
+	if (H_Parent() && netcoop::server_character_restoring(H_Parent()->ID())) return;
 	// Netcoop server: log a player's shots (origin, whether the owner's aim
 	// was used) to find out why player damage does not land.
 	if (netcoop::server_player_copy(H_Parent()))

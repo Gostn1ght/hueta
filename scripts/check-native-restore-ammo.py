@@ -36,14 +36,27 @@ struct CWeaponAmmo:Base{
  bool Get(CCartridge&);void OnH_B_Independent(bool);
 };
 '''+method('WeaponAmmo.cpp','bool CWeaponAmmo::Get(')+method('WeaponAmmo.cpp','void CWeaponAmmo::OnH_B_Independent(')+r'''
-struct CWeaponMagazined {Actor*parent=nullptr;unsigned reloads=0;Actor*H_Parent(){return parent;}void ReloadMagazine();};
+struct CWeaponMagazined {Actor*parent=nullptr;unsigned reloads=0,fires=0,stops=0;Actor*H_Parent(){return parent;}void StopShooting(){++stops;}void ReloadMagazine();void FireStart();void state_Fire(float);};
+struct Fvector{};
+struct CWeapon{Actor*parent=nullptr;unsigned shots=0;Actor*H_Parent(){return parent;}void FireTrace(const Fvector&,const Fvector&);};
 '''+method('WeaponMagazined.cpp','void CWeaponMagazined::ReloadMagazine()').split('\n\tm_needReload = false;')[0]+r'''
  ++reloads;
+}
+'''+method('WeaponMagazined.cpp','void CWeaponMagazined::FireStart()').split('\n\tif (!IsMisfire())')[0]+r'''
+ ++fires;
+}
+'''+method('WeaponMagazined.cpp','void CWeaponMagazined::state_Fire(float dt)').split('\n\tif (iAmmoElapsed > 0)')[0]+r'''
+ (void)dt;++fires;
+}
+'''+method('WeaponFire.cpp','void CWeapon::FireTrace(').split('\n\t// Netcoop server:')[0]+r'''
+ (void)P;(void)D;++shots;
 }
 int main(){
  Game game;Server server;server.game=&game;world.Server=&server;game.entities[50]={8};
  Actor owner;Inventory inventory;CWeaponAmmo box;box.parent=&owner;box.m_pInventory=&inventory;CCartridge round;
  CWeaponMagazined weapon;weapon.parent=&owner;weapon.ReloadMagazine();assert(!weapon.reloads);
+ weapon.FireStart();weapon.state_Fire(.1f);assert(!weapon.fires&&weapon.stops==1);
+ CWeapon trace;trace.parent=&owner;Fvector point;trace.FireTrace(point,point);assert(!trace.shots);
  assert(netcoop::server_item_restoring(50)&&!netcoop::server_item_restoring(51));
  assert(!box.Get(round)&&box.m_boxCurr==2&&inventory.updates==0);
  // CSE TAKE committed, runtime SELL is still being dispatched: preserve
@@ -51,6 +64,7 @@ int main(){
  box.m_boxCurr=0;box.OnH_B_Independent(false);assert(!box.destroyed&&!box.m_ready_to_destroy&&box.detaches==1);
  netcoop::pending=false;assert(!netcoop::server_item_restoring(50));
  weapon.ReloadMagazine();assert(weapon.reloads==1);
+ weapon.FireStart();weapon.state_Fire(.1f);trace.FireTrace(point,point);assert(weapon.fires==2&&trace.shots==1);
  box.m_boxCurr=2;assert(box.Get(round)&&box.m_boxCurr==1&&inventory.updates==1);
  assert(box.Get(round)&&box.m_boxCurr==0&&inventory.updates==2);assert(!box.Get(round));
  box.OnH_B_Independent(false);assert(box.destroyed==1&&box.m_ready_to_destroy);

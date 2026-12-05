@@ -253,7 +253,7 @@ static void talk_speaker(u16 npc_id)
 
 static bool can_open_disguise_talk(CActor* actor, u16 npc_id)
 {
-	if (!actor || npc_id==u16(-1)) return false;
+	if (!actor || npc_id==u16(-1) || server_character_restoring(actor->ID())) return false;
 	::luabind::functor<bool> allowed;
 	if (!ai().script_engine().functor("netcoop_disguise.can_talk",allowed)) return false;
 	ServerVictimScope scope(actor);

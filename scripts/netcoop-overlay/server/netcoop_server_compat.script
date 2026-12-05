@@ -738,8 +738,10 @@ local function edit_change(fn)
 		local state, old = edit_read()
 		state = state or { seq = 0, paused = false, values = {} }
 		state.values = state.values or {}
+		local before=netcoop_transit.serialize(state)
 		local result = fn(state)
 		if result then return result end
+		if netcoop_transit.serialize(state)==before then return "* weather unchanged" end
 		state.seq = (tonumber(state.seq) or 0) + 1
 		if netcoop_store_swap(EDIT_BUCKET, EDIT_KEY, old, netcoop_transit.serialize(state)) then
 			edit_next = 0

@@ -20,6 +20,7 @@ using u16=unsigned short;
 template<class...T>void Msg(const char*,T...){}
 struct CActor{u16 value=44;u16 ID(){return value;}};
 bool present=true,permit=false,throwing=false;int scope_depth=0,calls=0,last_actor=0,last_npc=0;
+bool fixture_restoring=false;bool server_character_restoring(u16){return fixture_restoring;}
 struct ServerVictimScope{explicit ServerVictimScope(CActor*a){assert(a&&a->ID()==44);++scope_depth;}~ServerVictimScope(){--scope_depth;}};
 namespace luabind{template<class T>struct functor{T operator()(int actor,int npc){assert(scope_depth==1);++calls;last_actor=actor;last_npc=npc;if(throwing)throw std::runtime_error("fixture");return permit;}};}
 struct Engine{Engine&script_engine(){return *this;}bool functor(const char*name,luabind::functor<bool>&){assert(!std::strcmp(name,"netcoop_disguise.can_talk"));return present;}}engine;
@@ -27,6 +28,7 @@ Engine&ai(){return engine;}
 '''+native+r'''
 int main(){
  CActor actor;
+ fixture_restoring=true;assert(!can_open_disguise_talk(&actor,99)&&calls==0);fixture_restoring=false;
  assert(!can_open_disguise_talk(nullptr,99)&&!can_open_disguise_talk(&actor,65535)&&calls==0);
  present=false;assert(!can_open_disguise_talk(&actor,99)&&calls==0&&scope_depth==0);present=true;
  assert(!can_open_disguise_talk(&actor,99)&&calls==1&&last_actor==44&&last_npc==99&&scope_depth==0);
