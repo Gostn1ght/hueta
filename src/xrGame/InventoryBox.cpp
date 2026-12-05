@@ -132,9 +132,8 @@ BOOL CInventoryBox::net_Spawn(CSE_Abstract* DC)
 		box.m_rotate.identity();
 		box.m_halfsize = pSettings->r_fvector3(section, "bounding_box_size");
 		box.m_halfsize.mul(0.5f);
-		// The placement turns the model by base_rotation; a square footprint
-		// stays right whichever way the box was placed.
-		box.m_halfsize.x = box.m_halfsize.z = _max(box.m_halfsize.x, box.m_halfsize.z);
+		// Dimensions are model-local; the static shell follows the object's
+		// transform. Squaring x/z inflated narrow furniture front and back.
 		box.m_translate = pSettings->line_exist(section, "bounding_box_origin") ? pSettings->r_fvector3(section, "bounding_box_origin") :
 			Fvector().set(0.f, box.m_halfsize.y, 0.f);
 		if (box.m_halfsize.x > 0.01f && box.m_halfsize.y > 0.01f && box.m_halfsize.z > 0.01f)

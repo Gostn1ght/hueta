@@ -3,6 +3,11 @@
 local protected={}
 local function showcase() return weapon_showcase end
 local function count(t) local n=0;for _ in pairs(t or {}) do n=n+1 end;return n end
+local function player()
+ for id in (netcoop_players and netcoop_players() or ""):gmatch("%d+") do
+  local p=level.object_by_id(tonumber(id));if p and p:alive() then return p end
+ end
+end
 function is_proxy(id)
  if protected[id] then return true end
  local ws=showcase()
@@ -40,7 +45,7 @@ local function remove(ws,case,item,world)
  if ws.weapon_display_sections and ws.weapon_display_sections[case] then ws.weapon_display_sections[case][item]=nil end
  protected[world]=nil
 end
-local function spawn(ws,box,item)
+local function spawn(ws,box,item,slot,section)
  local original_create=ws.alife_create_item or _G.alife_create_item
  local owned_create=rawget(ws,"alife_create_item")
  local get,set=utils_stpk.get_weapon_data,utils_stpk.set_weapon_data
@@ -56,7 +61,8 @@ local function spawn(ws,box,item)
   utils_stpk.get_weapon_data=function()return{object_flags=0}end
   utils_stpk.set_weapon_data=function()end
  end
- local ok,result=pcall(ws.spawn_displayed_item,box:id(),item:id(),nil,item:section())
+ local original=ws.__netcoop_original_spawn or ws.spawn_displayed_item
+ local ok,result=pcall(original,box:id(),item:id(),slot,section or item:section())
  ws.alife_create_item=owned_create
  utils_stpk.get_weapon_data,utils_stpk.set_weapon_data=get,set
  if not ok or not result then
@@ -67,6 +73,20 @@ local function spawn(ws,box,item)
  protected[result]=true
  return result
 end
+local function install(ws)
+ if ws.__netcoop_original_spawn then return end
+ ws.__netcoop_original_spawn=ws.spawn_displayed_item
+ ws.spawn_displayed_item=function(case_id,item_id,slot,section)
+  local box,item=level.object_by_id(case_id),level.object_by_id(item_id)
+  local se=alife_object(item_id);local actor=player()
+  if not (box and item and se and se.parent_id==case_id and actor) then return nil end
+  local previous,previous_id=db.actor,_G.AC_ID;db.actor,_G.AC_ID=actor,actor:id()
+  local ok,result=pcall(spawn,ws,box,item,slot,section)
+  db.actor,_G.AC_ID=previous,previous_id
+  if not ok then printf("! [Lost Zone][display] spawn adapter failed: %s",tostring(result));return nil end
+  return result
+ end
+end
 local next_update,last_image,resend=0,nil,0
 function update()
  local now=time_global()
@@ -74,10 +94,8 @@ function update()
  next_update=now+500
  if not netcoop_players or netcoop_players()=="" then return end
  local ws=showcase();if not (ws and ws.valid_stash and ws.spawn_displayed_item) then return end
- local actor
- for id in netcoop_players():gmatch("%d+") do
-  local p=level.object_by_id(tonumber(id));if p and p:alive() then actor=p;break end
- end
+ install(ws)
+ local actor=player()
  if not actor then return end
  local previous,previous_id=db.actor,_G.AC_ID;db.actor,_G.AC_ID=actor,actor:id()
  local ok,err=pcall(function()
@@ -125,5 +143,6 @@ function update()
  if chunk~="" then netcoop_broadcast("hf_proxies",chunk) end
 end
 function on_game_start()
+ local ws=showcase();if ws and ws.spawn_displayed_item then install(ws) end
  if AddUniqueCall then AddUniqueCall(function()update();return false end) end
 end
