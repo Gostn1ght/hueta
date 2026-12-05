@@ -18,7 +18,7 @@ The proposed bind_anomaly_field actor-veto explanation was rejected: actual `_g.
 
 ## Evidence and remaining work
 
-Actual Lua PDA regression and static zone synchronization checks passed locally. Native execution occurred only in GitHub Actions. Foundation47501815425 passed all four jobs on b1f4163a1. Expanded Foundation47502200272 tests the added secondary loop regression on841e940a0; its cpu-windows, entry-windows and clock-linux jobs passed at the latest checkpoint, clock-windows remained running. Full47502290925 on dff0253c9 passed checks and shaders and was compiling engine artifacts. A final full build/artifact/package/install/P2P result is not yet recorded.
+Actual Lua PDA regression and static zone synchronization checks passed locally. Native execution occurred only in GitHub Actions. Foundation47501815425 passed all four jobs on b1f4163a1. Expanded Foundation47502200272 tests the added secondary loop regression on841e940a0; all four jobs passed, including the actual secondary-hit regression. Full47502290925 on dff0253c9 passed checks and shaders and was compiling engine artifacts. A final full build/artifact/package/install/P2P result is not yet recorded.
 
 Foundation47501534482 failed because the new fixture omitted the SZoneObjectInfo alias. Full47501818514 failed because the existing restore fixture did not declare the newly encountered victim scope/object accessor. These boundary declarations were corrected; neither failed run is acceptance evidence. Local native guards were not bypassed.
 
