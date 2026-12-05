@@ -1514,7 +1514,10 @@ void xrServer::netcoop_process_packets()
 	}
 
 	NET_Packet P;
-	for (size_t at = 0; at + header <= work.size();)
+	const u32 began = GetTickCount();
+	u32 processed = 0;
+	size_t at = 0;
+	for (; at + header <= work.size();)
 	{
 		u32 h[3];
 		CopyMemory(h, &work[at], header);
@@ -1534,6 +1537,21 @@ void xrServer::netcoop_process_packets()
 		csMessage.Leave();
 		if (result)
 			SendBroadcast(sender, P, result);
+		// A burst of script/store-backed commands must not monopolise the
+		// frame before snapshots, ACKs and world simulation get their turn.
+		// One slow command cannot be preempted, but a whole burst can.
+		if (++processed >= 1024 || u32(GetTickCount() - began) >= 4) break;
+	}
+	if (at < work.size())
+	{
+		work.erase(work.begin(), work.begin() + at);
+		m_netcoop_packets_cs.Enter();
+		// Older deferred records precede arrivals from the receive thread.
+		// No reliable action is dropped or reordered by this budget.
+		work.insert(work.end(), m_netcoop_packets.begin(), m_netcoop_packets.end());
+		m_netcoop_packets.clear();
+		work.swap(m_netcoop_packets);
+		m_netcoop_packets_cs.Leave();
 	}
 	// Keep the buffers' capacity, but not a burst's worth forever.
 	if (work.capacity() > 4 * 1024 * 1024)

@@ -221,6 +221,7 @@ jobs:
           python scripts/check-native-furniture-policy.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-furniture-bounds.py
+          python scripts/check-native-packet-budget.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-script-transfer.py
           if errorlevel 1 exit /b %errorlevel%
