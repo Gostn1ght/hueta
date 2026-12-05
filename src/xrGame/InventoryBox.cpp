@@ -130,7 +130,12 @@ BOOL CInventoryBox::net_Spawn(CSE_Abstract* DC)
 	{
 		Fobb box;
 		box.m_rotate.identity();
-		box.m_halfsize = pSettings->r_fvector3(section, "bounding_box_size");
+		// Hideout Furniture's bbox_collider(width, length, height) stores
+		// dimensions as X/Z/Y, while the origin is a normal XYZ vector.
+		// Feeding the configured vector straight to physics makes a thin
+		// display deep and its collision shorter than the model.
+		const Fvector size = pSettings->r_fvector3(section, "bounding_box_size");
+		box.m_halfsize.set(size.x, size.z, size.y);
 		box.m_halfsize.mul(0.5f);
 		// Dimensions are model-local; the static shell follows the object's
 		// transform. Squaring x/z inflated narrow furniture front and back.

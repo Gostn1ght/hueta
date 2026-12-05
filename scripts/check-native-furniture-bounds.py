@@ -25,11 +25,17 @@ bool close(float a,float b){return std::fabs(a-b)<.00001f;}
 int main(){
  settings.size.set(2.5715f,.841151f,1.89212f);settings.center.set(.008889f,.944653f,-.105933f);
  CInventoryBox display;display.build();assert(builds==1);
- assert(close(captured.m_halfsize.x,1.28575f)&&close(captured.m_halfsize.z,.94606f));
+ // OGF4 header, deployed arti_display SHA0502a57ae8139a60c2f9fd965cefb027b63ad01a5d02b7984b414fc0b065d72b:
+ // model Y height1.8921211, Z depth0.8411509; HF config dimensions are X/Z/Y.
+ assert(close(captured.m_halfsize.x,1.28575f)&&close(captured.m_halfsize.z,.4205755f));
+ assert(close(captured.m_halfsize.y,.9460605f));
  assert(close(captured.m_translate.z,-.105933f));display.build();assert(builds==1);
  settings.size.set(1,.224155f,.655278f);CInventoryBox rack;rack.build();assert(builds==2);
- assert(close(captured.m_halfsize.x,.5f)&&close(captured.m_halfsize.z,.327639f));
- settings.has_center=false;CInventoryBox fallback;fallback.build();assert(close(captured.m_translate.y,.1120775f));
+ // Deployed rack OGF SHA686000b5dd0f0cb2e6a159faadbb4990cd9f041abe66eb02459528ace50f88b6:
+ // model Y height0.6552781, Z depth0.2241550, rather than a deep low slab.
+ assert(close(captured.m_halfsize.x,.5f)&&close(captured.m_halfsize.z,.1120775f));
+ assert(close(captured.m_halfsize.y,.327639f));
+ settings.has_center=false;CInventoryBox fallback;fallback.build();assert(close(captured.m_translate.y,.327639f));
  active=false;CInventoryBox sp;sp.build();assert(!sp.m_netcoop_solid);
 }
 '''
