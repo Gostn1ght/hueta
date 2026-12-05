@@ -17,6 +17,7 @@ function is_proxy(id)
  return false
 end
 function allow_take(owner_id,item_id,canonical_count,already_owned)
+ if netcoop_props and not netcoop_props.allow_take(owner_id,item_id) then return false end
  if is_proxy(item_id) then return false end
  local box=level.object_by_id(owner_id);local ws=showcase()
  local limit=box and ws and ws.valid_stash and ws.valid_stash[box:section()]

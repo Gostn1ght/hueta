@@ -1,0 +1,156 @@
+-- RP placement moves the original inventory entity. No item creation/release.
+local pending,applied={},{}
+local next_scan,last_image,resend=0,nil,0
+local function state()
+ local m=alife_storage_manager.get_state();m.netcoop_props=m.netcoop_props or {};m.netcoop_owned=m.netcoop_owned or {}
+ return m.netcoop_props,m.netcoop_owned
+end
+local function uid(id)return netcoop_item_uid and netcoop_item_uid(id) or ""end
+local function finite(n)return type(n)=="number"and n==n and n~=math.huge and n~=-math.huge end
+local function vec(t)return vector():set(t.x,t.y,t.z)end
+local function coordinates(text)
+ local values={};for word in text:gmatch("%S+")do values[#values+1]=tonumber(word)or false end
+ if #values~=6 then return nil end
+ for i,n in ipairs(values)do if not finite(n)or math.abs(n)>(i<=3 and 100000 or math.pi+.001)then return nil end end
+ return{x=values[1],y=values[2],z=values[3]},{x=values[4],y=values[5],z=values[6]}
+end
+local function box(obj,pos,rotation)
+ local b=obj:bounding_box(false);local lo,hi=b.min,b.max
+ for _,n in ipairs({lo.x,lo.y,lo.z,hi.x,hi.y,hi.z})do if not finite(n)then return nil end end
+ local x,y,z=hi.x-lo.x,hi.y-lo.y,hi.z-lo.z
+ if x<=0 or y<=0 or z<=0 or math.max(x,y,z)>32 then return nil end
+ local shape=hf_bbox.bbox_collider(x,z,y,vec(pos),nil,aol_rotation.Quaternion(vec(rotation)))
+ shape:OffsetVertices(vector():set((lo.x+hi.x)/2,(lo.y+hi.y)/2,(lo.z+hi.z)/2));shape:UpdateBBox()
+ return shape
+end
+local function collision(obj,pos,rotation)
+ local shape=box(obj,pos,rotation);if not shape then return true end
+ local geometry=demonized_geometry_ray;local create=geometry.geometry_ray
+ geometry.geometry_ray=function(args)
+  args.ignore_object=obj;args.ray_range=math.max(args.ray_range or 0,args.contact_range or 0)
+  return create(args)
+ end
+ local ok=pcall(shape.CheckForCollisions,shape);geometry.geometry_ray=create
+ return not ok or shape.is_colliding
+end
+local function reachable(actor,obj,pos)
+ if actor:position():distance_to(vec(pos))>5 then return false end
+ local origin=vector():set(actor:position());origin.y=origin.y+1.4
+ local direction=vector():set(vec(pos)):sub(origin);local distance=direction:magnitude()
+ if distance<.02 then return true end
+ local ray=ray_pick();ray:set_flags(rq_target.rqtStatic);ray:set_ignore_object(obj)
+ ray:set_position(origin);ray:set_direction(direction:div(distance));ray:set_range(math.max(.01,distance-.02))
+ return not ray:query()
+end
+local function result(p,reason)
+ if netcoop_send_to_actor and netcoop_actor_login(p.actor)==p.owner then
+  netcoop_send_to_actor(p.actor,"prop_result",p.actor.."|"..(reason or "ok"))
+ end
+end
+local function bind(id,key,record)
+ local _,owned=state()
+ if record.id and record.id~=id then
+  local old=owned[record.id];if old and old.kind=="prop"and old.uid==key then owned[record.id]=nil end
+ end
+ record.id=id
+ local access=owned[id];access=access and access.kind=="prop"and access.uid==key and access.access or {}
+ owned[id]={kind="prop",uid=key,owner=record.owner,section=record.section,access=access}
+end
+local function apply(obj,se,record)
+ local shell=obj:get_physics_shell();if not shell then return false end
+ obj:force_set_angle(vec(record.rotation),false)
+ obj:force_set_position(vec(record.position),false)
+ local zero=vector():set(0,0,0);shell:set_linear_vel(zero);shell:set_angular_vel(zero);shell:freeze()
+ se.position,se.angle=vec(record.position),vec(record.rotation)
+ return true
+end
+function allow_take(owner_id,item_id)
+ if pending[item_id] then return false end
+ local key=uid(item_id);local poses=state();local record=key~=""and poses[key]
+ if not record then return true end
+ local se=alife_object(item_id)
+ if se and se.parent_id~=65535 then return true end
+ local login=netcoop_actor_login(owner_id)
+ return login~=""and netcoop_server_compat.can_access(item_id,login)
+end
+function action(actor_id,id,command,login)
+ local actor,obj=level.object_by_id(actor_id),level.object_by_id(id)
+ local se=alife_object(id);local key=uid(id)
+ if not actor or not actor:alive()or not obj or not se or key==""then return "item is not ready for placement"end
+ if pending[id]then return "placement is already queued"end
+ local verb,args=command:match("^(p[pm]) (.+)$");local pos,rotation
+ if args then pos,rotation=coordinates(args)end
+ if not pos then return "invalid placement coordinates"end
+ if not reachable(actor,obj,pos)then return "placement is too far away or behind a wall"end
+ local denied=netcoop_server_compat.prop_placement_failure(actor,vec(pos));if denied then return denied end
+ local poses,owned=state()
+ if verb=="pp"then
+  if se.parent_id~=actor_id or not obj:parent()or obj:parent():id()~=actor_id then return "item ownership changed"end
+ elseif verb=="pm"then
+  if se.parent_id~=65535 or obj:parent()or not poses[key]or poses[key].section~=obj:section()then return "this is not a placed RP item"end
+  if not netcoop_server_compat.can_access(id,login)then return "you do not have access to this RP item"end
+ else return "invalid placement action"end
+ local ok,blocked=pcall(collision,obj,pos,rotation)
+ if not ok or blocked then return "placement intersects another object"end
+ local record={id=id,section=obj:section(),owner=login,position=pos,rotation=rotation}
+ if verb=="pm"then
+  record.owner=poses[key].owner
+  if not apply(obj,se,record)then return "item physics is not ready"end
+  poses[key]=record;bind(id,key,record);applied[id]=key;next_scan=0;return ""
+ end
+ local p={id=id,uid=key,actor=actor_id,owner=login,record=record,deadline=time_global()+3000}
+ pending[id]=p;owned[id]={kind="prop",uid=key,owner=login,section=obj:section(),access={},prop_pending=true}
+ local dropped,err=pcall(actor.drop_item_and_teleport,actor,obj,vec(pos))
+ if not dropped then pending[id]=nil;owned[id]=nil;return "could not queue original item placement"end
+ return ""
+end
+function update()
+ local now=time_global();local poses,owned=state()
+ for id,p in pairs(pending)do
+  local obj,se=level.object_by_id(id),alife_object(id);local actor=level.object_by_id(p.actor)
+  local failed=uid(id)~=p.uid or not obj or not se or not actor or not actor:alive()or netcoop_actor_login(p.actor)~=p.owner or now>p.deadline
+  if not failed and se.parent_id==65535 and not obj:parent()then
+   if actor:position():distance_to(vec(p.record.position))>5 then failed=true
+   else
+    local ok,done=pcall(apply,obj,se,p.record)
+    if ok and done then poses[p.uid]=p.record;bind(id,p.uid,p.record);applied[id]=p.uid;pending[id]=nil;next_scan=0;result(p)
+    elseif not ok then failed=true end
+   end
+  end
+  if failed then
+   pending[id]=nil;local entry=owned[id];if entry and entry.kind=="prop"and entry.uid==p.uid then owned[id]=nil end
+   result(p,"placement did not complete; original item was not recreated or deleted")
+  end
+ end
+ if now<next_scan then return false end;next_scan=now+2000
+ if not netcoop_players or netcoop_players()==""or not game_objects_iter then return false end
+ local lines,present={},{}
+ if next(poses)then for obj in game_objects_iter()do
+  local id=obj:id();local key=uid(id);local record=poses[key]
+  if record and record.section==obj:section()and not pending[id]then
+   local se=alife_object(id)
+   if se and se.parent_id==65535 and not obj:parent()then
+    bind(id,key,record);present[id]=true
+    if applied[id]~=key then local ok,done=pcall(apply,obj,se,record);if ok and done then applied[id]=key end end
+    lines[#lines+1]=id.."|"..record.section
+   elseif se and se.parent_id~=65535 then
+    poses[key]=nil;local entry=owned[id];if entry and entry.kind=="prop"and entry.uid==key then owned[id]=nil end
+   end
+  end
+ end end
+ for id in pairs(applied)do if not present[id]then applied[id]=nil end end
+ table.sort(lines);local image=table.concat(lines,"\n")
+ if image~=last_image or now>=resend then
+  last_image,resend=image,now+5000;netcoop_broadcast("props","reset")
+  local chunk=""
+  for _,line in ipairs(lines)do
+   if #chunk+#line+1>6000 then netcoop_broadcast("props",chunk);chunk=""end
+   chunk=chunk..line.."\n"
+  end
+  if chunk~=""then netcoop_broadcast("props",chunk)end
+ end
+ return false
+end
+function on_game_start()
+ if not(netcoop_pure_client and netcoop_pure_client())and AddUniqueCall then AddUniqueCall(update)end
+end

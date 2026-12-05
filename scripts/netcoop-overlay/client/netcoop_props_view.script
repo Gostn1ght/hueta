@@ -1,0 +1,115 @@
+-- Reuse the original HF preview controls; completion requests the same item UID.
+local replicas,mode={},nil
+local function upvalue(fn,key,value,write)
+ if type(fn)~="function"then return nil end
+ for i=1,64 do
+  local name,current=debug.getupvalue(fn,i);if not name then break end
+  if name==key then if write then debug.setupvalue(fn,i,value)end;return current end
+ end
+end
+local function finite(n)return type(n)=="number"and n==n and n~=math.huge and n~=-math.huge end
+local function bounds(o)
+ if not o or not o.bounding_box then return nil end
+ local ok,b=pcall(o.bounding_box,o,false);if not ok or not b then return nil end
+ for _,n in ipairs({b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z})do if not finite(n)then return nil end end
+ local x,y,z=b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z
+ if x<=0 or y<=0 or z<=0 or math.max(x,y,z)>32 then return nil end
+ return b,x,y,z
+end
+function can_place(o)
+ local a=db and db.actor
+ return netcoop_pure_client and netcoop_pure_client()and a and a:alive()and o and o:parent()and o:parent():id()==a:id()and bounds(o)~=nil or false
+end
+function receive(data)
+ if data=="reset"then replicas={};return end
+ if type(data)~="string"or #data>6000 then return end
+ for line in data:gmatch("[^\n]+")do
+  local id,sec=line:match("^(%d+)|([%w_%.%-]+)$");id=tonumber(id)
+  if id and id>0 and id<65535 and #sec<=128 then replicas[id]=sec end
+ end
+end
+function is_prop(id)
+ local o=level.object_by_id(id);return o and replicas[id]==o:section()or false
+end
+local function stop_preview(pf)
+ local callback=upvalue(pf.on_game_start,"on_key_press")
+ local drawer=upvalue(callback,"bbox_drawer")
+ if drawer and drawer.Stop then pcall(drawer.Stop,drawer)end
+ pf.set_state(pf.states.IDLE)
+end
+local function begin(o,move)
+ local pf=placeable_furniture
+ if not pf or pf.get_state()~=pf.states.IDLE then return false end
+ local b,x,y,z=bounds(o);if not b then return false end
+ install()
+ local key=upvalue(pf.func_place_item,"item_id",o:id(),true)
+ -- nil is a legitimate old value; verify that the upvalue itself was found.
+ if upvalue(pf.func_place_item,"item_id")~=o:id()then return false end
+ local lift=vector():set(0,-b.min.y,0)
+ local center=vector():set((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2):add(lift)
+ local ok=pcall(function()
+  pf.start_placing_item(o:section())
+  local shape=hf_bbox.bbox_collider(x,z,y)
+  shape:OffsetVertices(center)
+  local original_check=shape.CheckForCollisions
+  shape.CheckForCollisions=function(self)
+   local geometry=demonized_geometry_ray;local create=geometry.geometry_ray
+   geometry.geometry_ray=function(args)
+    args.ignore_object=o;args.ray_range=math.max(args.ray_range or 0,args.contact_range or 0)
+    return create(args)
+   end
+   local checked=pcall(original_check,self);geometry.geometry_ray=create
+   if not checked then self.is_colliding=true end
+  end
+  upvalue(pf.start_placing_item,"bbox",shape,true)
+  upvalue(pf.start_placing_item,"base_loc",center,true)
+  upvalue(pf.start_placing_item,"base_rot",0,true)
+ end)
+ if not ok then stop_preview(pf);upvalue(pf.func_place_item,"item_id",key,true);return false end
+ mode={id=o:id(),section=o:section(),move=move,lift=lift}
+ return true
+end
+function start(o)
+ return can_place(o)and begin(o,false)or false
+end
+function result(data)
+ local actor,message=(data or ""):match("^(%d+)|(.+)$")
+ if db.actor and db.actor:id()==tonumber(actor)and actor_menu and actor_menu.set_msg then
+  actor_menu.set_msg(1,message=="ok"and game.translate_string("st_lz_prop_placed")or message,3)
+ end
+end
+function netcoop_reset_actor()
+ replicas,mode={},nil
+ local pf=placeable_furniture;if pf and pf.get_state()~=pf.states.IDLE then stop_preview(pf)end
+end
+function install()
+ local pf=placeable_furniture
+ if not pf or pf.__netcoop_props then return end
+ pf.__netcoop_props=true;local original=pf.create_object
+ pf.create_object=function(section,pos,rotation,lvid,gvid)
+  local m=mode
+  if not m or upvalue(pf.func_place_item,"item_id")~=m.id or section~=m.section then return original(section,pos,rotation,lvid,gvid)end
+  mode=nil
+  local o=level.object_by_id(m.id)
+  if not o or o:section()~=m.section then return nil end
+  local q=rotation and rotation.w and rotation or aol_rotation.Quaternion(rotation or vector():set(0,0,0))
+  local angles=q:to_euler_angles();local target=vector():set(pos):add(q:rotate_vector(m.lift))
+  local function normal(n)return(n+math.pi)%(2*math.pi)-math.pi end
+  local command=string.format("%s %.3f %.3f %.3f %.3f %.3f %.3f",m.move and"pm"or"pp",target.x,target.y,target.z,normal(angles.x),normal(angles.y),normal(angles.z))
+  netcoop_item_action(m.move and 2 or 1,m.id,65535,command)
+  return nil -- original HF cleanup cannot create/consume a client-side item.
+ end
+end
+local function on_move_key(dik,bind,disabled,flags)
+ if disabled or bind~=key_bindings.kUSE or(key_state(DIK_keys.DIK_LMENU)or 0)==0 then return end
+ local a=db and db.actor;local o=level.get_target_obj()
+ if not a or not a:alive()or not o or not is_prop(o:id())or o:parent()or level.get_target_dist()>3.5 then return end
+ if begin(o,true)then flags.ret_value=false end
+end
+function on_game_start()
+ if not(netcoop_pure_client and netcoop_pure_client())then return end
+ RegisterScriptCallback("actor_on_first_update",install)
+ RegisterScriptCallback("on_before_key_press",on_move_key)
+ RegisterScriptCallback("actor_on_net_destroy",netcoop_reset_actor)
+ install()
+end

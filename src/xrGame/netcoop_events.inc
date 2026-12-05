@@ -219,6 +219,7 @@ bool server_remote_event_allowed(xrServer* server, xrClientData* CL, NET_Packet&
 				return false;
 			if (item->ID_Parent != 0xffff && item->ID_Parent != CL->owner->ID)
 				return false;
+			if (item->ID_Parent == 0xffff && !server_object_access(destination, CL)) return false;
 			const u32 pos = P.r_pos;
 			Fvector target;
 			P.r_vec3(target);
@@ -294,6 +295,7 @@ bool server_remote_event_allowed(xrServer* server, xrClientData* CL, NET_Packet&
 				// player's Actor on the server (stage 2 validation).
 				if (item && !holder && dest == CL->owner && type == GE_OWNERSHIP_TAKE)
 				{
+					if (!server_object_access(item_id, CL)) return false;
 					CObject* actor = Level().Objects.net_Find(CL->owner->ID);
 					CObject* thing = Level().Objects.net_Find(item_id);
 					const float distance = actor && thing ? actor->Position().distance_to(thing->Position()) : 0.f;

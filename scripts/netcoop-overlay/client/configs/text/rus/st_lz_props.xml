@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="st_lz_place_prop"><text>Разместить как предмет (РП)</text></string>
+<string id="st_lz_prop_placed"><text>Предмет размещён. Alt+F - передвинуть, F - подобрать.</text></string>
+</string_table>

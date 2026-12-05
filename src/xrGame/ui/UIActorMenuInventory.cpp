@@ -37,6 +37,18 @@
 #include "../ActorBackpack.h"
 #include "../actor_defs.h"
 #include "../netcoop.h"
+#include "../Actor.h"
+
+static bool netcoop_prop_menu(PIItem item, bool start)
+{
+	if (!netcoop::pure_client() || !item || item->IsQuestItem() || !item->Useful()) return false;
+	CGameObject* object = smart_cast<CGameObject*>(item);
+	if (!object || !Actor() || object->H_Parent() != Actor()) return false;
+	::luabind::functor<bool> invoke;
+	if (!ai().script_engine().functor(start ? "netcoop_props_view.start" : "netcoop_props_view.can_place", invoke)) return false;
+	try { return invoke(object->lua_game_object()); }
+	catch (...) { return false; }
+}
 
  //Alundaio
 
@@ -1603,6 +1615,8 @@ void CUIActorMenu::PropertiesBoxForDrop(CUICellItem* cell_item, PIItem item, boo
 	{
 		m_UIPropertiesBox->AddItem("st_drop", NULL, INVENTORY_DROP_ACTION);
 		b_show = true;
+		if (netcoop_prop_menu(item, false))
+			m_UIPropertiesBox->AddItem("st_lz_place_prop", NULL, INVENTORY_NETCOOP_PLACE_PROP);
 
 		if (cell_item->ChildsCount())
 		{
@@ -1648,6 +1662,9 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
 
 	switch (m_UIPropertiesBox->GetClickedItem()->GetTAG())
 	{
+	case INVENTORY_NETCOOP_PLACE_PROP:
+		netcoop_prop_menu(item, true);
+		break;
 	case INVENTORY_TO_SLOT_ACTION: ToSlot(cell_item, true, item->BaseSlot());
 		break;
 	case INVENTORY_TO_BELT_ACTION: ToBelt(cell_item, false);

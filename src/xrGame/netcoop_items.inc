@@ -815,6 +815,19 @@ bool server_furniture_take_allowed(u16 owner_id, u16 item_id)
 	catch (...) { Msg("! [Lost Zone][display] pickup policy failed item=%u owner=%u",item_id,owner_id);return false; }
 }
 
+static LPCSTR prop_action_failure(xrServer* server, xrClientData* client, u8 kind, u16 id, LPCSTR action)
+{
+	const bool place = kind == 1 && !strncmp(action, "pp ", 3);
+	const bool move = kind == 2 && !strncmp(action, "pm ", 3);
+	if (!place && !move) return nullptr;
+	if (!client || !client->owner || server_character_restoring(client->owner->ID)) return "character is not ready";
+	const auto* item = smart_cast<CInventoryItem*>(Level().Objects.net_Find(id));
+	auto* entity = server->game->get_entity_from_eid(id);
+	if (!item || item->IsQuestItem() || !item->Useful() || !entity) return "this item cannot be placed";
+	if (entity->ID_Parent != (place ? client->owner->ID : u16(0xffff))) return "item ownership changed";
+	return nullptr;
+}
+
 void server_on_item_action(xrServer* server, xrClientData* CL, NET_Packet& P)
 {
 	if (!enabled() || !CL || !CL->owner || P.r_elapsed() < 6) return;
@@ -844,6 +857,8 @@ void server_on_item_action(xrServer* server, xrClientData* CL, NET_Packet& P)
 	}
 	else if (!carried(item)) failure = "item is not in your inventory";
 	else if (target != 0xffff && !carried(target)) failure = "target is not in your inventory";
+	if (failure.empty())
+		if (LPCSTR denied = prop_action_failure(server, CL, kind, item, action)) failure = denied;
 	if (failure.empty())
 	{
 		::luabind::functor<LPCSTR> run;

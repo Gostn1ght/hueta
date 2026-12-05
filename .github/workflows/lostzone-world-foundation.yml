@@ -224,6 +224,8 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-packet-budget.py
           if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-props.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-script-transfer.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-corpse-loot-access.py

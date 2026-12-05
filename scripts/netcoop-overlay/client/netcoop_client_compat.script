@@ -129,7 +129,7 @@ function on_actor_spawned(obj)
 	end
 	-- These modules retain UI userdata and scan deadlines across a level
 	-- connection. Rebind them to this actor before its first update.
-	for _, name in ipairs({"zzz_player_injuries", "ui_hud_dotmarks", "netcoop_furniture_view", "netcoop_furniture_media_view"}) do
+	for _, name in ipairs({"zzz_player_injuries", "ui_hud_dotmarks", "netcoop_furniture_view", "netcoop_furniture_media_view", "netcoop_props_view"}) do
 		local m = _G[name]
 		if m and m.netcoop_reset_actor then
 			local ok, err = pcall(m.netcoop_reset_actor)
@@ -875,6 +875,10 @@ function on_script_message(channel, data)
 		netcoop_furniture_media_view.note(data)
 	elseif channel == "hf_media_ui" then
 		netcoop_furniture_media_view.open(data)
+	elseif channel == "props" then
+		netcoop_props_view.receive(data)
+	elseif channel == "prop_result" then
+		netcoop_props_view.result(data)
 	elseif channel == "companion_portraits" then
 		if netcoop_companion_view then netcoop_companion_view.receive_portraits(data) end
 		return
