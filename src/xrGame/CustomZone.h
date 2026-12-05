@@ -225,6 +225,7 @@ protected:
 
 	//воздействовать на все объекты в зоне
 	void AffectObjects();
+	void UpdateContacts(u32 dt);
 
 	u32 m_dwAffectFrameNum;
 	bool m_script_moved_since_touch = false;

@@ -203,6 +203,7 @@ void CActorCondition::UpdateCondition()
 	// UpdateConditionTime already advanced the clock in the scheduler, so
 	// unblocking does not apply accumulated loading-time starvation/radiation.
 	if (netcoop::server_character_restoring(m_object->ID())) return;
+	netcoop::ServerVictimScope victim_scope(&object());
 	float v_alcohol = IsSleeping() ? m_fV_AlcoholSleep : m_fV_Alcohol;
 	const bool local_view_actor = !g_dedicated_server && m_object == g_actor;
 	
@@ -227,7 +228,8 @@ void CActorCondition::UpdateCondition()
 
 	if (GodMode(m_object)) return;
 	if (!object().g_Alive()) return;
-	if (!object().Local() && m_object != Level().CurrentViewEntity()) return;
+	if (!object().Local() && m_object != Level().CurrentViewEntity() &&
+		!netcoop::server_player_copy(&object())) return;
 
 	float base_weight = object().MaxCarryWeight();
 	float cur_weight = object().inventory().TotalWeight();

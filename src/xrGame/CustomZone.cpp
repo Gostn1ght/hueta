@@ -598,11 +598,15 @@ void CCustomZone::UpdateCL()
 {
 	inherited::UpdateCL();
 	if (m_zone_flags.test(eFastMode))
+	{
+		// Fast blowout simulation previously consumed a scheduler-old touch
+		// list. A player could cross a short field before ever entering it.
+		if (netcoop::enabled() && !netcoop::pure_client()) UpdateContacts(0);
 		UpdateWorkload(Device.dwTimeDelta);
+	}
 }
 
-// called as usual
-void CCustomZone::shedule_Update(u32 dt)
+void CCustomZone::UpdateContacts(u32 dt)
 {
 	m_zone_flags.set(eZoneIsActive, FALSE);
 
@@ -657,6 +661,18 @@ void CCustomZone::shedule_Update(u32 dt)
 
 		if (eZoneStateIdle == m_eZoneState)
 			CheckForAwaking();
+	}
+}
+
+// called as usual
+void CCustomZone::shedule_Update(u32 dt)
+{
+	UpdateContacts(dt);
+	if (IsEnabled())
+	{
+		const Fsphere& s = CFORM()->getSphere();
+		Fvector P;
+		XFORM().transform_tiny(P, s.P);
 
 		inherited::shedule_Update(dt);
 

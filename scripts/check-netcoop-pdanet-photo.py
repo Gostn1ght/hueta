@@ -142,7 +142,7 @@ end
 function Frect() return {set = function(self,x,y,r,b) self.x,self.y,self.r,self.b=x,y,r,b;return self end} end
 function vector2() return {set = function(self,x,y) self.x,self.y=x,y;return self end} end
 CUIScriptWnd = {}
-setmetatable(CUIScriptWnd, {__call=function() return setmetatable({}, {__index=CUIScriptWnd}) end})
+setmetatable(CUIScriptWnd, {__call=function() return setmetatable({shown=false}, {__index=CUIScriptWnd}) end})
 function CUIScriptWnd.AttachChild(self, child)
  self.children=self.children or {}; assert(not child.parent); child.parent=self;table.insert(self.children,child)
 end
@@ -453,6 +453,7 @@ assert any(" task <st_task_find>" in c for c in g.commands.values())
 hub = ui.network_window()
 assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptNetwork'), hub), 'Network route exists before actor_on_first_update'
 assert len(hub.section_buttons) == 10 and hub.selected == 1
+assert hub.nav.IsShown(hub.nav), 'Nested CUIDialogWnd starts hidden; showing the outer PDA does not show navigation'
 nav_rects=[]
 for widget in hub.section_buttons.values():
     rect=(hub.nav.x+widget.x,hub.nav.y+widget.y,widget.width,widget.height)
@@ -502,6 +503,7 @@ hub.Select(hub, 1)
 assert lua.eval('function(a,b) return a==b end')(hub.children[len(hub.children)], hub.nav)
 for index in range(1,9):
     hub.Select(hub,index)
+    assert hub.nav.IsShown(hub.nav), 'navigation remains visible after a tool switch'
     page=hub.pages[index]
     for widget in (page.widgets.values() if page.widgets is not None else []):
         interactive=page._ids is not None and page._ids[widget] is not None

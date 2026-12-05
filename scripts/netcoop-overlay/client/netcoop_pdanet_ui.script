@@ -1124,6 +1124,9 @@ function pdanet_network:__init() super()
 	self.nav = CUIScriptWnd()
 	self.nav:SetWndRect(Frect():set(36, 76, 784, 142))
 	self.nav:SetAutoDelete(false)
+	-- CUIDialogWnd resets visibility to false after CUIWindow construction.
+	-- The PDA shows the outer dialog, not this nested dialog.
+	self.nav:Show(true)
 	self.nav.xml, self.nav.ids = CScriptXmlInit(), 0
 	self.nav.xml:ParseFile(XML)
 	self:AttachChild(self.nav)
@@ -1152,6 +1155,7 @@ function pdanet_network:Select(index)
 	-- The navigation stays above pages created later.
 	self:DetachChild(self.nav)
 	self:AttachChild(self.nav)
+	self.nav:Show(true)
 end
 function pdanet_network:Update()
 	CUIScriptWnd.Update(self)
