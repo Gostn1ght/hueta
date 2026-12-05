@@ -73,7 +73,9 @@ function allow_take(owner_id,item_id)
  if se and se.parent_id~=65535 then return true end
  if record.phase or not restored[key]then return false end
  local login=netcoop_actor_login(owner_id)
- return login~=""and netcoop_server_compat.can_access(item_id,login)
+ local actor,obj=level.object_by_id(owner_id),level.object_by_id(item_id)
+ return login~=""and actor and actor:alive()and obj and actor:position():distance_to(obj:position())<=5
+  and netcoop_server_compat.can_access(item_id,login)or false
 end
 function action(actor_id,id,command,login)
  local actor,obj=level.object_by_id(actor_id),level.object_by_id(id)

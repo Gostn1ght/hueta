@@ -80,6 +80,7 @@ entities[10].parent_id=65535;p.update();assert(memory.netcoop_props[signature.ui
 item.holder=nil;p.update();assert(memory.netcoop_props[signature.uid]and item.frozen and entities[10].position.x==1)
 assert(uids[10]==signature.uid and item.uses==signature.uses and item.condition==signature.condition and item.rounds==signature.rounds and item.children[1]==signature.child)
 assert(p.allow_take(1,10)and not p.allow_take(2,10)and not p.allow_take(200,10),'owner admission, other player and NPC denied')
+actor.position_value=vector():set(50,0,0);assert(not p.allow_take(1,10),'raw trade/ownership admission cannot remotely take an owned world prop');actor.position_value=vector():set(0,0,0)
 assert(p.action(2,10,'pm 2 .1 0 0 0 0','other')~='')
 memory.netcoop_owned[10].access.other=true;assert(p.action(2,10,'pm 2 .1 0 0 0 0','other')=='')
 assert(item.position_value.x==2 and memory.netcoop_props[signature.uid].owner=='owner','granted movement retains original owner')
