@@ -28,7 +28,7 @@ int present_level=1;int*g_pGameLevel=&present_level;
 namespace item_state{enum{f_uid=1};struct State{u64 uid=0;unsigned uses=3,rounds=17;};u16 applicable(const State&){return 7;}}
 struct CObject{u16 id=10;std::string section="wpn_fixture";item_state::State live;u16 ID(){return id;}const std::string&cNameSect(){return section;}};
 struct ItemRecord{u32 incarnation=0;u16 version=0,owner=65535;item_state::State sent;};
-struct ItemOffline{u64 uid=0;std::string section;};
+struct ItemOffline{u64 uid=0;std::string section;item_state::State state;bool have_state=false;};
 std::map<u16,ItemRecord>s_item_records;std::map<u16,ItemOffline>s_item_offline;std::map<u16,item_state::State>s_item_restore;
 u32 s_item_incarnation=0;u64 next_uid=1000;u64 item_new_uid(){return ++next_uid;}
 void item_apply(CObject*o,const item_state::State&s,u16 mask){assert(!(mask&item_state::f_uid));o->live=s;}
@@ -65,7 +65,8 @@ int main(){
  item_state::State saved;saved.uid=777;saved.uses=1;saved.rounds=5;s_item_restore[10]=saved;
  auto&character=item_record_create(&object,captured,1,restored);
  assert(restored&&character.sent.uid==777&&character.sent.uses==1&&character.sent.rounds==5&&item_identity_read(10)==777);
- s_item_offline[10]={777,object.section};auto&online=item_record_create(&object,captured,65535,restored);assert(online.sent.uid==777);
+ ItemOffline offline;offline.uid=777;offline.section=object.section;offline.have_state=true;offline.state=saved;offline.state.rounds=3;
+ s_item_offline[10]=offline;auto&online=item_record_create(&object,captured,65535,restored);assert(online.sent.uid==777&&online.sent.rounds==3&&online.sent.uses==1);
  CSE_Abstract unrelated;game.objects[10]=&unrelated;assert(!item_identity_entity(10)&&!item_identity_store(10,99));
  game.objects[10]=&loaded;loaded.m_ini_string=std::string(NET_PacketSizeLimit,'x');const auto oversized=loaded.m_ini_string;
  assert(!item_identity_store(10,999)&&loaded.m_ini_string==oversized);

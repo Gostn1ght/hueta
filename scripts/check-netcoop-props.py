@@ -23,6 +23,15 @@ function alife_release()error('RP must not release items')end
 alife_storage_manager={get_state=function()return memory end}
 function netcoop_item_uid(id)return uids[id]or''end
 function netcoop_prop_item_uid(id)return netcoop_item_uid(id)end
+function netcoop_prop_item_state(id)
+ local o=objects[id];if not o or snapshot_fail then return''end
+ return table.concat({uids[id],o.uses,o.rounds,o.condition},'|')
+end
+function netcoop_prop_restore_state(id,snapshot)
+ local key,uses,rounds,condition=snapshot:match('^([^|]+)|([^|]+)|([^|]+)|([^|]+)$')
+ if key~=uids[id]then return false end
+ local o=objects[id];o.uses,o.rounds,o.condition=tonumber(uses),tonumber(rounds),tonumber(condition);return true
+end
 function alife_object(id)return entities[id]end
 level={object_by_id=function(id)return objects[id]end}
 function netcoop_actor_login(id)return(id==1 and'owner')or(id==2 and'other')or''end
@@ -63,21 +72,25 @@ load('netcoop_props',root/'server/netcoop_props.script')
 g.server_source=(root/'server/netcoop_props.script').read_text(encoding='utf-8')
 lua.execute(r'''
 local p=netcoop_props;local signature={uid=uids[10],uses=item.uses,condition=item.condition,rounds=item.rounds,child=item.children[1]}
-assert(p.action(1,10,'pp 1 .1 0 0 0 0','owner')=='');assert(drops==1 and not next(memory.netcoop_props))
+assert(p.action(1,10,'pp 1 .1 0 0 0 0','owner')=='');assert(drops==1 and memory.netcoop_props[signature.uid].phase=='placing')
 assert(not p.allow_take(1,10)and not p.allow_take(2,10),'pending detach is reserved against all takers')
 assert(p.action(1,10,'pp 1 .1 0 0 0 0','owner')~=''and drops==1,'repeat cannot enqueue another detach')
-p.update();assert(item.holder==actor and not next(memory.netcoop_props),'wait for both canonical and runtime detach')
-entities[10].parent_id=65535;p.update();assert(not next(memory.netcoop_props))
+p.update();assert(item.holder==actor and memory.netcoop_props[signature.uid].phase=='placing','wait for both canonical and runtime detach')
+entities[10].parent_id=65535;p.update();assert(memory.netcoop_props[signature.uid].phase=='placing')
 item.holder=nil;p.update();assert(memory.netcoop_props[signature.uid]and item.frozen and entities[10].position.x==1)
 assert(uids[10]==signature.uid and item.uses==signature.uses and item.condition==signature.condition and item.rounds==signature.rounds and item.children[1]==signature.child)
 assert(p.allow_take(1,10)and not p.allow_take(2,10)and not p.allow_take(200,10),'owner admission, other player and NPC denied')
 assert(p.action(2,10,'pm 2 .1 0 0 0 0','other')~='')
 memory.netcoop_owned[10].access.other=true;assert(p.action(2,10,'pm 2 .1 0 0 0 0','other')=='')
 assert(item.position_value.x==2 and memory.netcoop_props[signature.uid].owner=='owner','granted movement retains original owner')
--- Reload actual module with persisted Lua data and the same original CSE item.
+-- Capture exact live fields on the actual save_state callback, before the paired world checkpoint.
+item.uses,item.rounds,item.condition=2,9,.4;p.save_state()
+local exact_snapshot=memory.netcoop_props[signature.uid].snapshot
+snapshot_fail=true;assert(not pcall(p.save_state)and memory.netcoop_props[signature.uid].snapshot==exact_snapshot);snapshot_fail=false
+-- Reload actual module with persisted Lua data; model stale spawn defaults for state fields.
 local fresh={};setfenv(assert(loadstring(server_source)),setmetatable(fresh,{__index=_G}))();netcoop_props=fresh;p=fresh
-item.position_value=vector():set(40,0,0);item.frozen=false;p.update()
-assert(item.position_value.x==2 and item.frozen,'fresh module must restore saved pose onto the same UID')
+item.position_value=vector():set(40,0,0);item.frozen=false;item.uses,item.rounds,item.condition=3,17,.7;p.update()
+assert(item.position_value.x==2 and item.frozen and item.rounds==9 and item.uses==2 and item.condition==.4,'fresh module must restore saved pose and exact fields onto the same UID')
 local pointer=item;assert(p.action(1,10,'pm 2 .1 0 0 0 0','owner')==''and objects[10]==pointer,'idempotent same-instance move')
 wall=true;assert(p.action(1,10,'pm 3 .1 0 0 0 0','owner')~='');wall=false
 zone_denied=true;assert(p.action(1,10,'pm 3 .1 0 0 0 0','owner')=='safe zone');zone_denied=false
@@ -93,11 +106,25 @@ assert(memory.netcoop_owned[30].uid==signature.uid,'persistent identity is UID, 
 -- Ordinary pickup keeps all state and removes placement policy without repacking/recreation.
 item.holder=actor;entities[30].parent_id=1;now=now+2000;p.update()
 assert(not memory.netcoop_props[signature.uid]and not memory.netcoop_owned[30])
-assert(item.uses==3 and item.rounds==17 and item.children[1]==99)
+assert(item.uses==2 and item.rounds==9 and item.children[1]==99)
 -- A queued item whose physics never arrives is retained, not replaced or erased.
 item._id=30;item.no_shell=true;assert(p.action(1,30,'pp 1 .1 0 0 0 0','owner')=='')
 item.holder=nil;entities[30].parent_id=65535;now=now+3001;p.update()
 assert(objects[30]==item and entities[30]and not memory.netcoop_owned[30]and not memory.netcoop_props[signature.uid])
+-- Checkpoint interruption before detach: restart releases only the phase lock, retaining the held original.
+item.no_shell=false;item.holder=actor;entities[30].parent_id=1
+assert(p.action(1,30,'pp 1 .1 0 0 0 0','owner')=='')
+fresh={};setfenv(assert(loadstring(server_source)),setmetatable(fresh,{__index=_G}))();netcoop_props=fresh;p=fresh;p.load_state();p.update()
+assert(item.holder==actor and not memory.netcoop_owned[30]and not memory.netcoop_props[signature.uid])
+-- After detach but before completion: durable intent recovers by UID and saved fields.
+assert(p.action(1,30,'pp 1 .1 0 0 0 0','owner')=='');item.holder=nil;entities[30].parent_id=65535
+fresh={};setfenv(assert(loadstring(server_source)),setmetatable(fresh,{__index=_G}))();netcoop_props=fresh;p=fresh;p.load_state()
+assert(not p.allow_take(1,30)and p.action(1,30,'pm 2 .1 0 0 0 0','owner')~='','cannot overwrite un-restored state')
+p.update();assert(memory.netcoop_props[signature.uid].phase==nil and p.allow_take(1,30)and item.rounds==9)
+local good_snapshot=memory.netcoop_props[signature.uid].snapshot
+memory.netcoop_props[signature.uid].snapshot='wrong_uid|2|9|.4';p.load_state();p.update()
+assert(not p.allow_take(1,30)and objects[30]==item and item.rounds==9,'invalid saved state must remain fenced without deleting or cloning')
+memory.netcoop_props[signature.uid].snapshot=good_snapshot;p.load_state();p.update();assert(p.allow_take(1,30))
 ''')
 # Execute the real shared access policy too, including non-item ID reuse.
 policy=(root/'server/netcoop_server_compat.script').read_text(encoding='utf-8')
@@ -122,6 +149,9 @@ placeable_furniture={states={IDLE=1,HOLDING=2},get_state=function()return state 
  func_place_item=function(o)item_id=o:id()end,
  start_placing_item=function(section)if state~=1 then item_id=nil;return end;state=2;bbox={};base_loc=vector():set(0,0,0);base_rot=0 end,
  create_object=function()fallback=fallback+1 end}
+stopped_preview=0;local bbox_drawer={Stop=function()stopped_preview=stopped_preview+1 end}
+local function on_key_press()bbox_drawer:Stop()end
+placeable_furniture.on_game_start=function()return on_key_press end
 function preview_bbox()return bbox,base_loc,base_rot end
 function preview_id()return item_id end
 game={translate_string=function(s)return s end};actor_menu={set_msg=function()end}
@@ -137,12 +167,12 @@ local shape=preview_bbox();shape:CheckForCollisions();assert_factory_restored()
 local quaternion=aol_rotation.Quaternion(vector():set(0,0,0))
 placeable_furniture.create_object(item:section(),vector():set(1,2,3),quaternion)
 assert(commands[#commands][1]==1 and commands[#commands][2]==30 and commands[#commands][4]=='pp 1.000 2.100 3.000 0.000 0.000 0.000')
-assert(item.holder==actor and item.rounds==17,'preview cannot locally consume/drop/clone the original')
+assert(item.holder==actor and item.rounds==9,'preview cannot locally consume/drop/clone the original')
 placeable_furniture.set_state(1);item.holder=nil;v.receive('30|wpn_fixture\n');assert(v.is_prop(30))
 local flags={ret_value=true};callbacks.on_before_key_press(1,1,false,flags);assert(not flags.ret_value)
 placeable_furniture.create_object(item:section(),vector():set(2,2,3),quaternion)
 assert(commands[#commands][1]==2 and commands[#commands][4]:sub(1,3)=='pm ')
 placeable_furniture.set_state(1);placeable_furniture.create_object('normal_furniture',vector():set(0,0,0),quaternion);assert(fallback==1)
-v.netcoop_reset_actor();assert(not v.is_prop(30))
+placeable_furniture.set_state(2);v.netcoop_reset_actor();assert(not v.is_prop(30)and stopped_preview==1)
 ''')
 print('PASS actual RP adapters: original UID/ammo/uses/children, deferred detach, replay, owner/grants/NPC policy, geometry failure scope, malformed positions, ID reuse/rebind, pickup, timeout retention, native-UI closure routing and precise preview origin; no game acceptance')

@@ -2795,6 +2795,8 @@ void CLevel::script_register(lua_State* L)
 		def("netcoop_item_info", &netcoop::script_item_info),
 		def("netcoop_item_uid", &netcoop::script_item_uid),
 		def("netcoop_prop_item_uid", &netcoop::script_prop_item_uid),
+		def("netcoop_prop_item_state", &netcoop::script_prop_item_state),
+		def("netcoop_prop_restore_state", &netcoop::script_prop_restore_state),
 		def("netcoop_master_state", &netcoop::script_master_state),
 		def("netcoop_world_order", &netcoop::script_world_order),
 		def("netcoop_item_action", &netcoop::script_item_action),

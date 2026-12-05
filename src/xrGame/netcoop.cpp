@@ -2,6 +2,7 @@
 #include "netcoop.h"
 #include "netcoop_consumption.h"
 #include "netcoop_item_identity.h"
+#include "netcoop_prop_state.h"
 #include "../xrSound/SoundVoice.h"
 #include "xr_level_controller.h"
 #include "ui_defs.h"

@@ -41,7 +41,7 @@ static u32 s_item_cursor = 0;
 static xr_map<u16, item_state::State> s_item_restore;
 // Items that went offline (ALife keeps their server entity and ID): the
 // instance keeps its uid when it comes back online.
-struct ItemOffline { u64 uid; shared_str section; };
+struct ItemOffline { u64 uid; shared_str section; item_state::State state; bool have_state = false; };
 static xr_map<u16, ItemOffline> s_item_offline;
 struct ItemResync { u16 actor; u32 next; };
 static xr_map<u32, ItemResync> s_item_resync; // ClientID -> next record key
@@ -238,7 +238,17 @@ static ItemRecord& item_record_create(CObject* object, const item_state::State& 
 	auto offline = s_item_offline.find(object->ID());
 	if (offline != s_item_offline.end())
 	{
-		if (offline->second.section == object->cNameSect()) record.sent.uid = offline->second.uid;
+		if (offline->second.section == object->cNameSect())
+		{
+			if (offline->second.have_state)
+			{
+				const u16 mask = item_state::applicable(captured) & item_state::applicable(offline->second.state);
+				item_apply(object, offline->second.state, u16(mask & ~item_state::f_uid));
+				item_capture(object, record.sent);
+				restored = true;
+			}
+			record.sent.uid = offline->second.uid;
+		}
 		s_item_offline.erase(offline);
 	}
 	auto saved = s_item_restore.find(object->ID());
@@ -434,6 +444,8 @@ void item_destroyed(u16 id)
 		if (object && Level().Server && Level().Server->game && Level().Server->game->get_entity_from_eid(id))
 		{
 			ItemOffline offline; offline.uid = found->second.sent.uid; offline.section = object->cNameSect();
+			offline.have_state = item_capture(object, offline.state);
+			offline.state.uid = offline.uid;
 			s_item_offline[id] = offline;
 		}
 		else s_item_offline.erase(id);
@@ -797,6 +809,35 @@ LPCSTR script_prop_item_uid(u16 id)
 	LPCSTR text = script_item_uid(id);
 	auto found = s_item_records.find(id);
 	return text[0] && found != s_item_records.end() && item_identity_read(id) == found->second.sent.uid ? text : "";
+}
+
+LPCSTR script_prop_item_state(u16 id)
+{
+	static xr_string encoded;
+	encoded.clear();
+	if (!enabled() || pure_client() || !script_prop_item_uid(id)[0]) return encoded.c_str();
+	item_state::State state;
+	if (!item_capture(Level().Objects.net_Find(id), state)) return encoded.c_str();
+	state.uid = s_item_records.find(id)->second.sent.uid;
+	const std::string text = netcoop_prop_state::encode(state);
+	item_state::State checked;
+	if (netcoop_prop_state::decode(text, state.uid, checked)) encoded = text.c_str();
+	return encoded.c_str();
+}
+
+bool script_prop_restore_state(u16 id, LPCSTR snapshot)
+{
+	if (!enabled() || pure_client() || !snapshot || xr_strlen(snapshot) > 1024 || !script_prop_item_uid(id)[0]) return false;
+	CObject* object = Level().Objects.net_Find(id);
+	CSE_Abstract* entity = item_identity_entity(id);
+	if (!object || object->getDestroy() || object->H_Parent() || !entity || entity->ID_Parent != 0xffff) return false;
+	item_state::State saved, current;
+	const u64 uid = s_item_records.find(id)->second.sent.uid;
+	if (!netcoop_prop_state::decode(snapshot, uid, saved) || !item_capture(object, current) ||
+		item_state::applicable(saved) != item_state::applicable(current)) return false;
+	item_apply(object, saved, u16(item_state::applicable(saved) & ~item_state::f_uid));
+	server_item_touch(id);
+	return true;
 }
 
 // ---- server-executed item actions (stage 3) -----------------------------------

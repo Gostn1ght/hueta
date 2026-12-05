@@ -385,6 +385,8 @@ void client_flush_player_state();
 LPCSTR script_item_info(u16 id);
 LPCSTR script_item_uid(u16 id);
 LPCSTR script_prop_item_uid(u16 id);
+LPCSTR script_prop_item_state(u16 id);
+bool script_prop_restore_state(u16 id, LPCSTR snapshot);
 LPCSTR script_master_state(); // world master schedules for the server Lua
 // World orders carried out by the master for every location (false: no master writer here).
 bool script_world_order(LPCSTR account, LPCSTR order, LPCSTR source, LPCSTR target, float a, float b, float c, float d);

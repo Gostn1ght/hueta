@@ -1,5 +1,5 @@
 -- RP placement moves the original inventory entity. No item creation/release.
-local pending,applied={},{}
+local pending,applied,restored={},{},{}
 local next_scan,last_image,resend=0,nil,0
 local function state()
  local m=alife_storage_manager.get_state();m.netcoop_props=m.netcoop_props or {};m.netcoop_owned=m.netcoop_owned or {}
@@ -56,8 +56,9 @@ local function bind(id,key,record)
  local access=owned[id];access=access and access.kind=="prop"and access.uid==key and access.access or {}
  owned[id]={kind="prop",uid=key,owner=record.owner,section=record.section,access=access}
 end
-local function apply(obj,se,record)
+local function apply(obj,se,record,restore)
  local shell=obj:get_physics_shell();if not shell then return false end
+ if restore and(not record.snapshot or not netcoop_prop_restore_state(obj:id(),record.snapshot))then return false end
  obj:force_set_angle(vec(record.rotation),false)
  obj:force_set_position(vec(record.position),false)
  local zero=vector():set(0,0,0);shell:set_linear_vel(zero);shell:set_angular_vel(zero);shell:freeze()
@@ -70,6 +71,7 @@ function allow_take(owner_id,item_id)
  if not record then return true end
  local se=alife_object(item_id)
  if se and se.parent_id~=65535 then return true end
+ if record.phase or not restored[key]then return false end
  local login=netcoop_actor_login(owner_id)
  return login~=""and netcoop_server_compat.can_access(item_id,login)
 end
@@ -88,20 +90,24 @@ function action(actor_id,id,command,login)
   if se.parent_id~=actor_id or not obj:parent()or obj:parent():id()~=actor_id then return "item ownership changed"end
  elseif verb=="pm"then
   if se.parent_id~=65535 or obj:parent()or not poses[key]or poses[key].section~=obj:section()then return "this is not a placed RP item"end
+  if poses[key].phase or not restored[key]then return "RP item recovery is not complete"end
   if not netcoop_server_compat.can_access(id,login)then return "you do not have access to this RP item"end
  else return "invalid placement action"end
  local ok,blocked=pcall(collision,obj,pos,rotation)
  if not ok or blocked then return "placement intersects another object"end
- local record={id=id,section=obj:section(),owner=login,position=pos,rotation=rotation}
+ local snapshot=netcoop_prop_item_state and netcoop_prop_item_state(id)or""
+ if snapshot==""then return "item state is not ready for placement"end
+ local record={id=id,section=obj:section(),owner=login,position=pos,rotation=rotation,snapshot=snapshot}
  if verb=="pm"then
   record.owner=poses[key].owner
   if not apply(obj,se,record)then return "item physics is not ready"end
-  poses[key]=record;bind(id,key,record);applied[id]=key;next_scan=0;return ""
+  poses[key]=record;bind(id,key,record);applied[id]=key;restored[key]=true;next_scan=0;return ""
  end
  local p={id=id,uid=key,actor=actor_id,owner=login,record=record,deadline=time_global()+3000}
+ record.phase="placing";poses[key]=record
  pending[id]=p;owned[id]={kind="prop",uid=key,owner=login,section=obj:section(),access={},prop_pending=true}
  local dropped,err=pcall(actor.drop_item_and_teleport,actor,obj,vec(pos))
- if not dropped then pending[id]=nil;owned[id]=nil;return "could not queue original item placement"end
+ if not dropped then pending[id]=nil;owned[id]=nil;poses[key]=nil;return "could not queue original item placement"end
  return ""
 end
 function update()
@@ -113,12 +119,13 @@ function update()
    if actor:position():distance_to(vec(p.record.position))>5 then failed=true
    else
     local ok,done=pcall(apply,obj,se,p.record)
-    if ok and done then poses[p.uid]=p.record;bind(id,p.uid,p.record);applied[id]=p.uid;pending[id]=nil;next_scan=0;result(p)
+    if ok and done then p.record.phase=nil;poses[p.uid]=p.record;bind(id,p.uid,p.record);applied[id]=p.uid;restored[p.uid]=true;pending[id]=nil;next_scan=0;result(p)
     elseif not ok then failed=true end
    end
   end
   if failed then
    pending[id]=nil;local entry=owned[id];if entry and entry.kind=="prop"and entry.uid==p.uid then owned[id]=nil end
+   if poses[p.uid]==p.record then poses[p.uid]=nil end
    result(p,"placement did not complete; original item was not recreated or deleted")
   end
  end
@@ -131,10 +138,14 @@ function update()
    local se=alife_object(id)
    if se and se.parent_id==65535 and not obj:parent()then
     bind(id,key,record);present[id]=true
-    if applied[id]~=key then local ok,done=pcall(apply,obj,se,record);if ok and done then applied[id]=key end end
+    if applied[id]~=key then
+     local ok,done=pcall(apply,obj,se,record,not restored[key])
+     if ok and done then record.phase=nil;applied[id]=key;restored[key]=true end
+    end
+    if restored[key]then local snapshot=netcoop_prop_item_state(id);if snapshot~=""then record.snapshot=snapshot end end
     lines[#lines+1]=id.."|"..record.section
    elseif se and se.parent_id~=65535 then
-    poses[key]=nil;local entry=owned[id];if entry and entry.kind=="prop"and entry.uid==key then owned[id]=nil end
+    poses[key]=nil;restored[key]=nil;local entry=owned[id];if entry and entry.kind=="prop"and entry.uid==key then owned[id]=nil end
    end
   end
  end end
@@ -151,6 +162,34 @@ function update()
  end
  return false
 end
+function save_state()
+ local poses=state()
+ if not next(poses)or not game_objects_iter then return end
+ for obj in game_objects_iter()do
+  local key=uid(obj:id());local record=poses[key]
+  if record and restored[key]and record.section==obj:section()then
+   local se=alife_object(obj:id())
+   if se and se.parent_id==65535 and not obj:parent()then
+    local snapshot=netcoop_prop_item_state(obj:id())
+    if snapshot==""then error("RP item state unavailable during checkpoint")end
+    record.snapshot=snapshot
+   end
+  end
+ end
+end
+function load_state()
+ pending,applied,restored={},{},{};next_scan=0;last_image=nil;resend=0
+ local poses,owned=state()
+ for id,entry in pairs(owned)do
+  if entry.kind=="prop"and entry.prop_pending then
+   if not poses[entry.uid]then owned[id]=nil else entry.prop_pending=nil end
+  end
+ end
+end
 function on_game_start()
- if not(netcoop_pure_client and netcoop_pure_client())and AddUniqueCall then AddUniqueCall(update)end
+ if not(netcoop_pure_client and netcoop_pure_client())then
+  if AddUniqueCall then AddUniqueCall(update)end
+  RegisterScriptCallback("save_state",save_state)
+  RegisterScriptCallback("load_state",load_state)
+ end
 end
