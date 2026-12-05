@@ -117,6 +117,23 @@ struct FindLogin
 	}
 };
 
+bool server_kick(LPCSTR login, xr_string& message)
+{
+	if (!login || !login_valid(login)) { message = "invalid login"; return false; }
+	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server)
+	{ message = "this instance is not a server"; return false; }
+	FindLogin find;
+	find.login = login;
+	to_lower(find.login);
+	Level().Server->ForEachClientDo(find);
+	if (!find.found) { message = "player is not connected here"; return false; }
+	// Ordinary disconnect follows the existing save/restore rollback path.
+	// No ban, device restriction, account removal or manual lease release.
+	Level().Server->DisconnectClient(find.found, "@You were disconnected by the server administrator");
+	message = xr_string(login) + " disconnected (reconnection allowed)";
+	return true;
+}
+
 bool server_ban(LPCSTR login, xr_string& message)
 {
 	if (!login || !login_valid(login)) { message = "invalid login"; return false; }
@@ -307,7 +324,7 @@ static void master_window_clean(char* text)
 static bool master_window_allowed(const xr_string& line)
 {
 	if (line.empty() || line.size() > 240 || line.find_first_of(";\r\n") != xr_string::npos) return false;
-	static const char* const allowed[] = {"sv_ban ", "sv_unban ", "sv_account_role ", "sv_leader ", "sv_cmd "};
+	static const char* const allowed[] = {"sv_kick ", "sv_ban ", "sv_unban ", "sv_account_role ", "sv_leader ", "sv_cmd "};
 	for (const char* prefix : allowed)
 		if (!line.compare(0, xr_strlen(prefix), prefix)) return true;
 	return false;

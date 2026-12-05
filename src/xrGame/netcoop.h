@@ -251,6 +251,7 @@ void server_list_accounts(xr_string& out);
 // Hardware bans (the account's device digest) and the dedicated console's
 // Players tab (netcoop_console.inc).
 bool server_ban(LPCSTR login, xr_string& message);
+bool server_kick(LPCSTR login, xr_string& message);
 bool server_unban(LPCSTR login, xr_string& message);
 bool server_apply_role_online(LPCSTR login, u8 role);
 void server_list_bans(xr_string& out);

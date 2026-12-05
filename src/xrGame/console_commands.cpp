@@ -2574,6 +2574,18 @@ public:
 	}
 };
 
+class CCC_NetcoopKick : public IConsole_Command
+{
+public:
+	CCC_NetcoopKick(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
+	void Execute(LPCSTR args) override
+	{
+		xr_string message;
+		const bool ok = netcoop::server_kick(args, message);
+		Msg("%s %s: %s", ok ? "*" : "!", cName, message.c_str());
+	}
+};
+
 class CCC_NetcoopBans : public IConsole_Command
 {
 public:
@@ -2734,6 +2746,7 @@ void CCC_RegisterCommands()
 	CMD1(CCC_NetcoopHandGrip, "netcoop_hand_grip");
 	CMD1(CCC_NetcoopUnbind, "sv_account_unbind");
 	CMD2(CCC_NetcoopBan, "sv_ban", true);
+	CMD1(CCC_NetcoopKick, "sv_kick");
 	CMD2(CCC_NetcoopBan, "sv_unban", false);
 	CMD1(CCC_NetcoopBans, "sv_bans");
 	CMD1(CCC_NetcoopLeader, "sv_leader");

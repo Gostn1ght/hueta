@@ -110,7 +110,7 @@ struct View
 
 struct Button { int id; std::wstring text; RECT rc{}; bool accent = false; COLORREF color = 0; };
 enum { B_EMISSION = 1, B_PSI, B_WEATHER, B_SPEED, B_LOGS, B_TOGGLE, B_RUN, B_LOC_ON, B_LOC_OFF, B_NODE_LOG, B_DIAGNOSTICS, B_ROLE_ADMIN, B_ROLE_PLAYER, B_PLAYER_ACTIONS, T_LOCATIONS = 100, T_PLAYERS, T_JOURNAL, T_CONSOLE };
-enum class PlayerAction { ban = 1, unban, appoint_leader, revoke_leader };
+enum class PlayerAction { ban = 1, unban, appoint_leader, revoke_leader, kick };
 
 struct State
 {
@@ -320,6 +320,7 @@ bool write_host_command(const std::wstring& folder, const std::string& map, cons
 std::string moderation_command(PlayerAction action, const PlayerRow& target)
 {
     if (!moderation_login(target.login)) return {};
+    if (action == PlayerAction::kick) return "sv_kick " + target.login;
     if (action == PlayerAction::ban) return "sv_ban " + target.login;
     if (action == PlayerAction::unban) return "sv_unban " + target.login;
     if (target.slot < 1 || target.slot > 10) return {};
@@ -356,12 +357,14 @@ bool moderation_selftest(const std::wstring& root)
 {
     const PlayerRow target{"fixture", "", "k00_marsh", "dolg", "player", "", "", 2};
     if (moderation_command(PlayerAction::ban, target) != "sv_ban fixture" ||
+        moderation_command(PlayerAction::kick, target) != "sv_kick fixture" ||
         moderation_command(PlayerAction::appoint_leader, target) != "sv_leader fixture 2 dolg" ||
         moderation_command(PlayerAction::revoke_leader, target) != "sv_leader fixture 2 off")
         return false;
     auto invalid = target;
     invalid.login = "fixture;quit";
     if (!moderation_command(PlayerAction::ban, invalid).empty()) return false;
+    if (!moderation_command(PlayerAction::kick, invalid).empty()) return false;
     invalid = target;
     invalid.slot = 0;
     if (!moderation_command(PlayerAction::appoint_leader, invalid).empty()) return false;
@@ -1204,6 +1207,7 @@ void player_actions(State& s)
         AppendMenuW(menu, MF_STRING | (allowed ? MF_ENABLED : MF_GRAYED), UINT_PTR(action), label);
     };
     add(PlayerAction::ban, L"Заблокировать аккаунт", !banned && !target.location.empty());
+    add(PlayerAction::kick, L"Отключить игрока (без бана)", !banned && !target.location.empty());
     add(PlayerAction::unban, L"Разблокировать аккаунт", banned);
     add(PlayerAction::appoint_leader, L"Назначить лидером своей группировки", !banned && target.slot > 0 && !target.faction.empty());
     add(PlayerAction::revoke_leader, L"Снять лидерство группировки", !banned && target.slot > 0);
@@ -1219,6 +1223,7 @@ void player_actions(State& s)
     const bool leader = action == PlayerAction::appoint_leader || action == PlayerAction::revoke_leader;
     const std::wstring name = widen(target.login) + (leader ? L" · персонаж " + std::to_wstring(target.slot) : L"");
     const wchar_t* verb = action == PlayerAction::ban ? L"Заблокировать " :
+        action == PlayerAction::kick ? L"Отключить от сервера " :
         action == PlayerAction::unban ? L"Разблокировать " :
         action == PlayerAction::appoint_leader ? L"Назначить лидером " : L"Снять лидерство у ";
     if (MessageBoxW(s.hwnd, (verb + name + L"?").c_str(), L"Lost Zone — мастер", MB_YESNO | MB_ICONQUESTION) != IDYES)
