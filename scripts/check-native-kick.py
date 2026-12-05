@@ -15,7 +15,7 @@ using LPCSTR=const char*;using xr_string=std::string;
 void to_lower(xr_string& s){std::transform(s.begin(),s.end(),s.begin(),[](unsigned char c){return char(c>='A'&&c<='Z'?c+32:c);});}
 bool login_valid(LPCSTR s){if(!s)return false;std::string v=s;return v.size()>=3&&v.size()<=20&&v.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")==std::string::npos;}
 struct IClient{virtual ~IClient()=default;};struct xrClientData:IClient{std::string netcoop_login;};
-bool active=true,client=false;bool enabled(){return active;}bool pure_client(){return client;}
+bool active=true,fixture_client=false;bool enabled(){return active;}bool pure_client(){return fixture_client;}
 struct Server {std::vector<IClient*> clients;unsigned kicks=0;IClient* victim=nullptr;
  template<class F>void ForEachClientDo(F& f){for(auto* c:clients)f(c);}
  void DisconnectClient(IClient* c,LPCSTR reason){assert(std::string(reason).find("administrator")!=std::string::npos);victim=c;++kicks;}
@@ -28,7 +28,7 @@ int main(){
  assert(!server_kick("offline",message)&&server.kicks==1);
  assert(!server_kick("Alpha;quit",message)&&server.kicks==1);
  assert(!server_kick(nullptr,message)&&server.kicks==1);
- client=true;assert(!server_kick("Beta",message));client=false;
+ fixture_client=true;assert(!server_kick("Beta",message));fixture_client=false;
  active=false;assert(!server_kick("Beta",message));active=true;
  g_pGameLevel=nullptr;assert(!server_kick("Beta",message));g_pGameLevel=&level;
  // No blacklist created: an ordinary reconnect is eligible for another kick.

@@ -62,6 +62,13 @@ bool server_character_restoring(u16 actor_id)
 		s_character_restore.find(actor_id) != s_character_restore.end();
 }
 
+bool server_item_restoring(u16 item_id)
+{
+    if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
+    const CSE_Abstract* item = Level().Server->game->get_entity_from_eid(item_id);
+    return item && server_character_restoring(item->ID_Parent);
+}
+
 bool server_character_accepts(xrClientData* CL, u16 type)
 {
 	if (!CL) return true;

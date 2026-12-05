@@ -216,6 +216,8 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-kick.py
           if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-restore-ammo.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-script-transfer.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-corpse-loot-access.py

@@ -166,7 +166,10 @@ void CWeaponAmmo::OnH_B_Chield()
 
 void CWeaponAmmo::OnH_B_Independent(bool just_before_destroy)
 {
-	if (!Useful())
+	// A scripted restore transfer detaches the old runtime parent before
+	// TAKE is processed. CSE already names the restoring destination: retain
+	// the original empty box through this ownership transition as well.
+	if (!Useful() && !netcoop::server_item_restoring(ID()))
 	{
 		if (Local())
 		{
@@ -198,6 +201,9 @@ s32 CWeaponAmmo::Sort(PIItem pIItem)
 */
 bool CWeaponAmmo::Get(CCartridge& cartridge)
 {
+	// Reload/automatic reload must not consume a retained original while
+	// admission is still verifying the complete UID set.
+	if (H_Parent() && netcoop::server_character_restoring(H_Parent()->ID())) return false;
 	if (!m_boxCurr) return false;
 	cartridge.m_ammoSect = cNameSect();
 
