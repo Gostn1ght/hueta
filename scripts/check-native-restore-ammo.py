@@ -36,15 +36,21 @@ struct CWeaponAmmo:Base{
  bool Get(CCartridge&);void OnH_B_Independent(bool);
 };
 '''+method('WeaponAmmo.cpp','bool CWeaponAmmo::Get(')+method('WeaponAmmo.cpp','void CWeaponAmmo::OnH_B_Independent(')+r'''
+struct CWeaponMagazined {Actor*parent=nullptr;unsigned reloads=0;Actor*H_Parent(){return parent;}void ReloadMagazine();};
+'''+method('WeaponMagazined.cpp','void CWeaponMagazined::ReloadMagazine()').split('\n\tm_needReload = false;')[0]+r'''
+ ++reloads;
+}
 int main(){
  Game game;Server server;server.game=&game;world.Server=&server;game.entities[50]={8};
  Actor owner;Inventory inventory;CWeaponAmmo box;box.parent=&owner;box.m_pInventory=&inventory;CCartridge round;
+ CWeaponMagazined weapon;weapon.parent=&owner;weapon.ReloadMagazine();assert(!weapon.reloads);
  assert(netcoop::server_item_restoring(50)&&!netcoop::server_item_restoring(51));
  assert(!box.Get(round)&&box.m_boxCurr==2&&inventory.updates==0);
  // CSE TAKE committed, runtime SELL is still being dispatched: preserve
  // even an empty reserved original through temporary parent detachment.
  box.m_boxCurr=0;box.OnH_B_Independent(false);assert(!box.destroyed&&!box.m_ready_to_destroy&&box.detaches==1);
  netcoop::pending=false;assert(!netcoop::server_item_restoring(50));
+ weapon.ReloadMagazine();assert(weapon.reloads==1);
  box.m_boxCurr=2;assert(box.Get(round)&&box.m_boxCurr==1&&inventory.updates==1);
  assert(box.Get(round)&&box.m_boxCurr==0&&inventory.updates==2);assert(!box.Get(round));
  box.OnH_B_Independent(false);assert(box.destroyed==1&&box.m_ready_to_destroy);

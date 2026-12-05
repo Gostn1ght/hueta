@@ -491,6 +491,9 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
 
 void CWeaponMagazined::ReloadMagazine()
 {
+	// Returning an unavailable cartridge from Get must not re-enter this
+	// recursive box-selection loop while restore still owns the inventory.
+	if (H_Parent() && netcoop::server_character_restoring(H_Parent()->ID())) return;
 	m_needReload = false;
 	m_BriefInfo_CalcFrame = 0;
 
