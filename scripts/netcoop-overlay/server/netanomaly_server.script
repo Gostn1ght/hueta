@@ -43,6 +43,9 @@ local function use_door(entity_id, args)
 	if not (obj and obj:alive() and db.actor and db.actor:id() == entity_id and
 		door and db.level_doors and db.level_doors[id]) then return end
 	if obj:position():distance_to(door:position()) > DOOR_REACH then return end
+	-- Placed doors keep the same owner/granted-access policy as other furniture.
+	local login=netcoop_actor_login and netcoop_actor_login(entity_id) or ""
+	if netcoop_server_compat and not netcoop_server_compat.can_access(id,login) then return end
 	local now = time_global()
 	if now < (door_next[entity_id] or 0) then return end
 	door_next[entity_id] = now + DOOR_EVERY

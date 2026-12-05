@@ -2036,6 +2036,7 @@ local function furniture_pickup(actor, obj, login)
 	local entry = owned()[obj:id()]
 	if entry and entry.owner ~= login then return "only the player who placed it can pick it up" end
 	local wrapper = bind_hf_base and bind_hf_base.get_wrapper(obj:id())
+	if not wrapper and netcoop_furniture then wrapper=netcoop_furniture.door_wrapper(obj) end
 	if not wrapper then return "this is not furniture" end
 	if not wrapper:is_pickupable() then return "this cannot be picked up" end
 	local m=alife_storage_manager.get_state()

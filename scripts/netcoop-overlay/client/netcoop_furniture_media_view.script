@@ -1,0 +1,107 @@
+-- Audio/UI replicas only: no ALife creation, item consumption or local shared controls.
+local radios,voices,openers={},{},{}
+local next_update=0
+local channel_keys={}
+local function obj(id)return level.object_by_id(tonumber(id))end
+local function kind(o)return o and netcoop_furniture_view and netcoop_furniture_view.kind(o)end
+local function request(id,command)return netcoop_item_action(2,id,65535,"hf "..command)end
+local function upvalue(fn,key)
+ if type(fn)~="function" then return nil end
+ for i=1,64 do local name,value=debug.getupvalue(fn,i);if not name then break end;if name==key then return value end end
+end
+function radio(id,verb,value)
+ local o=obj(id);if kind(o)~="radio" then return false end
+ if verb=="channel" then value=channel_keys[tonumber(value)];if not value then return false end end
+ request(id,"radio "..verb.." "..tostring(value));return true
+end
+function radio_state(id)return radios[id]end
+local function stop(d)if d and d.sound then d.sound:stop();d.sound=nil end end
+function receive(data)
+ if type(data)~="string" or #data>512 then return end
+ local id,sec,on,channel,volume,serial,path=data:match("^(%d+)|([%w_%.%-]+)|([01])|(channel_[%w_]+)|([%d%.]+)|(%d+)|([%w_\\%.%-]+)$")
+ id,volume,serial=tonumber(id),tonumber(volume),tonumber(serial)
+ local o=id and obj(id)
+ if not o or o:section()~=sec or kind(o)~="radio" or not volume or volume<.12 or volume>.98 or not (path:match("^radio\\_channel_[12]\\") or path:match("^anomaly_radio_addon\\[%w_]+\\")) then return end
+ local previous=radios[id]
+ if previous and (previous.section~=sec or previous.serial~=serial or previous.path~=path or on=="0") then stop(previous) end
+ local d=previous or {};d.section,d.serial,d.path,d.on,d.channel,d.volume,d.seen=sec,serial,path,on=="1",channel,volume,time_global()
+ radios[id]=d
+end
+function note(data)
+ if type(data)~="string" or #data>512 then return end
+ local id,sec,volume,path=data:match("^(%d+)|([%w_%.%-]+)|([%d%.]+)|([%w_\\%.%-]+)$")
+ id,volume=tonumber(id),tonumber(volume);local o=id and obj(id)
+ local a=db and db.actor
+ if not o or o:section()~=sec or kind(o)~="piano" or not a or a:position():distance_to(o:position())>60 or not volume or volume>2 or not path:match("^interface\\keyboard\\") then return end
+ local voice
+ for _,v in ipairs(voices) do if v.path==path and not v.sound:playing() then voice=v;break end end
+ if not voice then
+  if #voices>=64 then local old=table.remove(voices,1);old.sound:stop() end
+  voice={path=path,sound=sound_object(path)};voices[#voices+1]=voice
+ end
+ voice.sound:play_at_pos(o,o:position(),0,sound_object.s3d);voice.sound.volume=volume
+end
+function open(data)
+ local actor,id,sec,mode=(data or ""):match("^(%d+)|(%d+)|([%w_%.%-]+)|(%a+)$")
+ actor,id=tonumber(actor),tonumber(id);local a=db and db.actor;local o=id and obj(id)
+ if not a or not a:alive() or a:id()~=actor or not o or o:section()~=sec or kind(o)~=mode or a:position():distance_to(o:position())>5 then return end
+ local opener=openers[mode];if opener then opener(id) end
+end
+function update()
+ local now=time_global();if now<next_update then return false end;next_update=now+250
+ local a=db and db.actor
+ for id,d in pairs(radios) do
+  local o=obj(id)
+  if not o or o:section()~=d.section or now-d.seen>10000 or now<d.seen then stop(d);radios[id]=nil
+  elseif not d.on or not a or a:position():distance_to(o:position())>80 then stop(d)
+  else
+   if not d.sound then d.sound=sound_object(d.path);d.sound:play_at_pos(o,o:position(),0,sound_object.s3d) end
+   d.sound.volume=d.volume
+  end
+ end
+ return false
+end
+function netcoop_reset_actor()
+ for _,d in pairs(radios) do stop(d) end;radios={}
+ for _,v in ipairs(voices) do v.sound:stop() end;voices={};next_update=0
+ if RemoveTimeEvent then RemoveTimeEvent("PlayablePiano","IterateChart") end
+ for _,entry in ipairs({{ui_furniture_piano,"GUI"},{placeable_radio,"SINGLETON"}}) do
+  local m,key=entry[1],entry[2];local dialog=m and m[key];if m then m[key]=nil end
+  if dialog and dialog.Close then pcall(dialog.Close,dialog) end
+ end
+end
+function install()
+ if not(netcoop_pure_client and netcoop_pure_client())then return end
+ local piano=ui_furniture_piano
+ if piano and not piano.__netcoop_media then
+  piano.__netcoop_media=true;openers.piano=piano.start_dialog
+  piano.start_dialog=function(id)request(id,"open piano")end
+  local play=piano.PlaySound
+  piano.PlaySound=function(note)
+   local id=upvalue(play,"playing_piano_id");local o=id and obj(id)
+   local indices,notes,sounds=upvalue(play,"note2i"),upvalue(play,"notes"),upvalue(play,"note2snd")
+   local index=indices and indices[note];index=index and index+(upvalue(play,"transpose") or 0)
+   local path=index and notes and sounds and sounds[notes[index]]
+   if kind(o)=="piano" and path then request(id,string.format("piano %.2f %s",upvalue(play,"volume") or 1,path))end
+  end
+  if piano.UIFurniturePiano then piano.UIFurniturePiano.Pickup=function(self)netcoop_item_action(2,self.obj_id,65535,"furniture_pickup");self:Close()end end
+ end
+ local radio_module=placeable_radio
+ if radio_module and not radio_module.__netcoop_media then
+  radio_module.__netcoop_media=true;openers.radio=radio_module.start_radio_dialog
+  -- The original UI's integer order comes from pairs(), so send stable section names.
+  local frequencies=upvalue(radio_module.UIFurnitureRadio and radio_module.UIFurnitureRadio.OnSelectChannel,"radio_frequencies") or {}
+  local ini=ini_file_ex("plugins\\placeable_radio\\base.ltx")
+  for _,section in pairs(ini:get_sections()) do
+   local frequency=ini:r_string_ex(section,"frequency")
+   for index,value in pairs(frequencies) do if tostring(value)==tostring(frequency) then channel_keys[index]=section end end
+  end
+  radio_module.start_radio_dialog=function(id)request(id,"open radio")end
+  if radio_module.UIFurnitureRadio then radio_module.UIFurnitureRadio.Pickup=function(self)netcoop_item_action(2,self.obj_id,65535,"furniture_pickup");self:Close()end end
+ end
+end
+function on_game_start()
+ if AddUniqueCall then AddUniqueCall(update) end
+ RegisterScriptCallback("actor_on_first_update",install)
+ install()
+end

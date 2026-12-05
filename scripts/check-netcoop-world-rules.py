@@ -9,7 +9,7 @@ door_lua.execute('''
 cooperative = true
 function netcoop_enabled() return cooperative end
 objects = {}
-clsid = {obj_physic=1,script_actor=2}
+clsid = {obj_physic=1,script_actor=2,obj_phys_destroyable=3}
 db = {storage={}}
 level = {object_by_id=function(id) return objects[id] end}
 ''')
@@ -19,6 +19,8 @@ assert(not physics_door_binder_ready(7))
 objects[7] = {clsid=function() return 1 end}
 db.storage[7] = {active_scheme="ph_door",ini={},ph_door={door_action={initialized=true}}}
 assert(physics_door_binder_ready(7))
+objects[7].clsid = function() return 3 end
+assert(physics_door_binder_ready(7), "placed destroyable doors use the same stock ph_door checkpoint")
 objects[7].clsid = function() return 2 end
 assert(not physics_door_binder_ready(7), "Actor must never enter the door binder serializer")
 objects[7].clsid = function() return 1 end
@@ -64,8 +66,25 @@ db.level_doors[7]=true
 handled=false;command("7");assert(calls==1 and gestures==0)
 handled=true;clock=1599;command("7");assert(calls==1)
 clock=1600;command("7");assert(calls==2 and gestures==1)
+clock=2200
+function netcoop_actor_login(id)assert(id==8);return 'owner'end
+local allowed=false
+netcoop_server_compat={can_access=function(id,login)assert(id==7 and login=='owner');return allowed end}
+command('7');assert(calls==2,'placed door access must be checked before use')
+allowed=true;command('7');assert(calls==3 and gestures==2)
 ''')
 print("PASS door use command: requesting actor, real registered target, range, cooldown and gesture only after accepted use")
+client = (root / 'scripts/netcoop-overlay/client/netcoop_client_compat.script').read_text(encoding='utf-8')
+start = client.index('local function is_door(obj)')
+end = client.index('\nlocal function door_key', start)
+door_lua.execute(client[start:end] + r'''
+local function target(class,visual)return{clsid=function()return class end,get_visual_name=function()return visual end}end
+assert(is_door(target(clsid.obj_phys_destroyable,'doors\\door_wood_100x190.ogf')))
+assert(is_door(target(clsid.obj_physic,'dynamics\\door')))
+assert(not is_door(target(clsid.script_actor,'doors\\door')))
+assert(not is_door(target(clsid.obj_phys_destroyable,'dynamics\\box')))
+''')
+print('PASS actual client door classifier accepts stock placed P_DSTRBL doors and rejects unrelated objects')
 compat = (root / "scripts/netcoop-overlay/server/netcoop_server_compat.script").read_text(encoding="utf-8")
 zone_lua = LuaRuntime(unpack_returned_tuples=True)
 start = compat.index("local zone_players_installed")

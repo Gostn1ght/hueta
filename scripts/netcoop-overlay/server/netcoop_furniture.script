@@ -2,6 +2,8 @@
 -- initializers/UI remain in use; lamp/invbox STATE packets are not physics packets.
 local function cfg(sec,key) return ini_sys:r_string_ex(sec,key) end
 function kind(sec)
+ if cfg(sec,"script_binding")=="placeable_radio.init" then return "radio" end
+ if cfg(sec,"ui_on_interaction")=="ui_furniture_piano.start_dialog" then return "piano" end
  local item=cfg(sec,"item_section")
  return cfg(sec,"placeable_type") or (item and cfg(item,"placeable_type"))
 end
@@ -25,7 +27,7 @@ function create(section,pos,rotation,lvid,gvid)
   local init=hf_furniture_types.get_func(t)
   if init then init(obj.id) end
   local class=cfg(section,"class")
-  if class=="O_PHYS_S" or class=="O_PHYSIC" then
+  if class=="O_PHYS_S" or class=="O_PHYSIC" or class=="P_DSTRBL" or class=="O_DSTRBL" or class=="O_DSTR_S" then
    local physics=utils_stpk.get_physic_data(obj)
    if not physics then error("missing physics state") end
    physics.object_flags=bit_and(physics.object_flags,bit_not(128))
@@ -41,6 +43,12 @@ function create(section,pos,rotation,lvid,gvid)
  return obj.id
 end
 local function data(id) return hf_obj_manager.get_data(id) or {} end
+function door_wrapper(obj)
+ -- Placed doors use the stock physics-logic binder, not an HF wrapper.
+ if not obj or cfg(obj:section(),"custom_data")~="scripts\\hf_doors.ltx" or not cfg(obj:section(),"item_section") then return nil end
+ return {object=obj,is_pickupable=function(self)return not data(self.object:id()).is_world_obj end,
+  pickup=function(self)return bind_hf_base.hf_binder_wrapper.pickup(self)end}
+end
 local function placed(obj)
  return obj and obj.parent and not obj:parent() and cfg(obj:section(),"item_section")~=nil
 end
@@ -81,6 +89,9 @@ function action(actor_id,obj,command,login)
  if not placed(obj) then return "this is not placed furniture" end
  if not access(obj,login) then return "you do not have access to this furniture" end
  local t=kind(obj:section())
+ if command:match("^hf piano ") or command:match("^hf radio ") or command=="hf open piano" or command=="hf open radio" then
+  return netcoop_furniture_media.action(actor,obj,command)
+ end
  if command=="hf refuel" then
   if t~="light" or cfg(obj:section(),"class")~="SO_HLAMP" then return "this is not a light" end
   local w=bind_hf_base.get_wrapper(obj:id())

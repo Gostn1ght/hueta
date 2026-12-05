@@ -26,8 +26,10 @@ end
 local function obj(id) return level.object_by_id(tonumber(id)) end
 local function request(id,verb) return netcoop_item_action(2,id,65535,"hf "..verb) end
 local function cfg(sec,key) return ini_sys:r_string_ex(sec,key) end
-local function kind(o)
+function kind(o)
  local sec=o:section();local item=cfg(sec,"item_section")
+ if cfg(sec,"script_binding")=="placeable_radio.init" then return "radio" end
+ if cfg(sec,"ui_on_interaction")=="ui_furniture_piano.start_dialog" then return "piano" end
  return cfg(sec,"placeable_type") or (item and cfg(item,"placeable_type"))
 end
 local function current(id)
@@ -92,18 +94,32 @@ function install()
  if base and not base.__netcoop_view then
   base.__netcoop_view=true;local original=base.get_wrapper
   base.get_wrapper=function(id)
-   local w=original(id);if w then return w end
+   local w=original(id)
+   if w and (not w.object or kind(w.object)~="radio") then return w end
    local o=obj(id);if not o or not kind(o) then return nil end
    local p=wrapper_proxies[id]
    if not p or p.object~=o then
     p={object=o,is_frozen=true,fuel=1,last_state=false,max_duration=(tonumber(cfg(o:section(),"fuel_duration")) or 0)*3600}
     function p:is_pickupable() local s=current(self.object:id());return s and not s.is_world_obj or false end
     function p:pickup() return pickup(self.object:id()) end
-    function p:use_callback() local f=base.get_function_from_field(self.object,"ui_on_interaction");if f then f(self.object:id()) end end
+    function p:use_callback()
+     if kind(self.object)=="radio" then placeable_radio.start_radio_dialog(self.object:id());return end
+     local f=base.get_function_from_field(self.object,"ui_on_interaction");if f then f(self.object:id()) end
+    end
     function p:use_callback_simple()
      if kind(self.object)=="light" then local s=current(self.object:id());if s then request(self.object:id(),"light "..(s.is_on and "0" or "1")) end
+     elseif kind(self.object)=="radio" then local s=netcoop_furniture_media_view.radio_state(self.object:id());netcoop_furniture_media_view.radio(self.object:id(),"power",s and s.on and 0 or 1)
      else local f=base.get_function_from_field(self.object,"ui_on_simple_interaction");if f then f(self.object:id()) end end
     end
+    function p:action_radio_start()return netcoop_furniture_media_view.radio(self.object:id(),"power",1)end
+    function p:action_radio_stop()return netcoop_furniture_media_view.radio(self.object:id(),"power",0)end
+    function p:action_radio_ch(channel)return netcoop_furniture_media_view.radio(self.object:id(),"channel",channel)end
+    function p:radio_volume(delta)
+     local s=netcoop_furniture_media_view.radio_state(self.object:id())
+     return netcoop_furniture_media_view.radio(self.object:id(),"volume",string.format("%.2f",math.max(.12,math.min(.98,(s and s.volume or .5)+delta))))
+    end
+    function p:action_radio_v_up()return self:radio_volume(.2)end
+    function p:action_radio_v_down()return self:radio_volume(-.2)end
     wrapper_proxies[id]=p
    end
    return p

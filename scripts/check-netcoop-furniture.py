@@ -8,6 +8,8 @@ lua.execute(r'''
 cfg={lamp={class='SO_HLAMP',placeable_type='light',item_section='lamp_item'},
  lamp_item={placeable_type='light'},chair={class='O_PHYS_S',placeable_type='prop',item_section='chair_item'},
  box={class='S_INVBOX',placeable_type='stash',item_section='box_item'},
+ door={class='P_DSTRBL',placeable_type='prop',item_section='door_item',custom_data='scripts\\hf_doors.ltx'},
+ radiola={placeable_type='prop',script_binding='placeable_radio.init'},
  workshop={class='O_PHYS_S',script_binding='bind_workshop_furniture.init',item_section='workshop_item'},workshop_item={placeable_type='workshop'}}
 ini_sys={r_string_ex=function(_,sec,key)return cfg[sec]and cfg[sec][key]end}
 function vector()return{set=function(self,x,y,z)self.x,self.y,self.z=x,y,z;return self end}end
@@ -25,7 +27,7 @@ hf_obj_manager={get_data=function(id)return data[id]end,set_data=function(id,d)d
 hf_furniture_types={get_func=function(t)
  if t=='light'then return function(id)if fail_init then error('injected init failure')end;data[id].is_on=false end end
 end}
-utils_stpk={get_physic_data=function(o)assert(cfg[o.sec].class=='O_PHYS_S','non-physics STATE parsed as physics');physics_reads=physics_reads+1;return{object_flags=255}end,
+utils_stpk={get_physic_data=function(o)assert(cfg[o.sec].class=='O_PHYS_S'or cfg[o.sec].class=='P_DSTRBL','non-physics STATE parsed as physics');physics_reads=physics_reads+1;return{object_flags=255}end,
 set_physic_data=function(d,o)assert(d.object_flags==127);physics_writes=physics_writes+1 end}
 function SendScriptCallback(name,id)events[#events+1]={name,id}end
 now=0;function time_global()return now end
@@ -63,6 +65,7 @@ assert(netcoop_furniture.create('box',pos,rot,1,1)==102 and physics_reads==0)
 assert(netcoop_furniture.create('chair',pos,rot,1,1)==103 and physics_reads==1 and physics_writes==1)
 fail_init=true;assert(not netcoop_furniture.create('lamp',pos,rot,1,1)and released[#released]==104);fail_init=false
 assert(netcoop_furniture.outdoors('chair')and netcoop_furniture.outdoors('workshop')and not netcoop_furniture.outdoors('lamp'))
+assert(netcoop_furniture.kind('radiola')=='radio','actual radio binder must override a decorative prop label')
 assert(netcoop_furniture.action(1,light,'hf light 1','owner')=='' and charges==1 and data[10].is_on and db.actor==other)
 assert(netcoop_furniture.action(1,light,'hf light 1','owner')=='' and charges==1,'replay must not toggle or spend tools again')
 local fuel=make_object(70,'charcoal');entities[70]={parent_id=1};actor.object=function(_,sec)return sec=='charcoal'and fuel end
@@ -76,6 +79,10 @@ throw_toggle=true;assert(netcoop_furniture.action(1,light,'hf light 0','owner')~
 local work=make_object(20,'workshop');assert(netcoop_furniture.action(1,work,'hf open storage','owner')=='')
 assert(anchors[90]==20 and replies[#replies][1]==1 and replies[#replies][3]=='1|20|90|storage')
 work.x=6;assert(netcoop_furniture.action(1,work,'hf open workshop','owner')~=''and stash_calls==1);work.x=0
+local media_calls=0;netcoop_furniture_media={action=function(a,o,command)assert(a==actor and o==work and command=='hf open piano');media_calls=media_calls+1;return''end}
+allowed=false;assert(netcoop_furniture.action(1,work,'hf open piano','owner')~=''and media_calls==0);allowed=true
+work.x=6;assert(netcoop_furniture.action(1,work,'hf open piano','owner')~=''and media_calls==0);work.x=0
+assert(netcoop_furniture.action(1,work,'hf open piano','owner')==''and media_calls==1)
 worldobjects={light};netcoop_furniture.update(true);assert(sent[#sent].data:find('10|lamp|1|1.000000|0',1,true))
 db.actor=actor;netcoop_furniture.on_game_start()
 local packing=make_object(30,'chair');data[30]={condition=.4};local wrapper={object=packing}
@@ -83,6 +90,13 @@ alife_create_item=function()return nil end;local before=#released
 assert(not bind_hf_base.hf_binder_wrapper.pickup(wrapper)and #released==before,'failed pack retains original')
 alife_create_item=function(sec,owner,props)assert(sec=='chair_item'and owner==actor and props.cond==.4);return{id=150}end
 assert(bind_hf_base.hf_binder_wrapper.pickup(wrapper)and released[#released]==30)
+assert(netcoop_furniture.create('door',pos,rot,1,1)==105 and physics_reads==2)
+local door=make_object(31,'door');data[31]={}
+local packed_door=netcoop_furniture.door_wrapper(door);assert(packed_door and packed_door:is_pickupable())
+alife_create_item=function(sec)assert(sec=='door_item');return{id=151}end
+assert(packed_door:pickup()and released[#released]==31)
+data[31].is_world_obj=true;assert(not packed_door:is_pickupable())
+assert(not netcoop_furniture.door_wrapper(packing))
 ''')
 # Actual client hooks and actor-bound delayed storage UI.
 lua.execute(r'''

@@ -1,0 +1,100 @@
+-- Shared furniture playback. Clients request controls/notes, never arbitrary audio.
+local piano_paths,radio_tracks
+local note_limits={}
+local next_update,last_sent=0,{}
+local function catalog()
+ if piano_paths then return end
+ piano_paths={};radio_tracks={}
+ local ini=ini_file_ex("plugins\\playable_piano\\instruments\\instruments.ltx")
+ for _,section in pairs(ini:get_sections()) do
+  for octave=1,8 do for _,key in ipairs({"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"}) do
+   local path=ini:r_string_ex(section,key..octave)
+   if path and #path<=180 then piano_paths[path]=true end
+  end end
+ end
+ local radio=ini_file_ex("plugins\\lz_furniture_radio.ltx")
+ for _,channel in pairs(radio:get_sections()) do
+  radio_tracks[channel]={}
+  for index=1,1000 do
+   local row=radio:r_string_ex(channel,string.format("track_%03d",index))
+   if not row then break end
+   local path,seconds=row:match("^([^,]+),%s*([%d%.]+)$");seconds=tonumber(seconds)
+   if path and seconds and seconds>1 and seconds<3600 then
+    radio_tracks[channel][#radio_tracks[channel]+1]={path=path,ms=math.floor(seconds*1000)}
+   end
+  end
+ end
+end
+local function radio_data(obj)
+ local d=hf_obj_manager.get_data(obj:id()) or {}
+ if not d.radio then
+  d.radio={on=false,channel="channel_zone",volume=.5,track=1,serial=0}
+  hf_obj_manager.update_data(obj:id(),{radio=d.radio})
+ end
+ return d.radio
+end
+local function publish(obj,d)
+ local track=radio_tracks[d.channel] and radio_tracks[d.channel][d.track]
+ if not track then return end
+ netcoop_broadcast("hf_media",string.format("%d|%s|%d|%s|%.2f|%d|%s",obj:id(),obj:section(),d.on and 1 or 0,d.channel,d.volume,d.serial,track.path))
+ last_sent[obj:id()]=time_global()
+end
+-- Caller has already checked actor life, reach, world parent and furniture access.
+function action(actor,obj,command)
+ local t=netcoop_furniture.kind(obj:section())
+ local mode=command:match("^hf open (piano)$") or command:match("^hf open (radio)$")
+ if mode then
+  if t~=mode then return "this is not the requested instrument" end
+  netcoop_send_to_actor(actor:id(),"hf_media_ui",string.format("%d|%d|%s|%s",actor:id(),obj:id(),obj:section(),mode))
+  return ""
+ end
+ catalog()
+ local volume,path=command:match("^hf piano ([%d%.]+) (.+)$")
+ if volume then
+  volume=tonumber(volume)
+  if t~="piano" or not volume or volume>2 or not piano_paths[path] then return "invalid piano note" end
+  local now=time_global();local limit=note_limits[actor:id()]
+  if not limit or now-limit.start>=1000 or now<limit.start then limit={start=now,count=0};note_limits[actor:id()]=limit end
+  if limit.count>=64 then return "piano note rate exceeded" end
+  limit.count=limit.count+1
+  netcoop_broadcast("hf_note",string.format("%d|%s|%.2f|%s",obj:id(),obj:section(),volume,path))
+  return ""
+ end
+ if t~="radio" then return "unsupported furniture media action" end
+ local d=radio_data(obj);local now=time_global()
+ local on=command:match("^hf radio power ([01])$")
+ local channel=command:match("^hf radio channel (channel_[%w_]+)$")
+ local vol=tonumber(command:match("^hf radio volume ([%d%.]+)$"))
+ if on then
+  on=on=="1"
+  if d.on~=on then d.on=on;d.serial=d.serial+1;d.started=now end
+ elseif channel then
+  if not radio_tracks[channel] or #radio_tracks[channel]==0 then return "radio channel unavailable" end
+  if d.channel~=channel then d.channel=channel;d.track=1;d.serial=d.serial+1;d.started=now end
+ elseif vol and vol>=.12 and vol<=.98 then d.volume=vol
+ else return "invalid radio control" end
+ publish(obj,d)
+ return ""
+end
+function update()
+ local now=time_global();if now<next_update then return false end;next_update=now+500
+ if not netcoop_players or netcoop_players()=="" or not game_objects_iter then return false end
+ catalog()
+ local present={}
+ for obj in game_objects_iter() do
+  if obj and obj.parent and not obj:parent() and netcoop_furniture.kind(obj:section())=="radio" then
+   local d=radio_data(obj);local list=radio_tracks[d.channel];local track=list and list[d.track]
+   present[obj:id()]=true
+   -- Restart the current track after a process/clock restart, rather than waiting on a stale deadline.
+   if not d.started or now<d.started then d.started=now;d.serial=d.serial+1 end
+   if track and d.on and now-d.started>=track.ms then d.track=d.track%#list+1;d.started=now;d.serial=d.serial+1;publish(obj,d)
+   elseif now-(last_sent[obj:id()] or -5000)>=5000 then publish(obj,d) end
+  end
+ end
+ for id in pairs(last_sent) do if not present[id] then last_sent[id]=nil end end
+ return false
+end
+function on_game_start()
+ if netcoop_pure_client and netcoop_pure_client() then return end
+ if AddUniqueCall then AddUniqueCall(update) end
+end

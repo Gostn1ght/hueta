@@ -63,6 +63,7 @@ jobs:
           python scripts/check-netcoop-items.py
           python scripts/check-netcoop-furniture.py
           python scripts/check-netcoop-furniture-displays.py
+          python scripts/check-netcoop-furniture-media.py
           python scripts/check-netcoop-backpack-stash.py
           python scripts/check-netcoop-loot-policy.py
           python scripts/check-netcoop-mines.py

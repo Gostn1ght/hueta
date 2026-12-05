@@ -329,7 +329,9 @@ function physics_door_binder_ready(id)
     if not cooperative() or not db or not db.storage or not level then return false end
     local obj = level.object_by_id(id)
     local st = db.storage[id]
-    if not obj or obj:clsid() ~= clsid.obj_physic or not st or st.active_scheme ~= "ph_door" then return false end
+    if not obj or not st or st.active_scheme ~= "ph_door" then return false end
+    local class=obj:clsid()
+    if class~=clsid.obj_physic and class~=clsid.obj_phys_destroyable then return false end
     local door = st.ph_door and st.ph_door.door_action
     return door ~= nil and door.initialized == true and st.ini ~= nil
 end

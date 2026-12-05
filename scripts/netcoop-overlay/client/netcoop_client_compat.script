@@ -129,7 +129,7 @@ function on_actor_spawned(obj)
 	end
 	-- These modules retain UI userdata and scan deadlines across a level
 	-- connection. Rebind them to this actor before its first update.
-	for _, name in ipairs({"zzz_player_injuries", "ui_hud_dotmarks", "netcoop_furniture_view"}) do
+	for _, name in ipairs({"zzz_player_injuries", "ui_hud_dotmarks", "netcoop_furniture_view", "netcoop_furniture_media_view"}) do
 		local m = _G[name]
 		if m and m.netcoop_reset_actor then
 			local ok, err = pcall(m.netcoop_reset_actor)
@@ -740,7 +740,9 @@ end
 local DOOR_REACH, DOOR_EVERY = 2.5, 800
 local door_next = 0
 local function is_door(obj)
-	if not (obj and obj:clsid() == clsid.obj_physic and obj.get_visual_name) then return false end
+	if not (obj and obj.get_visual_name) then return false end
+	local class=obj:clsid()
+	if class~=clsid.obj_physic and class~=clsid.obj_phys_destroyable then return false end
 	local visual = string.lower(obj:get_visual_name() or "")
 	return (string.find(visual, "door", 1, true) or string.find(visual, "vorot", 1, true)
 		or string.find(visual, "gate", 1, true)) ~= nil
@@ -867,6 +869,12 @@ function on_script_message(channel, data)
 	elseif channel == "hf_open" then
 		netcoop_furniture_view.open(data)
 		return
+	elseif channel == "hf_media" then
+		netcoop_furniture_media_view.receive(data)
+	elseif channel == "hf_note" then
+		netcoop_furniture_media_view.note(data)
+	elseif channel == "hf_media_ui" then
+		netcoop_furniture_media_view.open(data)
 	elseif channel == "companion_portraits" then
 		if netcoop_companion_view then netcoop_companion_view.receive_portraits(data) end
 		return
