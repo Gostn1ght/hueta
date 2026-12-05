@@ -91,10 +91,46 @@ int main(){
  netcoop::active=true;CCustomZone slow;slow.m_zone_flags.bits=0;slow.UpdateCL();assert(!slow.workloads&&!slow.touches);
 }
 '''
+secondary=r'''
+#include <cassert>
+#include <cmath>
+#include <vector>
+struct Fvector {float x=0,y=0,z=0;void set(float a,float b,float c){x=a;y=b;z=c;}void normalize(){}float distance_to(const Fvector& other){return std::abs(x-other.x);}};
+struct {float randF(float lo,float hi){return (lo+hi)/2;}}Random;
+struct {unsigned dwFrame=1,dwPrecacheFrame=0;}Device;
+struct CGameObject {virtual ~CGameObject()=default;bool removed=false;bool getDestroy(){return removed;}};
+struct CPhysicsShellHolder:CGameObject {Fvector pos;unsigned id=1;bool contact=true;float Radius(){return 0;}float GetMass(){return 80;}unsigned ID(){return id;}Fvector Position(){return pos;}};
+template<class T>T smart_cast(CGameObject* obj){return dynamic_cast<T>(obj);}
+struct Info{CGameObject* object;bool zone_ignore=false;};
+struct Shape{struct Sphere{Fvector P;}s;Sphere getSphere(){return s;}};
+struct Matrix{void transform_tiny(Fvector& p,Fvector from){p=from;}};
+struct CMosquitoBald {
+ using OBJECT_INFO_VEC_IT=std::vector<Info>::iterator;
+ std::vector<Info> m_ObjectInfoMap;unsigned m_dwAffectFrameNum=0;
+ bool m_script_moved_since_touch=false;float m_fSecondaryHitPower=2,m_fHitImpulseScale=1;int m_eHitTypeBlowout=7;
+ Shape shape;Matrix matrix;std::vector<unsigned> hits;std::vector<float> powers;
+ Shape* CFORM(){return &shape;}Matrix& XFORM(){return matrix;}unsigned ID(){return 99;}float Radius(){return 2;}
+ bool feel_touch_contact(CGameObject* obj){auto* phys=smart_cast<CPhysicsShellHolder*>(obj);return phys&&phys->contact;}
+ float RelativePower(float dist,float radius){return dist<radius?1-dist*dist/(radius*radius):0;}
+ void CreateHit(unsigned victim,unsigned,Fvector,float power,int,Fvector,float impulse,int kind){assert(kind==7&&impulse==80*power);hits.push_back(victim);powers.push_back(power);}
+ void UpdateSecondaryHit();
+};
+#define VERIFY(value) assert(value)
+'''+method('MosquitoBald.cpp','void CMosquitoBald::UpdateSecondaryHit()')+r'''
+int main(){
+ CGameObject unsupported;CPhysicsShellHolder ignored,actor,stale;actor.id=2;actor.pos.x=1;stale.contact=false;
+ CMosquitoBald zone;zone.m_script_moved_since_touch=true;
+ zone.m_ObjectInfoMap={{nullptr},{&unsupported},{&ignored,true},{&stale},{&actor}};
+ zone.UpdateSecondaryHit();assert(zone.hits.size()==1&&zone.hits[0]==2&&zone.powers[0]==1.5f);
+ zone.UpdateSecondaryHit();assert(zone.hits.size()==1);
+ ++Device.dwFrame;Device.dwPrecacheFrame=1;zone.UpdateSecondaryHit();assert(zone.hits.size()==1);
+ ++Device.dwFrame;Device.dwPrecacheFrame=0;actor.removed=true;zone.UpdateSecondaryHit();assert(zone.hits.size()==1);
+}
+'''
 if os.environ.get('GITHUB_ACTIONS')!='true':raise SystemExit('Native checks run only in GitHub Actions')
 with TemporaryDirectory(prefix='anomaly-authority-') as temporary:
     d=Path(temporary)
-    for name,source in [('condition',condition),('contacts',contacts)]:
+    for name,source in [('condition',condition),('contacts',contacts),('secondary',secondary)]:
         cpp=d/(name+'.cpp');exe=d/(name+('.exe' if os.name=='nt' else ''))
         cpp.write_text(source,encoding='utf-8')
         args=['cl','/nologo','/std:c++17','/EHsc','/W4','/WX',str(cpp),'/Fe:'+str(exe)] if os.name=='nt' else ['g++','-std=c++17','-Wall','-Wextra','-Werror',str(cpp),'-o',str(exe)]
