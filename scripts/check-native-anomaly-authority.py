@@ -68,6 +68,7 @@ struct {unsigned dwTimeDelta=16;}Device;
 struct Base{unsigned updates=0;void UpdateCL(){++updates;}};
 struct Flags{unsigned bits=1;bool test(unsigned mask){return (bits&mask)!=0;}void set(unsigned mask,bool on){if(on)bits|=mask;else bits&=~mask;}};
 struct Info {CGameObject* object;unsigned dw_time_in_zone=0;bool small_object=false,zone_ignore=false;};
+using SZoneObjectInfo=Info;
 struct CCustomZone:Base {
  using inherited=Base;using OBJECT_INFO_VEC_IT=std::vector<Info>::iterator;
  enum{eFastMode=1,eZoneIsActive=2,eZoneStateIdle=0};Flags m_zone_flags;
