@@ -22,6 +22,7 @@ function alife_create()error('RP must not create items')end
 function alife_release()error('RP must not release items')end
 alife_storage_manager={get_state=function()return memory end}
 function netcoop_item_uid(id)return uids[id]or''end
+function netcoop_prop_item_uid(id)return netcoop_item_uid(id)end
 function alife_object(id)return entities[id]end
 level={object_by_id=function(id)return objects[id]end}
 function netcoop_actor_login(id)return(id==1 and'owner')or(id==2 and'other')or''end

@@ -3,7 +3,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import os,subprocess
 root=Path(__file__).resolve().parents[1]
-t=(root/'src/xrGame/netcoop_items.inc').read_text(encoding='utf-8');body=t[t.index('bool server_furniture_take_allowed('):t.index('void server_on_item_action(')]
+t=(root/'src/xrGame/netcoop_items.inc').read_text(encoding='utf-8')
+start=t.index('bool server_furniture_take_allowed(');end=t.index('{',start)+1;depth=1
+while depth:depth+=(t[end]=='{')-(t[end]=='}');end+=1
+body=t[start:end]
 cpp=r'''
 #include <cassert>
 #include <cstring>

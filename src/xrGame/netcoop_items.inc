@@ -196,6 +196,32 @@ static LPCSTR item_owner_name(const ItemPlayers& players, u16 owner)
 	return CL && CL->netcoop_login.size() ? CL->netcoop_login.c_str() : "player";
 }
 
+static CSE_Abstract* item_identity_entity(u16 id)
+{
+	if (!g_pGameLevel || !Level().Server || !Level().Server->game) return nullptr;
+	auto* entity = Level().Server->game->get_entity_from_eid(id);
+	return entity && smart_cast<CSE_ALifeInventoryItem*>(entity) ? entity : nullptr;
+}
+static u64 item_identity_read(u16 id)
+{
+	auto* entity = item_identity_entity(id);
+	const char* text = entity ? entity->m_ini_string.c_str() : nullptr;
+	return text ? netcoop_item_identity::read(text) : 0;
+}
+static bool item_identity_store(u16 id, u64 uid)
+{
+	auto* entity = item_identity_entity(id);
+	if (!entity) return false;
+	std::string text = entity->m_ini_string.c_str() ? entity->m_ini_string.c_str() : "";
+	if (netcoop_item_identity::read(text) == uid && uid) return true;
+	// Leave room for the other CSE spawn/state fields in the existing packet.
+	if (!netcoop_item_identity::store(text, uid, NET_PacketSizeLimit - 1024)) return false;
+	entity->m_ini_string = text.c_str();
+	// Do not delete m_ini_file: stock binders can hold its original logic.
+	// Identity reads use the authoritative serialized bytes, not that cache.
+	return true;
+}
+
 // Server: a record for an object seen for the first time (or after its ID
 // was reused). Restored character items get their saved uid and state.
 static ItemRecord& item_record_create(CObject* object, const item_state::State& captured, u16 owner, bool& restored)
@@ -206,7 +232,8 @@ static ItemRecord& item_record_create(CObject* object, const item_state::State& 
 	record.version = 1;
 	record.owner = owner;
 	record.sent = captured;
-	record.sent.uid = item_new_uid();
+	record.sent.uid = item_identity_read(object->ID());
+	if (!record.sent.uid) record.sent.uid = item_new_uid();
 	restored = false;
 	auto offline = s_item_offline.find(object->ID());
 	if (offline != s_item_offline.end())
@@ -226,6 +253,7 @@ static ItemRecord& item_record_create(CObject* object, const item_state::State& 
 		s_item_restore.erase(saved);
 		restored = true;
 	}
+	item_identity_store(object->ID(), record.sent.uid);
 	return record;
 }
 
@@ -384,7 +412,11 @@ void server_items_update(xrServer* server)
 void server_item_touch(u16 id)
 {
 	auto found = s_item_records.find(id);
-	if (found != s_item_records.end()) found->second.forced_until = real_time_ms() + 2000;
+	if (found != s_item_records.end())
+	{
+		found->second.forced_until = real_time_ms() + 2000;
+		item_identity_store(id, found->second.sent.uid);
+	}
 }
 
 void item_destroyed(u16 id)
@@ -760,6 +792,13 @@ LPCSTR script_item_uid(u16 id)
 	return text;
 }
 
+LPCSTR script_prop_item_uid(u16 id)
+{
+	LPCSTR text = script_item_uid(id);
+	auto found = s_item_records.find(id);
+	return text[0] && found != s_item_records.end() && item_identity_read(id) == found->second.sent.uid ? text : "";
+}
+
 // ---- server-executed item actions (stage 3) -----------------------------------
 // GAMMA's item scripts (battery swap, unpacking, kits) create and release
 // items through alife(), which does not exist on a client: there the device
@@ -824,6 +863,7 @@ static LPCSTR prop_action_failure(xrServer* server, xrClientData* client, u8 kin
 	const auto* item = smart_cast<CInventoryItem*>(Level().Objects.net_Find(id));
 	auto* entity = server->game->get_entity_from_eid(id);
 	if (!item || item->IsQuestItem() || !item->Useful() || !entity) return "this item cannot be placed";
+	if (!script_prop_item_uid(id)[0]) return "item identity is not durable yet";
 	if (entity->ID_Parent != (place ? client->owner->ID : u16(0xffff))) return "item ownership changed";
 	return nullptr;
 }

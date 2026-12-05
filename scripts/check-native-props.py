@@ -34,6 +34,7 @@ struct CSE_Abstract{u16 ID=1,ID_Parent=65535;};struct xrClientData{CSE_Abstract*
 struct Game{std::map<u16,CSE_Abstract*>entities;CSE_Abstract*get_entity_from_eid(u16 id){auto i=entities.find(id);return i==entities.end()?nullptr:i->second;}};
 struct xrServer{Game*game=nullptr;};struct World{struct ObjectRegistry{std::map<u16,CGameObject*>items;CGameObject*net_Find(u16 id){auto i=items.find(id);return i==items.end()?nullptr:i->second;}}Objects;}world;World&Level(){return world;}
 namespace netcoop{bool fixture_client=true,restoring=false;bool pure_client(){return fixture_client;}bool server_character_restoring(u16){return restoring;}
+bool durable=true;LPCSTR script_prop_item_uid(u16){return durable?"123":"";}
 '''+gate+r'''
 }
 '''+ui+r'''
@@ -50,6 +51,7 @@ int main(){
  Game game;xrServer server;server.game=&game;CSE_Abstract owner,entity;entity.ID=10;entity.ID_Parent=owner.ID;
  xrClientData peer;peer.owner=&owner;game.entities[10]=&entity;world.Objects.items[10]=&item;
  assert(!netcoop::prop_action_failure(&server,&peer,1,10,"pp 1 0 0 0 0 0"));
+ netcoop::durable=false;assert(netcoop::prop_action_failure(&server,&peer,1,10,"pp 1 0 0 0 0 0"));netcoop::durable=true;
  item.quest=true;assert(netcoop::prop_action_failure(&server,&peer,1,10,"pp 1 0 0 0 0 0"));item.quest=false;
  item.useful=false;assert(netcoop::prop_action_failure(&server,&peer,1,10,"pp 1 0 0 0 0 0"));item.useful=true;
  netcoop::restoring=true;assert(netcoop::prop_action_failure(&server,&peer,1,10,"pp 1 0 0 0 0 0"));netcoop::restoring=false;

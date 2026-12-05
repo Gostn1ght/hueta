@@ -5,7 +5,7 @@ local function state()
  local m=alife_storage_manager.get_state();m.netcoop_props=m.netcoop_props or {};m.netcoop_owned=m.netcoop_owned or {}
  return m.netcoop_props,m.netcoop_owned
 end
-local function uid(id)return netcoop_item_uid and netcoop_item_uid(id) or ""end
+local function uid(id)return netcoop_prop_item_uid and netcoop_prop_item_uid(id) or ""end
 local function finite(n)return type(n)=="number"and n==n and n~=math.huge and n~=-math.huge end
 local function vec(t)return vector():set(t.x,t.y,t.z)end
 local function coordinates(text)
