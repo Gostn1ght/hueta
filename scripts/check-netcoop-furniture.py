@@ -108,5 +108,8 @@ netcoop_furniture_view.update();assert(opened[#opened][1]=='workshop'and opened[
 netcoop_furniture_view.open('2|20|90|storage');assert(opened[#opened][1]=='workshop','stale owner response refused')
 netcoop_furniture_view.open('1|20|90|storage');assert(opened[#opened][1]=='storage')
 local before=#commands;netcoop_furniture_view.install();ui_furniture_light.toggle_light(10);assert(#commands==before+1,'install must not stack wrappers')
+netcoop_furniture_view.proxies('90|box\n');assert(netcoop_furniture_view.is_proxy(90))
+netcoop_furniture_view.netcoop_reset_actor()
+assert(not hf_obj_manager.get_data(10).is_on and not netcoop_furniture_view.is_proxy(90),'old-world ids/state must not survive actor replacement')
 ''')
 print('PASS actual furniture creation packet types, outdoor policy, light authority/access/replay, scope recovery, workshop anchor/open and client replica hooks; no gameplay acceptance')

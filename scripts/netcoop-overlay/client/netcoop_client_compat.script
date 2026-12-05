@@ -129,7 +129,7 @@ function on_actor_spawned(obj)
 	end
 	-- These modules retain UI userdata and scan deadlines across a level
 	-- connection. Rebind them to this actor before its first update.
-	for _, name in ipairs({"zzz_player_injuries", "ui_hud_dotmarks"}) do
+	for _, name in ipairs({"zzz_player_injuries", "ui_hud_dotmarks", "netcoop_furniture_view"}) do
 		local m = _G[name]
 		if m and m.netcoop_reset_actor then
 			local ok, err = pcall(m.netcoop_reset_actor)

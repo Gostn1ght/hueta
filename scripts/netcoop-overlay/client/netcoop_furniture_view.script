@@ -14,6 +14,15 @@ function is_proxy(id)
  local o=level.object_by_id(id)
  return o and display_proxies[id]==o:section() or false
 end
+function netcoop_reset_actor()
+ states,wrapper_proxies,display_proxies={},{},{}
+ pending_open=nil
+ for _,name in ipairs({"ui_furniture_light","ui_furniture_workshop"}) do
+  local m=_G[name];local dialog=m and m.GUI
+  if m then m.GUI=nil end
+  if dialog and dialog.Close then pcall(dialog.Close,dialog) end
+ end
+end
 local function obj(id) return level.object_by_id(tonumber(id)) end
 local function request(id,verb) return netcoop_item_action(2,id,65535,"hf "..verb) end
 local function cfg(sec,key) return ini_sys:r_string_ex(sec,key) end
@@ -73,6 +82,8 @@ function install()
   manager.__netcoop_view=true;local original=manager.get_data
   manager.get_data=function(id)
    local s=current(id);if s then return s end
+   local o=obj(id)
+   if o and kind(o) then return {is_on=false,condition=1} end
    local ok,d=pcall(original,id)
    return ok and d or {is_on=false,condition=1}
   end
