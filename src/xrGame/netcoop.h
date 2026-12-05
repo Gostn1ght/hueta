@@ -433,6 +433,7 @@ bool script_transit_ack(LPCSTR level, LPCSTR id);
 // Server: may this player's account use the box/placed object (owner and access
 // list kept by netcoop_server_compat.can_access); true for anything unowned.
 bool server_object_access(u16 object_id, xrClientData* CL);
+bool server_furniture_take_allowed(u16 owner_id, u16 item_id);
 void server_on_item_action(xrServer* server, xrClientData* CL, NET_Packet& P);
 // Location cluster (netcoop_cluster.inc): M_CHANGE_LEVEL of a remote player
 // moves the character to the server of the target map; a leaving player's

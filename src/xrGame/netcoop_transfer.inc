@@ -139,7 +139,7 @@ void server_on_transfer(xrServer* server, xrClientData* CL, NET_Packet& P)
 	else if (source == transfer_end_corpse && corpse_item_reserved(server->game->get_entity_from_eid(from), item_id))
 		failure = "item is reserved for the next life";
 	else if (source != transfer_end_self && target != transfer_end_self) failure = "player is not part of the transfer";
-	else if (target == transfer_end_self) failure = server_inventory_take_failure(server, to, item_id);
+	else if (target == transfer_end_self || target == transfer_end_box) failure = server_inventory_take_failure(server, to, item_id);
 
 	bool ok = false;
 	if (!failure)

@@ -862,6 +862,8 @@ function on_script_message(channel, data)
 		if netcoop_companion_view then netcoop_companion_view.open_inventory(data) end
 	elseif channel == "hf_state" then
 		netcoop_furniture_view.state(data)
+	elseif channel == "hf_proxies" then
+		netcoop_furniture_view.proxies(data)
 	elseif channel == "hf_open" then
 		netcoop_furniture_view.open(data)
 		return

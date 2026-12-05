@@ -802,6 +802,19 @@ void server_item_used(CActor* actor, u16 item, LPCSTR section)
 	catch (...) { Msg("! [NetAnomaly][item] use effects of %s for player %u failed", section, actor->ID()); }
 }
 
+bool server_furniture_take_allowed(u16 owner_id, u16 item_id)
+{
+	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return true;
+	::luabind::functor<bool> check;
+	if (!ai().script_engine().functor("netcoop_furniture_displays.allow_take", check)) return false;
+	const auto* owner=Level().Server->game->get_entity_from_eid(owner_id);
+	const auto* item=Level().Server->game->get_entity_from_eid(item_id);
+	if (!owner || !item) return true;
+	// Runtime TAKE is queued; CSE already includes a preceding deposit.
+	try { return check(int(owner_id), int(item_id), int(owner->children.size()), item->ID_Parent==owner_id); }
+	catch (...) { Msg("! [Lost Zone][display] pickup policy failed item=%u owner=%u",item_id,owner_id);return false; }
+}
+
 void server_on_item_action(xrServer* server, xrClientData* CL, NET_Packet& P)
 {
 	if (!enabled() || !CL || !CL->owner || P.r_elapsed() < 6) return;

@@ -44,6 +44,7 @@ struct CSE_Temporary:CSE_Abstract{}; // a launcher's rocket/grenade
 struct Game{std::map<u16,CSE_Abstract*> objects;CSE_Abstract* get_entity_from_eid(u16 id){auto i=objects.find(id);return i==objects.end()?nullptr:i->second;}};
 struct xrServer{Game* game;};
 bool active=true;bool enabled(){return active;}
+bool fixture_furniture_allowed=true;bool server_furniture_take_allowed(u16,u16){return fixture_furniture_allowed;}
 ''' + actual + r'''
 int main(){
  Game game;xrServer server{&game};CSE_ALifeCreatureActor anchor,actor,corpse;
@@ -55,6 +56,7 @@ int main(){
  xr_vector<u16> wrong{loot.ID};assert(wrong.size()==65534 && wrong[0]==0);
  assert(!storage_inventory_room(&server,&actor,wrong));
  assert(!server_inventory_take_failure(&server,actor.ID,loot.ID)); // corpse -> player
+ fixture_furniture_allowed=false;assert(server_inventory_take_failure(&server,actor.ID,loot.ID));fixture_furniture_allowed=true;
  loot.ID_Parent=u16(-1);assert(!server_inventory_take_failure(&server,actor.ID,loot.ID)); // floor -> player
  assert(!server_inventory_take_failure(&server,actor.ID,carried.ID)); // idempotent owner
  // No transaction may pass an incomplete/cyclic/misparented inventory.

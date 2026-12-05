@@ -1,6 +1,19 @@
 -- Client UI/replica side only. Inventory, tools, placement and ownership stay server-owned.
-local states,proxies={},{}
+local states,wrapper_proxies={},{}
 local pending_open
+local display_proxies={}
+function proxies(data)
+ if data=="reset" then display_proxies={};return end
+ if type(data)~="string" or #data>6000 then return end
+ for line in data:gmatch("[^\n]+") do
+  local id,sec=line:match("^(%d+)|([%w_%.%-]+)$");id=tonumber(id)
+  if id and id>0 and id<65535 and #sec<=128 then display_proxies[id]=sec end
+ end
+end
+function is_proxy(id)
+ local o=level.object_by_id(id)
+ return o and display_proxies[id]==o:section() or false
+end
 local function obj(id) return level.object_by_id(tonumber(id)) end
 local function request(id,verb) return netcoop_item_action(2,id,65535,"hf "..verb) end
 local function cfg(sec,key) return ini_sys:r_string_ex(sec,key) end
@@ -70,7 +83,7 @@ function install()
   base.get_wrapper=function(id)
    local w=original(id);if w then return w end
    local o=obj(id);if not o or not kind(o) then return nil end
-   local p=proxies[id]
+   local p=wrapper_proxies[id]
    if not p or p.object~=o then
     p={object=o,is_frozen=true,fuel=1,last_state=false,max_duration=(tonumber(cfg(o:section(),"fuel_duration")) or 0)*3600}
     function p:is_pickupable() local s=current(self.object:id());return s and not s.is_world_obj or false end
@@ -80,7 +93,7 @@ function install()
      if kind(self.object)=="light" then local s=current(self.object:id());if s then request(self.object:id(),"light "..(s.is_on and "0" or "1")) end
      else local f=base.get_function_from_field(self.object,"ui_on_simple_interaction");if f then f(self.object:id()) end end
     end
-    proxies[id]=p
+    wrapper_proxies[id]=p
    end
    return p
   end
@@ -103,9 +116,18 @@ function install()
    workshop.UIFurnitureWorkshop.Pickup=function(self) pickup(self.obj_id);self:Close() end
   end
  end
+ local ws=weapon_showcase
+ if ws and not ws.__netcoop_replicas then
+  ws.__netcoop_replicas=true
+  if UnregisterScriptCallback then UnregisterScriptCallback("ActorMenu_on_item_after_move",ws.ActorMenu_on_item_after_move) end
+  ws.spawn_displayed_item=function()return nil end
+ end
 end
 function on_game_start()
  if AddUniqueCall then AddUniqueCall(update) end
  RegisterScriptCallback("actor_on_first_update",install)
+ RegisterScriptCallback("actor_on_item_before_pickup",function(o,flags)
+  if o and is_proxy(o:id()) then flags.ret_value=false end
+ end)
  install()
 end

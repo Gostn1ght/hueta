@@ -1,0 +1,129 @@
+-- Original weapon_showcase owns slot positions/angles and attachments.
+-- Real inventory stays in the box; its visible world proxies are never loot.
+local protected={}
+local function showcase() return weapon_showcase end
+local function count(t) local n=0;for _ in pairs(t or {}) do n=n+1 end;return n end
+function is_proxy(id)
+ if protected[id] then return true end
+ local ws=showcase()
+ for _,items in pairs(ws and ws.weapon_displays or {}) do
+  for _,world in pairs(items) do if world==id then return true end end
+ end
+ return false
+end
+function allow_take(owner_id,item_id,canonical_count,already_owned)
+ if is_proxy(item_id) then return false end
+ local box=level.object_by_id(owner_id);local ws=showcase()
+ local limit=box and ws and ws.valid_stash and ws.valid_stash[box:section()]
+ if not limit then return true end
+ local item=level.object_by_id(item_id)
+ if not item then return false end
+ local parent=item:parent()
+ if already_owned or (canonical_count==nil and parent and parent:id()==owner_id) then return true end
+ local k=ini_sys:r_string_ex(item:section(),"kind")
+ local allowed=ws.valid_display_kind[box:section()]
+ if not (allowed and k and allowed[k]) then return false end
+ local used=0
+ box:iterate_inventory_box(function(_,object)
+  local se=alife_object(object:id())
+  if se and se.parent_id==owner_id then used=used+1 end
+ end,box)
+ return (canonical_count or used)<limit
+end
+local function remove(ws,case,item,world)
+ if alife_object(world) then ws.remove_displayed_item(item,world,case) end
+ local map=ws.weapon_displays[case]
+ if map then map[item]=nil end
+ for slot,id in pairs(ws.weapon_display_slots[case] or {}) do
+  if id==world then ws.weapon_display_slots[case][slot]=nil end
+ end
+ if ws.weapon_display_sections and ws.weapon_display_sections[case] then ws.weapon_display_sections[case][item]=nil end
+ protected[world]=nil
+end
+local function spawn(ws,box,item)
+ local original_create=ws.alife_create_item or _G.alife_create_item
+ local owned_create=rawget(ws,"alife_create_item")
+ local get,set=utils_stpk.get_weapon_data,utils_stpk.set_weapon_data
+ local made
+ ws.alife_create_item=function(...)
+  local se=original_create(...)
+  if se then made=se.id;protected[made]=true end
+  return se
+ end
+ -- weapon_showcase also renders artefacts. Its weapon STATE rewrite is
+ -- meaningless for them and must not reinterpret an artefact packet.
+ if not IsWeapon(item) then
+  utils_stpk.get_weapon_data=function()return{object_flags=0}end
+  utils_stpk.set_weapon_data=function()end
+ end
+ local ok,result=pcall(ws.spawn_displayed_item,box:id(),item:id(),nil,item:section())
+ ws.alife_create_item=owned_create
+ utils_stpk.get_weapon_data,utils_stpk.set_weapon_data=get,set
+ if not ok or not result then
+  if made then local se=alife_object(made);if se then alife_release(se) end;protected[made]=nil end
+  printf("! [Lost Zone][display] box=%s item=%s: %s",box:id(),item:id(),tostring(result))
+  return nil
+ end
+ protected[result]=true
+ return result
+end
+local next_update,last_image,resend=0,nil,0
+function update()
+ local now=time_global()
+ if now<next_update then return end
+ next_update=now+500
+ if not netcoop_players or netcoop_players()=="" then return end
+ local ws=showcase();if not (ws and ws.valid_stash and ws.spawn_displayed_item) then return end
+ local actor
+ for id in netcoop_players():gmatch("%d+") do
+  local p=level.object_by_id(tonumber(id));if p and p:alive() then actor=p;break end
+ end
+ if not actor then return end
+ local previous,previous_id=db.actor,_G.AC_ID;db.actor,_G.AC_ID=actor,actor:id()
+ local ok,err=pcall(function()
+  local boxes={}
+  for box in game_objects_iter() do
+   local limit=ws.valid_stash[box:section()]
+   if limit then
+    local id=box:id();boxes[id]=true;local contents={}
+    box:iterate_inventory_box(function(_,item)
+     local se=alife_object(item:id())
+     if se and se.parent_id==id then contents[item:id()]=item end
+    end,box)
+    local old={};for item,world in pairs(ws.weapon_displays[id] or {}) do old[item]=world end
+    for item,world in pairs(old) do
+     if not contents[item] or not alife_object(world) then remove(ws,id,item,world) end
+    end
+    local ids={};for item in pairs(contents) do ids[#ids+1]=item end;table.sort(ids)
+    for _,item in ipairs(ids) do
+     local object=contents[item];local k=ini_sys:r_string_ex(object:section(),"kind")
+     if ws.valid_display_kind[box:section()][k or ""] and not (ws.weapon_displays[id] or {})[item] and count(ws.weapon_displays[id])<limit then spawn(ws,box,object) end
+    end
+   end
+  end
+  local removed={};for case,items in pairs(ws.weapon_displays or {}) do
+   if not boxes[case] then for item,world in pairs(items) do removed[#removed+1]={case,item,world} end end
+  end
+  for _,entry in ipairs(removed) do remove(ws,unpack(entry)) end
+ end)
+ db.actor,_G.AC_ID=previous,previous_id
+ if not ok then printf("! [Lost Zone][display] reconcile failed: %s",tostring(err)) end
+ local rows={}
+ for _,items in pairs(ws.weapon_displays or {}) do for _,world in pairs(items) do
+  local se=alife_object(world)
+  if se then rows[#rows+1]=tostring(world).."|"..se:section_name() end
+ end end
+ table.sort(rows);local image=table.concat(rows,"\n")
+ if image==last_image and now<resend then return end
+ last_image,resend=image,now+5000
+ netcoop_broadcast("hf_proxies","reset")
+ local chunk=""
+ for _,line in ipairs(rows) do
+  if #chunk+#line+1>6000 then netcoop_broadcast("hf_proxies",chunk);chunk="" end
+  chunk=chunk..line.."\n"
+ end
+ if chunk~="" then netcoop_broadcast("hf_proxies",chunk) end
+end
+function on_game_start()
+ if AddUniqueCall then AddUniqueCall(function()update();return false end) end
+end

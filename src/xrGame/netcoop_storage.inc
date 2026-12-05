@@ -80,6 +80,7 @@ static bool storage_inventory_room(xrServer* server,CSE_Abstract* owner,const xr
 LPCSTR server_inventory_take_failure(xrServer* server,u16 owner_id,u16 item_id)
 {
     if (!enabled()) return nullptr;
+    if (!server_furniture_take_allowed(owner_id,item_id)) return "furniture display transfer is not permitted";
     auto owner=server->game->get_entity_from_eid(owner_id);
     auto item=server->game->get_entity_from_eid(item_id);
     if (!owner || !smart_cast<CSE_ALifeCreatureActor*>(owner) || !item || !smart_cast<CSE_ALifeInventoryItem*>(item)) return nullptr;

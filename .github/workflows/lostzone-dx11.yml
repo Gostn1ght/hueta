@@ -62,6 +62,7 @@ jobs:
           python scripts/check-netcoop-vision-cadence.py
           python scripts/check-netcoop-items.py
           python scripts/check-netcoop-furniture.py
+          python scripts/check-netcoop-furniture-displays.py
           python scripts/check-netcoop-backpack-stash.py
           python scripts/check-netcoop-loot-policy.py
           python scripts/check-netcoop-mines.py
@@ -406,6 +407,8 @@ jobs:
           python scripts/check-native-kick.py
           if errorlevel 1 set LZ_WINDOWS_CHECKS_FAILED=1
           python scripts/check-native-restore-ammo.py
+          if errorlevel 1 set LZ_WINDOWS_CHECKS_FAILED=1
+          python scripts/check-native-furniture-policy.py
           if errorlevel 1 set LZ_WINDOWS_CHECKS_FAILED=1
           python scripts/check-native-owner-wire.py
           if errorlevel 1 set LZ_WINDOWS_CHECKS_FAILED=1
