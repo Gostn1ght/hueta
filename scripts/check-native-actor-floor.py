@@ -1,0 +1,32 @@
+"""CI-only actual downward floor admission; ray geometry is the engine boundary."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import os,subprocess
+root=Path(__file__).resolve().parents[1]
+header=(root/'src/xrGame/netcoop_actor_floor.h').read_text().replace('#pragma once','')
+actor=(root/'src/xrGame/Actor.cpp').read_text(encoding='utf-8');network=(root/'src/xrGame/Actor_Network.cpp').read_text(encoding='utf-8')
+assert 'physical_position,safe_position,"physics"'in actor
+assert 'corrected,safe,"ack"'in network and 'accepted,safe,"owner"'in network
+assert 'SGameMtl::flPassable' in network and 'm_netcoop_noclip && !riding' in network
+source='#include <cassert>\n#include <limits>\n'+header+r'''
+int main(){
+ using namespace netcoop_actor_floor;Point out;unsigned calls=0;
+ auto floor=[&](Point a,Point b,Hit&hit){++calls;if(a.y<0||b.y>=0)return false;const float t=a.y/(a.y-b.y);hit.position={a.x+(b.x-a.x)*t,0,a.z+(b.z-a.z)*t};hit.fraction=t;hit.normal_y=1;return true;};
+ assert(clip({0,.01f,0},{.4f,-.4f,.2f},out,floor)&&out.y==.01f&&out.x>=0&&out.x<=.4f);
+ assert(!clip({0,.01f,0},{.4f,.01f,.2f},out,floor)&&calls==1);
+ assert(!clip({0,.01f,0},{.4f,1,.2f},out,floor)&&calls==1);
+ assert(!clip({0,3,0},{1,2,0},out,floor)&&out.y==2);
+ auto empty=[](Point,Point,Hit&){return false;};assert(!clip({0,1,0},{0,-2,0},out,empty));
+ auto wall=[](Point,Point,Hit&h){h.position={0,0,0};h.fraction=.5f;h.normal_y=0;return true;};assert(!clip({0,1,0},{0,-1,0},out,wall));
+ auto invalid=[](Point,Point,Hit&h){h.fraction=2;h.normal_y=1;return true;};assert(!clip({0,1,0},{0,-1,0},out,invalid));
+ assert(!clip({0,std::numeric_limits<float>::quiet_NaN(),0},{0,-1,0},out,floor));
+ // Source already below a face isn't teleported to an arbitrary overhead roof.
+ assert(!clip({0,-2,0},{0,-3,0},out,floor));
+}
+'''
+if os.environ.get('GITHUB_ACTIONS')!='true':raise SystemExit('Native checks run only in GitHub Actions')
+with TemporaryDirectory(prefix='actor-floor-')as temp:
+    p=Path(temp);cpp=p/'floor.cpp';exe=p/('floor.exe'if os.name=='nt'else'floor');cpp.write_text(source)
+    args=['cl','/nologo','/std:c++17','/EHsc','/W4','/WX',str(cpp),'/Fe:'+str(exe)]if os.name=='nt'else['g++','-std=c++17','-Wall','-Wextra','-Werror',str(cpp),'-o',str(exe)]
+    subprocess.run(args,cwd=p,check=True);subprocess.run([str(exe)],cwd=p,check=True)
+print('PASS actual floor policy: downward solid crossing, upward/open drop/wall/nonfinite refusal; owner/ACK/local-step wiring and foliage filter checked, actual geometry remains engine boundary')

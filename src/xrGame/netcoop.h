@@ -37,6 +37,8 @@ extern int g_netcoop_metrics;
 // snapshot and the owner's velocity) instead of ~0.1 s in the past.
 extern int g_netcoop_player_predict;
 
+namespace netcoop { bool actor_floor_clip(CActor* actor,const Fvector& from,const Fvector& target,Fvector& output,LPCSTR phase); }
+
 namespace netcoop
 {
 LPCSTR script_inventory_slots();

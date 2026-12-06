@@ -1009,7 +1009,13 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         if(!psActorFlags.test(AF_NO_CLIP))
             character_physics_support()->movement()->GetPosition		(Position());
 #else //DEBUG
-		character_physics_support()->movement()->GetPosition(Position());
+		Fvector physical_position;character_physics_support()->movement()->GetPosition(physical_position);
+		Fvector safe_position;
+		if (netcoop::pure_client() && Local() && !netcoop_seated() && m_netcoop_platform_car==0xffff &&
+			netcoop::actor_floor_clip(this,Position(),physical_position,safe_position,"physics")) {
+			physical_position=safe_position;character_physics_support()->movement()->SetPosition(physical_position);
+		}
+		Position().set(physical_position);
 #endif //DEBUG
 		character_physics_support()->movement()->bSleep = false;
 	}

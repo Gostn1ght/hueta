@@ -1,5 +1,7 @@
 ﻿#include "pch_script.h"
 #include "netcoop.h"
+#include "netcoop_actor_floor.h"
+#include "../xrEngine/GameMtlLib.h"
 #include "actor.h"
 #include "hudmanager.h"
 #include "Actor_Flags.h"
@@ -102,6 +104,41 @@ void CActor::net_ExportInput(NET_Packet& P, const ActorInputCommand& cmd)
 // when its prediction differs by more than this (server teleport, cheat).
 static const float netcoop_owner_max_step = 8.f;
 
+bool netcoop::actor_floor_clip(CActor* actor,const Fvector& from,const Fvector& target,Fvector& output,LPCSTR phase)
+{
+	output=target;
+	if (!enabled()||!g_pGameLevel||!actor) return false;
+	netcoop_actor_floor::Point clipped;
+	const bool blocked=netcoop_actor_floor::clip({from.x,from.y,from.z},{target.x,target.y,target.z},clipped,
+		[&](netcoop_actor_floor::Point a,netcoop_actor_floor::Point b,netcoop_actor_floor::Hit& result) {
+			Fvector start,end,direction;start.set(a.x,a.y,a.z);end.set(b.x,b.y,b.z);direction.sub(end,start);
+			const float length=direction.magnitude();if(length<EPS_S)return false;direction.div(length);
+			float walked=0;
+			for(unsigned skip=0;skip<32 && walked<length;++skip) {
+				Fvector origin;origin.mad(start,direction,walked);collide::rq_result hit;
+				if(!Level().ObjectSpace.RayPick(origin,direction,length-walked,collide::rqtStatic,hit,actor))return false;
+				const CDB::TRI& triangle=Level().ObjectSpace.GetStaticTris()[hit.element];
+				const auto* material=GMLib.GetMaterialByIdx(triangle.material);
+				if(material && material->Flags.is(SGameMtl::flPassable)) {walked+=hit.range+.001f;continue;}
+				const Fvector* vertices=Level().ObjectSpace.GetStaticVerts();Fvector normal;
+				normal.mknormal(vertices[triangle.verts[0]],vertices[triangle.verts[1]],vertices[triangle.verts[2]]);
+				Fvector point;point.mad(origin,direction,hit.range);
+				result.position={point.x,point.y,point.z};result.fraction=(walked+hit.range)/length;result.normal_y=normal.y;
+				return true;
+			}
+			return false;
+		});
+	if(!blocked)return false;
+	output.set(clipped.x,clipped.y,clipped.z);
+	static xr_map<u16,u32> last_log;const u32 now=real_time_ms();u32& last=last_log[actor->ID()];
+	if(!last||u32(now-last)>=1000) {
+		last=now;
+		Msg("! [diag][actor-floor] actor=%u stage=%s from=%.3f,%.3f,%.3f requested=%.3f,%.3f,%.3f clipped=%.3f,%.3f,%.3f",
+			actor->ID(),phase,from.x,from.y,from.z,target.x,target.y,target.z,output.x,output.y,output.z);
+	}
+	return true;
+}
+
 void CActor::net_ImportInputAck(NET_Packet& P)
 {
 	if (P.B.count - P.r_tell() != sizeof(u32) + 2 * sizeof(Fvector))
@@ -188,6 +225,10 @@ void CActor::net_ImportInputAck(NET_Packet& P)
 
 	Fvector corrected;
 	corrected.add(Position(), shift);
+	if (!m_netcoop_noclip) {
+		Fvector safe;
+		if (netcoop::actor_floor_clip(this,Position(),corrected,safe,"ack")) {corrected=safe;shift.sub(corrected,Position());}
+	}
 	for (auto& frame : m_client_prediction_history)
 		frame.position.add(shift);
 
@@ -644,6 +685,12 @@ void CActor::netcoop_follow_owner(NET_Packet& P)
 
 		Fvector accepted;
 		accepted.add(movement_base, delta);
+		if (!m_netcoop_noclip && !riding) {
+			Fvector safe;
+			if (netcoop::actor_floor_clip(this,movement_base,accepted,safe,"owner")) {
+				accepted=safe;m_netcoop_owner_velocity.y=_max(0.f,m_netcoop_owner_velocity.y);
+			}
+		}
         if(riding) {Fmatrix inverse;inverse.invert(m_netcoop_platform_pose);inverse.transform_tiny(m_netcoop_platform_local,accepted);}
 		CCharacterPhysicsSupport* physics = character_physics_support();
 		if (!m_netcoop_noclip && physics && physics->movement())
