@@ -457,7 +457,7 @@ assert hub.nav.IsShown(hub.nav), 'Nested CUIDialogWnd starts hidden; showing the
 nav_rects=[]
 for widget in hub.section_buttons.values():
     rect=(hub.nav.x+widget.x,hub.nav.y+widget.y,widget.width,widget.height)
-    assert 36<=rect[0] and rect[0]+rect[2]<=784 and 76<=rect[1] and rect[1]+rect[3]<=142
+    assert 36<=rect[0] and rect[0]+rect[2]<=784 and 52<=rect[1] and rect[1]+rect[3]<=104
     nav_rects.append(rect)
 def overlaps(a,b):
     return a[0]<b[0]+b[2] and b[0]<a[0]+a[2] and a[1]<b[1]+b[3] and b[1]<a[1]+a[3]

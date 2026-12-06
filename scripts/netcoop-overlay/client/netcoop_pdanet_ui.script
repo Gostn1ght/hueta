@@ -1122,7 +1122,7 @@ function pdanet_network:__init() super()
 	self:SetAutoDelete(false)
 	self.pages = {}
 	self.nav = CUIScriptWnd()
-	self.nav:SetWndRect(Frect():set(38, 52, 788, 100))
+	self.nav:SetWndRect(Frect():set(36, 52, 784, 100))
 	self.nav:SetAutoDelete(false)
 	-- CUIDialogWnd resets visibility to false after CUIWindow construction.
 	-- The PDA shows the outer dialog, not this nested dialog.
