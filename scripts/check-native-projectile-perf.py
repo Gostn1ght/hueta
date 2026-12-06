@@ -7,12 +7,30 @@ if os.environ.get('GITHUB_ACTIONS')!='true':raise SystemExit('Native checks run 
 source=r'''
 #include <cassert>
 #include <limits>
+#include <cstdio>
+#include <cstring>
 #include "netcoop_projectile_smoothing.h"
 #include "netcoop_perf_window.h"
 #include "json.hpp"
 namespace lzm {using json=nlohmann::json;inline json loads(const std::string& s){return json::parse(s);}}
 #include "lzm_performance.h"
+using u32=unsigned;using LPCSTR=const char*;
+static u32 clock_ms=10000;u32 real_time_ms(){return clock_ms;}
+struct xrClientData {struct{bool bLocal=false;}flags;void* owner=nullptr;
+ float netcoop_client_fps=0,netcoop_client_frame_ms=0,netcoop_client_p95_ms=0;u32 netcoop_client_performance_received=0;};
+PERFORMANCE_COMMAND
 int main(){
+ xrClientData client;int owner=1;client.owner=&owner;
+ assert(!server_client_performance(&client,"player_state test"));
+ assert(server_client_performance(nullptr,"client_perf 60 16 20"));
+ assert(server_client_performance(&client,"client_perf nan 16 20") && !client.netcoop_client_performance_received);
+ server_client_performance(&client,"client_perf 60 16 20 trailing");assert(!client.netcoop_client_performance_received);
+ server_client_performance(&client,"client_perf 60 16");assert(!client.netcoop_client_performance_received);
+ server_client_performance(&client,"client_perf 60 16 20");assert(client.netcoop_client_fps==60 && client.netcoop_client_performance_received==10000);
+ ++clock_ms;server_client_performance(&client,"client_perf 50 20 40");assert(client.netcoop_client_fps==60);
+ clock_ms+=1000;server_client_performance(&client,"client_perf 50 20 40");assert(client.netcoop_client_fps==50);
+ client.flags.bLocal=true;clock_ms+=1000;server_client_performance(&client,"client_perf 70 14 20");assert(client.netcoop_client_fps==50);
+ client.flags.bLocal=false;client.owner=nullptr;server_client_performance(&client,"client_perf 80 12 20");assert(client.netcoop_client_fps==50);
  using namespace netcoop_projectile_smoothing;
  State s;Vec v{10,0,0};
  auto p=s.update({1,0,0},v,{0,0,0},.016f,true);
@@ -55,6 +73,11 @@ int main(){
  assert(!netcoop_perf::valid_client(0,16,25) && !netcoop_perf::valid_client(60,16,std::numeric_limits<double>::quiet_NaN()));
 }
 '''
+sync=(root/'src/xrGame/netcoop_net_sync.inc').read_text(encoding='utf-8')
+start=sync.index('bool server_client_performance(');end=sync.index('LPCSTR server_performance_status(',start)
+source=source.replace('PERFORMANCE_COMMAND',sync[start:end])
+assert 'pure_client()&&s_client_perf_supported&&' in sync
+assert 'capability.w_stringZ("netcoop_perf_capability")' in sync
 physics=(root/'src/xrGame/PhysicsShellHolder.cpp').read_text(encoding='utf-8')
 assert 'm_netcoop_flight.update(' in physics and 'm_netcoop_flight.constrain(' in physics
 assert 'latest_stamp!=m_netcoop_flight_stamp' in physics and 'if (ballistic && first.states.size()==1)' in physics

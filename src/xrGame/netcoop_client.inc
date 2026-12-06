@@ -12,6 +12,7 @@ static bool s_client_approved = false;
 static bool s_client_remembered = false;
 static u8 s_client_role = role_none;
 static bool s_client_role_verified = false;
+static bool s_client_perf_supported = false;
 static u8 s_client_character_slot = 1;
 static xr_string s_client_character_name, s_client_character_faction = "stalker", s_client_character_loadout;
 static xr_string s_client_description, s_client_history;
@@ -268,6 +269,7 @@ void client_write_auth(NET_Packet& P)
 	s_client_register = false;
 	s_client_role = role_none;
     s_client_role_verified = false;
+    s_client_perf_supported = false;
 }
 
 static void client_cluster_transfer(LPCSTR data); // netcoop_cluster.inc

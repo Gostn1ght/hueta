@@ -61,6 +61,7 @@ public:
 	shared_str netcoop_character_name;
 	float netcoop_client_fps=0,netcoop_client_frame_ms=0,netcoop_client_p95_ms=0;
 	u32 netcoop_client_performance_received=0;
+    bool netcoop_client_perf_announced=false;
 
 	struct
 	{

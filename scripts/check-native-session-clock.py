@@ -39,6 +39,7 @@ namespace netcoop {
 bool pure=true;bool pure_client(){return pure;}
 u32 now=1000;u32 real_time_ms(){return now;}
 bool s_snapshot_clock_valid=false,s_clock_prev_valid=false,s_respawn_sent=false,s_own_dead=false;
+bool s_client_perf_supported=false;
 double s_clock_now_max=0,s_clock_prev_max=0,s_clock_candidate=0,s_clock_applied=0;
 u32 s_clock_bucket_time=0,s_clock_candidates=0,s_clock_applied_time=0;
 float s_snap_interval=33,s_frame_ema=33,s_snap_jitter=5;
@@ -52,13 +53,14 @@ source += r'''
 int main(){using namespace netcoop;
  snapshot_sample(1000000);assert(snapshot_now()==1000000);
  s_snap_interval=200;s_snap_jitter=80;s_frame_ema=150;s_frame_last=999;
- s_own_dead=true;s_respawn_sent=true;s_death_time=900;s_respawn_sent_time=950;
+ s_own_dead=true;s_respawn_sent=true;s_death_time=900;s_respawn_sent_time=950;s_client_perf_supported=true;
  // net_Stop runs after Disconnect: pure_client() can already be false.
  pure=false;client_sync_reset();
  assert(!s_snapshot_clock_valid&&!s_clock_prev_valid&&!s_respawn_sent&&!s_own_dead);
  assert(!s_clock_candidates&&!s_clock_bucket_time&&!s_clock_applied_time);
  assert(s_snap_interval==33&&s_snap_jitter==5&&s_frame_ema==33&&!s_frame_last);
  assert(!s_death_time&&!s_respawn_sent_time);
+ assert(!s_client_perf_supported);
  pure=true;assert(snapshot_now()==17);now=1100;
  snapshot_sample(5000);assert(snapshot_now()==5000);
  now=1110;assert(snapshot_now()==5010);

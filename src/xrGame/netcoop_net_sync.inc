@@ -684,6 +684,7 @@ bool client_death_key(int key)
 
 void client_sync_reset()
 {
+    s_client_perf_supported=false;
     // A different location server has a different time origin. Its first
     // objects must not seed their monotonic interpolation clocks from the
     // previous connection's estimate, which they can never rewind later.
@@ -730,7 +731,12 @@ LPCSTR server_performance_status(xrServer* server)
         xrServer* server;nlohmann::json* output;u32 now;
         void operator()(IClient* raw)const{
             auto* client=static_cast<xrClientData*>(raw);
-            if(client==server->GetServerClient()||!client->owner||!client->netcoop_login.size())return;
+            if(client==server->GetServerClient()||!client->flags.bConnected||client->netcoop_role==role_none||!client->owner||!client->netcoop_login.size())return;
+            if(!client->netcoop_client_perf_announced){
+                NET_Packet capability;capability.w_begin(M_NETCOOP_SCRIPT);
+                capability.w_stringZ("netcoop_perf_capability");capability.w_stringZ("1");
+                server->SendTo(client->ID,capability,net_flags(TRUE,TRUE));client->netcoop_client_perf_announced=true;
+            }
             nlohmann::json row={{"login",client->netcoop_login.c_str()},{"ping_ms",client->stats.getPing()},{"fps",nullptr},{"frame_ms",nullptr},{"p95_ms",nullptr},
                 {"ready",client->gamma_snapshot_ready},{"reported_age_ms",nullptr}};
             if(client->netcoop_client_performance_received&&u32(now-client->netcoop_client_performance_received)<=15000){
@@ -864,7 +870,7 @@ void metrics_update()
 	const u32 real_now = real_time_ms();
 	if(s_performance_last&&u32(real_now-s_performance_last)>0)s_performance.add(u32(real_now-s_performance_last),s_performance_idle);
 	s_performance_last=real_now;s_performance_idle=0;
-	if(pure_client()&&u32(real_now-s_performance_reported)>=5000){
+	if(pure_client()&&s_client_perf_supported&&u32(real_now-s_performance_reported)>=5000){
 		s_performance_reported=real_now;const auto sample=s_performance.summary();
 		if(sample.samples){string128 line;xr_sprintf(line,"client_perf %.3f %.3f %.3f",sample.fps,sample.ms,sample.p95);script_command(line);}
 	}
