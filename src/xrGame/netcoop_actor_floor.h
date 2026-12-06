@@ -12,7 +12,9 @@ template<class Trace>
 bool clip(Point from, Point target, Point& output, Trace trace)
 {
 	output=target;
-	if (!valid(from)||!valid(target)||from.y-target.y<.005f) return false;
+	// Small downward steps accumulate too: skipping each 1-4 mm movement
+	// eventually puts the ray origin below the surface before any large step.
+	if (!valid(from)||!valid(target)||from.y-target.y<.00001f) return false;
 	Point start=from, end=target; start.y+=.03f;end.y+=.03f;
 	Hit hit;
 	if (!trace(start,end,hit)||!valid(hit.position)||!std::isfinite(hit.fraction)||

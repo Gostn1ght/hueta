@@ -16,6 +16,11 @@ int main(){
  assert(!clip({0,.01f,0},{.4f,.01f,.2f},out,floor)&&calls==1);
  assert(!clip({0,.01f,0},{.4f,1,.2f},out,floor)&&calls==1);
  assert(!clip({0,3,0},{1,2,0},out,floor)&&out.y==2);
+ // At high FPS several tiny descents must not accumulate underneath the
+ // ray's surface margin before the first step reaches a size threshold.
+ Point slow{0,.01f,0};bool stopped=false;
+ for(int i=0;i<100&&!stopped;++i){Point next=slow;next.y-=.002f;stopped=clip(slow,next,out,floor);slow=stopped?out:next;}
+ assert(stopped&&slow.y==.01f);
  auto empty=[](Point,Point,Hit&){return false;};assert(!clip({0,1,0},{0,-2,0},out,empty));
  auto wall=[](Point,Point,Hit&h){h.position={0,0,0};h.fraction=.5f;h.normal_y=0;return true;};assert(!clip({0,1,0},{0,-1,0},out,wall));
  auto invalid=[](Point,Point,Hit&h){h.fraction=2;h.normal_y=1;return true;};assert(!clip({0,1,0},{0,-1,0},out,invalid));
