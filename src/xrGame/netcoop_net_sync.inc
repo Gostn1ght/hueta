@@ -702,6 +702,47 @@ void client_sync_reset()
 static u32 s_ai_reactions = 0, s_ai_reaction_sum = 0, s_ai_reaction_max = 0, s_ai_unseen = 0, s_ai_log_time = 0;
 
 static u64 s_prof_ticks[prof_count] = {};
+static netcoop_perf::Window s_performance;
+static u32 s_performance_idle=0,s_performance_last=0,s_performance_reported=0;
+void metric_idle_wait(u32 ms){s_performance_idle+=ms;}
+
+bool server_client_performance(xrClientData* client,LPCSTR command)
+{
+    if(strncmp(command,"client_perf ",12))return false;
+    if(!client||!client->owner||client->flags.bLocal)return true;
+    float fps=0,ms=0,p95=0;char extra=0;
+    if(sscanf(command+12,"%f %f %f %c",&fps,&ms,&p95,&extra)!=3||!netcoop_perf::valid_client(fps,ms,p95))return true;
+    const u32 now=real_time_ms();
+    if(client->netcoop_client_performance_received&&u32(now-client->netcoop_client_performance_received)<1000)return true;
+    client->netcoop_client_fps=fps;client->netcoop_client_frame_ms=ms;client->netcoop_client_p95_ms=p95;client->netcoop_client_performance_received=now;
+    return true;
+}
+
+LPCSTR server_performance_status(xrServer* server)
+{
+    static std::string encoded;
+    const auto sample=s_performance.summary();
+    nlohmann::json value={{"schema",1},{"pid",GetCurrentProcessId()},{"updated",cluster_now()},{"samples",sample.samples},
+        {"objects",g_pGameLevel?Level().Objects.o_count():0u},{"fps",nullptr},{"frame_ms",nullptr},{"p95_ms",nullptr},
+        {"idle_ms",nullptr},{"active_ms",nullptr},{"clients",nlohmann::json::array()}};
+    if(sample.samples){value["fps"]=sample.fps;value["frame_ms"]=sample.ms;value["p95_ms"]=sample.p95;value["idle_ms"]=sample.idle_ms;value["active_ms"]=sample.active_ms;}
+    struct Collect{
+        xrServer* server;nlohmann::json* output;u32 now;
+        void operator()(IClient* raw)const{
+            auto* client=static_cast<xrClientData*>(raw);
+            if(client==server->GetServerClient()||!client->owner||!client->netcoop_login.size())return;
+            nlohmann::json row={{"login",client->netcoop_login.c_str()},{"ping_ms",client->stats.getPing()},{"fps",nullptr},{"frame_ms",nullptr},{"p95_ms",nullptr},
+                {"ready",client->gamma_snapshot_ready},{"reported_age_ms",nullptr}};
+            if(client->netcoop_client_performance_received&&u32(now-client->netcoop_client_performance_received)<=15000){
+                row["fps"]=client->netcoop_client_fps;row["frame_ms"]=client->netcoop_client_frame_ms;row["p95_ms"]=client->netcoop_client_p95_ms;
+                row["reported_age_ms"]=u32(now-client->netcoop_client_performance_received);
+            }
+            output->push_back(row);
+        }
+    }collect={server,&value["clients"],real_time_ms()};
+    if(server)server->ForEachClientDo(collect);
+    encoded=value.dump();return encoded.c_str();
+}
 static u32 s_prof_calls[prof_count] = {};
 static xr_map<u16, u32> s_ai_last_update;
 static u32 s_ai_updates = 0, s_ai_interval_sum = 0, s_ai_interval_max = 0;
@@ -821,6 +862,12 @@ void metrics_update()
 		return;
 	const u32 dt = Device.dwTimeDelta;
 	const u32 real_now = real_time_ms();
+	if(s_performance_last&&u32(real_now-s_performance_last)>0)s_performance.add(u32(real_now-s_performance_last),s_performance_idle);
+	s_performance_last=real_now;s_performance_idle=0;
+	if(pure_client()&&u32(real_now-s_performance_reported)>=5000){
+		s_performance_reported=real_now;const auto sample=s_performance.summary();
+		if(sample.samples){string128 line;xr_sprintf(line,"client_perf %.3f %.3f %.3f",sample.fps,sample.ms,sample.p95);script_command(line);}
+	}
 	if (s_frame_last && real_now > s_frame_last)
 		s_frame_ema += (float(_min(real_now - s_frame_last, 250u)) - s_frame_ema) * 0.05f;
 	s_frame_last = real_now;
@@ -872,11 +919,12 @@ void metrics_update()
 			const u64 physics_ticks = physics_now >= physics_seen ? physics_now - physics_seen : physics_now;
 			physics_seen = physics_now;
 			Msg("[Lost Zone][profile] ai %.1f ms/s (%u thinks, NPC update every avg %u max %u ms, %u NPCs) | replication %.1f ms/s"
-				" | items %.1f ms/s | physics %.1f ms/s | io %.1f ms/s (%u world saves)",
+				" | items %.1f ms/s | physics %.1f ms/s | io %.1f ms/s (%u world saves) | server active %.1f ms/s | idle wait %.1f ms/s",
 				double(s_prof_ticks[prof_ai]) * to_ms, s_prof_calls[prof_ai], s_ai_updates ? s_ai_interval_sum / s_ai_updates : 0,
 				s_ai_interval_max, u32(s_ai_last_update.size()), double(s_prof_ticks[prof_replication]) * to_ms,
 				double(s_prof_ticks[prof_items]) * to_ms, double(physics_ticks) * to_ms, double(s_prof_ticks[prof_io]) * to_ms,
-				s_prof_calls[prof_io]);
+				s_prof_calls[prof_io],double(s_prof_ticks[prof_server_frame]>=s_prof_ticks[prof_idle_wait] ? s_prof_ticks[prof_server_frame]-s_prof_ticks[prof_idle_wait]:0)*to_ms,
+                double(s_prof_ticks[prof_idle_wait])*to_ms);
 			metric_world_counts();
 		}
 		if (s_ai_notices)

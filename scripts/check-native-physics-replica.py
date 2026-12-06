@@ -31,6 +31,7 @@ source=r'''
 #include <cmath>
 #include <limits>
 #include <vector>
+#include "netcoop_projectile_smoothing.h"
 struct Vec {float x=0,y=0,z=0;void set(float a,float b,float c){x=a;y=b;z=c;}};
 struct Quat {float x=0,y=0,z=0,w=1;};
 bool same(const Vec& a,const Vec& b){return a.x==b.x&&a.y==b.y&&a.z==b.z;}
@@ -52,6 +53,7 @@ struct CPhysicsShell{std::vector<CPhysicsElement*> elements;unsigned get_Element
 struct CPhysicsShellHolder:CObject{CPhysicsShell* m_pPhysicsShell=nullptr;CPhysicsShell* m_netcoop_replica_shell=nullptr;
  std::vector<int> m_netcoop_physics={1};bool m_netcoop_physics_processing=true;unsigned deactivations=0;
  unsigned m_netcoop_render_time=20,m_netcoop_render_frame=10;float m_netcoop_render_delay=100;
+ netcoop_projectile_smoothing::State m_netcoop_flight;unsigned m_netcoop_flight_frame=0,m_netcoop_flight_stamp=0;
  bool netcoop_physics_buffered(){return !m_netcoop_physics.empty();}CPhysicsShell* PPhysicsShell(){return m_pPhysicsShell;}
  void processing_deactivate(){++deactivations;}void netcoop_physics_reset();void deactivate_physics_shell();};
 unsigned destroys=0;void destroy_physics_shell(CPhysicsShell*& shell){++destroys;shell=nullptr;}
@@ -137,6 +139,6 @@ int main(){
 with TemporaryDirectory() as tmp:
     cpp=Path(tmp)/'replica.cpp';exe=Path(tmp)/('replica.exe' if os.name=='nt' else 'replica')
     cpp.write_text(source,encoding='utf-8')
-    command=(['cl','/nologo','/std:c++17','/EHsc','/W4','/WX',str(cpp),'/Fe:'+str(exe)] if os.name=='nt' else
-        ['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer',str(cpp),'-o',str(exe)])
+    command=(['cl','/nologo','/std:c++17','/EHsc','/W4','/WX','/I'+str(root/'src/xrGame'),str(cpp),'/Fe:'+str(exe)] if os.name=='nt' else
+        ['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer','-I'+str(root/'src/xrGame'),str(cpp),'-o',str(exe)])
     subprocess.run(command,cwd=tmp,check=True);subprocess.run([str(exe)],cwd=tmp,check=True)

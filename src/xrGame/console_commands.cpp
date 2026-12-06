@@ -2574,6 +2574,16 @@ public:
 	}
 };
 
+class CCC_NetcoopPerformance : public IConsole_Command
+{
+public:
+    CCC_NetcoopPerformance(LPCSTR N):IConsole_Command(N){bEmptyArgsHandled=TRUE;}
+    void Execute(LPCSTR) override {
+        if(!g_pGameLevel || !Level().Server){Msg("! sv_perf: no local dedicated server");return;}
+        Msg("[Lost Zone][performance] %s",netcoop::server_performance_status(Level().Server));
+    }
+};
+
 class CCC_NetcoopKick : public IConsole_Command
 {
 public:
@@ -2747,6 +2757,7 @@ void CCC_RegisterCommands()
 	CMD1(CCC_NetcoopUnbind, "sv_account_unbind");
 	CMD2(CCC_NetcoopBan, "sv_ban", true);
 	CMD1(CCC_NetcoopKick, "sv_kick");
+    CMD1(CCC_NetcoopPerformance, "sv_perf");
 	CMD2(CCC_NetcoopBan, "sv_unban", false);
 	CMD1(CCC_NetcoopBans, "sv_bans");
 	CMD1(CCC_NetcoopLeader, "sv_leader");

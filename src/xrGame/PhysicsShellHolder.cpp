@@ -201,6 +201,7 @@ const IPhysicsElement* CPhysicsShellHolder::physics_character() const
 void CPhysicsShellHolder::netcoop_physics_reset()
 {
 	if (!netcoop::pure_client()) return;
+	m_netcoop_flight.reset();m_netcoop_flight_frame=m_netcoop_flight_stamp=0;
 	m_netcoop_physics.clear();
 	m_netcoop_replica_shell = nullptr;
 	if (m_netcoop_physics_processing) processing_deactivate();
@@ -211,6 +212,7 @@ void CPhysicsShellHolder::netcoop_physics_reset()
 
 void CPhysicsShellHolder::net_Destroy()
 {
+	m_netcoop_flight.reset();m_netcoop_flight_frame=m_netcoop_flight_stamp=0;
 	m_netcoop_physics.clear();
 	if (m_netcoop_physics_processing) processing_deactivate();
 	m_netcoop_physics_processing = false;
@@ -748,6 +750,7 @@ void CPhysicsShellHolder::netcoop_physics_update()
 	if (!netcoop::pure_client() || m_netcoop_physics.empty()) return;
 	if (H_Parent())
 	{
+		m_netcoop_flight.reset();m_netcoop_flight_frame=m_netcoop_flight_stamp=0;
 		m_netcoop_physics.clear();
 		if (PPhysicsShell() && PPhysicsShell() == m_netcoop_replica_shell)
 			for (u16 i = 0; i < PHGetSyncItemsNumber(); ++i) PPhysicsShell()->get_ElementByStoreOrder(i)->ReleaseFixed();
@@ -807,7 +810,8 @@ void CPhysicsShellHolder::netcoop_physics_update()
 	const bool ballistic = gravity_projectile || smart_cast<CCustomRocket*>(this);
 	const float gravity = gravity_projectile ? physics_world()->Gravity() : 0.f;
 	const s32 late=s32(time-last.stamp);
-	const float predict=ballistic && late>0 ? float(_min(late,150))*.001f:0.f;
+	const u32 horizon=_min(250u,_max(150u,interval*2));
+	const float predict=ballistic && late>0 ? float(_min(late,s32(horizon)))*.001f:0.f;
 	for (u16 i = 0; i < first.states.size(); ++i)
 	{
 		SPHNetState state = first.states[i];
@@ -833,6 +837,25 @@ void CPhysicsShellHolder::netcoop_physics_update()
 				state.position=projected;
 			}
 		}
+		if (ballistic && first.states.size()==1)
+		{
+			const auto latest_stamp=m_netcoop_physics.back().stamp;
+			const float render_dt=m_netcoop_flight_frame!=Device.dwFrame ? Device.fTimeDelta:0.f;
+			SPHNetState current_pose;PHGetSyncItem(i)->get_State(current_pose);
+			const Fvector raw_target=state.position;
+			Fvector speed;speed.lerp(a.linear_vel,b.linear_vel,factor);
+			if(predict>0.f){speed=b.linear_vel;speed.y-=gravity*predict;}
+			const auto visible=m_netcoop_flight.update({raw_target.x,raw_target.y,raw_target.z},{speed.x,speed.y,speed.z},
+				{current_pose.position.x,current_pose.position.y,current_pose.position.z},render_dt,latest_stamp!=m_netcoop_flight_stamp);
+			Fvector from,path;from.set(current_pose.position);state.position.set(visible.x,visible.y,visible.z);path.sub(state.position,from);
+			const float distance=path.magnitude();
+			if(distance>EPS_S){
+				path.div(distance);collide::rq_result hit;
+				if(Level().ObjectSpace.RayPick(from,path,distance,collide::rqtStatic,hit,this))state.position.mad(from,path,_max(0.f,hit.range-.01f));
+			}
+			m_netcoop_flight.constrain({state.position.x,state.position.y,state.position.z},{raw_target.x,raw_target.y,raw_target.z});
+			m_netcoop_flight_frame=Device.dwFrame;m_netcoop_flight_stamp=latest_stamp;
+		}
 		state.previous_position = state.position;
 		state.previous_quaternion = state.quaternion;
 		state.enabled = true;
@@ -845,7 +868,7 @@ void CPhysicsShellHolder::netcoop_physics_update()
 		PHGetSyncItem(i)->set_State(state);
 	}
 	// Ordinary replicas are interpolated only; ballistic prediction above is
-	// bounded to 150 ms and swept against walls/floors before applying the pose.
+	// bounded to 150-250 ms and swept against walls/floors before applying the pose.
 	shell->GetGlobalTransformDynamic(&XFORM());
 	if (Visual())
 		if (IKinematics* K = Visual()->dcast_PKinematics())

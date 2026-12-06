@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "netcoop.h"
+#include "netcoop_perf_window.h"
 #include "netcoop_consumption.h"
 #include "netcoop_item_identity.h"
 #include "netcoop_prop_state.h"

@@ -59,6 +59,8 @@ public:
 	bool netcoop_admin_god; // connection-local; never saved with a character
 	u8 netcoop_character_slot;
 	shared_str netcoop_character_name;
+	float netcoop_client_fps=0,netcoop_client_frame_ms=0,netcoop_client_p95_ms=0;
+	u32 netcoop_client_performance_received=0;
 
 	struct
 	{

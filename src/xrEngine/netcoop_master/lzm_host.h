@@ -4,6 +4,7 @@
 #include "lzm_service.h"
 #include "lzm_cluster_plan.h"
 #include "lzm_location_logs.h"
+#include "lzm_performance.h"
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -29,6 +30,7 @@ class HostController
         double peak_commit=0,loading_peak_commit=0,working_set=0,private_commit=0;
         bool sample_startup_peak=false;
         uint64_t memory_reported=0;
+        json performance;
     };
     std::wstring root_,folder_,exe_;
     std::vector<Map> maps_;
@@ -140,9 +142,12 @@ class HostController
         if(action=="stop" || action=="restart") stop_map(m);
     }
     bool status(Map& m) {
+        m.performance=json();
         std::istringstream in(read(folder_+L"\\status_"+std::to_wstring(m.plan.port)+L".txt"));
         uint64_t stamp=0;unsigned capacity=0;
         if(!(in>>stamp>>m.players>>capacity) || stamp+30<uint64_t(time(nullptr)) || stamp>uint64_t(time(nullptr))+5) {m.players=0;return false;}
+        std::string rest,metrics;std::getline(in,rest);std::getline(in,metrics);
+        m.performance=performance_status(metrics,m.pid,int64_t(time(nullptr)));
         return true;
     }
     void update(Map& m) {
@@ -283,7 +288,7 @@ class HostController
             {"startup_peak_commit_gb",m.peak_commit},{"launch_commit_gb",launch_commit(m)},
             {"resident_gb",m.process ? m.working_set:0},{"private_commit_gb",m.process ? m.private_commit:0},
             {"retry_seconds",m.retry_at>GetTickCount64() ? int((m.retry_at-GetTickCount64()+999)/1000):0},
-            {"exit_code",m.has_exit ? json(m.exit):json()}});
+            {"performance",m.process ? m.performance:json()},{"exit_code",m.has_exit ? json(m.exit):json()}});
         write(folder_+L"\\host_view_native.json",json({{"updated",int64_t(time(nullptr))},{"controller","native"},{"pid",GetCurrentProcessId()},
             {"maps",rows},{"memory",{{"free_gb",free_ram_},{"commit_gb",free_commit_},{"need_gb",need_commit_},
                 {"need_ram_gb",need_ram_},{"need_commit_gb",need_commit_},{"reserve_ram_gb",reserve_ram_},{"reserve_commit_gb",reserve_commit_}}}}).dump());

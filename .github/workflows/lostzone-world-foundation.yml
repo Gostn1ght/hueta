@@ -232,6 +232,8 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-actor-floor.py
           if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-projectile-perf.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-script-transfer.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-corpse-loot-access.py
@@ -316,6 +318,8 @@ jobs:
         run: python scripts/check-native-script-watchdog.py
       - name: Check actual RP UI input while gameplay is locked
         run: python scripts/check-native-rp-input.py
+      - name: Check projectile continuity, performance math and optional host status
+        run: python scripts/check-native-projectile-perf.py
       - name: Check actual pose-only physics replica dynamics
         run: python scripts/check-native-physics-replica.py
       - name: Check actual per-connection administrator god mode

@@ -2,6 +2,7 @@
 #define PHYSICSSHELL_HOLDER_H
 
 #include "GameObject.h"
+#include "netcoop_projectile_smoothing.h"
 #include "ParticlesPlayer.h"
 #include "../xrServerEntities/PHNetState.h"
 #include "../xrEngine/iobjectphysicscollision.h"
@@ -79,6 +80,8 @@ private:
     bool m_netcoop_physics_processing = false;
     bool m_netcoop_debris = false;
     u32 m_netcoop_render_time = 0, m_netcoop_render_frame = 0;
+    netcoop_projectile_smoothing::State m_netcoop_flight;
+    u32 m_netcoop_flight_frame=0,m_netcoop_flight_stamp=0;
     float m_netcoop_render_delay = 0.f;
     void netcoop_physics_update();
 public:

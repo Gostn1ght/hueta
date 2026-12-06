@@ -493,7 +493,10 @@ void metric_ai_notice(u16 npc, u16 player, u32 notice_ms, float distance);
 // item state and per-frame tasks.
 // prof_io: world snapshot writes on the main thread (characters are written
 // by their own worker thread). Physics frame steps come from xrPhysics.
-enum EProfileSlot { prof_ai, prof_replication, prof_items, prof_io, prof_count };
+enum EProfileSlot { prof_ai, prof_replication, prof_items, prof_io, prof_server_frame, prof_idle_wait, prof_count };
+void metric_idle_wait(u32 ms);
+LPCSTR server_performance_status(xrServer* server);
+bool server_client_performance(xrClientData* client,LPCSTR command);
 struct ProfileScope
 {
 	u32 slot;

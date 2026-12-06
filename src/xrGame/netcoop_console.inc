@@ -324,6 +324,7 @@ static void master_window_clean(char* text)
 static bool master_window_allowed(const xr_string& line)
 {
 	if (line.empty() || line.size() > 240 || line.find_first_of(";\r\n") != xr_string::npos) return false;
+    if(line=="sv_perf")return true;
 	static const char* const allowed[] = {"sv_kick ", "sv_ban ", "sv_unban ", "sv_account_role ", "sv_leader ", "sv_cmd "};
 	for (const char* prefix : allowed)
 		if (!line.compare(0, xr_strlen(prefix), prefix)) return true;

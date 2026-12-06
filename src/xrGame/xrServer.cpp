@@ -290,6 +290,9 @@ void xrServer::Update()
 	{
 		netcoop::ProfileScope profile(netcoop::prof_items);
 		netcoop::server_items_update(this);
+	}
+	{
+		netcoop::ProfileScope profile(netcoop::prof_server_frame);
 		netcoop::server_frame_update(this);
 	}
 
@@ -1176,6 +1179,7 @@ u32 xrServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadc
 			string4096 na_text;
 			na_text[0] = 0;
 			P.r_stringZ(na_text);
+			if(netcoop::server_client_performance(CL,na_text))break;
 			if (netcoop::server_corpse_drag_command(this, CL, na_text)) break;
 			xrClientData* na_cl = ID_to_client(sender);
 			LPCSTR na_name = (na_cl && na_cl->netcoop_login.size()) ? na_cl->netcoop_login.c_str()

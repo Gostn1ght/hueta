@@ -167,8 +167,9 @@ static void cluster_status_write(xrServer* server)
 	server->ForEachClientDo(count);
 	string_path dir, file; cluster_dir(dir);
 	xr_sprintf(file, "%sstatus_%u.txt", dir, cluster_port());
-	string128 line; xr_sprintf(line, "%u %u %u", cluster_now(), players, cluster_capacity());
-	cluster_write_line(file, line, false);
+	string128 head; xr_sprintf(head, "%u %u %u\n", cluster_now(), players, cluster_capacity());
+	xr_string line=head;line+=server_performance_status(server);
+	cluster_write_line(file, line.c_str(), false);
 }
 
 // "" when the server on that port can take one more player, else the reason.
@@ -1046,7 +1047,9 @@ static void cluster_hibernate(xrServer* server, u32 now)
 		s_cluster_trimmed = now;
 		SetProcessWorkingSetSize(GetCurrentProcess(), SIZE_T(-1), SIZE_T(-1));
 	}
-	Sleep(100);
+	const u32 waiting=real_time_ms();
+	{ProfileScope idle(prof_idle_wait);Sleep(100);}
+	metric_idle_wait(u32(real_time_ms()-waiting));
 }
 
 static void master_window_update(xrServer* server, u32 now); // netcoop_console.inc
@@ -1068,7 +1071,7 @@ static void cluster_update(xrServer* server)
 		server->ForEachClientDo(count);
 		cluster_clock_update(players > 0);
 	}
-	if (now - s_cluster_status >= 10000)
+	if (now - s_cluster_status >= 1000)
 	{
 		s_cluster_status = now;
 		if (cluster_config_present()) cluster_status_write(server);

@@ -94,8 +94,8 @@ std::wstring span(double ms)
     return std::to_wstring(minutes) + L" мин";
 }
 
-struct LocationRow { std::string id; std::wstring name, state, address, detail; unsigned process=0; int players = 0; bool online = false, planned = false; };
-struct PlayerRow { std::string login, name, location, faction, role, ping, state; int slot = 0; };
+struct LocationRow { std::string id; std::wstring name, state, address, detail; unsigned process=0; int players = 0; bool online = false, planned = false; std::wstring performance=L"—"; };
+struct PlayerRow { std::string login, name, location, faction, role, ping, state; int slot = 0; std::wstring performance=L"—"; };
 
 struct View
 {
@@ -242,7 +242,7 @@ std::vector<PlayerRow> read_rosters(const std::wstring& folder, const std::map<i
 // state - in the cluster folder, the mailbox the hoster's panel uses too. The
 // master's Locations tab switches maps there without a restart; the state it
 // shows comes back from the watchdog and from the maps' leases.
-struct HostMap { std::string state, mode, detail; unsigned process=0; int progress = -1, retry_seconds = 0; int64_t exit_code = 0; bool has_exit_code = false; };
+struct HostMap { std::string state, mode, detail; unsigned process=0; int progress = -1, retry_seconds = 0; int64_t exit_code = 0; bool has_exit_code = false; json performance; };
 struct HostView { bool fresh = false; std::map<std::string, HostMap> maps; };
 
 HostView read_host_view(const std::wstring& folder)
@@ -281,6 +281,7 @@ HostView read_host_view(const std::wstring& folder)
                 if (m.contains("progress") && m["progress"].is_number()) row.progress = int(m["progress"].get<double>());
                 if (m.contains("retry_seconds") && m["retry_seconds"].is_number()) row.retry_seconds = std::max(0, std::min(300, m["retry_seconds"].get<int>()));
                 if (m.contains("exit_code") && m["exit_code"].is_number()) { row.exit_code = m["exit_code"].get<int64_t>(); row.has_exit_code = true; }
+                if(m.contains("performance")) row.performance=performance_status(m["performance"].dump(),row.process,now);
                 v.maps[m["map"].get<std::string>()] = row;
             }
         }
@@ -486,7 +487,19 @@ View build_view(Service& service, const WindowOptions& options)
         else if (state == "stopped") row.state = L"выключена";
         else if (it != expiry.end()) row.state = L"не отвечает";
         else row.state = row.planned ? L"выключена" : L"нет в плане хостера";
-        if(h!=host.maps.end()) {row.process=h->second.process;row.detail=widen(h->second.detail);}
+        if(h!=host.maps.end()) {
+            row.process=h->second.process;row.detail=widen(h->second.detail);
+            const auto& p=h->second.performance;
+            if(!p.is_null()) {
+                row.performance=performance_number(p,"fps")+L" / "+performance_number(p,"frame_ms");
+                row.detail+=L" · p95 "+performance_number(p,"p95_ms")+L" ms · active "+performance_number(p,"active_ms")+L" ms · idle "+performance_number(p,"idle_ms")+L" ms";
+                if(p.contains("clients") && p["clients"].is_array()) for(const auto& c:p["clients"]) {
+                    if(!c.is_object() || !c.contains("login") || !c["login"].is_string())continue;
+                    for(auto& player:v.players) if(player.location==n.first && lower(player.login)==lower(c["login"].get<std::string>()))
+                        player.performance=performance_number(c,"fps")+L" / "+performance_number(c,"frame_ms");
+                }
+            }
+        }
         if(row.process)
         {
             std::ifstream in(options.roster_folder+L"\\admission_"+std::to_wstring(ports.empty() ? 0:([&] {for(const auto& p:plan) if(p.name==n.first) return p.port;return 0;}()))+L".json");
@@ -1004,10 +1017,10 @@ bool preservation_selftest(State& s)
     return table_ok && console_ok && tabs_ok;
 }
 
-bool operator==(const LocationRow& a, const LocationRow& b) { return a.id == b.id && a.state == b.state && a.address == b.address && a.players == b.players && a.process==b.process && a.detail==b.detail; }
+bool operator==(const LocationRow& a, const LocationRow& b) { return a.id == b.id && a.state == b.state && a.address == b.address && a.players == b.players && a.process==b.process && a.detail==b.detail && a.performance==b.performance; }
 bool operator==(const PlayerRow& a, const PlayerRow& b)
 {
-    return a.login == b.login && a.name == b.name && a.location == b.location && a.faction == b.faction && a.role == b.role && a.ping == b.ping && a.state == b.state && a.slot == b.slot;
+    return a.login == b.login && a.name == b.name && a.location == b.location && a.faction == b.faction && a.role == b.role && a.ping == b.ping && a.state == b.state && a.slot == b.slot && a.performance==b.performance;
 }
 
 void refresh_lists(State& s)
@@ -1024,7 +1037,7 @@ void refresh_lists(State& s)
         std::vector<int> tags;
         for (auto& l : view.locations)
         {
-            rows.push_back({ l.name, l.state, l.address, l.process ? std::to_wstring(l.process):L"—", std::to_wstring(l.players), l.detail.empty() ? widen(l.id):l.detail });
+            rows.push_back({ l.name, l.state, l.address, l.process ? std::to_wstring(l.process):L"—", std::to_wstring(l.players),l.performance, l.detail.empty() ? widen(l.id):l.detail });
             tags.push_back(l.online ? 1 : 0);
         }
         set_rows(s.locations, rows, tags);
@@ -1039,7 +1052,7 @@ void refresh_lists(State& s)
             std::wstring role = p.role == "admin" ? L"Админ" : p.role == "leader" ? L"Лидер" : p.role == "player" ? L"Игрок" : p.role.empty() ? L"—" : widen(p.role);
             if (p.state == "BANNED") role = L"Заблокирован";
             rows.push_back({ widen(p.login), p.name.empty() ? L"—" : widen(p.name), map_name(p.location), p.faction.empty() ? L"—" : widen(p.faction), role,
-                             p.ping.empty() ? L"—" : widen(p.ping) + L" мс" });
+                             p.ping.empty() ? L"—" : widen(p.ping) + L" мс",p.performance });
             tags.push_back(p.state == "FROZEN" ? 3 : p.role == "admin" ? 2 : 1);
         }
         set_rows(s.players, rows, tags);
@@ -1085,7 +1098,19 @@ void command(State& s, const std::string& line, const wchar_t* confirm = nullptr
         set_status(s, "Мастер не запущен.", C_RED);
         return;
     }
-    std::string answer = s.service->console(line);
+    std::string answer;
+    if(line=="perf" || line=="sv_perf") {
+        const auto host=read_host_view(s.options.roster_folder);
+        answer="FPS / время кадра; p95, active и idle — миллисекунды. FPS игроков сообщает их клиент.\n";
+        for(const auto& entry:host.maps) {
+            const auto& p=entry.second.performance;if(p.is_null())continue;
+            answer+=entry.first+" pid="+std::to_string(entry.second.process)+" fps="+narrow(performance_number(p,"fps"))+" frame="+narrow(performance_number(p,"frame_ms"))+
+                " p95="+narrow(performance_number(p,"p95_ms"))+" active="+narrow(performance_number(p,"active_ms"))+" idle="+narrow(performance_number(p,"idle_ms"))+"\n";
+            if(p.contains("clients") && p["clients"].is_array())for(const auto& c:p["clients"])
+                if(c.is_object() && c.contains("login") && c["login"].is_string())answer+="  "+c["login"].get<std::string>()+" fps="+narrow(performance_number(c,"fps"))+" frame="+narrow(performance_number(c,"frame_ms"))+" ping="+narrow(performance_number(c,"ping_ms"))+"\n";
+        }
+        if(answer.find(" pid=")==std::string::npos)answer+="Нет свежих показателей локаций.\n";
+    } else answer=s.service->console(line);
     bool failed = answer.rfind("Команда не выполнена", 0) == 0;
     log_line("[console] master > "+line);
     log_line("[console] "+answer);
@@ -1421,8 +1446,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
         s->hwnd = hwnd;
         BOOL dark = TRUE;
         DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
-        s->locations = make_list(*s, hwnd, { { L"ЛОКАЦИЯ", 175 }, { L"СОСТОЯНИЕ", 240 }, { L"АДРЕС / UDP", 170 }, { L"PID", 65 }, { L"ИГРОКИ", 65 }, { L"ДИАГНОСТИКА", 300 } }, true);
-        s->players = make_list(*s, hwnd, { { L"ИГРОК", 160 }, { L"ПЕРСОНАЖ", 180 }, { L"ЛОКАЦИЯ", 200 }, { L"ФРАКЦИЯ", 130 }, { L"РОЛЬ", 90 }, { L"ПИНГ", 80 } });
+        s->locations = make_list(*s, hwnd, { { L"ЛОКАЦИЯ", 155 }, { L"СОСТОЯНИЕ", 210 }, { L"АДРЕС / UDP", 150 }, { L"PID", 60 }, { L"ИГРОКИ", 60 },{ L"FPS / МС",110 }, { L"ДИАГНОСТИКА", 300 } }, true);
+        s->players = make_list(*s, hwnd, { { L"ИГРОК", 140 }, { L"ПЕРСОНАЖ", 160 }, { L"ЛОКАЦИЯ", 175 }, { L"ФРАКЦИЯ", 110 }, { L"РОЛЬ", 90 }, { L"ПИНГ", 80 },{ L"FPS / МС",110 } });
         s->journal = make_rich(*s, hwnd);
         s->output = s->journal;
         append(s->output, L"help — список команд мастера. Остановка мастера — кнопкой сверху.\r\n", C_MUTED);
