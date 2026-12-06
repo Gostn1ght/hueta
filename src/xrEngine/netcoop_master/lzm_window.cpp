@@ -507,7 +507,8 @@ View build_view(Service& service, const WindowOptions& options)
             try {
                 const auto diagnostic=loads(text.str());
                 if(diagnostic.value("pid",0u)==row.process && diagnostic.value("updated",int64_t(0))>=int64_t(time(nullptr))-30) {
-                    row.detail=L"master: "+widen(diagnostic.value("phase",std::string()))+L" · HTTP "+std::to_wstring(diagnostic.value("http",0));
+                    if(!row.detail.empty())row.detail+=L" · ";
+                    row.detail+=L"master: "+widen(diagnostic.value("phase",std::string()))+L" · HTTP "+std::to_wstring(diagnostic.value("http",0));
                     if(!diagnostic.value("ready",false) || diagnostic.value("epoch",int64_t(0))!=v.epoch) {
                         row.online=false;
                         if(state=="running") row.state=L"синхронизация с мастером";
