@@ -23,11 +23,14 @@ code=r'''
 #include <vector>
 using u32=unsigned;using LPCSTR=const char*;
 unsigned saves=0,trims=0,sleeps=0;bool saving=false,admission=true,s_cluster_quitting=false;
+u32 fixture_now=0,idle_ms=0;u32 real_time_ms(){return fixture_now;}
+enum {prof_idle_wait};struct ProfileScope{explicit ProfileScope(int){}};
+void metric_idle_wait(u32 ms){idle_ms+=ms;}
 bool s_cluster_hibernating=false;u32 s_cluster_empty_since=0,s_cluster_trimmed=0;
 struct{LPCSTR Params="-netcoop_hibernate=1";}Core;
 size_t xr_strlen(LPCSTR s){return strlen(s);}void Msg(LPCSTR,...){}
 bool world_store_admission_open(){return admission;}bool world_store_save_now(LPCSTR){++saves;return saving;}
-void fixture_sleep(DWORD value){assert(value==100);++sleeps;}
+void fixture_sleep(DWORD value){assert(value==100);++sleeps;fixture_now+=value;}
 BOOL fixture_trim(HANDLE process,SIZE_T low,SIZE_T high){assert(process==GetCurrentProcess() && low==SIZE_T(-1) && high==SIZE_T(-1));++trims;return TRUE;}
 #define Sleep fixture_sleep
 #define SetProcessWorkingSetSize fixture_trim
@@ -45,7 +48,7 @@ int main(){
  cluster_hibernate(&server,10);assert(saves==3);cluster_hibernate(&server,59984);assert(saves==4);
  server.clients={&local,&joining};cluster_hibernate(&server,70000);server.clients={&local};saving=true;
  cluster_hibernate(&server,71000);assert(saves==5 && trims==1 && sleeps==1 && s_cluster_hibernating);
- cluster_hibernate(&server,72000);assert(saves==5 && trims==1 && sleeps==2);
+ cluster_hibernate(&server,72000);assert(saves==5 && trims==1 && sleeps==2 && idle_ms==200);
  server.clients={&local,&joining};cluster_hibernate(&server,72001);assert(!s_cluster_hibernating && sleeps==2);
  server.clients={&local};admission=false;cluster_hibernate(&server,80000);assert(saves==5);
  admission=true;cluster_hibernate(&server,80999);assert(saves==5);cluster_hibernate(&server,81000);assert(saves==6 && s_cluster_hibernating);

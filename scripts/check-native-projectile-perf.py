@@ -44,7 +44,7 @@ int main(){
  const std::string row=R"({"schema":1,"pid":4,"updated":100,"fps":60,"frame_ms":16.7,"clients":[]})";
  auto status=lzm::performance_status(row,4,100);assert(!status.is_null());
  assert(lzm::performance_number(status,"fps")==L"60.0");
- assert(lzm::performance_number(status,"p95_ms")==L"—");
+ assert(lzm::performance_number(status,"p95_ms")==L"\u2014");
  assert(lzm::performance_status(row,5,100).is_null());
  assert(lzm::performance_status(row,4,116).is_null());
  assert(lzm::performance_status(row,4,94).is_null());

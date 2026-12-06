@@ -16,9 +16,9 @@ inline json performance_status(const std::string& text,unsigned pid,int64_t now)
     } catch(...) {return json();}
 }
 inline std::wstring performance_number(const json& p,const char* key) {
-    if(!p.is_object() || !p.contains(key) || !p[key].is_number()) return L"вЂ”";
+    if(!p.is_object() || !p.contains(key) || !p[key].is_number()) return L"\u2014";
     const double n=p[key].get<double>();
-    if(!std::isfinite(n) || n<0 || n>60000) return L"вЂ”";
+    if(!std::isfinite(n) || n<0 || n>60000) return L"\u2014";
     wchar_t text[48];std::swprintf(text,48,L"%.1f",n);return text;
 }
 }
