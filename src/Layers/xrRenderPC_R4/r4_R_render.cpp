@@ -587,8 +587,21 @@ void CRender::Render()
 		PIX_EVENT(DEFER_PART0_NO_SPLIT);
 		// level, DO NOT SPLIT
 		Target->phase_scene_begin();
-		r_dsgraph_render_hud();
 		r_dsgraph_render_graph(0);
+		// Copy world depth before HUD/3DSS zwrite so models_scope_zwrite never
+		// writes stale or near-plane depth over grass (Details) and LODs.
+		if (scope_3D_fake_enabled && !RImplementation.o.dx10_msaa &&
+			RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface && HW.pBaseZB)
+		{
+			ID3D11Resource* zbuffer_res = nullptr;
+			HW.pBaseZB->GetResource(&zbuffer_res);
+			if (zbuffer_res)
+			{
+				HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
+				zbuffer_res->Release();
+			}
+		}
+		r_dsgraph_render_hud();
 		r_dsgraph_render_lods(true, true);
 		if (Details) Details->Render();
 		if (ps_r2_ls_flags.test(R2FLAG_TERRAIN_PREPASS)) r_dsgraph_render_landscape(1, true);
@@ -601,14 +614,19 @@ void CRender::Render()
 		Target->phase_scene_begin();
 		r_dsgraph_render_graph(0);
 		Target->disable_aniso();
-	}
 
-	//  Redotix99: for 3D Shader Based Scopes 	
-	if (scope_3D_fake_enabled)
-	{
-		ID3D11Resource* zbuffer_res;
-		HW.pBaseZB->GetResource(&zbuffer_res);
-		HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
+		//  Redotix99: for 3D Shader Based Scopes
+		if (scope_3D_fake_enabled && !RImplementation.o.dx10_msaa &&
+			RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface && HW.pBaseZB)
+		{
+			ID3D11Resource* zbuffer_res = nullptr;
+			HW.pBaseZB->GetResource(&zbuffer_res);
+			if (zbuffer_res)
+			{
+				HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
+				zbuffer_res->Release();
+			}
+		}
 	}
 
 	//******* Occlusion testing of volume-limited light-sources

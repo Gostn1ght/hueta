@@ -61,11 +61,75 @@ local function pstor(actor_id)
 	return st.pstor
 end
 
+local function parse_recipe_csv(raw, out)
+	out = out or {}
+	for sec in string.gmatch(raw or "", "[%w_]+") do out[sec] = true end
+	return out
+end
+
+local function encode_recipe_csv(set)
+	local list = {}
+	for sec in pairs(set or {}) do list[#list + 1] = sec end
+	table.sort(list)
+	return table.concat(list, ",")
+end
+
+local function store_put_csv(bucket, key, value)
+	if not (netcoop_store_read and netcoop_store_swap and key and key ~= "") then return false end
+	for _ = 1, 8 do
+		local old = netcoop_store_read(bucket, key) or ""
+		if old == value then return true end
+		if netcoop_store_swap(bucket, key, old, value) then return true end
+	end
+	return false
+end
+
+local function actor_character_key(actor_id)
+	if not netcoop_actor_character then return "" end
+	local ok, key = pcall(netcoop_actor_character, actor_id)
+	return (ok and type(key) == "string") and key or ""
+end
+
+local function actor_own_pda_uid(actor_id, char_key)
+	if not (netcoop_pdanet and netcoop_pdanet.held_device and char_key and char_key ~= "") then return nil end
+	local ok, dev = pcall(netcoop_pdanet.held_device, actor_id, char_key)
+	if ok and type(dev) == "table" and dev.uid and dev.uid ~= "" and dev.own then
+		return dev.uid
+	end
+	return nil
+end
+
 function known_recipes(actor_id)
 	local out = {}
 	local p = pstor(actor_id)
-	for sec in string.gmatch(p and p.netcoop_recipes or "", "[%w_]+") do out[sec] = true end
+	local p_raw = p and p.netcoop_recipes or ""
+	parse_recipe_csv(p_raw, out)
+
+	local char_key = actor_character_key(actor_id)
+	local char_raw = (char_key ~= "" and netcoop_store_read) and (netcoop_store_read("char_recipes", char_key) or "") or ""
+	parse_recipe_csv(char_raw, out)
+
+	local pda_uid = actor_own_pda_uid(actor_id, char_key)
+	local pda_raw = (pda_uid and netcoop_store_read) and (netcoop_store_read("pda_recipes", pda_uid) or "") or ""
+	parse_recipe_csv(pda_raw, out)
+
+	-- Keep character memory, pstor, and the player's current physical PDA in sync:
+	-- if the player's old PDA was lost/stolen while alive, equipping a new PDA
+	-- automatically receives all learned recipes from character memory.
+	local merged = encode_recipe_csv(out)
+	if merged ~= "" then
+		if p and p.netcoop_recipes ~= merged then p.netcoop_recipes = merged end
+		if char_key ~= "" and char_raw ~= merged then store_put_csv("char_recipes", char_key, merged) end
+		if pda_uid and pda_raw ~= merged then store_put_csv("pda_recipes", pda_uid, merged) end
+	end
 	return out
+end
+
+function clear_character_recipes(actor_id)
+	local p = pstor(actor_id)
+	if p then p.netcoop_recipes = "" end
+	local char_key = actor_character_key(actor_id)
+	if char_key ~= "" then store_put_csv("char_recipes", char_key, "") end
 end
 
 local function knows(actor_id, rsp)
@@ -73,10 +137,8 @@ local function knows(actor_id, rsp)
 end
 
 local function send_recipes(actor_id)
-	local list = {}
-	for sec in pairs(known_recipes(actor_id)) do list[#list + 1] = sec end
-	table.sort(list)
-	if netcoop_send_to_actor then netcoop_send_to_actor(actor_id, "recipes", table.concat(list, ",")) end
+	local merged = encode_recipe_csv(known_recipes(actor_id))
+	if netcoop_send_to_actor then netcoop_send_to_actor(actor_id, "recipes", merged) end
 end
 
 -- "recipe_read": a recipe book read for the first time is learned and used up.
@@ -88,13 +150,15 @@ function read_recipe(actor_id, book)
 	local have = known_recipes(actor_id)
 	if have[sec] then send_recipes(actor_id) return game.translate_string("st_recipe_is_known") end
 	have[sec] = true
-	local list = {}
-	for s in pairs(have) do list[#list + 1] = s end
-	table.sort(list)
-	p.netcoop_recipes = table.concat(list, ",")
+	local merged = encode_recipe_csv(have)
+	p.netcoop_recipes = merged
+	local char_key = actor_character_key(actor_id)
+	if char_key ~= "" then store_put_csv("char_recipes", char_key, merged) end
+	local pda_uid = actor_own_pda_uid(actor_id, char_key)
+	if pda_uid then store_put_csv("pda_recipes", pda_uid, merged) end
 	alife_release(book)
 	send_recipes(actor_id)
-	printf("[Lost Zone][workshop] %s learned %s", tostring(actor_id), sec)
+	printf("[Lost Zone][workshop] %s learned %s (char=%s pda=%s)", tostring(actor_id), sec, tostring(char_key), tostring(pda_uid or "none"))
 	return ""
 end
 
@@ -476,5 +540,99 @@ function disassemble(obj, tool)
 	if IsWeapon(obj) then ip.disassembly_weapon(obj, tool)
 	elseif IsOutfit(obj) or IsHeadgear(obj) then ip.disassembly_outfit(obj, tool)
 	else ip.disassembly_item(obj, tool) end
+	return ""
+end
+
+----------------------------------------------------------------------
+-- Workshop Repair tab (UIWorkshopRepair): replace weapon/outfit parts
+-- authoritatively on the server, refunding old part condition (WPO) or
+-- releasing destroyed parts, and syncing netcoop_weapon_parts.
+-- Action format: "wrepair <stash_id> <slot>:<part_id> ..."
+----------------------------------------------------------------------
+local function wrepair_part_accessible(actor_id, part_obj, stash_id, login)
+	if not part_obj then return false end
+	local holder = part_obj:parent()
+	if not holder then return false end
+	if holder:id() == actor_id then return true end
+	if holder:clsid() == clsid.inventory_box then
+		local actor = level.object_by_id(actor_id)
+		if not actor then return false end
+		if actor:position():distance_to(holder:position()) > 10.5 then return false end
+		if netcoop_server_compat and netcoop_server_compat.can_access and not netcoop_server_compat.can_access(holder:id(), login or "") then
+			return false
+		end
+		return true
+	end
+	return false
+end
+
+function repair(actor_id, obj, action, login)
+	local stash_str, rest = string.match(action, "^wrepair (%d+)%s+(.+)$")
+	if not (stash_str and rest) then return "bad workshop repair request" end
+	local stash_id = tonumber(stash_str)
+	if not (item_parts and item_parts.get_parts_con and item_parts.set_parts_con) then
+		return "item_parts is not loaded on the server"
+	end
+	if netcoop_weapon_parts and netcoop_weapon_parts.ensure then netcoop_weapon_parts.ensure(obj) end
+
+	local sec = obj:section()
+	local base_sec = ini_sys:r_string_ex(sec, "parent_section") or sec
+	local parts_raw = itms_manager and itms_manager.ini_parts and itms_manager.ini_parts:r_string_ex("con_parts_list", base_sec)
+	if not parts_raw or parts_raw == "" then return "this item has no replaceable parts" end
+
+	local slot_secs = {}
+	for s in string.gmatch(parts_raw, "[^,%s]+") do slot_secs[#slot_secs + 1] = s end
+	if #slot_secs == 0 then return "no parts defined for this item" end
+
+	local current_parts = item_parts.get_parts_con(obj, obj:id()) or {}
+	local replacements = {}
+	local seen_parts = {}
+	for slot_s, pid_s in string.gmatch(rest, "(%d+):(%d+)") do
+		local slot = tonumber(slot_s)
+		local pid = tonumber(pid_s)
+		if not (slot and pid and slot >= 1 and slot <= #slot_secs) then return "invalid part slot" end
+		if replacements[slot] or seen_parts[pid] then return "duplicate part replacement" end
+		local p_obj = level.object_by_id(pid)
+		if not p_obj or p_obj:id() == obj:id() then return "replacement part not found" end
+		if p_obj:section() ~= slot_secs[slot] then return "replacement part does not match slot" end
+		if not wrepair_part_accessible(actor_id, p_obj, stash_id, login) then return "replacement part is not accessible" end
+		replacements[slot] = p_obj
+		seen_parts[pid] = true
+	end
+	if not next(replacements) then return "no parts selected for replacement" end
+
+	local tot_con, cnt = 0, 0
+	local result_parts = {}
+	for i = 1, #slot_secs do
+		local psec = slot_secs[i]
+		local old_con = current_parts[psec]
+		if type(old_con) ~= "number" then old_con = math.ceil((obj:condition() or 0) * 100) end
+		local rep = replacements[i]
+		if rep then
+			local new_con = math.ceil((rep:condition() or 0) * 100)
+			if old_con < 0 then
+				alife_release_id(rep:id())
+			else
+				rep:set_condition(clamp(old_con, 0, 100) / 100)
+			end
+			result_parts[psec] = new_con
+		else
+			result_parts[psec] = old_con
+		end
+		tot_con = tot_con + math.max(0, result_parts[psec])
+		cnt = cnt + 1
+	end
+
+	local avg_con = cnt > 0 and clamp(math.ceil(tot_con / cnt), 1, 100) or 100
+	result_parts[base_sec] = avg_con
+	if not IsWeapon(obj) then
+		obj:set_condition(avg_con / 100)
+	end
+	item_parts.set_parts_con(obj:id(), result_parts)
+	if netcoop_weapon_parts and netcoop_weapon_parts.sync_id then
+		pcall(netcoop_weapon_parts.sync_id, obj:id())
+	end
+	if netcoop_send_to_actor then netcoop_send_to_actor(actor_id, "wrepair_result", "ok") end
+	printf("[Lost Zone][workshop] %s repaired %s (avg=%s)", tostring(actor_id), tostring(sec), tostring(avg_con))
 	return ""
 end

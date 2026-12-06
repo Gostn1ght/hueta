@@ -2359,6 +2359,14 @@ void CScriptGameObject::Weapon_AddonAttach(CScriptGameObject* item)
 	}
 	if (weapon->CanAttach(pItm))
 	{
+		if (OnClient())
+		{
+			NET_Packet P;
+			CGameObject::u_EventGen(P, GE_ADDON_ATTACH, weapon->ID());
+			P.w_u16(pItm->object().ID());
+			CGameObject::u_EventSend(P);
+			return;
+		}
 		weapon->Attach(pItm, true);
 	}
 }
@@ -2375,6 +2383,14 @@ void CScriptGameObject::Weapon_AddonDetach(LPCSTR item_section, bool b_spawn_ite
 
 	if (weapon->CanDetach(item_section))
 	{
+		if (OnClient())
+		{
+			NET_Packet P;
+			CGameObject::u_EventGen(P, GE_ADDON_DETACH, weapon->ID());
+			P.w_stringZ(item_section);
+			CGameObject::u_EventSend(P);
+			return;
+		}
 		weapon->Detach(item_section, b_spawn_item);
 	}
 }

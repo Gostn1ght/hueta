@@ -1123,26 +1123,119 @@ end
 -- item_repair's window repaired the item and used up the kit on the client
 -- only (the kit never ran out). The window now sends the choice; the server
 -- computes and applies the repair (netcoop_server_compat repair).
+local active_repair_ui = nil
+
+local function on_repair_result(data)
+	local ui = active_repair_ui
+	if not ui then return end
+	if RemoveTimeEvent then RemoveTimeEvent("netcoop_repair", "update_ui") end
+	if data == "ok" then
+		ui.hasCraftedItem = true
+		pcall(utils_obj.play_sound, "interface\\inv_properties_2")
+		-- Rotate to next multi-use repair kit stack if the active one hit its last use
+		if ui.obj and ui.multiUseItemsObj and IsItem and IsItem("multiuse", nil, ui.obj) then
+			local rem = ui.obj.get_remaining_uses and ui.obj:get_remaining_uses() or 1
+			if rem <= 1 then
+				for _, cand in ipairs(ui.multiUseItemsObj) do
+					if cand and cand:id() ~= ui.obj:id() then
+						ui.obj = cand
+						break
+					end
+				end
+			end
+		end
+	end
+	if ui.UpdateUi and ui.last_cont and ui.last_idx then
+		pcall(ui.UpdateUi, ui)
+	elseif ui.OnCancel then
+		pcall(ui.OnCancel, ui)
+	end
+end
+
 local function install_server_repair()
 	local repair = item_repair and item_repair.UIRepair
 	if not repair or repair.__netcoop_repair then return end
 	repair.__netcoop_repair = true
+	if netcoop_on_message then netcoop_on_message("repair_result", on_repair_result) end
 	repair.OnRepair = function(self)
 		local obj_1 = self.CC[1]:GetCell_Selected(true)
 		local obj_2 = self.CC[2] and self.CC[2]:GetCell_Selected(true)
 		if not (obj_1 and self.obj and self.con_val and self.con_val[4]) then return end
 		if self.CollectValidItems then self:CollectValidItems(self.obj, self.section) end
+		active_repair_ui = self
 		local part = obj_2 and obj_2:id() or 65535
-		if netcoop_item_action(1, self.obj:id(), obj_1:id(), "repair " .. part) then
-			self.hasCraftedItem = true
-			pcall(utils_obj.play_sound, "interface\\inv_properties_2")
-		end
-		-- Refresh once the server's result has arrived.
-		if self.UpdateUi and self.last_cont and self.last_idx and CreateTimeEvent then
+		local holder = obj_1.parent and obj_1:parent() or nil
+		local in_stash = holder and db.actor and holder:id() ~= db.actor:id()
+		local sent_ok = in_stash
+			and netcoop_item_action(1, self.obj:id(), 65535, "repair2 " .. obj_1:id() .. " " .. part)
+			or netcoop_item_action(1, self.obj:id(), obj_1:id(), "repair " .. part)
+		if sent_ok then
 			if self.btn_repair then self.btn_repair:Enable(false) end
-			CreateTimeEvent("netcoop_repair", "update_ui", 0.5, self.UpdateUi, self)
-		else
-			self:OnCancel()
+			-- Fallback refresh if server reply is delayed; normally triggered immediately by repair_result
+			if self.UpdateUi and self.last_cont and self.last_idx and CreateTimeEvent then
+				CreateTimeEvent("netcoop_repair", "update_ui", 1.2, self.UpdateUi, self)
+			else
+				self:OnCancel()
+			end
+		end
+	end
+end
+
+-- Section-swapping scopes and weapon conversion kits (BaS/GAMMA):
+-- item_weapon.attach_scope / detach_scope call server-only alife_clone_weapon
+-- and on_item_drag_dropped checks hardcoded AC_ID (0). Route both to server.
+local function server_weapon_drag_drop(obj_1, obj_2, slot_from, slot_to)
+	if not (obj_1 and obj_2 and db.actor) then return end
+	if not (slot_from == EDDListType.iActorBag and (slot_to == EDDListType.iActorBag or slot_to == EDDListType.iActorSlot)) then
+		return
+	end
+	local parent = obj_2:parent()
+	if not (IsWeapon(obj_2) and parent and parent:id() == db.actor:id()) then
+		return
+	end
+	local sec_1 = obj_1:section()
+	local sec_2 = obj_2:section()
+	if item_weapon and item_weapon.check_scope and item_weapon.check_scope(sec_1, sec_2) then
+		item_weapon.attach_scope(obj_1, obj_2)
+	end
+end
+
+local function install_server_weapon_addons()
+	local iw = item_weapon
+	if not iw or iw.__netcoop_scopes then return end
+	iw.__netcoop_scopes = true
+	iw.attach_scope = function(item, weapon)
+		if not (item and weapon) then return end
+		local parent_section = ini_sys:r_string_ex(weapon:section(), "parent_section")
+		if not parent_section or weapon:section() ~= parent_section then return end
+		local child_section = parent_section .. "_" .. item:section()
+		if not ini_sys:section_exist(child_section) then return end
+		if iw.check_scope and not iw.check_scope(item:section(), weapon:section()) then return end
+		if netcoop_item_action(1, item:id(), weapon:id(), "scope_attach") then
+			if utils_obj and utils_obj.play_sound then
+				pcall(utils_obj.play_sound, "interface\\inv_attach_addon")
+			end
+		end
+	end
+	iw.detach_scope = function(weapon)
+		if not weapon then return end
+		local parent_section = ini_sys:r_string_ex(weapon:section(), "parent_section")
+		if not parent_section or weapon:section() == parent_section then return end
+		if netcoop_item_action(1, weapon:id(), 65535, "scope_detach") then
+			if utils_obj and utils_obj.play_sound then
+				pcall(utils_obj.play_sound, "interface\\inv_detach_addon")
+			end
+		end
+	end
+	if type(iw.on_game_start) == "function" and debug and debug.getupvalue then
+		for n = 1, 64 do
+			local name, fn = debug.getupvalue(iw.on_game_start, n)
+			if not name then break end
+			if name == "on_item_drag_dropped" and type(fn) == "function" then
+				UnregisterScriptCallback("ActorMenu_on_item_drag_drop", fn)
+				RegisterScriptCallback("ActorMenu_on_item_drag_drop", server_weapon_drag_drop)
+				break
+			end
 		end
 	end
 end
@@ -1498,6 +1591,7 @@ local function install_server_item_actions()
 	install_server_containers()
 	if netcoop_mutant_loot_view then netcoop_mutant_loot_view.install() end
 	install_server_repair()
+	install_server_weapon_addons()
 	install_server_furniture()
 	install_weapon_menu_guards()
 	install_backpack_animation()

@@ -336,6 +336,7 @@ function character_ready(actor, new_life)
     if new_life then
         local st = db.storage[id] or {object=actor}; db.storage[id] = st
         st.pstor, st.pstor_ctime = {}, {}
+        if netcoop_workshop and netcoop_workshop.clear_character_recipes then netcoop_workshop.clear_character_recipes(id) end
         if netcoop_task_context then netcoop_task_context.bind_actor(actor) end
         player_tasks[id] = task_manager.CRandomTask()
         if netcoop_admin_god_set then netcoop_admin_god_set(id, false) end
@@ -1818,10 +1819,27 @@ end
 -- settings (the client only chooses kit, item and optional part). Same
 -- formula as UIRepair:OnItemSelect and the GAMMA OnRepair override.
 local REPAIR_DEGRADE = 0.2 -- item_repair's local degrade_factor
+local REPAIR_STASH_REACH = 10.5
 
-local function repair(actor_id, kit, target, part)
+local function item_accessible_for_repair(actor_id, obj, login)
+	if not obj or type(obj.parent) ~= "function" then return false end
+	local holder = obj:parent()
+	if not holder then return false end
+	if holder:id() == actor_id then return true end
+	if holder.clsid and clsid and holder:clsid() == clsid.inventory_box then
+		local actor = level.object_by_id(actor_id)
+		if not actor then return false end
+		if actor:position():distance_to(holder:position()) > REPAIR_STASH_REACH then return false end
+		if type(can_access) == "function" and not can_access(holder:id(), login or "") then return false end
+		return true
+	end
+	return false
+end
+
+local function repair(actor_id, kit, target, part, login, check_target)
 	local sec = kit:section()
 	if not IsItem("repair", sec) then return "not a repair kit" end
+	if check_target and not item_accessible_for_repair(actor_id, target, login) then return "target is not accessible" end
 	local repair_only = parse_list(ini_sys, sec, "repair_only", true)
 	local main_section = ini_sys:r_string_ex(target:section(), "repair_type") or target:section()
 	if not (repair_only and repair_only[main_section]) then return "this kit does not repair this item" end
@@ -1831,8 +1849,7 @@ local function repair(actor_id, kit, target, part)
 	if con < min_c * 100 or con > max_c * 100 then return "the item's condition is outside this kit's range" end
 	local bonus = 0
 	if part then
-		local holder = part:parent()
-		if not (holder and holder:id() == actor_id) then return "the part is not in your inventory" end
+		if not item_accessible_for_repair(actor_id, part, login) then return "the part is not accessible" end
 		if part:id() == target:id() or part:id() == kit:id() then return "invalid part" end
 		if not ini_sys:r_bool_ex(sec, "repair_use_parts", false) then return "this kit uses no parts" end
 		local match = ini_sys:r_bool_ex(sec, "repair_parts_match", false) and part:section() == target:section()
@@ -1851,6 +1868,60 @@ local function repair(actor_id, kit, target, part)
 	if IsItem("multiuse", nil, kit) then utils_item.discharge(kit) else utils_item.degrade(kit, REPAIR_DEGRADE) end
 	if game_statistics and game_statistics.increment_statistic then pcall(game_statistics.increment_statistic, "self_repairs") end
 	printf("[Lost Zone] repair %s with %s: %s -> %s", target:section(), sec, before, result / 100)
+	return ""
+end
+
+local function copy_weapon_parts_on_clone(old_id, new_se)
+	if not (old_id and new_se and new_se.id and item_parts and item_parts.get_parts_con and item_parts.set_parts_con) then return end
+	local parts = item_parts.get_parts_con(nil, old_id)
+	if type(parts) ~= "table" then return end
+	local copy = {}
+	for k, v in pairs(parts) do copy[k] = v end
+	item_parts.set_parts_con(new_se.id, copy)
+	if netcoop_weapon_parts and netcoop_weapon_parts.sync_id then
+		pcall(netcoop_weapon_parts.sync_id, new_se.id)
+	end
+end
+
+local function scope_attach(actor_id, addon, weapon)
+	if not (addon and weapon and IsWeapon(weapon)) then return "invalid weapon or addon" end
+	local wsec = weapon:section()
+	local asec = addon:section()
+	local parent_section = ini_sys:r_string_ex(wsec, "parent_section")
+	if not parent_section or wsec ~= parent_section then return "weapon already has a scope or kit attached" end
+	local child_section = parent_section .. "_" .. asec
+	if not ini_sys:section_exist(child_section) then return "this addon does not fit this weapon" end
+	if item_weapon and item_weapon.check_scope and not item_weapon.check_scope(asec, wsec) then
+		return "addon is not compatible with this weapon"
+	end
+	local old_weapon = alife_object(weapon:id())
+	if not old_weapon or old_weapon.parent_id ~= actor_id then return "weapon is not in your inventory" end
+	local new_weapon = alife_clone_weapon(old_weapon, child_section)
+	if not new_weapon then return "could not convert weapon" end
+	copy_weapon_parts_on_clone(weapon:id(), new_weapon)
+	alife_release(addon)
+	printf("[Lost Zone] scope/kit attach: %s + %s -> %s (id %s)", wsec, asec, child_section, tostring(new_weapon.id))
+	return ""
+end
+
+local function scope_detach(actor_id, weapon)
+	if not (weapon and IsWeapon(weapon)) then return "invalid weapon" end
+	local wsec = weapon:section()
+	local parent_section = ini_sys:r_string_ex(wsec, "parent_section")
+	if not parent_section or wsec == parent_section then return "no detachable scope or kit on this weapon" end
+	if not ini_sys:section_exist(parent_section) then return "base weapon section missing" end
+	local prefix = parent_section .. "_"
+	if string.sub(wsec, 1, #prefix) ~= prefix then return "cannot determine attached addon" end
+	local addon_sec = string.sub(wsec, #prefix + 1)
+	if not ini_sys:section_exist(addon_sec) then return "attached addon section missing" end
+	local old_weapon = alife_object(weapon:id())
+	local owner = old_weapon and old_weapon.parent_id == actor_id and level.object_by_id(actor_id)
+	if not owner then return "weapon owner not found" end
+	local new_weapon = alife_clone_weapon(old_weapon, parent_section)
+	if not new_weapon then return "could not detach addon" end
+	copy_weapon_parts_on_clone(weapon:id(), new_weapon)
+	alife_create_item(addon_sec, owner)
+	printf("[Lost Zone] scope/kit detach: %s -> %s + %s", wsec, parent_section, addon_sec)
 	return ""
 end
 
@@ -2468,11 +2539,38 @@ function item_action(actor_id, kind, item_id, target_id, action, login)
 		return netcoop_workshop.upgrade(actor_id, item, action)
 	elseif kind == 1 and action == "recipe_read" and not target then
 		return netcoop_workshop.read_recipe(actor_id, item)
+	elseif kind == 1 and not target and string.match(action, "^wrepair ") then
+		local failure = netcoop_workshop.repair(actor_id, item, action, login)
+		if failure ~= "" and netcoop_send_to_actor then
+			netcoop_send_to_actor(actor_id, "wrepair_result", "failed")
+		end
+		return failure
+	elseif kind == 1 and action == "scope_attach" and target then
+		if item_id == target_id then return "invalid target" end
+		return scope_attach(actor_id, item, target)
+	elseif kind == 1 and action == "scope_detach" and not target then
+		return scope_detach(actor_id, item)
 	elseif kind == 1 and target and string.match(action, "^repair %d+$") then
 		local part_id = tonumber(string.match(action, "%d+"))
 		local part = part_id ~= 65535 and level.object_by_id(part_id) or nil
 		if part_id ~= 65535 and not part then return "the part is not available" end
-		return repair(actor_id, item, target, part)
+		local failure = repair(actor_id, item, target, part, login)
+		if netcoop_send_to_actor then
+			netcoop_send_to_actor(actor_id, "repair_result", failure == "" and "ok" or "failed")
+		end
+		return failure
+	elseif kind == 1 and not target and string.match(action, "^repair2 %d+ %d+$") then
+		local t_id, p_id = string.match(action, "^repair2 (%d+) (%d+)$")
+		t_id, p_id = tonumber(t_id), tonumber(p_id)
+		local rtarget = t_id and level.object_by_id(t_id) or nil
+		local rpart = p_id and p_id ~= 65535 and level.object_by_id(p_id) or nil
+		if not rtarget then return "target is not available" end
+		if p_id ~= 65535 and not rpart then return "the part is not available" end
+		local failure = repair(actor_id, item, rtarget, rpart, login, true)
+		if netcoop_send_to_actor then
+			netcoop_send_to_actor(actor_id, "repair_result", failure == "" and "ok" or "failed")
+		end
+		return failure
 	end
 	return "unknown item action"
 end

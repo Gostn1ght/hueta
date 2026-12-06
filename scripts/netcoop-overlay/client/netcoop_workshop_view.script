@@ -101,8 +101,15 @@ function receive_recipes(data)
 	local enc = ui_pda_encyclopedia_tab
 	if not enc then return end
 	for sec in string.gmatch(data or "", "[%w_]+") do
-		if not enc.is_unlocked_note("encyclopedia__notes_" .. sec) then
-			SendScriptCallback("actor_on_interaction", "notes", nil, sec)
+		local note = "encyclopedia__notes_" .. sec
+		if not enc.is_unlocked_note(note) then
+			-- Bypass ui_pda_encyclopedia_tab's 7.5s interaction_delay on login
+			-- so recipes synced right after spawn unlock immediately.
+			if type(enc.unlock_note) == "function" then
+				pcall(enc.unlock_note, note)
+			else
+				SendScriptCallback("actor_on_interaction", "notes", nil, sec)
+			end
 		end
 	end
 end
@@ -484,10 +491,49 @@ local function install_cooking()
 	end
 end
 
+local active_wrepair_ui = nil
+
+local function on_wrepair_result(data)
+	local ui = active_wrepair_ui
+	active_wrepair_ui = nil
+	if not ui then return end
+	if data == "ok" then
+		if actor_effects and actor_effects.play_item_fx then pcall(actor_effects.play_item_fx, "craft_dummy") end
+		if utils_obj and utils_obj.play_sound then pcall(utils_obj.play_sound, "interface\\inv_repair_weapon") end
+	end
+	if ui.Reset then pcall(ui.Reset, ui) end
+end
+
+local function install_repair()
+	local wr = ui_workshop and ui_workshop.UIWorkshopRepair
+	if not wr or wr.__netcoop_repair then return end
+	wr.__netcoop_repair = true
+	if netcoop_on_message then netcoop_on_message("wrepair_result", on_wrepair_result) end
+	wr.Repair = function(self)
+		local obj = self.CC and self.CC["inventory"] and self.CC["inventory"]:GetCell_Selected(true)
+		if not (obj and self.new_con and next(self.new_con)) then return end
+		local pairs_out = {}
+		for i = 1, 6 do
+			if self.parts and self.parts[i] and self.parts[i].sec and self.parts[i].sec ~= "na" then
+				if self.new_con[i] and self.new_con[i].id then
+					pairs_out[#pairs_out + 1] = tostring(i) .. ":" .. tostring(self.new_con[i].id)
+				end
+			end
+		end
+		if #pairs_out == 0 then return end
+		local stash_id = (self.owner and tonumber(self.owner.stashId)) or tonumber(self.stashId) or 0
+		active_wrepair_ui = self
+		if netcoop_item_action(1, obj:id(), 65535, "wrepair " .. tostring(stash_id) .. " " .. table.concat(pairs_out, " ")) then
+			if self.btn_repair then self.btn_repair:Enable(false) end
+		end
+	end
+end
+
 local function install()
 	if not netcoop_item_action then return end
 	install_recipes()
 	install_craft()
+	install_repair()
 	install_upgrades()
 	install_mechanic()
 	install_disassembly()

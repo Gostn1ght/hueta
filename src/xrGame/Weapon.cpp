@@ -3276,6 +3276,7 @@ void CWeapon::netcoop_set_addons(u8 flags)
 {
 	if (m_flagsAddOnState == flags) return;
 	m_flagsAddOnState = flags;
+	InitAddons();
 	UpdateAddonsVisibility();
 	m_BriefInfo_CalcFrame = 0;
 }

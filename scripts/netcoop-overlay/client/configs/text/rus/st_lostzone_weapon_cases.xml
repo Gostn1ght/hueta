@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_wcase_pistols">
+		<text>Оружейный кейс (пистолеты / аддоны / ножи)</text>
+	</string>
+	<string id="st_wcase_pistols_s">
+		<text>Кейс: пистолеты</text>
+	</string>
+	<string id="st_wcase_pistols_descr">
+		<text>Защитный оружейный кейс для хранения и демонстрации пистолетов, обвесов и ножей. Можно установить как объект, сложить предметы внутрь (их модели отображаются прямо на кейсе) и забрать обратно.</text>
+	</string>
+	<string id="st_wcase_smgs">
+		<text>Оружейный кейс (пистолеты-пулемёты)</text>
+	</string>
+	<string id="st_wcase_smgs_s">
+		<text>Кейс: ПП</text>
+	</string>
+	<string id="st_wcase_smgs_descr">
+		<text>Защитный оружейный кейс для пистолетов-пулемётов. Устанавливается в мире, отображает 3D-модель уложенного оружия и позволяет удобно хранить и забирать снаряжение.</text>
+	</string>
+	<string id="st_wcase_shotguns">
+		<text>Оружейный кейс (дробовики)</text>
+	</string>
+	<string id="st_wcase_shotguns_s">
+		<text>Кейс: дробовики</text>
+	</string>
+	<string id="st_wcase_shotguns_descr">
+		<text>Защитный оружейный кейс для дробовиков. Устанавливается как объект, отображает 3D-модель вложенного оружия, позволяет проверять, забирать оружие и подбирать кейс обратно.</text>
+	</string>
+	<string id="st_wcase_rifles">
+		<text>Оружейный кейс (автоматы)</text>
+	</string>
+	<string id="st_wcase_rifles_s">
+		<text>Кейс: автоматы</text>
+	</string>
+	<string id="st_wcase_rifles_descr">
+		<text>Защитный оружейный кейс для штурмовых винтовок и автоматов. Устанавливается как объект и визуально отображает модель уложенного оружия.</text>
+	</string>
+	<string id="st_wcase_snipers">
+		<text>Оружейный кейс (снайперские винтовки)</text>
+	</string>
+	<string id="st_wcase_snipers_s">
+		<text>Кейс: снайперки</text>
+	</string>
+	<string id="st_wcase_snipers_descr">
+		<text>Удлинённый защитный кейс для снайперских винтовок. Устанавливается как объект и отображает 3D-модель уложенной винтовки.</text>
+	</string>
+</string_table>

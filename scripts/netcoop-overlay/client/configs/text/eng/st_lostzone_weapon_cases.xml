@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_wcase_pistols">
+		<text>Weapon Case (Pistols / Addons / Knives)</text>
+	</string>
+	<string id="st_wcase_pistols_s">
+		<text>Case: Pistols</text>
+	</string>
+	<string id="st_wcase_pistols_descr">
+		<text>Tactical weapon case for pistols, weapon addons, and knives. Placeable in-world with live 3D display of stored items.</text>
+	</string>
+	<string id="st_wcase_smgs">
+		<text>Weapon Case (SMGs)</text>
+	</string>
+	<string id="st_wcase_smgs_s">
+		<text>Case: SMGs</text>
+	</string>
+	<string id="st_wcase_smgs_descr">
+		<text>Tactical weapon case for submachine guns. Placeable in-world with live 3D display of stored weapons.</text>
+	</string>
+	<string id="st_wcase_shotguns">
+		<text>Weapon Case (Shotguns)</text>
+	</string>
+	<string id="st_wcase_shotguns_s">
+		<text>Case: Shotguns</text>
+	</string>
+	<string id="st_wcase_shotguns_descr">
+		<text>Tactical weapon case for shotguns. Placeable in-world with live 3D display of stored weapons.</text>
+	</string>
+	<string id="st_wcase_rifles">
+		<text>Weapon Case (Assault Rifles)</text>
+	</string>
+	<string id="st_wcase_rifles_s">
+		<text>Case: Rifles</text>
+	</string>
+	<string id="st_wcase_rifles_descr">
+		<text>Tactical weapon case for assault rifles. Placeable in-world with live 3D display of stored weapons.</text>
+	</string>
+	<string id="st_wcase_snipers">
+		<text>Weapon Case (Sniper Rifles)</text>
+	</string>
+	<string id="st_wcase_snipers_s">
+		<text>Case: Snipers</text>
+	</string>
+	<string id="st_wcase_snipers_descr">
+		<text>Tactical weapon case for sniper rifles. Placeable in-world with live 3D display of stored rifles.</text>
+	</string>
+</string_table>

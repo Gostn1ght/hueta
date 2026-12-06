@@ -2,7 +2,7 @@
 -- Payload records are immutable and chunked below the shared store's 64 KiB
 -- limit. A committed restore journal completes after a restart/map transition.
 local PART, LIMIT = 56000, 16 * 1024 * 1024
-local BUCKETS = {"pda_memo", "pda_marks", "pda_stash", "pda_settings", "pda_gallery", "pda_records", "pda_archive", "pda_contacts", "map_known"}
+local BUCKETS = {"pda_memo", "pda_marks", "pda_stash", "pda_settings", "pda_gallery", "pda_records", "pda_archive", "pda_contacts", "map_known", "pda_recipes"}
 local function encode(v) return netcoop_transit.serialize(v) end
 local function decode(s)
  if not s or s == "" then return nil end

@@ -600,7 +600,7 @@ void R_dsgraph_structure::r_dsgraph_render_hud(bool NoPS)
 		
 #if defined(USE_DX11) //  Redotix99: for 3D Shader Based Scopes 		
 
-		if (scope_3D_fake_enabled)
+		if (scope_3D_fake_enabled && !RImplementation.o.dx10_msaa)
 		{
 			RCache.set_RT(RImplementation.Target->rt_ssfx_temp->pRT, 3); // Render scope_3D to any buffer
 			
