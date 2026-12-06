@@ -1,11 +1,11 @@
 ; Lost Zone: 5 category-based placeable weapon cases with live 3D weapon display
-; Clean case UI icon (ui\placeable_devices, no cluttered weapon parts).
-; Note: open-lid foam 3D model is tracked in Obsidian backlog for future asset work.
+; Full-size case models with positive bounding_box_origin Y so floor placement is always green.
+; Open-lid foam 3D model is tracked in Obsidian (TASK-E04-018) for future asset work.
 
 [wcase_pistols_item]:tch_junk
 class                                   = II_ATTCH
 kind                                    = i_tool
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_med.ogf
+visual                                  = dynamics\equipments\case.ogf
 description                             = st_wcase_pistols_descr
 inv_name                                = st_wcase_pistols
 inv_name_short                          = st_wcase_pistols_s
@@ -22,17 +22,17 @@ placeable_type                          = stash
 placeable_section                       = placeable_wcase_pistols
 
 [placeable_wcase_pistols]:inv_backpack
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_med.ogf
+visual                                  = dynamics\equipments\case.ogf
 capacity                                = 30
 placeable_type                          = stash
 item_section                            = wcase_pistols_item
-bounding_box_size                       = 0.2636, 0.1638, 0.0773
-bounding_box_origin                     = 0.0003, 0.0006, 0.0033
+bounding_box_size                       = 0.468803, 0.754316, 0.221167
+bounding_box_origin                     = 0, 0.125, 0
 
 [wcase_smgs_item]:tch_junk
 class                                   = II_ATTCH
 kind                                    = i_tool
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_big.ogf
+visual                                  = dynamics\equipments\case.ogf
 description                             = st_wcase_smgs_descr
 inv_name                                = st_wcase_smgs
 inv_name_short                          = st_wcase_smgs_s
@@ -49,17 +49,17 @@ placeable_type                          = stash
 placeable_section                       = placeable_wcase_smgs
 
 [placeable_wcase_smgs]:inv_backpack
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_big.ogf
+visual                                  = dynamics\equipments\case.ogf
 capacity                                = 40
 placeable_type                          = stash
 item_section                            = wcase_smgs_item
-bounding_box_size                       = 0.4694, 0.1948, 0.0641
-bounding_box_origin                     = 0.0016, 0.0005, -0.0108
+bounding_box_size                       = 0.468803, 0.754316, 0.221167
+bounding_box_origin                     = 0, 0.125, 0
 
 [wcase_shotguns_item]:tch_junk
 class                                   = II_ATTCH
 kind                                    = i_tool
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_big.ogf
+visual                                  = dynamics\equipments\blue_box.ogf
 description                             = st_wcase_shotguns_descr
 inv_name                                = st_wcase_shotguns
 inv_name_short                          = st_wcase_shotguns_s
@@ -67,7 +67,7 @@ icons_texture                           = ui\placeable_devices
 inv_grid_width                          = 2
 inv_grid_height                         = 1
 inv_grid_x                              = 3
-inv_grid_y                              = 1
+inv_grid_y                              = 2
 cost                                    = 2400
 inv_weight                              = 3.0
 use1_functor                            = placeable_furniture.place_item
@@ -76,17 +76,17 @@ placeable_type                          = stash
 placeable_section                       = placeable_wcase_shotguns
 
 [placeable_wcase_shotguns]:inv_backpack
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_big.ogf
+visual                                  = dynamics\equipments\blue_box.ogf
 capacity                                = 50
 placeable_type                          = stash
 item_section                            = wcase_shotguns_item
-bounding_box_size                       = 0.4694, 0.1948, 0.0641
-bounding_box_origin                     = 0.0016, 0.0005, -0.0108
+bounding_box_size                       = 0.85, 0.45, 0.35
+bounding_box_origin                     = 0, 0.19, 0
 
 [wcase_rifles_item]:tch_junk
 class                                   = II_ATTCH
 kind                                    = i_tool
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_big.ogf
+visual                                  = dynamics\equipments\blue_box.ogf
 description                             = st_wcase_rifles_descr
 inv_name                                = st_wcase_rifles
 inv_name_short                          = st_wcase_rifles_s
@@ -94,7 +94,7 @@ icons_texture                           = ui\placeable_devices
 inv_grid_width                          = 2
 inv_grid_height                         = 1
 inv_grid_x                              = 3
-inv_grid_y                              = 1
+inv_grid_y                              = 2
 cost                                    = 2600
 inv_weight                              = 3.2
 use1_functor                            = placeable_furniture.place_item
@@ -103,17 +103,17 @@ placeable_type                          = stash
 placeable_section                       = placeable_wcase_rifles
 
 [placeable_wcase_rifles]:inv_backpack
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_big.ogf
+visual                                  = dynamics\equipments\blue_box.ogf
 capacity                                = 50
 placeable_type                          = stash
 item_section                            = wcase_rifles_item
-bounding_box_size                       = 0.4694, 0.1948, 0.0641
-bounding_box_origin                     = 0.0016, 0.0005, -0.0108
+bounding_box_size                       = 0.85, 0.45, 0.35
+bounding_box_origin                     = 0, 0.19, 0
 
 [wcase_snipers_item]:tch_junk
 class                                   = II_ATTCH
 kind                                    = i_tool
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_big.ogf
+visual                                  = dynamics\equipments\blue_box.ogf
 description                             = st_wcase_snipers_descr
 inv_name                                = st_wcase_snipers
 inv_name_short                          = st_wcase_snipers_s
@@ -121,7 +121,7 @@ icons_texture                           = ui\placeable_devices
 inv_grid_width                          = 2
 inv_grid_height                         = 1
 inv_grid_x                              = 3
-inv_grid_y                              = 1
+inv_grid_y                              = 2
 cost                                    = 2800
 inv_weight                              = 3.4
 use1_functor                            = placeable_furniture.place_item
@@ -130,9 +130,9 @@ placeable_type                          = stash
 placeable_section                       = placeable_wcase_snipers
 
 [placeable_wcase_snipers]:inv_backpack
-visual                                  = dynamics\weapons\wpn_tac_kit_cases\wpn_tac_kit_case_big.ogf
+visual                                  = dynamics\equipments\blue_box.ogf
 capacity                                = 50
 placeable_type                          = stash
 item_section                            = wcase_snipers_item
-bounding_box_size                       = 0.4694, 0.1948, 0.0641
-bounding_box_origin                     = 0.0016, 0.0005, -0.0108
+bounding_box_size                       = 0.85, 0.45, 0.35
+bounding_box_origin                     = 0, 0.19, 0

@@ -622,6 +622,14 @@ void SArtefactDetectorsSupport::UpdateOnFrame()
 		}
 	}
 
+	// Displayed artefacts on Hideout Furniture showcases have AI-location flags cleared
+	// and physics frozen; keep them visible without requiring a detector.
+	if (!m_parent->UsedAI_Locations())
+	{
+		if (!m_parent->getVisible()) SetVisible(true);
+		return;
+	}
+
 	if (m_parent->getVisible() && m_parent->GetAfRank() != 0 && m_switchVisTime + 5000 < Device.dwTimeGlobal)
 		SetVisible(false);
 

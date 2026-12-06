@@ -589,16 +589,22 @@ void CRender::Render()
 		Target->phase_scene_begin();
 		r_dsgraph_render_graph(0);
 		// Copy world depth before HUD/3DSS zwrite so models_scope_zwrite never
-		// writes stale or near-plane depth over grass (Details) and LODs.
-		if (scope_3D_fake_enabled && !RImplementation.o.dx10_msaa &&
-			RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface && HW.pBaseZB)
+		// writes stale or near-plane depth over grass (Details) and LODs (supports MSAA).
+		if (scope_3D_fake_enabled && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
 		{
-			ID3D11Resource* zbuffer_res = nullptr;
-			HW.pBaseZB->GetResource(&zbuffer_res);
-			if (zbuffer_res)
+			if (RImplementation.o.dx10_msaa && RImplementation.Target->rt_MSAADepth && RImplementation.Target->rt_MSAADepth->pSurface)
 			{
-				HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
-				zbuffer_res->Release();
+				HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, RImplementation.Target->rt_MSAADepth->pSurface);
+			}
+			else if (HW.pBaseZB)
+			{
+				ID3D11Resource* zbuffer_res = nullptr;
+				HW.pBaseZB->GetResource(&zbuffer_res);
+				if (zbuffer_res)
+				{
+					HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
+					zbuffer_res->Release();
+				}
 			}
 		}
 		r_dsgraph_render_hud();
@@ -615,16 +621,22 @@ void CRender::Render()
 		r_dsgraph_render_graph(0);
 		Target->disable_aniso();
 
-		//  Redotix99: for 3D Shader Based Scopes
-		if (scope_3D_fake_enabled && !RImplementation.o.dx10_msaa &&
-			RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface && HW.pBaseZB)
+		//  Redotix99: for 3D Shader Based Scopes (supports MSAA)
+		if (scope_3D_fake_enabled && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
 		{
-			ID3D11Resource* zbuffer_res = nullptr;
-			HW.pBaseZB->GetResource(&zbuffer_res);
-			if (zbuffer_res)
+			if (RImplementation.o.dx10_msaa && RImplementation.Target->rt_MSAADepth && RImplementation.Target->rt_MSAADepth->pSurface)
 			{
-				HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
-				zbuffer_res->Release();
+				HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, RImplementation.Target->rt_MSAADepth->pSurface);
+			}
+			else if (HW.pBaseZB)
+			{
+				ID3D11Resource* zbuffer_res = nullptr;
+				HW.pBaseZB->GetResource(&zbuffer_res);
+				if (zbuffer_res)
+				{
+					HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
+					zbuffer_res->Release();
+				}
 			}
 		}
 	}

@@ -2,12 +2,21 @@
 local states,wrapper_proxies={},{}
 local pending_open
 local display_proxies={}
+local function freeze_proxy_client(id)
+ local o=level.object_by_id(id)
+ if not o then return end
+ local ph=o.get_physics_shell and o:get_physics_shell()
+ if ph and ph.freeze then pcall(ph.freeze,ph) end
+end
 function proxies(data)
  if data=="reset" then display_proxies={};return end
  if type(data)~="string" or #data>6000 then return end
  for line in data:gmatch("[^\n]+") do
   local id,sec=line:match("^(%d+)|([%w_%.%-]+)$");id=tonumber(id)
-  if id and id>0 and id<65535 and #sec<=128 then display_proxies[id]=sec end
+  if id and id>0 and id<65535 and #sec<=128 then
+   display_proxies[id]=sec
+   freeze_proxy_client(id)
+  end
  end
 end
 function is_proxy(id)
@@ -26,10 +35,15 @@ end
 local function obj(id) return level.object_by_id(tonumber(id)) end
 local function request(id,verb) return netcoop_item_action(2,id,65535,"hf "..verb) end
 local function cfg(sec,key) return ini_sys:r_string_ex(sec,key) end
+local function is_seatable(sec)
+ local s=string.lower(tostring(sec or ""))
+ return s:find("sofa") or s:find("couch") or s:find("chair") or s:find("stool") or s:find("bench") or s:find("armchair")
+end
 function kind(o)
  local sec=o:section();local item=cfg(sec,"item_section")
  if cfg(sec,"script_binding")=="placeable_radio.init" then return "radio" end
  if cfg(sec,"ui_on_interaction")=="ui_furniture_piano.start_dialog" then return "piano" end
+ if cfg(sec,"custom_data")=="scripts\\hf_doors.ltx" then return "door" end
  return cfg(sec,"placeable_type") or (item and cfg(item,"placeable_type"))
 end
 local function current(id)
@@ -98,17 +112,24 @@ function install()
    if w and (not w.object or kind(w.object)~="radio") then return w end
    local o=obj(id);if not o or not kind(o) then return nil end
    local p=wrapper_proxies[id]
-   if not p or p.object~=o then
-    p={object=o,is_frozen=true,fuel=1,last_state=false,max_duration=(tonumber(cfg(o:section(),"fuel_duration")) or 0)*3600}
-    function p:is_pickupable() local s=current(self.object:id());return s and not s.is_world_obj or false end
+   if not p or p.obj_id~=id or p.obj_sec~=o:section() then
+    p={object=o,obj_id=id,obj_sec=o:section(),is_frozen=true,fuel=1,last_state=false,max_duration=(tonumber(cfg(o:section(),"fuel_duration")) or 0)*3600}
+    function p:is_pickupable() local s=current(self.object:id());return not s or not s.is_world_obj end
     function p:pickup() return pickup(self.object:id()) end
     function p:use_callback()
-     if kind(self.object)=="radio" then placeable_radio.start_radio_dialog(self.object:id());return end
+     local k=kind(self.object)
+     if k=="radio" then placeable_radio.start_radio_dialog(self.object:id());return end
+     if k=="door" then request(self.object:id(),"door");return end
+     if k=="workshop" then request(self.object:id(),"open workshop");return end
      local f=base.get_function_from_field(self.object,"ui_on_interaction");if f then f(self.object:id()) end
     end
     function p:use_callback_simple()
-     if kind(self.object)=="light" then local s=current(self.object:id());if s then request(self.object:id(),"light "..(s.is_on and "0" or "1")) end
-     elseif kind(self.object)=="radio" then local s=netcoop_furniture_media_view.radio_state(self.object:id());netcoop_furniture_media_view.radio(self.object:id(),"power",s and s.on and 0 or 1)
+     local k=kind(self.object)
+     if k=="light" then local s=current(self.object:id());if s then request(self.object:id(),"light "..(s.is_on and "0" or "1")) end
+     elseif k=="radio" then local s=netcoop_furniture_media_view.radio_state(self.object:id());netcoop_furniture_media_view.radio(self.object:id(),"power",s and s.on and 0 or 1)
+     elseif k=="door" then request(self.object:id(),"door")
+     elseif k=="workshop" then request(self.object:id(),"open workshop")
+     elseif is_seatable(self.object:section()) then if netcoop_command then netcoop_command("rp sit") end
      else local f=base.get_function_from_field(self.object,"ui_on_simple_interaction");if f then f(self.object:id()) end end
     end
     function p:action_radio_start()return netcoop_furniture_media_view.radio(self.object:id(),"power",1)end
@@ -143,6 +164,29 @@ function install()
    workshop.UIFurnitureWorkshop.Pickup=function(self) pickup(self.obj_id);self:Close() end
   end
  end
+ local pf=placeable_furniture
+ if pf and not pf.__netcoop_crosshair then
+  pf.__netcoop_crosshair=true
+  local orig_get=pf.get_wrapper_at_crosshair
+  pf.get_wrapper_at_crosshair=function()
+   local w=orig_get and orig_get() or nil
+   if w then return w end
+   local o=level.get_target_obj and level.get_target_obj()
+   if not o or (level.get_target_dist and level.get_target_dist()>3.5) then return nil end
+   return bind_hf_base and bind_hf_base.get_wrapper(o:id()) or nil
+  end
+  local orig_place=pf.func_place_item
+  if type(orig_place)=="function" then
+   pf.func_place_item=function(item)
+    local res=orig_place(item)
+    local sec=item and item:section() or ""
+    if (sec=="pegboard" or sec=="pegboard_pistol" or sec:find("pegboard")) and pf.align_states and pf.align_states.SURFACE then
+     pf.align_state=pf.align_states.SURFACE
+    end
+    return res
+   end
+  end
+ end
  local ws=weapon_showcase
  if ws and not ws.__netcoop_replicas then
   ws.__netcoop_replicas=true
@@ -151,6 +195,10 @@ function install()
  end
 end
 function on_game_start()
+ if netcoop_pure_client and netcoop_pure_client() then
+  if bind_hf_base then bind_hf_base.init=function() end end
+  if bind_workshop_furniture then bind_workshop_furniture.init=function() end end
+ end
  if AddUniqueCall then AddUniqueCall(update) end
  RegisterScriptCallback("actor_on_first_update",install)
  RegisterScriptCallback("actor_on_item_before_pickup",function(o,flags)

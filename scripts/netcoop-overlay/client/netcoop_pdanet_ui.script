@@ -1122,7 +1122,7 @@ function pdanet_network:__init() super()
 	self:SetAutoDelete(false)
 	self.pages = {}
 	self.nav = CUIScriptWnd()
-	self.nav:SetWndRect(Frect():set(36, 76, 784, 142))
+	self.nav:SetWndRect(Frect():set(38, 52, 788, 100))
 	self.nav:SetAutoDelete(false)
 	-- CUIDialogWnd resets visibility to false after CUIWindow construction.
 	-- The PDA shows the outer dialog, not this nested dialog.
@@ -1133,7 +1133,7 @@ function pdanet_network:__init() super()
 	self.section_buttons = {}
 	for index, section in ipairs(network_sections) do
 		local column, row = (index - 1) % 5, math.floor((index - 1) / 5)
-		self.section_buttons[index] = button(self.nav, tr(section[1]), column * 150, row * 33, 144, 28,
+		self.section_buttons[index] = button(self.nav, tr(section[1]), column * 150, row * 24, 144, 21,
 			function() self:Select(index) end)
 	end
 	self:Select(1)

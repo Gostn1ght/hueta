@@ -493,7 +493,7 @@ end
 
 local active_wrepair_ui = nil
 
-local function on_wrepair_result(data)
+function on_wrepair_result(data)
 	local ui = active_wrepair_ui
 	active_wrepair_ui = nil
 	if not ui then return end
@@ -508,7 +508,6 @@ local function install_repair()
 	local wr = ui_workshop and ui_workshop.UIWorkshopRepair
 	if not wr or wr.__netcoop_repair then return end
 	wr.__netcoop_repair = true
-	if netcoop_on_message then netcoop_on_message("wrepair_result", on_wrepair_result) end
 	wr.Repair = function(self)
 		local obj = self.CC and self.CC["inventory"] and self.CC["inventory"]:GetCell_Selected(true)
 		if not (obj and self.new_con and next(self.new_con)) then return end

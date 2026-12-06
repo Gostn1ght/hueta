@@ -90,6 +90,18 @@ local function send(actor_id, obj, parts)
 	if netcoop_send_to_actor then netcoop_send_to_actor(actor_id, "wparts", obj:id() .. "|" .. serialize(parts or ensure(obj) or {})) end
 end
 
+function sync_id(id)
+	local obj = id and level.object_by_id(id)
+	if not obj then return end
+	local parent = obj:parent()
+	if not parent then return end
+	local parts = item_parts and item_parts.get_parts_con and item_parts.get_parts_con(obj, id) or ensure(obj)
+	if parts then
+		save(obj, parts)
+		send(parent:id(), obj, parts)
+	end
+end
+
 -- command "wparts get <id>" / "wparts wear <id> <list>"
 function command(actor_id, args)
 	local verb, id, rest = string.match(args or "", "^(%a+) (%d+)%s*(.*)$")

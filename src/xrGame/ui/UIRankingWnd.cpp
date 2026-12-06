@@ -187,9 +187,15 @@ void CUIRankingWnd::add_achievement(CUIXml& xml, shared_str const& achiev_id)
 void CUIRankingWnd::update_info()
 {
 	// Co-op clients have no local ALife simulator; GAMMA ranking scripts
-	// query alife() while the HUD can update before the player spawns.
+	// query alife() for achievements/CoC ranking, but pda.get_stat still
+	// populates the statistic values and must overwrite the initial captions.
 	if (!ai().get_alife())
+	{
+		for (u8 i = 0; i < m_stat_count; ++i)
+			if (m_stat_info[i]) m_stat_info[i]->SetText("");
+		get_statistic();
 		return;
+	}
 
 	ACHIEVES_VEC_IT b = m_achieves_vec.begin(), e = m_achieves_vec.end();
 	for (; b != e; b++)

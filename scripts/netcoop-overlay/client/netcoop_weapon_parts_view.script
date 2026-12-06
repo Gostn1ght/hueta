@@ -22,10 +22,17 @@ local function serialize(t)
 end
 
 local function has_parts(obj)
+	if not obj then return false end
 	local aj = arti_jamming
 	if aj and aj.has_parts then
 		local ok, r = pcall(aj.has_parts, obj)
-		if ok then return r end
+		if ok and r then return true end
+	end
+	if IsOutfit and IsOutfit(obj) then return true end
+	local sec = obj.section and obj:section()
+	local base = sec and ini_sys and (ini_sys:r_string_ex(sec, "parent_section") or sec) or sec
+	if base and itms_manager and itms_manager.ini_parts and itms_manager.ini_parts:r_string_ex("con_parts_list", base) then
+		return true
 	end
 	return false
 end

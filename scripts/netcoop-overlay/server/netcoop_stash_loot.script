@@ -1,0 +1,169 @@
+----------------------------------------------------------------------
+-- Lost Zone: Location-tiered varied stash loot, unique hardcore stashes,
+-- and Garbage radioactive trash mound crafting/sellable junk spawns.
+----------------------------------------------------------------------
+
+local MAP_TIER = {
+	l01_escape = 1, k00_marsh = 1,
+	l02_garbage = 2, k01_darkscape = 2, l03_agroprom = 2, l04_darkvalley = 2,
+	l05_bar = 3, l06_rostok = 3, l08_yantar = 3, k02_trucks_cemetery = 3,
+	l07_military = 3, l09_deadcity = 3,
+	l10_red_forest = 4, l10_radar = 4, l10_limansk = 4,
+	jupiter = 4, zaton = 4, pripyat = 4, l11_pripyat = 4,
+	l12_stancia = 4, l12_stancia_2 = 4, l13_generators = 4,
+}
+
+local POOLS = {
+	[1] = {
+		food  = { "conserva", "bread", "kolbasa", "water_drink", "energy_drink", "cigarettes_russian" },
+		med   = { "bandage", "medkit", "antirad_kalium", "caffeine" },
+		ammo  = { "ammo_9x18_fmj", "ammo_9x19_fmj", "ammo_12x70_buck", "ammo_7.62x25_p" },
+		junk  = { "prt_i_scrap", "prt_i_plastic", "duct_tape", "matches", "batteries_dead", "steel_wool" },
+	},
+	[2] = {
+		food  = { "conserva", "tushonka", "water_drink", "energy_drink", "vodka" },
+		med   = { "bandage", "medkit", "medkit_army", "antirad", "drug_coagulant" },
+		ammo  = { "ammo_5.45x39_fmj", "ammo_5.56x45_fmj", "ammo_12x70_buck", "ammo_12x76_zhekan", "ammo_9x19_pbp" },
+		junk  = { "prt_i_scrap", "prt_i_copper", "prt_i_textolite", "prt_i_transistors", "glue_b", "sewing_thread", "cleaning_kit_p" },
+	},
+	[3] = {
+		food  = { "tushonka", "mre", "energy_drink", "vodka2", "flask" },
+		med   = { "medkit_army", "medkit_scientic", "antirad", "stimpack", "drug_radioprotector" },
+		ammo  = { "ammo_5.45x39_ap", "ammo_5.56x45_ap", "ammo_7.62x39_fmj", "ammo_7.62x54_7h1", "ammo_9x39_pab9" },
+		junk  = { "prt_i_capacitors", "prt_i_resistors", "glue_a", "cleaning_kit_r5", "cleaning_kit_r7", "itm_basickit", "af_medusa" },
+	},
+	[4] = {
+		food  = { "mre", "ration_ru", "ration_ukr", "energy_drink" },
+		med   = { "medkit_scientic", "stimpack_scientic", "antirad", "drug_anabiotic" },
+		ammo  = { "ammo_5.45x39_ap", "ammo_5.56x45_ap", "ammo_7.62x51_ap", "ammo_9x39_ap", "ammo_7.62x54_ap" },
+		junk  = { "itm_advancedkit", "itm_expertkit", "cleaning_kit_r7", "af_fireball", "af_electra_moonlight", "af_gold_fish" },
+	},
+}
+
+-- 4 curated unique hardcore stashes with fixed awesome loot
+local HARDCORE_STASHES = {
+	l01_escape = "stalker_outfit,wpn_ak74,ammo_5.45x39_fmj,ammo_5.45x39_ap,af_medusa,medkit_army,itm_basickit",
+	l02_garbage = "stalker_outfit,wpn_mp153,ammo_12x70_buck,ammo_12x76_zhekan,af_cristall_flower,medkit_scientic,cleaning_kit_s",
+	l07_military = "svoboda_light_outfit,wpn_lr300,ammo_5.56x45_ap,ammo_5.56x45_ap,af_fireball,medkit_scientic,itm_advancedkit",
+	l11_pripyat = "merc_outfit,wpn_val,ammo_9x39_ap,ammo_9x39_ap,af_compass,medkit_scientic,itm_expertkit",
+}
+
+local function valid_section(sec)
+	return sec and ini_sys and ini_sys:section_exist(sec)
+end
+
+local function pick_valid(pool)
+	if not pool or #pool == 0 then return nil end
+	for _ = 1, 6 do
+		local sec = pool[math.random(#pool)]
+		if valid_section(sec) then return sec end
+	end
+	return nil
+end
+
+local function filter_csv(csv)
+	local out = {}
+	for sec in string.gmatch(csv or "", "[^,%s]+") do
+		if valid_section(sec) then out[#out + 1] = sec end
+	end
+	return table.concat(out, ",")
+end
+
+function level_tier(lvl)
+	return MAP_TIER[lvl or ""] or 2
+end
+
+-- Varied random stash loot roll scaled by current map tier.
+-- Occasionally produces a curated unique hardcore stash (once per map).
+function roll(se, lvl)
+	local map = lvl or (level and level.name and level.name()) or ""
+	local state = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
+	if state and HARDCORE_STASHES[map] then
+		state.netcoop_hardcore_stashes = state.netcoop_hardcore_stashes or {}
+		if not state.netcoop_hardcore_stashes[map] and se and (se.id % 11 == 0) then
+			local curated = filter_csv(HARDCORE_STASHES[map])
+			if curated ~= "" then
+				state.netcoop_hardcore_stashes[map] = se.id
+				return curated
+			end
+		end
+	end
+
+	local tier = level_tier(map)
+	local p = POOLS[tier] or POOLS[2]
+	local items = {}
+	-- Roll independent categories so stashes vary naturally:
+	-- e.g. only food, only ammo, food+ammo, meds+junk, etc.
+	local cats = { "food", "med", "ammo", "junk" }
+	local rolls = math.random(1, tier >= 3 and 4 or 3)
+	for _ = 1, rolls do
+		local cat = cats[math.random(#cats)]
+		local sec = pick_valid(p[cat])
+		if sec then items[#items + 1] = sec end
+	end
+	if #items == 0 then
+		items[1] = pick_valid(p.food) or "bandage"
+	end
+	return table.concat(items, ",")
+end
+
+-- Garbage radioactive trash mounds: spawn crafting & sellable junk for early progression
+local GARBAGE_MOUNDS = {
+	{ x = -142.0, y = 16.0, z = 128.0, r = 18.0 },
+	{ x =  -88.0, y = 17.0, z =  25.0, r = 18.0 },
+	{ x =   74.0, y = 15.0, z =  10.0, r = 18.0 },
+}
+local GARBAGE_JUNK = {
+	"prt_i_scrap", "prt_i_copper", "prt_i_plastic", "prt_i_textolite",
+	"prt_i_transistors", "prt_i_capacitors", "prt_i_resistors",
+	"duct_tape", "grooming", "steel_wool", "batteries_dead",
+	"swiss_knife", "broken_detector", "walkie", "radio2",
+}
+local MAX_MOUND_JUNK = 24
+local next_junk_check = 0
+
+function spawn_garbage_junk()
+	if not (level and level.name and level.name() == "l02_garbage" and alife) then return end
+	local now = time_global and time_global() or 0
+	if now < next_junk_check then return end
+	next_junk_check = now + 60000
+
+	local state = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
+	if not state then return end
+	state.netcoop_garbage_junk = state.netcoop_garbage_junk or {}
+
+	-- Prune picked-up or removed junk IDs
+	local alive_count = 0
+	for id in pairs(state.netcoop_garbage_junk) do
+		local se = alife_object and alife_object(id)
+		if se and se.parent_id == 65535 then
+			alive_count = alive_count + 1
+		else
+			state.netcoop_garbage_junk[id] = nil
+		end
+	end
+
+	local to_spawn = math.min(6, MAX_MOUND_JUNK - alive_count)
+	for _ = 1, to_spawn do
+		local m = GARBAGE_MOUNDS[math.random(#GARBAGE_MOUNDS)]
+		local ang = math.random() * math.pi * 2
+		local dist = math.random() * m.r
+		local pos = vector():set(m.x + math.cos(ang) * dist, m.y + 1.0, m.z + math.sin(ang) * dist)
+		local sec = pick_valid(GARBAGE_JUNK)
+		if sec and alife_create then
+			local lvid = level.vertex_id and level.vertex_id(pos) or 0
+			local gvid = db.actor and db.actor:game_vertex_id() or 0
+			if netcoop_ground and netcoop_ground.safe_point then
+				pos, lvid, gvid = netcoop_ground.safe_point(pos, lvid, gvid)
+			end
+			if lvid and lvid < 4294967295 then
+				local se = alife_create(sec, pos, lvid, gvid)
+				if se and se.id then state.netcoop_garbage_junk[se.id] = true end
+			end
+		end
+	end
+end
+
+function on_game_start()
+	if AddUniqueCall then AddUniqueCall(function() spawn_garbage_junk(); return false end) end
+end

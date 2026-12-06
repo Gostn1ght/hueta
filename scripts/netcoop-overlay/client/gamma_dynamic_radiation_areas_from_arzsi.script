@@ -131,9 +131,9 @@ local radiation_field_level_settings = {
   },
   l02_garbage = {
     Name = "l02_garbage",
-    Radiation_field = "zone_radioactive_weak",
-    Chance_to_spawn = 30,
-    Radius = 16
+    Radiation_field = "zone_radioactive_strong",
+    Chance_to_spawn = 75,
+    Radius = 24
   },
   l04_darkvalley = {
     Name = "l04_darkvalley",

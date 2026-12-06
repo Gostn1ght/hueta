@@ -494,7 +494,7 @@ CRenderTarget::CRenderTarget()
 			rt_MSAADepth.create(r2_RT_MSAAdepth, w, h, D3DFMT_D24S8, SampleCount);
 		}
 
-		rt_tempzb.create("$user$temp_zb", w, h, D3DFMT_D24S8); // Redotix99: for 3D Shader Based Scopes
+		rt_tempzb.create("$user$temp_zb", w, h, D3DFMT_D24S8, SampleCount); // Redotix99: for 3D Shader Based Scopes (match MSAA SampleCount)
 
 		// select albedo & accum
 		if (RImplementation.o.mrtmixdepth)

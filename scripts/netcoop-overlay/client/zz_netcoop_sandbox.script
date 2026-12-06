@@ -81,7 +81,9 @@ local function inspect(se)
                 state.netcoop_plain_stashes = state.netcoop_plain_stashes or {}
                 if state.netcoop_plain_stashes[se.id] ~= se:name() then
                     local caches = treasure_manager and treasure_manager.caches
-                    if caches and (caches[se.id] == nil or caches[se.id] == false) then caches[se.id] = "bandage,conserva,ammo_9x18_fmj" end
+                    if caches and (caches[se.id] == nil or caches[se.id] == false) then
+                        caches[se.id] = (netcoop_stash_loot and netcoop_stash_loot.roll and netcoop_stash_loot.roll(se)) or "bandage,conserva,ammo_9x18_fmj"
+                    end
                     state.netcoop_plain_stashes[se.id] = se:name()
                 end
             end

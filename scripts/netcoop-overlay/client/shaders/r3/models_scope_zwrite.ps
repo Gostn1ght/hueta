@@ -1,0 +1,36 @@
+#include "common.h"
+
+#ifdef USE_MSAA
+#ifndef SM_5
+Texture2DMS<float4, MSAA_SAMPLES> rt_tempzb;
+#else
+Texture2DMS<float4> rt_tempzb;
+#endif
+#else
+Texture2D rt_tempzb;
+#endif
+
+float4 m_hud_params;
+
+struct PSOutput
+{
+    float4 mask : SV_Target3;
+    float depth : SV_Depth;
+};
+
+#ifdef USE_MSAA
+PSOutput main(float4 hpos : SV_Position, uint iSample : SV_SampleIndex)
+#else
+PSOutput main(float4 hpos : SV_Position)
+#endif
+{
+    PSOutput output;
+
+#ifdef USE_MSAA
+    output.depth = rt_tempzb.Load(int2(hpos.xy), iSample).x;
+#else
+    output.depth = rt_tempzb[hpos.xy].x;
+#endif
+    output.mask = float4(1.0, 0.0, 0.0, 1.0);
+    return output;
+}

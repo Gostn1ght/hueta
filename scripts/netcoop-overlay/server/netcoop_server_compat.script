@@ -1883,17 +1883,27 @@ local function copy_weapon_parts_on_clone(old_id, new_se)
 	end
 end
 
+local function is_weapon_obj(obj)
+	if not obj then return false end
+	if IsWeapon and IsWeapon(obj) then return true end
+	if obj.cast_Weapon and obj:cast_Weapon() then return true end
+	local sec = obj:section()
+	if sec and ini_sys and ini_sys:r_string_ex(sec, "ammo_class") then return true end
+	return false
+end
+
 local function scope_attach(actor_id, addon, weapon)
-	if not (addon and weapon and IsWeapon(weapon)) then return "invalid weapon or addon" end
+	if not (addon and weapon and is_weapon_obj(weapon)) then
+		printf("! [Lost Zone] scope_attach rejected: addon=%s weapon=%s clsid=%s",
+			tostring(addon and addon:section()), tostring(weapon and weapon:section()), tostring(weapon and weapon:clsid()))
+		return "invalid weapon or addon"
+	end
 	local wsec = weapon:section()
 	local asec = addon:section()
-	local parent_section = ini_sys:r_string_ex(wsec, "parent_section")
-	if not parent_section or wsec ~= parent_section then return "weapon already has a scope or kit attached" end
+	local parent_section = ini_sys:r_string_ex(wsec, "parent_section") or wsec
+	if wsec ~= parent_section then return "weapon already has a scope or kit attached" end
 	local child_section = parent_section .. "_" .. asec
 	if not ini_sys:section_exist(child_section) then return "this addon does not fit this weapon" end
-	if item_weapon and item_weapon.check_scope and not item_weapon.check_scope(asec, wsec) then
-		return "addon is not compatible with this weapon"
-	end
 	local old_weapon = alife_object(weapon:id())
 	if not old_weapon or old_weapon.parent_id ~= actor_id then return "weapon is not in your inventory" end
 	local new_weapon = alife_clone_weapon(old_weapon, child_section)
@@ -1905,7 +1915,7 @@ local function scope_attach(actor_id, addon, weapon)
 end
 
 local function scope_detach(actor_id, weapon)
-	if not (weapon and IsWeapon(weapon)) then return "invalid weapon" end
+	if not (weapon and is_weapon_obj(weapon)) then return "invalid weapon" end
 	local wsec = weapon:section()
 	local parent_section = ini_sys:r_string_ex(wsec, "parent_section")
 	if not parent_section or wsec == parent_section then return "no detachable scope or kit on this weapon" end
@@ -2126,7 +2136,11 @@ local function furniture_pickup(actor, obj, login)
 	local stash=stash_id and level.object_by_id(stash_id)
 	if stash_id and (not stash or not stash:is_inv_box_empty()) then return "empty the workshop storage before packing it" end
 	if obj:clsid() == clsid.inventory_box and not obj:is_inv_box_empty() then return "empty it first" end
-	if wrapper:pickup()==false then return "could not pack furniture; original retained" end
+	local prev_actor, prev_ac = db.actor, _G.AC_ID
+	db.actor, _G.AC_ID = actor, actor:id()
+	local ok, packed = pcall(function() return wrapper:pickup() end)
+	db.actor, _G.AC_ID = prev_actor, prev_ac
+	if not ok or packed == false then return "could not pack furniture; original retained" end
 	owned()[obj:id()] = nil
 	printf("[Lost Zone][furniture] %s picked up %s (%s)", login, obj:section(), obj:id())
 	return ""

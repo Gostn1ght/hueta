@@ -859,6 +859,10 @@ function on_script_message(channel, data)
 		return
 	elseif channel == "workshop_result" then
 		if netcoop_workshop_view then netcoop_workshop_view.on_workshop_result(data) end
+	elseif channel == "wrepair_result" then
+		if netcoop_workshop_view and netcoop_workshop_view.on_wrepair_result then netcoop_workshop_view.on_wrepair_result(data) end
+	elseif channel == "repair_result" then
+		if on_repair_result then on_repair_result(data) end
 		return
 	elseif channel == "companion_inventory" then
 		if netcoop_companion_view then netcoop_companion_view.open_inventory(data) end
@@ -1125,7 +1129,7 @@ end
 -- computes and applies the repair (netcoop_server_compat repair).
 local active_repair_ui = nil
 
-local function on_repair_result(data)
+function on_repair_result(data)
 	local ui = active_repair_ui
 	if not ui then return end
 	if RemoveTimeEvent then RemoveTimeEvent("netcoop_repair", "update_ui") end
@@ -1184,19 +1188,53 @@ end
 -- Section-swapping scopes and weapon conversion kits (BaS/GAMMA):
 -- item_weapon.attach_scope / detach_scope call server-only alife_clone_weapon
 -- and on_item_drag_dropped checks hardcoded AC_ID (0). Route both to server.
+local function find_weapon_for_addon(addon_sec)
+	if not (db.actor and addon_sec) then return nil end
+	local function matches(w)
+		if not w then return false end
+		local wsec = w:section()
+		local parent = ini_sys:r_string_ex(wsec, "parent_section") or wsec
+		if wsec ~= parent then return false end
+		return ini_sys:section_exist(parent .. "_" .. addon_sec)
+	end
+	-- Check primary/secondary slots FIRST (2, 3, then 1), never knife before rifles!
+	for _, slot in ipairs({ 2, 3, 1 }) do
+		local w = db.actor:item_in_slot(slot)
+		if matches(w) then return w end
+	end
+	local found = nil
+	db.actor:iterate_inventory(function(_, obj)
+		if not found and matches(obj) then found = obj end
+	end, db.actor)
+	return found
+end
+
 local function server_weapon_drag_drop(obj_1, obj_2, slot_from, slot_to)
 	if not (obj_1 and obj_2 and db.actor) then return end
 	if not (slot_from == EDDListType.iActorBag and (slot_to == EDDListType.iActorBag or slot_to == EDDListType.iActorSlot)) then
 		return
 	end
 	local parent = obj_2:parent()
-	if not (IsWeapon(obj_2) and parent and parent:id() == db.actor:id()) then
-		return
-	end
+	if not (parent and parent:id() == db.actor:id()) then return end
 	local sec_1 = obj_1:section()
 	local sec_2 = obj_2:section()
-	if item_weapon and item_weapon.check_scope and item_weapon.check_scope(sec_1, sec_2) then
-		item_weapon.attach_scope(obj_1, obj_2)
+	local psec = ini_sys:r_string_ex(sec_2, "parent_section") or sec_2
+	if psec == sec_2 and ini_sys:section_exist(psec .. "_" .. sec_1) then
+		if item_weapon and item_weapon.attach_scope then
+			item_weapon.attach_scope(obj_1, obj_2)
+		end
+	end
+end
+
+local function server_weapon_kit_use(item)
+	if not (item and db.actor) then return end
+	local sec = item:section()
+	local is_kit = ini_sys:r_bool_ex(sec, "weapon_kit", false)
+	local is_scope = item_weapon and item_weapon.scopes_table and item_weapon.scopes_table[sec]
+	if not (is_kit or is_scope or ini_sys:r_string_ex(sec, "kind") == "w_misc") then return end
+	local wpn = find_weapon_for_addon(sec)
+	if wpn and item_weapon and item_weapon.attach_scope then
+		item_weapon.attach_scope(item, wpn)
 	end
 end
 
@@ -1206,11 +1244,11 @@ local function install_server_weapon_addons()
 	iw.__netcoop_scopes = true
 	iw.attach_scope = function(item, weapon)
 		if not (item and weapon) then return end
-		local parent_section = ini_sys:r_string_ex(weapon:section(), "parent_section")
-		if not parent_section or weapon:section() ~= parent_section then return end
+		local wsec = weapon:section()
+		local parent_section = ini_sys:r_string_ex(wsec, "parent_section") or wsec
+		if wsec ~= parent_section then return end
 		local child_section = parent_section .. "_" .. item:section()
 		if not ini_sys:section_exist(child_section) then return end
-		if iw.check_scope and not iw.check_scope(item:section(), weapon:section()) then return end
 		if netcoop_item_action(1, item:id(), weapon:id(), "scope_attach") then
 			if utils_obj and utils_obj.play_sound then
 				pcall(utils_obj.play_sound, "interface\\inv_attach_addon")
@@ -1227,17 +1265,22 @@ local function install_server_weapon_addons()
 			end
 		end
 	end
+	if type(iw.on_item_drag_dropped) == "function" then
+		UnregisterScriptCallback("ActorMenu_on_item_drag_drop", iw.on_item_drag_dropped)
+	end
 	if type(iw.on_game_start) == "function" and debug and debug.getupvalue then
 		for n = 1, 64 do
 			local name, fn = debug.getupvalue(iw.on_game_start, n)
 			if not name then break end
 			if name == "on_item_drag_dropped" and type(fn) == "function" then
 				UnregisterScriptCallback("ActorMenu_on_item_drag_drop", fn)
-				RegisterScriptCallback("ActorMenu_on_item_drag_drop", server_weapon_drag_drop)
-				break
+			elseif name == "actor_on_item_use" and type(fn) == "function" then
+				UnregisterScriptCallback("actor_on_item_use", fn)
 			end
 		end
 	end
+	RegisterScriptCallback("ActorMenu_on_item_drag_drop", server_weapon_drag_drop)
+	RegisterScriptCallback("actor_on_item_use", server_weapon_kit_use)
 end
 
 -- Furniture and backpack stashes are made by the server (alife() exists only

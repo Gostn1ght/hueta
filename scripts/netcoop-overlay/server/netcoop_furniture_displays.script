@@ -71,6 +71,10 @@ local function spawn(ws,box,item,slot,section)
   printf("! [Lost Zone][display] box=%s item=%s: %s",box:id(),item:id(),tostring(result))
   return nil
  end
+ if not IsWeapon(item) then
+  local se=alife_object(result)
+  if se and se.used_ai_locations then pcall(se.used_ai_locations,se,false) end
+ end
  protected[result]=true
  return result
 end
