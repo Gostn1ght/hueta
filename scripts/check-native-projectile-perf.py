@@ -86,6 +86,6 @@ assert 'server_client_performance(CL,na_text)' in server and 'prof_server_frame'
 with TemporaryDirectory(prefix='projectile-perf-')as tmp:
     p=Path(tmp);cpp=p/'check.cpp';exe=p/('check.exe'if os.name=='nt'else'check');cpp.write_text(source,encoding='utf-8')
     includes=[str(root/'src/xrGame'),str(root/'src/xrEngine/netcoop_master'),str(root/'src/3rd party/nlohmann')]
-    args=['cl','/nologo','/std:c++17','/EHsc','/W4','/WX','/utf-8',*['/I'+inc for inc in includes],str(cpp),'/Fe:'+str(exe)]if os.name=='nt'else['g++','-std=c++17','-Wall','-Wextra','-Werror',*['-I'+inc for inc in includes],str(cpp),'-o',str(exe)]
+    args=['cl','/nologo','/std:c++17','/EHsc','/W4','/WX','/D_CRT_SECURE_NO_WARNINGS','/utf-8',*['/I'+inc for inc in includes],str(cpp),'/Fe:'+str(exe)]if os.name=='nt'else['g++','-std=c++17','-Wall','-Wextra','-Werror',*['-I'+inc for inc in includes],str(cpp),'-o',str(exe)]
     subprocess.run(args,cwd=p,check=True);subprocess.run([str(exe)],cwd=p,check=True)
 print('PASS production projectile continuity, forward corrections, bounce, collision constraint, warp reset; FPS/p95/idle windows and invalid telemetry')
