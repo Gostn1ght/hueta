@@ -588,8 +588,11 @@ void CRender::Render()
 		// level, DO NOT SPLIT
 		Target->phase_scene_begin();
 		r_dsgraph_render_graph(0);
-		// Copy world depth before HUD/3DSS zwrite so models_scope_zwrite never
-		// writes stale or near-plane depth over grass (Details) and LODs (supports MSAA).
+		r_dsgraph_render_lods(true, true);
+		if (Details) Details->Render();
+		if (ps_r2_ls_flags.test(R2FLAG_TERRAIN_PREPASS)) r_dsgraph_render_landscape(1, true);
+		// Render LODs and grass (Details) BEFORE HUD/3DSS so models_scope_zwrite never
+		// culls grass behind the scope lens and rt_tempzb captures full world + grass depth.
 		if (scope_3D_fake_enabled && mapScopeHUD.size() && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
 		{
 			if (RImplementation.o.dx10_msaa && RImplementation.Target->rt_MSAADepth && RImplementation.Target->rt_MSAADepth->pSurface)
@@ -608,9 +611,6 @@ void CRender::Render()
 			}
 		}
 		r_dsgraph_render_hud();
-		r_dsgraph_render_lods(true, true);
-		if (Details) Details->Render();
-		if (ps_r2_ls_flags.test(R2FLAG_TERRAIN_PREPASS)) r_dsgraph_render_landscape(1, true);
 		Target->phase_scene_end();
 	}
 	else

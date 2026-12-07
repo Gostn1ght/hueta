@@ -2129,6 +2129,19 @@ local function furniture_pickup(actor, obj, login)
 	if entry and entry.owner ~= login then return "only the player who placed it can pick it up" end
 	local wrapper = bind_hf_base and bind_hf_base.get_wrapper(obj:id())
 	if not wrapper and netcoop_furniture then wrapper=netcoop_furniture.door_wrapper(obj) end
+	if not wrapper and ini_sys then
+		local item_sec = ini_sys:r_string_ex(obj:section(), "item_section")
+		if item_sec and ini_sys:section_exist(item_sec) and (ini_sys:r_string_ex(obj:section(), "placeable_type") or ini_sys:r_string_ex(item_sec, "placeable_type")) then
+			wrapper = {
+				is_pickupable = function() return true end,
+				pickup = function()
+					if not alife_create_item(item_sec, actor) then return false end
+					alife_release(obj)
+					return true
+				end,
+			}
+		end
+	end
 	if not wrapper then return "this is not furniture" end
 	if not wrapper:is_pickupable() then return "this cannot be picked up" end
 	local m=alife_storage_manager.get_state()

@@ -797,17 +797,17 @@ void CPhysicsShellHolder::netcoop_physics_update()
 		m_netcoop_replica_shell = shell;
 	}
 	shell->Enable(); // fixed replica bodies remain solid to the local player
+	const bool gravity_projectile = smart_cast<CMissile*>(this) != nullptr;
+	const bool ballistic = gravity_projectile || smart_cast<CCustomRocket*>(this);
 	const u32 interval = m_netcoop_physics.size() > 1 ?
 		m_netcoop_physics.back().stamp - m_netcoop_physics[m_netcoop_physics.size() - 2].stamp : 50;
-	const u32 time = netcoop_interpolation_time(interval);
+	const u32 time = netcoop_interpolation_time(ballistic ? _min(interval, 30u) : interval);
 	while (m_netcoop_physics.size() > 2 && s32(time - m_netcoop_physics[1].stamp) >= 0)
 		m_netcoop_physics.pop_front();
 	const NetcoopPhysicsSnapshot& first = m_netcoop_physics.front();
 	const NetcoopPhysicsSnapshot& last = m_netcoop_physics.size() > 1 ? m_netcoop_physics[1] : first;
 	const s32 span = s32(last.stamp - first.stamp);
 	const float factor = span > 0 ? _max(0.f, _min(1.f, float(s32(time - first.stamp)) / span)) : 0.f;
-	const bool gravity_projectile = smart_cast<CMissile*>(this) != nullptr;
-	const bool ballistic = gravity_projectile || smart_cast<CCustomRocket*>(this);
 	const float gravity = gravity_projectile ? physics_world()->Gravity() : 0.f;
 	const s32 late=s32(time-last.stamp);
 	const u32 horizon=_min(250u,_max(150u,interval*2));

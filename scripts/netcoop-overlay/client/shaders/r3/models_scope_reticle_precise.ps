@@ -478,22 +478,15 @@ float3 sample_reflections(float2 tc, float2 screen_tc, float parallax_factor, fl
 	float3 refl_dir = reflect(normalize(view_dir - normalize(w_nrm) * parallax_factor), lensnormal);
 	refl_dir.y = (refl_dir.y - max(cos(refl_dir.x) * 0.65, cos(refl_dir.z) * 0.65)) * 2.1 + 0.35;
 
-	// Live world screen-space reflection (mirrors nearby walls, lamps, foliage and sky)
-	float2 refl_uv = saturate(float2(1.0 - screen_tc.x, screen_tc.y) + normalmap.xy * (is_flat ? 0.04 : 0.14));
-	float3 world_refl = (
-		s_prev_frame.SampleLevel(smp_base, refl_uv, 0).rgb +
-		s_prev_frame.SampleLevel(smp_base, saturate(refl_uv + float2(0.015, 0.010)), 0).rgb +
-		s_prev_frame.SampleLevel(smp_base, saturate(refl_uv - float2(0.015, 0.010)), 0).rgb
-	) / 3.0;
-
-	// Sky cubemap attenuated by actual hemisphere sky visibility (L_hemi_color):
-	// stays dark indoors/underground instead of pasting outdoor sky into tunnels.
+	// True rear-hemisphere 3D environment reflection (reflects behind the scope, not front screen).
+	// Bright coated optics outdoors; smoothly dims to soft ambient indoors/underground.
 	float3 sky0 = s_env0.SampleLevel(smp_base, refl_dir, 0).rgb;
 	float3 sky1 = s_env1.SampleLevel(smp_base, refl_dir, 0).rgb;
-	float3 sky_refl = lerp(sky0, sky1, L_ambient.w) * saturate(L_hemi_color.rgb * 1.4);
-	float sky_mask = smoothstep(-0.1, 0.45, refl_dir.y) * saturate(dot(L_hemi_color.rgb, float3(0.33, 0.34, 0.33)) * 2.2);
-
-	float3 reflections = lerp(world_refl * 0.55, sky_refl * 0.65 + world_refl * 0.35, sky_mask);
+	float3 env_refl = lerp(sky0, sky1, L_ambient.w);
+	float hemi_lum = dot(L_hemi_color.rgb, float3(0.333, 0.334, 0.333));
+	float outdoor_vis = smoothstep(0.03, 0.20, hemi_lum);
+	float3 indoor_bounce = (L_ambient.rgb + L_hemi_color.rgb * 0.6) * (0.35 + 0.45 * saturate(refl_dir.y * 0.5 + 0.5));
+	float3 reflections = lerp(indoor_bounce, env_refl * (0.85 + L_hemi_color.rgb * 1.45 + L_ambient.rgb * 0.45), outdoor_vis);
 	if (!is_flat)
 		reflections *= sample_vignette(tc);
 

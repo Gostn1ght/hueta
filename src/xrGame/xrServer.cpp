@@ -566,9 +566,13 @@ void xrServer::SendUpdatesAOI()
 		c.size = u16(tmp.B.count);
 		c.id = Test.ID;
 		c.player = Test.owner != GetServerClient() && smart_cast<CSE_ALifeCreatureActor*>(&Test) != NULL;
-		// Do not thin moving/animated characters at maximum visibility or on
-		// heavy frames. Root protection also covers their displayed equipment.
-		c.full_rate = c.player || smart_cast<CSE_ALifeCreatureAbstract*>(root) != NULL;
+		// Do not thin moving/animated characters or thrown airborne projectiles
+		// (bolts, grenades, explosives) at maximum visibility or on heavy frames.
+		const bool airborne_projectile = (Test.ID_Parent == 0xffff) &&
+			(smart_cast<CSE_ALifeItemBolt*>(&Test) != NULL ||
+			 smart_cast<CSE_ALifeItemGrenade*>(&Test) != NULL ||
+			 smart_cast<CSE_ALifeItemExplosive*>(&Test) != NULL);
+		c.full_rate = c.player || airborne_projectile || smart_cast<CSE_ALifeCreatureAbstract*>(root) != NULL;
 		c.owner_only = owner_only;
 		c.position = root->o_Position;
 		c.hash=0;c.hash_ready=false;

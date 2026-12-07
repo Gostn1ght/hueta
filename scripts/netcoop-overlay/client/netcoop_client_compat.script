@@ -1308,6 +1308,9 @@ local function install_server_furniture()
 		-- GAMMA's placement key calls create_object; the item being placed is
 		-- the module's local item_id (an upvalue of func_place_item).
 		pf.create_object = function(section, location, rotation, lvid, gvid)
+			if netcoop_props_view and netcoop_props_view.handle_place and netcoop_props_view.handle_place(section, location, rotation) then
+				return nil
+			end
 			local item_id = upvalue(pf.func_place_item, "item_id")
 			if not (item_id and location) then return nil end
 			local angles = rotation and rotation.w and rotation:to_euler_angles() or rotation or vector():set(0, 0, 0)
@@ -1731,6 +1734,9 @@ function on_game_start()
 	-- After every module's on_game_start (item_device registers its handlers there).
 	RegisterScriptCallback("actor_on_first_update", install_server_item_actions)
 	RegisterScriptCallback("actor_on_first_update", loading_screen_done)
+	RegisterScriptCallback("actor_on_first_update", function()
+		if get_console then pcall(function() get_console():execute("hud_draw on") end) end
+	end)
 	RegisterScriptCallback("actor_on_item_take", on_item_take)
 	init_event_managers()
 	netcoop_emission_view.install()

@@ -719,6 +719,14 @@ bool server_client_performance(xrClientData* client,LPCSTR command)
     return true;
 }
 
+struct GameplayTelemetrySnapshot
+{
+    bool valid = false;
+    u32 max_ms = 0, over33 = 0, over100 = 0, npcs = 0;
+    double ai_ms = 0, phys_ms = 0, repl_ms = 0, items_ms = 0, io_ms = 0, sent_kbps = 0;
+};
+static GameplayTelemetrySnapshot s_last_gameplay_telemetry;
+
 LPCSTR server_performance_status(xrServer* server)
 {
     static std::string encoded;
@@ -727,6 +735,18 @@ LPCSTR server_performance_status(xrServer* server)
         {"objects",g_pGameLevel?Level().Objects.o_count():0u},{"fps",nullptr},{"frame_ms",nullptr},{"p95_ms",nullptr},
         {"idle_ms",nullptr},{"active_ms",nullptr},{"clients",nlohmann::json::array()}};
     if(sample.samples){value["fps"]=sample.fps;value["frame_ms"]=sample.ms;value["p95_ms"]=sample.p95;value["idle_ms"]=sample.idle_ms;value["active_ms"]=sample.active_ms;}
+    if(s_last_gameplay_telemetry.valid){
+        value["max_ms"]=s_last_gameplay_telemetry.max_ms;
+        value["over33"]=s_last_gameplay_telemetry.over33;
+        value["over100"]=s_last_gameplay_telemetry.over100;
+        value["npcs"]=s_last_gameplay_telemetry.npcs;
+        value["ai_ms"]=s_last_gameplay_telemetry.ai_ms;
+        value["phys_ms"]=s_last_gameplay_telemetry.phys_ms;
+        value["repl_ms"]=s_last_gameplay_telemetry.repl_ms;
+        value["items_ms"]=s_last_gameplay_telemetry.items_ms;
+        value["io_ms"]=s_last_gameplay_telemetry.io_ms;
+        value["sent_kbps"]=s_last_gameplay_telemetry.sent_kbps;
+    }
     struct Collect{
         xrServer* server;nlohmann::json* output;u32 now;
         void operator()(IClient* raw)const{
@@ -924,6 +944,17 @@ void metrics_update()
 			const u64 physics_now = g_ph_frame_ticks;
 			const u64 physics_ticks = physics_now >= physics_seen ? physics_now - physics_seen : physics_now;
 			physics_seen = physics_now;
+			s_last_gameplay_telemetry.valid = true;
+			s_last_gameplay_telemetry.max_ms = m.frame_ms_max;
+			s_last_gameplay_telemetry.over33 = m.frames_over_33;
+			s_last_gameplay_telemetry.over100 = m.frames_over_100;
+			s_last_gameplay_telemetry.npcs = u32(s_ai_last_update.size());
+			s_last_gameplay_telemetry.ai_ms = double(s_prof_ticks[prof_ai]) * to_ms;
+			s_last_gameplay_telemetry.phys_ms = double(physics_ticks) * to_ms;
+			s_last_gameplay_telemetry.repl_ms = double(s_prof_ticks[prof_replication]) * to_ms;
+			s_last_gameplay_telemetry.items_ms = double(s_prof_ticks[prof_items]) * to_ms;
+			s_last_gameplay_telemetry.io_ms = double(s_prof_ticks[prof_io]) * to_ms;
+			s_last_gameplay_telemetry.sent_kbps = double(m.sv_bytes) / 1024.0 / 10.0;
 			Msg("[Lost Zone][profile] ai %.1f ms/s (%u thinks, NPC update every avg %u max %u ms, %u NPCs) | replication %.1f ms/s"
 				" | items %.1f ms/s | physics %.1f ms/s | io %.1f ms/s (%u world saves) | server active %.1f ms/s | idle wait %.1f ms/s",
 				double(s_prof_ticks[prof_ai]) * to_ms, s_prof_calls[prof_ai], s_ai_updates ? s_ai_interval_sum / s_ai_updates : 0,

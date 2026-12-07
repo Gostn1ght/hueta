@@ -493,10 +493,19 @@ View build_view(Service& service, const WindowOptions& options)
             if(!p.is_null()) {
                 row.performance=performance_number(p,"fps")+L" / "+performance_number(p,"frame_ms");
                 row.detail+=L" · p95 "+performance_number(p,"p95_ms")+L" ms · active "+performance_number(p,"active_ms")+L" ms · idle "+performance_number(p,"idle_ms")+L" ms";
+                if(p.contains("max_ms") && p["max_ms"].is_number())
+                    row.detail+=L" · max "+performance_number(p,"max_ms")+L" · >33ms "+std::to_wstring(p.value("over33",0u))+
+                        L" · AI "+performance_number(p,"ai_ms")+L" · phys "+performance_number(p,"phys_ms")+
+                        L" · repl "+performance_number(p,"repl_ms")+L" · net "+performance_number(p,"sent_kbps")+L" KB/s";
+                if(p.contains("objects") && p["objects"].is_number())
+                    row.detail+=L" · obj "+std::to_wstring(p.value("objects",0u));
                 if(p.contains("clients") && p["clients"].is_array()) for(const auto& c:p["clients"]) {
                     if(!c.is_object() || !c.contains("login") || !c["login"].is_string())continue;
-                    for(auto& player:v.players) if(player.location==n.first && lower(player.login)==lower(c["login"].get<std::string>()))
+                    for(auto& player:v.players) if(player.location==n.first && lower(player.login)==lower(c["login"].get<std::string>())) {
                         player.performance=performance_number(c,"fps")+L" / "+performance_number(c,"frame_ms");
+                        if(c.contains("p95_ms") && c["p95_ms"].is_number())
+                            player.performance+=L" (p95 "+performance_number(c,"p95_ms")+L")";
+                    }
                 }
             }
         }
