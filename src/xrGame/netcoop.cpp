@@ -38,6 +38,7 @@
 #include "ParticlesObject.h"
 #include "Actor.h"
 #include "Actor_Flags.h"
+#include "ActorEffector.h"
 #include "character_community.h"
 #include "ui_base.h"
 #include "string_table.h"
