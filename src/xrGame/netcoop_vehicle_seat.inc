@@ -32,6 +32,12 @@ void CActor::netcoop_seat_enter(u16 car, u8 seat, bool driver, const Fmatrix& lo
 		if (m_netcoop_seat_character)
 			movement->DestroyCharacter();
 		mstate_wishful = 0;
+		mstate_real = 0;
+		if (pCamBobbing)
+		{
+			Cameras().RemoveCamEffector(eCEBobbing);
+			pCamBobbing = NULL;
+		}
 		if (this == Level().CurrentControlEntity())
 			SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
 		m_current_legs.invalidate();

@@ -12,6 +12,7 @@
 #include "PHScriptCall.h"
 #include "CustomRocket.h"
 #include "Grenade.h"
+#include "PhysicsSkeletonObject.h"
 #include "netcoop.h"
 #include "entity_alive.h"
 #include "../xrServerEntities/PHSynchronize.h"
@@ -797,7 +798,7 @@ void CPhysicsShellHolder::netcoop_physics_update()
 		m_netcoop_replica_shell = shell;
 	}
 	shell->Enable(); // fixed replica bodies remain solid to the local player
-	const bool gravity_projectile = smart_cast<CMissile*>(this) != nullptr;
+	const bool gravity_projectile = smart_cast<CMissile*>(this) != nullptr || smart_cast<CPhysicsSkeletonObject*>(this) != nullptr;
 	const bool ballistic = gravity_projectile || smart_cast<CCustomRocket*>(this);
 	const u32 interval = m_netcoop_physics.size() > 1 ?
 		m_netcoop_physics.back().stamp - m_netcoop_physics[m_netcoop_physics.size() - 2].stamp : 50;
@@ -827,7 +828,7 @@ void CPhysicsShellHolder::netcoop_physics_update()
 			// every packet. Predict a short physical segment, stopping at static
 			// geometry; collisions/explosions remain exclusively authoritative.
 			Fvector projected;projected.mad(b.position,b.linear_vel,predict);
-			if(smart_cast<CMissile*>(this)) projected.y-=.5f*physics_world()->Gravity()*predict*predict;
+			if(gravity_projectile) projected.y-=.5f*physics_world()->Gravity()*predict*predict;
 			Fvector path;path.sub(projected,b.position);
 			const float distance=path.magnitude();
 			if(distance>EPS_S && _valid(projected)) {

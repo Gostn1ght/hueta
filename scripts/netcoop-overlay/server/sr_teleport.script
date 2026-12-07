@@ -1,0 +1,127 @@
+-- Lost Zone MP-aware sr_teleport: teleports any online player entering a
+-- teleport space_restrictor (e.g. Cordon bridge anomaly) via authoritative
+-- netcoop_admin_teleport instead of only checking the stationary anchor db.actor.
+
+local teleport_idle = 0
+local teleport_activated = 1
+
+local function pick_destination(points)
+	local max_rnd = 0
+	for _, v in pairs(points) do
+		max_rnd = max_rnd + v.prob
+	end
+	local p = math.random(0, max_rnd)
+	for _, v in pairs(points) do
+		p = p - v.prob
+		if p <= 0 then
+			return v
+		end
+	end
+	return points[1]
+end
+
+class "action_teleport"
+function action_teleport:__init(obj, storage)
+	self.object = obj
+	self.st = storage
+	self.state = teleport_idle
+	self.timer = nil
+	self.mp_timers = {}
+end
+
+function action_teleport:update(delta)
+	-- MP players (dedicated server): check every online player actor
+	if netcoop_players and level and level.object_by_id then
+		local now = time_global()
+		local seen = {}
+		local list = netcoop_players() or ""
+		for id_s in string.gmatch(list, "%d+") do
+			local pid = tonumber(id_s)
+			local player = pid and level.object_by_id(pid)
+			if player and player:alive() then
+				seen[pid] = true
+				local inside = self.object:inside(player:position())
+				if inside then
+					if not self.mp_timers[pid] then
+						self.mp_timers[pid] = now
+					elseif now - self.mp_timers[pid] >= self.st.timeout then
+						local v = pick_destination(self.st.points)
+						if v and patrol(v.point) then
+							local pos = patrol(v.point):point(0)
+							printf("[Lost Zone][teleport] warping player %s to %s", tostring(pid), tostring(v.point))
+							if netcoop_admin_teleport then
+								netcoop_admin_teleport(pid, pos.x, pos.y, pos.z)
+							else
+								player:set_actor_position(pos)
+							end
+						end
+						self.mp_timers[pid] = nil
+					end
+				else
+					self.mp_timers[pid] = nil
+				end
+			end
+		end
+		for pid in pairs(self.mp_timers) do
+			if not seen[pid] then self.mp_timers[pid] = nil end
+		end
+	end
+
+	-- Legacy single-player fallback (local actor)
+	if not db.actor or (netcoop_enabled and netcoop_enabled()) then
+		return
+	end
+
+	if self.state == teleport_idle then
+		if self.object:inside(db.actor:position()) then
+			self.state = teleport_activated
+			self.timer = time_global()
+			level.add_pp_effector("teleport.ppe", 2006, false)
+		end
+	end
+	if self.state == teleport_activated then
+		if time_global() - self.timer >= self.st.timeout then
+			local v = pick_destination(self.st.points)
+			if v then
+				printf("teleporting to [%s] look [%s]", tostring(v.point), tostring(v.look))
+				db.actor:set_actor_position(patrol(v.point):point(0))
+				local dir = patrol(v.look):point(0):sub(patrol(v.point):point(0))
+				db.actor:set_actor_direction(-dir:getH())
+				local snd_obj = sound_object("affects\\tinnitus3a")
+				snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+			end
+			self.state = teleport_idle
+		else
+			return
+		end
+	end
+	if xr_logic.try_switch_to_another_section(self.object, self.st, db.actor) then
+		return
+	end
+end
+
+function add_to_binder(npc, ini, scheme, section, storage)
+	local action = action_teleport(npc, storage)
+	xr_logic.subscribe_action_for_events(npc, storage, action)
+end
+
+function set_scheme(obj, ini, scheme, section, gulag_name)
+	local st = xr_logic.assign_storage_and_bind(obj, ini, scheme, section)
+	st.logic = xr_logic.cfg_get_switch_conditions(ini, section, obj)
+	st.timeout = ini:r_float_ex(section, "timeout") or 900
+	st.points = {}
+	for i = 1, 10 do
+		local t = {
+			point = (ini:r_string_ex(section, "point" .. tostring(i)) or "none"),
+			look = (ini:r_string_ex(section, "look" .. tostring(i)) or "none"),
+			prob = (ini:r_float_ex(section, "prob" .. tostring(i)) or 100),
+		}
+		if t.point == "none" or t.look == "none" then
+			break
+		end
+		st.points[#st.points + 1] = t
+	end
+	if #st.points == 0 then
+		abort("Wrong point nums in sr_teleport [%s]", tostring(section))
+	end
+end

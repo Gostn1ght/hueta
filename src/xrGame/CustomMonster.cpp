@@ -949,8 +949,8 @@ BOOL CCustomMonster::net_Spawn(CSE_Abstract* DC)
 		setEnabled(TRUE);
 	}
 
-	// Sheduler
-	shedule.t_min = 100;
+	// Sheduler (50 ms combat floor for smoother MP NPC/mutant aiming and melee)
+	shedule.t_min = 50;
 	shedule.t_max = 250; // This equaltiy is broken by Dima :-( // 30 * NET_Latency / 4;
 
 	m_moving_object = xr_new<moving_object>(this);

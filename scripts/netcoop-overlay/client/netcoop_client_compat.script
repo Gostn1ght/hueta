@@ -1240,6 +1240,8 @@ local function server_weapon_kit_use(item)
 	local wpn = find_weapon_for_addon(sec)
 	if wpn and item_weapon and item_weapon.attach_scope then
 		item_weapon.attach_scope(item, wpn)
+	elseif actor_menu and actor_menu.set_msg then
+		actor_menu.set_msg(1, "Нет подходящего базового оружия в инвентаре", 3)
 	end
 end
 

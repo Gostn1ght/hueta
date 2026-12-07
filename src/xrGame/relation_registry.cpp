@@ -14,6 +14,8 @@
 #include "alife_object_registry.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "script_engine.h"
+#include "Level.h"
+#include "InventoryOwner.h"
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -167,7 +169,20 @@ void RELATION_REGISTRY::ForceSetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL go
 	CSE_ALifeTraderAbstract* from_obj = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(from));
 	CSE_ALifeTraderAbstract* to_obj = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(to));
 
-	if (!from_obj || !to_obj)
+	CHARACTER_COMMUNITY_INDEX to_community = NO_COMMUNITY_INDEX;
+	if (to_obj)
+	{
+		to_community = to_obj->Community();
+	}
+	else if (g_pGameLevel)
+	{
+		// MP player actors are spawned without ALife control (m_bALifeControl = false),
+		// so resolve their community from the live CInventoryOwner instead of aborting.
+		if (CInventoryOwner* live_to = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(to)))
+			to_community = live_to->Community();
+	}
+
+	if (!from_obj || to_community == NO_COMMUNITY_INDEX)
 	{
 		ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
 		                                "RELATION_REGISTRY::ForceSetGoodwill  : cannot convert obj to CSE_ALifeTraderAbstract!");
@@ -175,7 +190,7 @@ void RELATION_REGISTRY::ForceSetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL go
 	}
 	CHARACTER_GOODWILL community_to_obj_goodwill = GetCommunityGoodwill(from_obj->Community(), to);
 	CHARACTER_GOODWILL community_to_community_goodwill = GetCommunityRelation(
-		from_obj->Community(), to_obj->Community());
+		from_obj->Community(), to_community);
 
 	relation_data.personal[to].SetGoodwill(goodwill - community_to_obj_goodwill - community_to_community_goodwill);
 }

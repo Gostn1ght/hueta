@@ -1172,15 +1172,25 @@ bool CInventory::Eat(PIItem pIItem)
 	// the server applies the item to its Actor and removes it.
 	if (netcoop::pure_client())
 	{
-		NET_Packet P;
-		CGameObject::u_EventGen(P, GEG_PLAYER_ITEM_EAT, entity_alive->ID());
-		P.w_u16(pIItem->object().ID());
-		CGameObject::u_EventSend(P);
+		// Weapon addons/upgrade kits inherit [addon]:booster (kind = w_misc) with
+		// remove_after_use = false and max_uses = 1. Sending GEG_PLAYER_ITEM_EAT
+		// would drain m_iRemainingUses to 0 and permanently brick the kit; instead
+		// let actor_on_item_use route them to authoritative scope_attach.
+		const shared_str& sec = pIItem->object().cNameSect();
+		const bool is_weapon_misc = pSettings->line_exist(sec, "kind") && xr_strcmp(pSettings->r_string(sec, "kind"), "w_misc") == 0;
+		if (!is_weapon_misc)
+		{
+			NET_Packet P;
+			CGameObject::u_EventGen(P, GEG_PLAYER_ITEM_EAT, entity_alive->ID());
+			P.w_u16(pIItem->object().ID());
+			CGameObject::u_EventSend(P);
+		}
 
 		CActor* actor = Actor();
 		if (actor && actor->m_inventory == this)
 		{
-			pItemToEat->ApplyEffectsOnly(entity_alive);
+			if (!is_weapon_misc)
+				pItemToEat->ApplyEffectsOnly(entity_alive);
 			actor->callback(GameObject::eUseObject)((smart_cast<CGameObject*>(pIItem))->lua_game_object());
 			if (CurrentGameUI())
 				CurrentGameUI()->GetActorMenu().SetCurrentItem(NULL);

@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 #include "stalker_combat_planner.h"
+#include "Actor.h"
 #include "stalker_combat_actions.h"
 #include "stalker_danger_property_evaluators.h"
 #include "stalker_decision_space.h"
@@ -170,10 +171,15 @@ void CStalkerCombatPlanner::initialize()
 
 	if (!m_loaded && object().memory().enemy().selected())
 	{
-		CVisualMemoryManager* visual_memory_manager = object().memory().enemy().selected()->visual_memory();
+		const CEntityAlive* selected_enemy = object().memory().enemy().selected();
+		// On dedicated MP servers remote CActor cameras are not updated, so
+		// visual_memory()->visible_now() would stay false forever and trap NPCs
+		// in CStalkerActionSuddenAttack (walking up without firing).
+		const bool remote_mp_actor = g_dedicated_server && smart_cast<const CActor*>(selected_enemy) && selected_enemy->ID() != 0;
+		CVisualMemoryManager* visual_memory_manager = selected_enemy->visual_memory();
 		VERIFY(visual_memory_manager);
 		CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseSuddenness,
-		                                             !visual_memory_manager->visible_now(&object()));
+		                                             !remote_mp_actor && !visual_memory_manager->visible_now(&object()));
 	}
 
 	m_loaded = false;

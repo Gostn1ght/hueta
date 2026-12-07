@@ -161,6 +161,25 @@ void player_legs_controller::copy_bones_from_actor(CActor* actor, bool isShadowP
     root_bi.mRenderTransform.mul_43(root_bi.mTransform,
         m_model->LL_GetData(legs_root).m2b_transform);
 
+    if (!isShadowPass)
+    {
+        // Update bone visibility BEFORE copying transforms and ONLY when it changes:
+        // LL_SetBoneVisible(..., TRUE) calls CalculateBones_Invalidate(), which would
+        // wipe copied seated/steering transforms and fold the mesh if called after copying.
+        static LPCSTR bonesToHide[] = { "bip01_neck", "bip01_l_upperarm", "bip01_r_upperarm" };
+        for (const auto& bone : bonesToHide)
+        {
+            u16 bone_id = m_model->LL_BoneID(bone);
+            if (bone_id != BI_NONE)
+            {
+                const bool arm = xr_strcmp(bone, "bip01_neck") != 0;
+                const BOOL want_visible = (arm && actor->netcoop_seated()) ? TRUE : FALSE;
+                if (m_model->LL_GetBoneVisible(bone_id) != want_visible)
+                    m_model->LL_SetBoneVisible(bone_id, want_visible, true);
+            }
+        }
+    }
+
     // Skeletons with the same bone count can still assign different numeric IDs.
     // Match by bone name so an outfit cannot put an arm transform on a leg.
     for (auto& [bonename, ID] : *m_model->LL_Bones())
@@ -185,17 +204,6 @@ void player_legs_controller::copy_bones_from_actor(CActor* actor, bool isShadowP
             auto& transform = m_model->LL_GetTransform(BoneInstance.GetParentID());
             transform.c.y += legs_spine_offset_y;
             m_model->Bone_Calculate(&BoneInstance, &transform);
-        }
-
-        static LPCSTR bonesToHide[] = { "bip01_neck", "bip01_l_upperarm", "bip01_r_upperarm" };
-        for (const auto& bone : bonesToHide)
-        {
-            u16 bone_id = m_model->LL_BoneID(bone);
-            if (bone_id != BI_NONE)
-            {
-                const bool arm = xr_strcmp(bone,"bip01_neck")!=0;
-                m_model->LL_SetBoneVisible(bone_id, arm && actor->netcoop_seated(), true);
-            }
         }
     }
     

@@ -1024,8 +1024,8 @@ function before_npc_hit(npc_id, attacker_id)
 	end
 end
 
-local function on_camp_member_hit(victim, amount, direction, attacker)
-	if not victim or not attacker or amount <= 0 or attacker:clsid() ~= clsid.script_actor then return end
+local function alert_camp_witnesses(victim, attacker)
+	if not victim or not attacker or attacker:clsid() ~= clsid.script_actor then return end
 	local community = victim:character_community()
 	for id, storage in pairs(db.storage) do
 		local npc = storage.object
@@ -1034,10 +1034,22 @@ local function on_camp_member_hit(victim, amount, direction, attacker)
 			local distance = npc:position():distance_to_sqr(victim:position())
 			if distance < 64 or (distance < 900 and (npc:see(victim) or npc:see(attacker))) then
 				on_squad_attacked(id, attacker:id())
+				if npc.force_set_goodwill then
+					pcall(npc.force_set_goodwill, npc, -2000, attacker)
+				end
 				npc:set_relation(game_object.enemy, attacker)
 			end
 		end
 	end
+end
+
+local function on_camp_member_hit(victim, amount, direction, attacker)
+	if not amount or amount <= 0 then return end
+	alert_camp_witnesses(victim, attacker)
+end
+
+local function on_camp_member_death(victim, attacker)
+	alert_camp_witnesses(victim, attacker)
 end
 
 local function witnessed_enemy(npc, enemy)
@@ -1690,6 +1702,7 @@ function on_game_start()
 	if netcoop_mechanic_policy then netcoop_mechanic_policy.install() end
 	install_squad_witnesses()
 	RegisterScriptCallback("npc_on_hit_callback", on_camp_member_hit)
+	RegisterScriptCallback("npc_on_death_callback", on_camp_member_death)
 	-- The dedicated server skips the single-player Actor binder constructor,
 	-- which normally loads these themes before NPC net_spawn initializes its
 	-- voices. Camps and scripted NPC speech still need that initialization.
