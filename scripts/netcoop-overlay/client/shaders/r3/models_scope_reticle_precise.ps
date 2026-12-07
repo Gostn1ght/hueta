@@ -467,22 +467,37 @@ float3 sample_lens_normalmap(float2 tc, float radius)
 	return float3(xy, sign(radius) * sqrt(pow(radius, 2) - dot(xy, xy)));
 }
 
-float3 sample_reflections(float2 tc, float parallax_factor, float radius, float dirt_factor, float3x3 TBNw_inv, float3 w_pos, float3 w_nrm, float lum, bool is_flat)
+float3 sample_reflections(float2 tc, float2 screen_tc, float parallax_factor, float radius, float dirt_factor, float3x3 TBNw_inv, float3 w_pos, float3 w_nrm, float lum, bool is_flat)
 {
 	float3 normalmap = sample_lens_normalmap(tc, radius);
 	if (is_flat)
 		normalmap = float3(0, 0, 1);
     float3 lensnormal = normalize(float3(dot(normalmap, TBNw_inv[0]), dot(normalmap, TBNw_inv[1]), dot(normalmap, TBNw_inv[2])));
 
-	float3 refl_dir = reflect(normalize(normalize(w_pos - eye_position) - normalize(w_nrm) * parallax_factor), lensnormal);
+	float3 view_dir = normalize(w_pos - eye_position);
+	float3 refl_dir = reflect(normalize(view_dir - normalize(w_nrm) * parallax_factor), lensnormal);
 	refl_dir.y = (refl_dir.y - max(cos(refl_dir.x) * 0.65, cos(refl_dir.z) * 0.65)) * 2.1 + 0.35;
+
+	// Live world screen-space reflection (mirrors nearby walls, lamps, foliage and sky)
+	float2 refl_uv = saturate(float2(1.0 - screen_tc.x, screen_tc.y) + normalmap.xy * (is_flat ? 0.04 : 0.14));
+	float3 world_refl = (
+		s_prev_frame.SampleLevel(smp_base, refl_uv, 0).rgb +
+		s_prev_frame.SampleLevel(smp_base, saturate(refl_uv + float2(0.015, 0.010)), 0).rgb +
+		s_prev_frame.SampleLevel(smp_base, saturate(refl_uv - float2(0.015, 0.010)), 0).rgb
+	) / 3.0;
+
+	// Sky cubemap attenuated by actual hemisphere sky visibility (L_hemi_color):
+	// stays dark indoors/underground instead of pasting outdoor sky into tunnels.
 	float3 sky0 = s_env0.SampleLevel(smp_base, refl_dir, 0).rgb;
 	float3 sky1 = s_env1.SampleLevel(smp_base, refl_dir, 0).rgb;
-	float3 reflections = lerp(sky0, sky1, L_ambient.w);
+	float3 sky_refl = lerp(sky0, sky1, L_ambient.w) * saturate(L_hemi_color.rgb * 1.4);
+	float sky_mask = smoothstep(-0.1, 0.45, refl_dir.y) * saturate(dot(L_hemi_color.rgb, float3(0.33, 0.34, 0.33)) * 2.2);
+
+	float3 reflections = lerp(world_refl * 0.55, sky_refl * 0.65 + world_refl * 0.35, sky_mask);
 	if (!is_flat)
 		reflections *= sample_vignette(tc);
-	
-	return reflections * normalize(0.3 + L_ambient.rgb + L_hemi_color.rgb);
+
+	return reflections;
 }
 
 float sample_reflections_weight(float dirt_factor, float3 w_pos, float3 w_nrm, float lum, bool see_through)
@@ -838,9 +853,9 @@ if (RETICLE_TYPE == RT_DFP_ALT)
 	float4 reflections;
 	reflections.a = sample_reflections_weight(dirt.a, I.w_P, I.w_N, lum, SETTING(SETTINGS, ST_SEE_THROUGH));
 	bool is_flat = RETICLE_TYPE == RT_FLAT_SCREEN;
-	reflections.rgb = sample_reflections(I.tc0.xy, 0, 3, dirt.a, TBNw_inv, I.w_P, I.w_N, lum, is_flat) * layer1_color;
-	reflections.rgb += sample_reflections(I.tc0.xy, 100, 2, dirt.a, TBNw_inv, I.w_P, I.w_N, lum, is_flat) * layer2_color;
-	reflections.rgb += sample_reflections(I.tc0.xy, 40, -1, dirt.a, TBNw_inv, I.w_P, I.w_N, lum, is_flat) * layer3_color;
+	reflections.rgb = sample_reflections(I.tc0.xy, screen_tc, 0, 3, dirt.a, TBNw_inv, I.w_P, I.w_N, lum, is_flat) * layer1_color;
+	reflections.rgb += sample_reflections(I.tc0.xy, screen_tc, 100, 2, dirt.a, TBNw_inv, I.w_P, I.w_N, lum, is_flat) * layer2_color;
+	reflections.rgb += sample_reflections(I.tc0.xy, screen_tc, 40, -1, dirt.a, TBNw_inv, I.w_P, I.w_N, lum, is_flat) * layer3_color;
 	
 	// Specular
 	float3 specular = sample_specular(I.tc0.xy, 0, 3, SPECULAR_FACTOR, dirt.a, TBNw_inv, I.w_P, I.w_N, SETTING(SETTINGS, ST_SEE_THROUGH)) * layer1_color;
