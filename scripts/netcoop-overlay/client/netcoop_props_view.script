@@ -82,13 +82,18 @@ function netcoop_reset_actor()
  replicas,mode={},nil
  local pf=placeable_furniture;if pf and pf.get_state()~=pf.states.IDLE then stop_preview(pf)end
 end
+local function is_furniture_item(o)
+ if not(o and ini_sys)then return false end
+ local sec=o:section()
+ return(ini_sys:r_string_ex(sec,"placeable_section")~=nil)or(ini_sys:r_string_ex(sec,"placeable_type")~=nil)
+end
 function install()
  if custom_functor_autoinject and custom_functor_autoinject.add_functor and not custom_functor_autoinject.__netcoop_props then
   custom_functor_autoinject.__netcoop_props=true
   custom_functor_autoinject.add_functor(
    "lz_place_prop",
-   function(obj,bag) return (bag=="actor_bag" or bag=="actor_equ") and can_place(obj) end,
-   function() return game.translate_string("st_lz_place_prop") end,
+   function(obj,bag) return (bag=="actor_bag" or bag=="actor_equ") and not is_furniture_item(obj) and can_place(obj) end,
+   function() return game.translate_string("st_place_furniture") end,
    nil,
    function(obj)
     if get_hud and get_hud() and hide_hud_inventory then hide_hud_inventory() end

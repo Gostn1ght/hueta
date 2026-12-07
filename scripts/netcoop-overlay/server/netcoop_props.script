@@ -153,7 +153,7 @@ function update()
  end end
  for id in pairs(applied)do if not present[id]then applied[id]=nil end end
  table.sort(lines);local image=table.concat(lines,"\n")
- if image~=last_image or now>=resend then
+ if image~=last_image or (image~="" and now>=resend) then
   last_image,resend=image,now+5000;netcoop_broadcast("props","reset")
   local chunk=""
   for _,line in ipairs(lines)do

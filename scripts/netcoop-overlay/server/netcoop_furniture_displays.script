@@ -137,7 +137,7 @@ function update()
   if se then rows[#rows+1]=tostring(world).."|"..se:section_name() end
  end end
  table.sort(rows);local image=table.concat(rows,"\n")
- if image==last_image and now<resend then return end
+ if image==last_image and (image=="" or now<resend) then return end
  last_image,resend=image,now+5000
  netcoop_broadcast("hf_proxies","reset")
  local chunk=""

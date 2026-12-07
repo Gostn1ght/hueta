@@ -590,7 +590,7 @@ void CRender::Render()
 		r_dsgraph_render_graph(0);
 		// Copy world depth before HUD/3DSS zwrite so models_scope_zwrite never
 		// writes stale or near-plane depth over grass (Details) and LODs (supports MSAA).
-		if (scope_3D_fake_enabled && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
+		if (scope_3D_fake_enabled && !mapScopeHUD.empty() && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
 		{
 			if (RImplementation.o.dx10_msaa && RImplementation.Target->rt_MSAADepth && RImplementation.Target->rt_MSAADepth->pSurface)
 			{
@@ -622,7 +622,7 @@ void CRender::Render()
 		Target->disable_aniso();
 
 		//  Redotix99: for 3D Shader Based Scopes (supports MSAA)
-		if (scope_3D_fake_enabled && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
+		if (scope_3D_fake_enabled && !mapScopeHUD.empty() && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
 		{
 			if (RImplementation.o.dx10_msaa && RImplementation.Target->rt_MSAADepth && RImplementation.Target->rt_MSAADepth->pSurface)
 			{

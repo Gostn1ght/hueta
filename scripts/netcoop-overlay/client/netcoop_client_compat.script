@@ -675,8 +675,13 @@ local function campfires_near_update()
 	campfire_next = time_global() + CAMPFIRE_EVERY
 	local pos = db.actor:position()
 	for id, entry in pairs(list) do
-		if entry.netcoop and (not level.object_by_id(id) or entry.object:position():distance_to(pos) > CAMPFIRE_RANGE) then
-			list[id] = nil
+		if entry.netcoop then
+			local cur = level.object_by_id(id)
+			local ok_pos, epos = false, nil
+			if cur and entry.object then ok_pos, epos = pcall(entry.object.position, entry.object) end
+			if not cur or not ok_pos or not epos or epos:distance_to(pos) > CAMPFIRE_RANGE then
+				list[id] = nil
+			end
 		end
 	end
 	level.iterate_nearest(pos, CAMPFIRE_RANGE, function(obj)

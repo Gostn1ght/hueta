@@ -175,13 +175,15 @@ function install()
    if not o or (level.get_target_dist and level.get_target_dist()>3.5) then return nil end
    return bind_hf_base and bind_hf_base.get_wrapper(o:id()) or nil
   end
-  local orig_place=pf.func_place_item
-  if type(orig_place)=="function" then
-   pf.func_place_item=function(item)
-    local res=orig_place(item)
-    local sec=item and item:section() or ""
-    if (sec=="pegboard" or sec=="pegboard_pistol" or sec:find("pegboard")) and pf.align_states and pf.align_states.SURFACE then
-     pf.align_state=pf.align_states.SURFACE
+  -- Keep pf.func_place_item and pf.start_placing_item unwrapped because both
+  -- netcoop_client_compat and netcoop_props_view inspect their upvalues.
+  local orig_trans=pf.on_state_transition
+  if type(orig_trans)=="function" then
+   pf.on_state_transition=function(old_state,new_state)
+    local res=orig_trans(old_state,new_state)
+    if new_state==pf.states.HOLDING and pf.align_states and pf.align_states.SURFACE then
+     local sec=pf.get_phy_obj_section and pf.get_phy_obj_section() or ""
+     if type(sec)=="string" and sec:find("pegboard") then pf.align_state=pf.align_states.SURFACE end
     end
     return res
    end

@@ -51,20 +51,39 @@ static bool store_read_file(LPCSTR path, xr_string& value)
 	return ok && value.size() <= store_value_limit;
 }
 
-static bool store_write_file(LPCSTR path, LPCSTR value)
+static bool store_write_file(LPCSTR path, LPCSTR value, bool durable = true)
 {
 	string_path temp;
 	xr_sprintf(temp, "%s.%u.tmp", path, GetCurrentProcessId());
 	FILE* f = fopen(temp, "wb");
 	if (!f) return false;
 	const size_t size = xr_strlen(value);
-	const bool ok = fwrite(value, 1, size, f) == size && fflush(f) == 0 && _commit(_fileno(f)) == 0;
-	if (fclose(f) != 0 || !ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+	const bool ok = fwrite(value, 1, size, f) == size && fflush(f) == 0 && (!durable || _commit(_fileno(f)) == 0);
+	if (fclose(f) != 0 || !ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | (durable ? MOVEFILE_WRITE_THROUGH : 0)))
 	{
 		DeleteFileA(temp);
 		return false;
 	}
 	return true;
+}
+
+struct StoreCacheEntry
+{
+	xr_string value;
+	u64 fetched_ms;
+	bool written;
+};
+
+static xr_map<xr_string, StoreCacheEntry> s_store_read_cache;
+static xr_map<xr_string, StoreCacheEntry> s_store_keys_cache;
+static const u64 store_cache_ttl_ms = 1500;
+
+static xr_string store_cache_key(LPCSTR bucket, LPCSTR key)
+{
+	xr_string out(bucket ? bucket : "");
+	out += "/";
+	out += key ? key : "";
+	return out;
 }
 
 // Lua: netcoop_store_read(bucket, key) -> value, "" when there is none.
@@ -75,8 +94,28 @@ LPCSTR script_store_read(LPCSTR bucket, LPCSTR key)
 	string_path path;
 	if (!enabled() || !store_path(bucket, key, path)) return "";
 	if(master_cluster_plan()) {
+		const u64 now = GetTickCount64();
+		const xr_string ckey = store_cache_key(bucket, key);
+		auto it = s_store_read_cache.find(ckey);
+		if (it != s_store_read_cache.end() && now - it->second.fetched_ms < store_cache_ttl_ms) {
+			value = it->second.value;
+			return value.c_str();
+		}
 		bool swapped=false;
-		if(admission_store_record("store_read",bucket,key,nullptr,nullptr,value,swapped)) {store_write_file(path,value.c_str());return value.c_str();}
+		if(admission_store_record("store_read",bucket,key,nullptr,nullptr,value,swapped)) {
+			const bool changed = (it == s_store_read_cache.end()) || !it->second.written || it->second.value != value;
+			bool written = (it != s_store_read_cache.end()) && it->second.written;
+			if (changed) {
+				// Derived recovery cache: only write when value changed, without
+				// blocking HDD fsync (_commit / MOVEFILE_WRITE_THROUGH) on main thread.
+				written = store_write_file(path, value.c_str(), false);
+			}
+			StoreCacheEntry& entry = s_store_read_cache[ckey];
+			entry.value = value;
+			entry.fetched_ms = now;
+			entry.written = written;
+			return value.c_str();
+		}
 		// Read-only bootstrap/recovery view exported by the master. Never read
 		// the old authority file or write it while this cluster is managed.
 		store_read_file(path,value);return value.c_str();
@@ -94,9 +133,20 @@ bool script_store_swap(LPCSTR bucket, LPCSTR key, LPCSTR expected, LPCSTR value)
 	string_path path;
 	if (!enabled() || !expected || !value || xr_strlen(value) > store_value_limit || !store_path(bucket, key, path)) return false;
 	if(master_cluster_plan()) {
+		const xr_string ckey = store_cache_key(bucket, key);
+		s_store_keys_cache.erase(bucket);
 		xr_string ignored;bool swapped=false;
-		if(!admission_store_record("store_swap",bucket,key,expected,value,ignored,swapped) || !swapped) return false;
-		store_write_file(path,value);return true; // derived cache only
+		if(!admission_store_record("store_swap",bucket,key,expected,value,ignored,swapped) || !swapped) {
+			// Invalidate cached read so CAS retry loops immediately fetch fresh state.
+			s_store_read_cache.erase(ckey);
+			return false;
+		}
+		const bool written = store_write_file(path, value, false); // derived cache only
+		StoreCacheEntry& entry = s_store_read_cache[ckey];
+		entry.value = value;
+		entry.fetched_ms = GetTickCount64();
+		entry.written = written;
+		return true;
 	}
 	StoreLock lock;
 	if (!lock.owned) return false;
@@ -114,7 +164,22 @@ LPCSTR script_store_keys(LPCSTR bucket)
 	keys.clear();
 	string_path dir;
 	if (!enabled() || !store_path(bucket, nullptr, dir)) return "";
-	if(master_cluster_plan()) {bool swapped=false;if(admission_store_record("store_keys",bucket,nullptr,nullptr,nullptr,keys,swapped)) return keys.c_str();}
+	if(master_cluster_plan()) {
+		const u64 now = GetTickCount64();
+		auto it = s_store_keys_cache.find(bucket);
+		if (it != s_store_keys_cache.end() && now - it->second.fetched_ms < store_cache_ttl_ms) {
+			keys = it->second.value;
+			return keys.c_str();
+		}
+		bool swapped=false;
+		if(admission_store_record("store_keys",bucket,nullptr,nullptr,nullptr,keys,swapped)) {
+			StoreCacheEntry& entry = s_store_keys_cache[bucket];
+			entry.value = keys;
+			entry.fetched_ms = now;
+			entry.written = false;
+			return keys.c_str();
+		}
+	}
 	string_path mask;
 	xr_sprintf(mask, "%s*.txt", dir);
 	xr_vector<xr_string> names;
