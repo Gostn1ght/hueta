@@ -145,7 +145,7 @@ static xr_string s_ghost_name;
 static ref_shader s_ghost_shaders[6];
 static void release_netcoop_ghost()
 {
-    if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual); s_ghost_visual = nullptr; }
+    if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual, FALSE); s_ghost_visual = nullptr; }
     s_ghost_name.clear();
     for (auto& s : s_ghost_shaders) s.destroy();
 }
@@ -179,12 +179,12 @@ static void render_netcoop_ghost()
     netcoop_ghost::State st;
     if (!g_pGameLevel || !netcoop_ghost::current(st))
     {
-        if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual); s_ghost_visual = nullptr; s_ghost_name.clear(); }
+        if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual, FALSE); s_ghost_visual = nullptr; s_ghost_name.clear(); }
         return;
     }
     if (s_ghost_name != st.visual)
     {
-        if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual); s_ghost_visual = nullptr; }
+        if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual, FALSE); s_ghost_visual = nullptr; }
         s_ghost_name = st.visual;
         if (RImplementation.models_Exists(st.visual))
             s_ghost_visual = RImplementation.model_Create(st.visual);
