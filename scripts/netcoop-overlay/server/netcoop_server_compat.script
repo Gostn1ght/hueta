@@ -2161,7 +2161,10 @@ local function furniture_pickup(actor, obj, login)
 	local stash_id=m.workshop_stashes and m.workshop_stashes[obj:id()]
 	local stash=stash_id and level.object_by_id(stash_id)
 	if stash_id and (not stash or not stash:is_inv_box_empty()) then return "empty the workshop storage before packing it" end
-	if IsInvbox(obj) or obj:clsid() == clsid.inventory_box or obj:clsid() == clsid.inventory_box_s then
+	local is_box = (IsInvbox and IsInvbox(obj))
+		or obj:clsid() == clsid.inventory_box
+		or (clsid.inventory_box_s and obj:clsid() == clsid.inventory_box_s)
+	if is_box then
 		local has_items = not obj:is_inv_box_empty()
 		if not has_items and obj.iterate_inventory_box then
 			obj:iterate_inventory_box(function(_, item)
@@ -2169,7 +2172,7 @@ local function furniture_pickup(actor, obj, login)
 				if se and se.parent_id == obj:id() then has_items = true end
 			end, obj)
 		end
-		if has_items then return "Сначала заберите предметы из ящика" end
+		if has_items then return "empty it first" end
 	end
 	local prev_actor, prev_ac = db.actor, _G.AC_ID
 	db.actor, _G.AC_ID = actor, actor:id()
