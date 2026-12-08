@@ -1689,6 +1689,17 @@ local function install_server_item_actions()
 		end
 		if not dev.__netcoop_battery_drop then printf("! [Lost Zone] item_device battery drop handler not found") end
 	end
+	local dnh = dynamic_news_helper
+	if dnh and type(dnh.GetTimeString) == "function" and not dnh.__netcoop_time_guard then
+		dnh.__netcoop_time_guard = true
+		local orig_get_time = dnh.GetTimeString
+		dnh.GetTimeString = function(hrs, tier)
+			if type(hrs) ~= "number" or hrs ~= hrs or hrs <= 1 or hrs > 720 then
+				return false
+			end
+			return orig_get_time(hrs, tier)
+		end
+	end
 end
 
 -- GAMMA's addons start on "the loading screen was dismissed" (engine

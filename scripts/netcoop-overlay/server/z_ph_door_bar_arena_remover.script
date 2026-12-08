@@ -1,0 +1,71 @@
+local npc_door_blacklist_id = {}
+local npc_door_blacklist = {
+	["bar_arena_door"] = true,
+	["bar_arena_door_2"] = true,
+	["bar_arena_door_3"] = true,
+}
+
+try_to_open_door = ph_door.try_to_open_door
+function ph_door.try_to_open_door(npc, opened_doors)
+	if not (npc and db and db.level_doors and db.storage) then return end
+	local npc_position = npc:position()
+	for id, position in pairs(db.level_doors) do
+		if not npc_door_blacklist_id[id] then
+			local st = db.storage[id]
+			if st and st.ph_door and st.ph_door.door_action and position and npc_position:distance_to_sqr(position) <= 3 then
+				local action = st.ph_door.door_action
+				if action.st and action.st.not_for_npc == false and action.st.closed == true then
+					action:use_callback()
+					opened_doors[id] = true
+				end
+			end
+		end
+	end
+end
+
+try_to_close_door = ph_door.try_to_close_door
+function ph_door.try_to_close_door(npc, doors)
+	if not (npc and doors and db and db.level_doors and db.storage) then return end
+	local npc_position = npc:position()
+	local closed_doors = {}
+	for id, v in pairs(doors) do
+		if not npc_door_blacklist_id[id] then
+			local st = db.storage[id]
+			local door_pos = db.level_doors[id]
+			if st and st.ph_door and st.ph_door.door_action and door_pos then
+				if npc_position:distance_to_sqr(door_pos) > 3 then
+					local action = st.ph_door.door_action
+					if action.st and action.st.not_for_npc == false and action.st.closed ~= true then
+						action:use_callback()
+						closed_doors[id] = true
+					else
+						closed_doors[id] = true
+					end
+				end
+			else
+				closed_doors[id] = true
+			end
+		end
+	end
+	for id, v in pairs(closed_doors) do
+		doors[id] = nil
+	end
+end
+
+function actor_on_first_update()
+	if has_alife_info("bar_arena_door_despawned") then return end
+	printf("[z_ph_door_bar_arena_remover] Initialization...")
+	for id = 1, 65534 do
+		local se = alife_object(id)
+		if se and npc_door_blacklist[se:name()] then
+			printf("[z_ph_door_bar_arena_remover] Object released: %s %s", id, se:name())
+			table.insert(npc_door_blacklist_id, id, true)
+			alife_release_id(id)
+			if db.actor then db.actor:give_info_portion("bar_arena_door_despawned") end
+		end
+	end
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+end

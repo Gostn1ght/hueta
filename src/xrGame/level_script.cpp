@@ -9,6 +9,7 @@
 #include "pch_script.h"
 #include "xr_time.h"
 #include "netcoop.h"
+#include "../xrEngine/netcoop_menu_camera.h"
 #include "level.h"
 #include "actor.h"
 #include "script_game_object.h"
@@ -1706,6 +1707,21 @@ float SetBlendAnmTime(LPCSTR name, float time)
 	return g_player_hud->SetBlendAnmTime(name, time);
 }
 
+void script_ghost_set(LPCSTR visual, const Fvector& pos, const Fvector& angle, float r, float g, float b, float a)
+{
+	Fmatrix xform;
+	xform.setXYZi(angle.x, angle.y, angle.z);
+	xform.c.set(pos);
+	Fvector4 col;
+	col.set(r, g, b, a);
+	netcoop_ghost::set(visual, xform, col);
+}
+
+void script_ghost_clear()
+{
+	netcoop_ghost::clear();
+}
+
 void block_all_except_movement(bool b)
 {
 	g_block_all_except_movement = b;
@@ -2790,6 +2806,8 @@ void CLevel::script_register(lua_State* L)
 		def("netcoop_draft", &netcoop::script_draft),
 		def("netcoop_character_profile", &netcoop::script_profile),
 		def("netcoop_preview_draw", &netcoop::script_preview_draw),
+		def("netcoop_ghost_set", &script_ghost_set),
+		def("netcoop_ghost_clear", &script_ghost_clear),
 		def("netcoop_command", &netcoop::script_command),
 		def("netcoop_trade", &netcoop::script_trade),
 		def("netcoop_item_info", &netcoop::script_item_info),

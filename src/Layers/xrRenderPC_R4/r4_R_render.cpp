@@ -98,8 +98,10 @@ static void menu_gpu_end()
     HW.pContext->End(s_menu_gpu_end); HW.pContext->End(s_menu_gpu_disjoint);
     s_menu_gpu_recording=false; s_menu_gpu_pending=true;
 }
+static void release_netcoop_ghost();
 static void release_menu_shadow()
 {
+    release_netcoop_ghost();
     for(auto& shader:s_menu_depth_shaders) shader.destroy();
     s_menu_shadow_depth.destroy(); s_menu_static_shadow_depth.destroy(); s_menu_static_shadow_ready=false;
     _RELEASE(s_menu_gpu_start); _RELEASE(s_menu_gpu_end); _RELEASE(s_menu_gpu_disjoint);
@@ -136,6 +138,62 @@ static void draw_ui_geometry(IRenderVisual* visual, const Fmatrix& world, bool d
     RCache.set_c("m_menu_shadow",s_menu_shadow_matrix);
     RCache.set_xform_world(world);
     geometry->Render(1.f);
+}
+
+static IRenderVisual* s_ghost_visual = nullptr;
+static xr_string s_ghost_name;
+static ref_shader s_ghost_shaders[6];
+static void release_netcoop_ghost()
+{
+    if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual); s_ghost_visual = nullptr; }
+    s_ghost_name.clear();
+    for (auto& s : s_ghost_shaders) s.destroy();
+}
+static void draw_ghost_geometry(IRenderVisual* visual, const Fmatrix& world, const Fvector4& color)
+{
+    if (!visual) return;
+    if (auto children = visual->get_children())
+    {
+        for (auto child : *children) draw_ghost_geometry(child, world, color);
+        return;
+    }
+    auto geometry = fast_dynamic_cast<dxRender_Visual*>(visual);
+    if (!geometry) return;
+    auto skin = fast_dynamic_cast<CSkeletonX*>(visual);
+    const int mode = skin ? skin->UISkinningMode() : -1;
+    auto& shader = s_ghost_shaders[_max(0, _min(5, mode + 1))];
+    if (!shader)
+    {
+        RImplementation.shader_option_skinning(mode);
+        shader.create("netcoop_ghost");
+        RImplementation.shader_option_skinning(-1);
+    }
+    if (!shader) return;
+    RCache.set_Shader(shader);
+    RCache.set_xform_world(world);
+    RCache.set_c("ghost_color", color.x, color.y, color.z, color.w);
+    geometry->Render(1.f);
+}
+static void render_netcoop_ghost()
+{
+    netcoop_ghost::State st;
+    if (!g_pGameLevel || !netcoop_ghost::current(st))
+    {
+        if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual); s_ghost_visual = nullptr; s_ghost_name.clear(); }
+        return;
+    }
+    if (s_ghost_name != st.visual)
+    {
+        if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual); s_ghost_visual = nullptr; }
+        s_ghost_name = st.visual;
+        if (RImplementation.models_Exists(st.visual))
+            s_ghost_visual = RImplementation.model_Create(st.visual);
+    }
+    if (!s_ghost_visual) return;
+    if (auto k = s_ghost_visual->dcast_PKinematics()) k->CalculateBones(TRUE);
+    const Fmatrix old_world = RCache.xforms.m_w;
+    draw_ghost_geometry(s_ghost_visual, st.xform, st.color);
+    RCache.set_xform_world(old_world);
 }
 
 
@@ -620,25 +678,6 @@ void CRender::Render()
 		Target->phase_scene_begin();
 		r_dsgraph_render_graph(0);
 		Target->disable_aniso();
-
-		//  Redotix99: for 3D Shader Based Scopes (supports MSAA)
-		if (scope_3D_fake_enabled && mapScopeHUD.size() && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
-		{
-			if (RImplementation.o.dx10_msaa && RImplementation.Target->rt_MSAADepth && RImplementation.Target->rt_MSAADepth->pSurface)
-			{
-				HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, RImplementation.Target->rt_MSAADepth->pSurface);
-			}
-			else if (HW.pBaseZB)
-			{
-				ID3D11Resource* zbuffer_res = nullptr;
-				HW.pBaseZB->GetResource(&zbuffer_res);
-				if (zbuffer_res)
-				{
-					HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
-					zbuffer_res->Release();
-				}
-			}
-		}
 	}
 
 	//******* Occlusion testing of volume-limited light-sources
@@ -717,10 +756,29 @@ void CRender::Render()
 
 		// level
 		Target->phase_scene_begin();
-		r_dsgraph_render_hud();
 		r_dsgraph_render_lods(true, true);
 		if (Details) Details->Render();
 		if (ps_r2_ls_flags.test(R2FLAG_TERRAIN_PREPASS)) r_dsgraph_render_landscape(1, true);
+		// Render LODs and grass (Details) BEFORE HUD/3DSS in SPLIT path too so models_scope_zwrite
+		// never culls grass behind the scope lens and rt_tempzb captures full world + grass depth.
+		if (scope_3D_fake_enabled && mapScopeHUD.size() && RImplementation.Target->rt_tempzb && RImplementation.Target->rt_tempzb->pSurface)
+		{
+			if (RImplementation.o.dx10_msaa && RImplementation.Target->rt_MSAADepth && RImplementation.Target->rt_MSAADepth->pSurface)
+			{
+				HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, RImplementation.Target->rt_MSAADepth->pSurface);
+			}
+			else if (HW.pBaseZB)
+			{
+				ID3D11Resource* zbuffer_res = nullptr;
+				HW.pBaseZB->GetResource(&zbuffer_res);
+				if (zbuffer_res)
+				{
+					HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
+					zbuffer_res->Release();
+				}
+			}
+		}
+		r_dsgraph_render_hud();
 		Target->phase_scene_end();
 	}
 
@@ -909,6 +967,7 @@ void CRender::render_forward()
 		r_dsgraph_render_graph(1); // normal level, secondary priority
 		PortalTraverser.fade_render(); // faded-portals
 		r_dsgraph_render_sorted(); // strict-sorted geoms
+		render_netcoop_ghost();
 		//g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
 	}
 

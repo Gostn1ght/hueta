@@ -22,3 +22,17 @@ ENGINE_API void hover(int object);
 // x = highlighted object id (object + 1, 0 none), y = strength 0..1.
 ENGINE_API Fvector2 hover_state();
 }
+
+namespace netcoop_ghost
+{
+struct State
+{
+    bool active;
+    char visual[260];
+    Fmatrix xform;
+    Fvector4 color;
+};
+ENGINE_API void set(LPCSTR visual, const Fmatrix& xform, const Fvector4& color);
+ENGINE_API void clear();
+ENGINE_API bool current(State& out);
+}

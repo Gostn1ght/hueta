@@ -181,11 +181,56 @@ function install()
   if type(orig_trans)=="function" then
    pf.on_state_transition=function(old_state,new_state)
     local res=orig_trans(old_state,new_state)
+    if new_state==pf.states.IDLE and netcoop_ghost_clear then netcoop_ghost_clear() end
     if new_state==pf.states.HOLDING and pf.align_states and pf.align_states.SURFACE then
      local sec=pf.get_phy_obj_section and pf.get_phy_obj_section() or ""
      if type(sec)=="string" and sec:find("pegboard") then pf.align_state=pf.align_states.SURFACE end
     end
     return res
+   end
+  end
+  local hfb=hf_bshape
+  if hfb and hfb.bshape_renderer and not hfb.__netcoop_ghost and netcoop_ghost_set then
+   hfb.__netcoop_ghost=true
+   local orig_draw=hfb.bshape_renderer.DrawBShapeCollider
+   local orig_stop=hfb.bshape_renderer.Stop
+   local function current_section()
+    if pf.get_phy_obj_section then
+     local s=pf.get_phy_obj_section()
+     if type(s)=="string" and s~="" then return s end
+    end
+    if debug and debug.getupvalue and type(pf.start_placing_item)=="function" then
+     for i=1,64 do
+      local n,v=debug.getupvalue(pf.start_placing_item,i)
+      if not n then break end
+      if n=="phy_obj_section" and type(v)=="string" and v~="" then return v end
+     end
+    end
+    return nil
+   end
+   hfb.bshape_renderer.DrawBShapeCollider=function(self,collider)
+    local sec=current_section()
+    local vis=sec and ini_sys and ini_sys:r_string_ex(sec,"visual") or nil
+    if vis and vis~="" and collider and collider.world_origin then
+     if orig_stop then pcall(orig_stop,self) end
+     local ang=vector():set(0,0,0)
+     if collider.rotation then
+      if collider.rotation.to_euler_angles then ang=collider.rotation:to_euler_angles()
+      elseif collider.rotation.x then ang=collider.rotation end
+     end
+     if collider.is_colliding then
+      netcoop_ghost_set(vis,collider.world_origin,ang,1.0,0.16,0.14,0.55)
+     else
+      netcoop_ghost_set(vis,collider.world_origin,ang,0.15,0.58,1.0,0.45)
+     end
+     return
+    end
+    if netcoop_ghost_clear then netcoop_ghost_clear() end
+    if orig_draw then return orig_draw(self,collider) end
+   end
+   hfb.bshape_renderer.Stop=function(self)
+    if netcoop_ghost_clear then netcoop_ghost_clear() end
+    if orig_stop then return orig_stop(self) end
    end
   end
  end

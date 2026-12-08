@@ -167,9 +167,17 @@ void BaseClient::Disconnect()
 
 void BaseClient::OnMessage(void * data, u32 size)
 {
+	if (!data || size < sizeof(u16) || size > NET_PacketSizeLimit)
+		return;
+
 	// One of the messages - decompress it
 	net_Queue.Lock();
 	NET_Packet* P = net_Queue.Create();
+	if (!P)
+	{
+		net_Queue.Unlock();
+		return;
+	}
 
 	P->construct(data, size);
 	P->timeReceive = timeServer_Async();//TimerAsync				(device_timer);	

@@ -91,6 +91,8 @@ void CKinematics::CalculateBones(BOOL bForceExact)
 	RDEVICE.Statistic->Animation.Begin();
 #endif
 
+	if (!bones || iRoot >= bones->size() || !bones->at(iRoot))
+		return;
 	Bone_Calculate(bones->at(iRoot), &Fidentity);
 #ifdef DEBUG
 	check_kinematics				(this, dbg_name.c_str() );

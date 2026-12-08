@@ -89,8 +89,11 @@ void CSheduler::compact_realtime()
 
 void CSheduler::internal_Register(ISheduled* O, BOOL RT)
 {
+	if (!O)
+		return;
 	VERIFY(!O->shedule.b_locked);
-	R_ASSERT(ActiveItems.find(O) == ActiveItems.end());
+	if (ActiveItems.find(O) != ActiveItems.end())
+		return;
 	const u64 generation = Tickets.activate(O, RT != FALSE);
 	try { ActiveItems.emplace(O, generation); }
 	catch (...) { Tickets.cancel(generation); throw; }

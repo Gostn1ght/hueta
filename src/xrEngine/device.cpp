@@ -1236,3 +1236,27 @@ Fvector2 hover_state()
     return Fvector2().set(float(hover_shown+1),hover_strength);
 }
 }
+
+namespace netcoop_ghost
+{
+static State s_state = { false, {0}, Fidentity, {0.15f, 0.58f, 1.0f, 0.45f} };
+void set(LPCSTR visual, const Fmatrix& xform, const Fvector4& color)
+{
+    if (!visual || !visual[0]) { clear(); return; }
+    xr_strcpy(s_state.visual, sizeof(s_state.visual), visual);
+    s_state.xform.set(xform);
+    s_state.color.set(color);
+    s_state.active = true;
+}
+void clear()
+{
+    s_state.active = false;
+    s_state.visual[0] = 0;
+}
+bool current(State& out)
+{
+    if (!s_state.active || !s_state.visual[0]) return false;
+    out = s_state;
+    return true;
+}
+}

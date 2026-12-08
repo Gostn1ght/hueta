@@ -754,8 +754,8 @@ local function hide_online_loadout_options(menu)
                            "list_economy", "list_economy_cap"}) do
         local control = menu[name] or menu.dialog:FindChild(name)
         if control then
-            control:Enable(false)
-            control:Show(false)
+            if control.Enable then control:Enable(false) end
+            if control.Show then control:Show(false) end
         end
     end
     if menu.PopupFaction_Show then menu:PopupFaction_Show(false) end

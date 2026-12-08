@@ -1,0 +1,21 @@
+#include "common.h"
+
+uniform float4 ghost_color;
+
+struct ghost_vertex
+{
+	float4 position : SV_Position;
+	float3 normal   : TEXCOORD0;
+	float3 world    : TEXCOORD1;
+};
+
+float4 main(ghost_vertex v) : SV_Target
+{
+	float3 N = normalize(v.normal + 1e-4);
+	float3 V = normalize(eye_position - v.world);
+	float ndotv = abs(dot(N, V));
+	float fresnel = pow(saturate(1.0 - ndotv), 1.8);
+	float3 rgb = ghost_color.rgb * (0.72 + 0.68 * fresnel);
+	float alpha = saturate(ghost_color.a * (0.58 + 0.72 * fresnel));
+	return float4(rgb, alpha);
+}
