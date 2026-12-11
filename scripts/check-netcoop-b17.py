@@ -48,10 +48,16 @@ end
 for i=1,4 do actors[i]=make_actor(i,i==3 and 100 or 0)end
 level={object_by_id=function(id)return actors[id]end}
 level_environment={is_actor_immune=function()return immune or false end}
+function netcoop_admin_god_enabled(id)return immune or (personal_god==id) or false end
+function load_var()return false end
+function character_community()return 'actor_stalker' end
+game_achievements={has_achievement=function()return false end}
 HitTypeID={Shock=1};utils_obj={safe_bone_pos=function(a)return a:position()end}
 function ray_main()return nil end
 anomaly={section='zone_mine_electric',radius_sqr=16,object={position=function()return pos(0,0,0)end}}
 ''')
+start=drx.index('function netcoop_aura_immune(');end=drx.index('anomalies_near_actor_functions =',start)
+lua.execute(drx[start:end])
 start=drx.index('zone_mine_electric = function(anomaly, actor,')
 end=drx.index('zone_mine_electric_weak = function(',start)
 lua.execute('anomalies_near_actor_functions={'+drx[start:end]+'}')
@@ -62,8 +68,9 @@ local old=db.actor;assert(netcoop_electric_behaviour(anomaly));assert(db.actor==
 assert(math.abs(actors[1].health-.9985)<1e-8 and math.abs(actors[2].health-.9985)<1e-8)
 assert(actors[3].health==1 and actors[4].health==1 and calls[1]==1 and calls[2]==1)
 immune=true;netcoop_electric_behaviour(anomaly);assert(calls[1]==1 and calls[2]==1);immune=false
+personal_god=1;netcoop_electric_behaviour(anomaly);assert(calls[1]==1 and calls[2]==2);personal_god=nil
 actors[1].change_health=function()error('broken actor1')end
-netcoop_electric_behaviour(anomaly);assert(calls[2]==2 and db.actor==old and AC_ID==99)
+netcoop_electric_behaviour(anomaly);assert(calls[2]==3 and db.actor==old and AC_ID==99)
 client=true;assert(not netcoop_electric_behaviour(anomaly));client=false
 network=false;assert(not netcoop_electric_behaviour(anomaly));network=true
 anomaly.section='zone_mine_point';assert(not netcoop_electric_behaviour(anomaly)) -- charging anomaly is not invented shock damage

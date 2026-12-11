@@ -327,7 +327,9 @@ jobs:
       - name: Check actual B17 anomaly, drag and prop policies
         run: python scripts/check-native-b17.py
       - name: Check B17 Lua player isolation and single press prompts
-        run: python scripts/check-netcoop-b17.py
+        run: |
+          python -m pip install lupa==2.8
+          python scripts/check-netcoop-b17.py
       - name: Check actual pose-only physics replica dynamics
         run: python scripts/check-native-physics-replica.py
       - name: Check actual per-connection administrator god mode

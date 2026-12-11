@@ -2002,6 +2002,20 @@ anomalies_near_actor_radii = {
 }
 
 -- Special anomalies behaviour if the actor is near an anomaly
+-- The dedicated console's global g_god is not a remote player's immunity.
+function netcoop_aura_immune(actor)
+    if not (netcoop_enabled and netcoop_enabled()) or (netcoop_pure_client and netcoop_pure_client()) then
+        return level_environment.is_actor_immune()
+    end
+    if netcoop_admin_god_enabled and netcoop_admin_god_enabled(actor:id()) then return true end
+    -- Loading protection is the per-player native readiness gate, not a shared SP timer.
+    if load_var(actor,"surge_immuned",false)==true then return true end
+    local community=character_community(actor)
+    if community=="actor_monolith" or community=="actor_zombied" then return true end
+    if game_achievements.has_achievement("radiotherapy") and math.random(1,100)<25 then return true end
+    return false
+end
+
 anomalies_near_actor_functions = {
 
 	-- Darkness, spawns poltergeist behind the actor
@@ -2176,7 +2190,7 @@ anomalies_near_actor_functions = {
 	-- Electra, static field
 	zone_mine_electric = function(anomaly, actor, distance_to_sqr, radius_sqr, effector_modifier)
 		local hit_type_shock = HitTypeID["Shock"]
-		local hit_power = level_environment.is_actor_immune() and 0 or (1 - distance_to_sqr / radius_sqr) ^ 2 * settings.electric_field_modifier
+		local hit_power = netcoop_aura_immune(actor) and 0 or (1 - distance_to_sqr / radius_sqr) ^ 2 * settings.electric_field_modifier
 		local distance_to = distance_to_sqr ^ 0.5
 		local reduction_coeff = 1
 

@@ -105,13 +105,20 @@ namespace ALife{enum{eHitTypeFireWound=1,eHitTypeExplosion=2};}
 namespace netcoop{bool client=false;bool pure_client(){return client;}bool enabled(){return true;}}
 struct SHit{float impulse=500;int kind=1;Fvector dir{0,0,1};float phys_impulse(){return impulse;}int type(){return kind;}
  const Fvector&direction(){return dir;}Fvector bone_space_position(){return{};}int bone(){return 1;}};
-struct Shell{float mass=25,last=0;Fvector velocity;float getMass(){return mass;}void applyHit(Fvector,const Fvector&d,float p,int,int){last=p;Fvector step=d;step.mul(p/mass);velocity.add(step);}};
+struct Element{bool fixed=false;void Fix(){fixed=true;}};
+struct Shell{std::vector<Element>elements=std::vector<Element>(2);u16 get_ElementsNumber(){return u16(elements.size());}Element*get_ElementByStoreOrder(u16 i){return &elements[i];}float mass=25,last=0;Fvector velocity;float getMass(){return mass;}void applyHit(Fvector,const Fvector&d,float p,int,int){last=p;Fvector step=d;step.mul(p/mass);velocity.add(step);}};
 struct CObject{virtual~CObject()=default;};template<class T>T smart_cast(CObject*p){return dynamic_cast<T>(p);}
 struct CPhysicsShellHolder:CObject{Shell shell;Shell*m_pPhysicsShell=&shell;std::string visual=R"(dynamics\balon\bochka_fuel.ogf)";
+ Shell*PPhysicsShell(){return m_pPhysicsShell;}void freeze();
  const std::string&cNameVisual(){return visual;}void PHGetLinearVell(Fvector&v){v=shell.velocity;}void PHHit(SHit&);};
 struct CEntityAlive:CPhysicsShellHolder{};struct CMissile:CPhysicsShellHolder{};struct CCustomRocket:CPhysicsShellHolder{};
-'''+method('src/xrGame/PhysicsShellHolder.cpp','void CPhysicsShellHolder::PHHit(')+r'''
-void test(){SHit h;CPhysicsShellHolder b;for(int i=0;i<1000;++i)b.PHHit(h);assert(b.shell.velocity.z<=2.00001f);
+'''
+spawn=method('src/xrGame/PhysicObject.cpp','BOOL CPhysicObject::net_Spawn(')
+a=spawn.index('    if(netcoop::pure_client())');b=spawn.index('\n    }',a)+6
+source+='void CPhysicsShellHolder::freeze(){'+spawn[a:b]+'}\n'
+source+=method('src/xrGame/PhysicsShellHolder.cpp','void CPhysicsShellHolder::PHHit(')+r'''
+void test(){SHit h;CPhysicsShellHolder b;
+ b.freeze();assert(!b.shell.elements[0].fixed);netcoop::client=true;b.freeze();assert(b.shell.elements[0].fixed&&b.shell.elements[1].fixed);netcoop::client=false;for(int i=0;i<1000;++i)b.PHHit(h);assert(b.shell.velocity.z<=2.00001f);
  b.shell.last=0;netcoop::client=true;b.PHHit(h);assert(b.shell.last==0);netcoop::client=false;
  h.kind=ALife::eHitTypeExplosion;b.PHHit(h);assert(b.shell.last==500);
  CPhysicsShellHolder crate;crate.visual="wood";h.kind=1;crate.PHHit(h);assert(crate.shell.last==8);

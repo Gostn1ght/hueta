@@ -60,6 +60,13 @@ BOOL CPhysicObject::net_Spawn(CSE_Abstract* DC)
 
 	CPHSkeleton::Spawn(e);
 	netcoop_apply_debris_collision();
+    // There is no client authority over props, including the interval before
+    // their first dedicated physics packet. Keep the collider solid but fixed.
+    if(netcoop::pure_client()) {
+        for(u16 i=0;i<PPhysicsShell()->get_ElementsNumber();++i)
+            PPhysicsShell()->get_ElementByStoreOrder(i)->Fix();
+    }
+
 	setVisible(TRUE);
 	setEnabled(TRUE);
 

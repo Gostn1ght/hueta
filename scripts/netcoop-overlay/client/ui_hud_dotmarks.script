@@ -4040,6 +4040,7 @@ function netcoop_drag_prompt(args,obj)
     if not ((IsStalker and IsStalker(obj)) or (IsMonster and IsMonster(obj))) then return false end
     args.netcoop_drag=true;args.key=bind_to_dik(key_bindings.kUSE);args.mod=0;args.mode=0
     args.text=gts("st_netcoop_corpse_drag");args.act="";args.long=false
+    args.func=function(id)if netcoop_corpse_drag_press then return netcoop_corpse_drag_press(id)end;return false end
     return true
 end
 
