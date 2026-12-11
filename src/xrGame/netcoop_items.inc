@@ -1006,8 +1006,8 @@ bool script_actor_ready(u16 actor_id)
     struct Find {u16 id;bool ready=false;void operator()(IClient* raw){
         auto* client=static_cast<xrClientData*>(raw);
         if(client->owner && client->owner->ID==id)
-            ready=client->flags.bConnected && client->netcoop_role!=role_none && client->gamma_snapshot_ready &&
-                server_character_accepts(client,M_NETANOMALY_CMD);
+            ready=ready || (client->flags.bConnected && !client->flags.bLocal && client->netcoop_role!=role_none && client->gamma_snapshot_ready &&
+                server_character_accepts(client,M_NETANOMALY_CMD));
     }} find={actor_id};
     Level().Server->ForEachClientDo(find);return find.ready;
 }

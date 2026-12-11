@@ -2822,8 +2822,11 @@ function netcoop_electric_behaviour(self)
     local apply=anomalies_near_actor_functions[section]
     local radius=self.radius_sqr
     if not (apply and self.object and type(radius)=="number" and radius>0) then return true end
+    local seen={}
     for id in string.gmatch(netcoop_players and netcoop_players() or "", "%d+") do
         id=tonumber(id)
+        if not seen[id] then
+        seen[id]=true
         local actor=level.object_by_id(id)
         if actor and actor:alive() and netcoop_actor_ready and netcoop_actor_ready(id) then
             local distance=self.object:position():distance_to_sqr(actor:position())
@@ -2837,6 +2840,7 @@ function netcoop_electric_behaviour(self)
                     printf("! [Lost Zone][aura] %s actor=%s: %s",section,id,tostring(err))
                 end
             end
+        end
         end
     end
     return true
