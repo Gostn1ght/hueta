@@ -232,6 +232,10 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-actor-floor.py
           if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-corpse-drag.py
+          if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-b17.py
+          if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-projectile-perf.py
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-script-transfer.py
@@ -320,6 +324,10 @@ jobs:
         run: python scripts/check-native-rp-input.py
       - name: Check projectile continuity, performance math and optional host status
         run: python scripts/check-native-projectile-perf.py
+      - name: Check actual B17 anomaly, drag and prop policies
+        run: python scripts/check-native-b17.py
+      - name: Check B17 Lua player isolation and single press prompts
+        run: python scripts/check-netcoop-b17.py
       - name: Check actual pose-only physics replica dynamics
         run: python scripts/check-native-physics-replica.py
       - name: Check actual per-connection administrator god mode
