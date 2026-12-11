@@ -2842,9 +2842,9 @@ function netcoop_electric_behaviour(self)
         if not seen[id] then
         seen[id]=true
         local actor=level.object_by_id(id)
-        if actor and actor:alive() and netcoop_actor_ready and netcoop_actor_ready(id) then
+        if actor and actor:alive() then
             local distance=self.object:position():distance_to_sqr(actor:position())
-            if distance<=radius then
+            if distance<=radius and netcoop_actor_ready and netcoop_actor_ready(id) then
                 local previous,previous_id=rawget(db,"actor"),_G.AC_ID
                 db.actor,_G.AC_ID=actor,id
                 local ok,err=pcall(apply,self,actor,distance,radius)
