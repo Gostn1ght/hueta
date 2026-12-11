@@ -543,6 +543,7 @@ bool CActor::use_Holder(CHolderCustom* holder)
 
 bool netcoop::corpse_drag_press(u16 expected_id)
 {
+    if(!g_pGameLevel || !pure_client())return false;
     auto* actor=smart_cast<CActor*>(Level().CurrentControlEntity());
     const auto& target=HUD().GetRQ();
     const bool shift=!!Level().IR_GetKeyState(DIK_LSHIFT)||!!Level().IR_GetKeyState(DIK_RSHIFT);
