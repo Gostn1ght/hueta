@@ -1,5 +1,7 @@
 #include "pch_script.h"
 #include "HairsZone.h"
+#include "Actor.h"
+#include "netcoop.h"
 #include "level.h"
 #include "PhysicsShellHolder.h"
 #include "entity_alive.h"
@@ -27,6 +29,11 @@ void CHairsZone::CheckForAwaking()
 		if (pEnt)
 		{
 			float sp = pEnt->character_physics_support()->movement()->GetVelocityActual();
+            // The server follows an owning client's accepted poses. Its
+            // stationary proxy controller does not contain that player's speed.
+            if (CActor* actor = smart_cast<CActor*>(pEnt))
+                if (netcoop::server_player_copy(actor) && _valid(actor->netcoop_owner_velocity()))
+                    sp = actor->netcoop_owner_velocity().magnitude();
 			if (sp > m_min_speed_to_react)
 			{
 				SwitchZoneState(eZoneStateAwaking);

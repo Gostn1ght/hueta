@@ -23,6 +23,7 @@ source=r'''
 #include <map>
 #include <string>
 #include <vector>
+#include "netcoop_prop_mass.h"
 using u8=uint8_t;using u16=uint16_t;using u32=uint32_t;
 constexpr bool TRUE=true,FALSE=false;constexpr float EPS_S=0.00001f;
 bool _valid(float v){return std::isfinite(v);}
@@ -66,6 +67,7 @@ struct CObject{
  virtual ~CObject()=default;u16 id=1;bool destroyed=false;Fvector position;
  u16 ID()const{return id;}bool getDestroy()const{return destroyed;}
  Fvector& Position(){return position;}
+ std::string visual;const std::string&cNameVisual()const{return visual;}
  std::string cName()const{return "retained prop";}
 };
 struct CPhysicsShellHolder:CObject{
@@ -177,13 +179,16 @@ int main(){
  actor.move=0;CPhysicObject baseline;place(baseline,22,0.2f,5.f);world.Objects.values={&actor,&baseline};unsigned before=server.sends;
  tick(server);assert(server.sends==before+1);tick(server);assert(server.sends==before+1);
  ++server.remote_owner.ID;tick(server);assert(server.sends==before+2);
+ CPhysicObject fuel;place(fuel,30);fuel.visual=R"(dynamics\balon\bochka_fuel.ogf)";
+ world.Objects.values={&actor,&fuel};actor.move=mcFwd;tick(server);
+ assert(std::fabs(fuel.shell.elements[0].state.linear_vel.z-.2f)<1e-6f);
  std::puts("PASS actual server physics: authority pushes, real masses, corpse limbs, final sleeping pose, loose-item velocity limit and grenade/bolt/rocket ballistics retained without foot nudges.");
 }
 '''
 with TemporaryDirectory() as tmp:
     cpp=Path(tmp)/'push.cpp';exe=Path(tmp)/('push.exe' if os.name=='nt' else 'push')
     cpp.write_text(source,encoding='utf-8')
-    command=(['cl','/nologo','/std:c++17','/EHsc','/W4','/WX',str(cpp),'/Fe:'+str(exe)] if os.name=='nt' else
-             ['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer',str(cpp),'-o',str(exe)])
+    command=(['cl','/nologo','/std:c++17','/EHsc','/W4','/WX','/I'+str(root/'src/xrGame'),str(cpp),'/Fe:'+str(exe)] if os.name=='nt' else
+             ['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer','-I'+str(root/'src/xrGame'),str(cpp),'-o',str(exe)])
     subprocess.run(command,cwd=tmp,check=True)
     subprocess.run([str(exe)],cwd=tmp,check=True)

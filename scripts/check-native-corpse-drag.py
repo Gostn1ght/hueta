@@ -23,17 +23,20 @@ source=r'''
 #include <map>
 #include <string>
 #include <vector>
+using u32=unsigned;using CLClassBits=unsigned;constexpr bool TRUE=true;struct{u32 dwFrame=1;}Device;
 using u16=unsigned short;using LPCSTR=const char*;using string128=char[128];
 template<class A,class B>using xr_map=std::map<A,B>;
 template<class...T>void Msg(const char*,T...){}
 template<size_t N,class...T>void xr_sprintf(char(&p)[N],const char* f,T...v){std::snprintf(p,N,f,v...);}
-struct Fvector{float x=0,y=0,z=0;void sub(const Fvector&a,const Fvector&b){x=a.x-b.x;y=a.y-b.y;z=a.z-b.z;}
+struct Fvector{float x=0,y=0,z=0;void mad(const Fvector&a,const Fvector&b,float k){x=a.x+b.x*k;y=a.y+b.y*k;z=a.z+b.z*k;}void normalize_safe(){float n=magnitude();if(n>1e-6f)mul(1/n);}
+ void sub(const Fvector&a,const Fvector&b){x=a.x-b.x;y=a.y-b.y;z=a.z-b.z;}
  float magnitude()const{return std::sqrt(x*x+y*y+z*z);}void mul(float f){x*=f;y*=f;z*=f;}
  float distance_to(const Fvector&b)const{Fvector d;d.sub(*this,b);return d.magnitude();}};
 bool _valid(float f){return std::isfinite(f);}bool _valid(const Fvector&v){return _valid(v.x)&&_valid(v.y)&&_valid(v.z);}
 struct SPHNetState{Fvector position={0,0.2f,1};};
 struct CPhysicsElement{u16 m_SelfID=1;SPHNetState state;void get_State(SPHNetState&s){s=state;}};
-struct CPhysicsShell{float mass=70;bool active=true;unsigned wakes=0;CPhysicsElement element;
+struct Flags{unsigned value=0;bool test(unsigned mask){return (value&mask)!=0;}void set(unsigned mask,bool on){if(on)value|=mask;else value&=~mask;}};
+struct CPhysicsShell{Flags flags;Flags&collide_class_bits(){return flags;}float mass=70;bool active=true;unsigned wakes=0;CPhysicsElement element;
  float getMass(){return mass;}bool isActive(){return active;}void Enable(){++wakes;}
  CPhysicsElement*get_ElementByStoreOrder(u16){return &element;}};
 struct CObject{virtual~CObject()=default;u16 id=1;bool destroyed=false;Fvector position;
@@ -42,13 +45,14 @@ struct CEntityAlive:CObject{bool alive=false,parent=false,has_shell=true;CPhysic
  bool g_Alive(){return alive;}CObject*H_Parent(){return parent?this:nullptr;}
  CPhysicsShell*PPhysicsShell(){return has_shell?&shell:nullptr;}u16 PHGetSyncItemsNumber(){return 1;}
  CPhysicsElement*PHGetSyncItem(u16){return &shell.element;}};
-struct IPHCapture{bool failed=false;bool Failed(){return failed;}};
+struct IPHCapture{bool failed=false;bool Failed(){return failed;}void SetNetworkDragAnchor(const Fvector&){}};
 struct CPHMovementControl{bool exists=true,fail_start=false;IPHCapture capture;bool holding=false;unsigned starts=0,releases=0;
  bool CharacterExist(){return exists;}IPHCapture*PHCapture(){return holding?&capture:nullptr;}
  void PHCaptureObject(CEntityAlive*,u16){++starts;holding=true;capture.failed=fail_start;}
  void PHReleaseObject(){++releases;holding=false;}};
 struct Physics{CPHMovementControl move;CPHMovementControl*movement(){return &move;}};
-struct CActor:CEntityAlive{bool seated=false,m_netcoop_noclip=false,hidden=false;Physics physics;
+struct Matrix{Fvector k{0,0,1};};
+struct CActor:CEntityAlive{Matrix matrix;Matrix&XFORM(){return matrix;}bool seated=false,m_netcoop_noclip=false,hidden=false;Physics physics;
  Physics*character_physics_support(){return &physics;}bool netcoop_seated(){return seated;}void SetWeaponHideState(u16,bool v){hidden=v;}};
 template<class T>T smart_cast(CObject*o){return dynamic_cast<T>(o);}
 struct Owner{u16 ID=9;};
@@ -61,6 +65,7 @@ struct Space{bool blocked=false;bool RayPick(const Fvector&,const Fvector&,float
 struct World{::Objects Objects;Space ObjectSpace;CActor*current=nullptr;CActor*CurrentControlEntity(){return current;}}world;
 World&Level(){return world;}int present=1;int*g_pGameLevel=&present;constexpr u16 M_NETANOMALY_CMD=1,INV_STATE_BLOCK_ALL=2;
 namespace netcoop{
+void corpse_drag_client_target(u16);
 bool remote=false;bool pure_client(){return remote;}
 bool server_character_accepts(xrClientData*c,u16){return c&&c->accepts;}
 std::vector<std::string> states,commands;
@@ -84,7 +89,7 @@ int main(){
  client.accepts=false;use("corpse_drag 10 1");assert(actor.physics.move.starts==0);client.accepts=true;
  actor.seated=true;use("corpse_drag 10 1");assert(actor.physics.move.starts==0);actor.seated=false;
  actor.physics.move.exists=false;use("corpse_drag 10 1");assert(actor.physics.move.starts==0);actor.physics.move.exists=true;
- use("corpse_drag 10 1");assert(actor.physics.move.starts==1&&states.back()=="1"&&s_corpse_drags.size()==1);
+ use("corpse_drag 10 1");assert(actor.physics.move.starts==1&&states[states.size()-2]=="1"&&states.back()=="10"&&s_corpse_drags.size()==1);
  assert(server_corpse_dragging(&body));
  server_corpse_drag_update(&server);assert(s_corpse_drags.size()==1);
  use("corpse_drag 65535 65535");assert(s_corpse_drags.empty()&&actor.physics.move.releases==1&&states.back()=="0");
@@ -95,10 +100,10 @@ int main(){
  use("corpse_drag 10 1");actor.physics.move.capture.failed=true;server_corpse_drag_update(&server);assert(s_corpse_drags.empty());
  use("corpse_drag 10 1");CEntityAlive replacement;replacement.id=10;world.Objects.objects[10]=&replacement;
  server_corpse_drag_update(&server);assert(s_corpse_drags.empty());world.Objects.objects[10]=&body;
- remote=true;assert(!corpse_drag_use(&actor,&body,1,false));
+ body.shell.flags.value=0;remote=true;assert(!corpse_drag_use(&actor,&body,1,false));
  assert(corpse_drag_use(&actor,&body,1,true)&&commands.back()=="corpse_drag 10 1");
- corpse_drag_client_state(true);assert(actor.hidden);assert(corpse_drag_use(&actor,nullptr,65535,false));
- assert(commands.back()=="corpse_drag 65535 65535");corpse_drag_client_state(false);assert(!actor.hidden);
+ corpse_drag_client_state(true);corpse_drag_client_target(10);assert(body.shell.flags.test(drag_no_character));assert(actor.hidden);++Device.dwFrame;assert(corpse_drag_use(&actor,nullptr,65535,false));
+ assert(commands.back()=="corpse_drag 65535 65535");corpse_drag_client_state(false);assert(!actor.hidden&&!body.shell.flags.test(drag_no_character));
  std::puts("PASS actual stock corpse drag bridge: authenticated ownership, physical bone, distance/wall, toggle, failed capture, death/disconnect, ID reuse, client key and weapon state");
 }
 '''

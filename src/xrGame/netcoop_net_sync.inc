@@ -119,9 +119,11 @@ void server_physics_update(xrServer* server)
 		// The remote Actor's position is accepted directly rather than driven
 		// by the ordinary movement solver. Apply the same validated
 		// movement contact to props/fragments, including sleeping ones.
+		const bool barrel=holder->cNameVisual().size() && netcoop_prop_mass::classify(holder->cNameVisual().c_str())==netcoop_prop_mass::Kind::barrel;
+        bool barrel_pushed=false;
 		for (const FootContact& foot : feet)
 		{
-			if (vehicle || projectile || (creature && server_corpse_dragging(object))) break;
+			if (vehicle || projectile || barrel_pushed || (creature && server_corpse_dragging(object))) break;
 			for (u16 i = 0; i < count; ++i)
 			{
 				CPhysicsElement* contact_element = holder->PPhysicsShell()->get_ElementByStoreOrder(i);
@@ -146,7 +148,7 @@ void server_physics_update(xrServer* server)
 				// Small item drops must not shoot away under the player's feet.
 				// A corpse needs a whole-body nudge: pushing one light limb at
 				// 0.28 m/s could not overcome the ground friction of the full body.
-				const float target = creature ? 0.65f : item_or_corpse ? 0.75f : 0.5f;
+				const float target = barrel ? .2f : creature ? 0.65f : item_or_corpse ? 0.75f : 0.5f;
 				const float gain = _max(0.f, target - body.linear_vel.dotproduct(foot.direction));
 				if (gain > 0.f)
 				{
@@ -154,6 +156,7 @@ void server_physics_update(xrServer* server)
 					holder->PPhysicsShell()->Enable();
 					for (u16 j = 0; j < (creature ? count : 1); ++j)
 					{
+                    barrel_pushed=barrel;
 						const u16 part = creature ? j : i;
 						SPHNetState state; holder->PHGetSyncItem(part)->get_State(state);
 						const float change = _max(0.f, _min(target, target - state.linear_vel.dotproduct(foot.direction)));
@@ -684,6 +687,7 @@ bool client_death_key(int key)
 
 void client_sync_reset()
 {
+    corpse_drag_client_state(false);
     s_client_perf_supported=false;
     // A different location server has a different time origin. Its first
     // objects must not seed their monotonic interpolation clocks from the
@@ -883,6 +887,7 @@ static void metric_world_counts()
 
 void metrics_update()
 {
+    corpse_drag_client_update();
 	client_death_frame();
 	if (!enabled())
 		return;

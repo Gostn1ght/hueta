@@ -1000,6 +1000,18 @@ bool server_object_access(u16 object_id, xrClientData* CL)
 }
 
 // Lua (server): netcoop_players() -> "id id ..." of the logged-in players' Actors.
+bool script_actor_ready(u16 actor_id)
+{
+    if(!g_pGameLevel || !Level().Server || pure_client())return false;
+    struct Find {u16 id;bool ready=false;void operator()(IClient* raw){
+        auto* client=static_cast<xrClientData*>(raw);
+        if(client->owner && client->owner->ID==id)
+            ready=client->flags.bConnected && client->netcoop_role!=role_none && client->gamma_snapshot_ready &&
+                server_character_accepts(client,M_NETANOMALY_CMD);
+    }} find={actor_id};
+    Level().Server->ForEachClientDo(find);return find.ready;
+}
+
 LPCSTR script_players()
 {
 	static xr_string list;

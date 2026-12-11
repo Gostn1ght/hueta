@@ -8,6 +8,7 @@ namespace netcoop_prop_mass
 enum class Kind { other, wood_box, metal_box, barrel };
 inline Kind classify(std::string_view visual)
 {
+    if(visual.size()>4 && visual.substr(visual.size()-4)==".ogf")visual.remove_suffix(4);
     if (visual == "dynamics\\box\\box_wood_01" || visual == "dynamics\\box\\box_wood_02") return Kind::wood_box;
     if (visual == "dynamics\\box\\box_metall_01") return Kind::metal_box;
     if (visual == "dynamics\\balon\\bochka_close" || visual == "dynamics\\balon\\bochka_open" ||

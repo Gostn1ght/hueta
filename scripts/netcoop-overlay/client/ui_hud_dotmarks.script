@@ -1961,7 +1961,7 @@ function InteractPrompt:ParseArgs(args)
 	args.name   	= args.name or ""
 	args.fixed  	= ((args.fixed ~= nil) and args.fixed) or cfg.fixed_screen_pos
 
-	args.bind_icon 	= cfg.replace_keybinds_icons and (args.bind_icon or get_icon_for_dik(args.key))
+	args.bind_icon 	= (not args.netcoop_drag) and cfg.replace_keybinds_icons and (args.bind_icon or get_icon_for_dik(args.key))
 
 	if args.bind_icon then
 		args.style 		= nil
@@ -2249,7 +2249,7 @@ function InteractPrompt:BuildUI()
 	self:eleSetBaseColorScheme(self.bind, self.dark_text and self.text_color_dark or self.text_color_light)
 	self.bind:TextControl():SetFont(font_obj)
 	if not self.args.bind_icon then
-		self:SetBindText(bindtext(self:BindKey(), self:ModKey()))
+		self:SetBindText((self.args.netcoop_drag and "Shift + " or "") .. bindtext(self:BindKey(), self:ModKey()))
 	end
 
 	-- Establish width of keybind's text content, which determines size and position
@@ -2807,6 +2807,12 @@ function InteractPrompt:on_key_press(key, flags)
 	if (self.disabled or self.destroyed or self.busystate) then return end
 	local mark = self:GetMark()
 
+	if self.args.netcoop_drag then
+        if key == self.args.key and netcoop_corpse_drag_press and netcoop_corpse_drag_press(self.args.id) then
+            if flags then flags.ret_value=false end
+        end
+        return
+    end
 	if (key == self.args.key) then
 		if not ui_mcm then
 			self:ExecuteAction()
@@ -2834,7 +2840,9 @@ function InteractPrompt:on_option_change()
 		self:Destroy()
 		return
 	end
-	if self.args.pri then
+	if self.args.netcoop_drag then
+        self.args.key=bind_to_dik(key_bindings.kUSE);self.args.mod=0;self.args.mode=0
+    elseif self.args.pri then
 		self.args.key   = self.args.key or bind_to_dik(key_bindings.kUSE)
 	else
 		local sec       = cfg.bind_sec_interact
@@ -4027,6 +4035,14 @@ function setup_pri_interact_prompt(mark, args)
 end
 
 --- @param mark utils_catspaw_hudmarks.UIHUDMarker
+function netcoop_drag_prompt(args,obj)
+    if not (netcoop_pure_client and netcoop_pure_client() and obj and obj.alive and not obj:alive()) then return false end
+    if not ((IsStalker and IsStalker(obj)) or (IsMonster and IsMonster(obj))) then return false end
+    args.netcoop_drag=true;args.key=bind_to_dik(key_bindings.kUSE);args.mod=0;args.mode=0
+    args.text=gts("st_netcoop_corpse_drag");args.act="";args.long=false
+    return true
+end
+
 function setup_sec_interact_prompt(mark)
 	if not mark then return end
 	if mark.alt_interact then return end
@@ -4069,6 +4085,7 @@ function setup_sec_interact_prompt(mark)
 		return
 	end
 	args.ret_value 	= nil
+	if netcoop_drag_prompt(args,obj) then callback_skip=true end
 	if callback_skip then
 		dl("Secondary checks for ID %s handled by callback, skipping further checks and beginning setup of prompt", id)
 	else
@@ -5836,6 +5853,14 @@ end
 --- @param dis boolean
 --- @param flags table
 function on_before_key_press(key, bind, dis, flags)
+    if input_killswitch() then return end
+    if key == use_dik and netcoop_pure_client and netcoop_pure_client() and netcoop_corpse_drag_press then
+        local id=get_current_target()
+        if id and netcoop_corpse_drag_press(id) then
+            if flags then flags.ret_value=false end
+            return
+        end
+    end
 	--dump("[%s] on_before_key_press | key %s | bind %s | dis %s | ret %s", time_global(), key, bind, dis, flags and flags.ret_value)
 	if input_killswitch() then return end
 	if (key == use_dik) and cfg.watch_use then

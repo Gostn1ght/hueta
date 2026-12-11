@@ -1591,4 +1591,5 @@
   <string id="st_netcoop_workshop_timeout"><text>Reply delayed. Click again to retry the same request without charging twice.</text></string>
   <string id="st_netcoop_upgrade_missing"><text>Missing upgrade kit: %s</text></string>
   <string id="st_netcoop_cooking_unconfirmed"><text>Meal delivery is not confirmed. Retry the same request without charging twice.</text></string>
+    <string id="st_netcoop_corpse_drag"><text>Drag / release</text></string>
 </string_table>

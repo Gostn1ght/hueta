@@ -10,7 +10,7 @@ def method(path,signature):
     while depth:depth+=(t[e]=='{')-(t[e]=='}');e+=1
     return t[a:e]
 pull=method('src/xrPhysics/PHCapture.cpp','void CPHCapture::PullingUpdate()')
-start=pull.index('if (!_valid(dir)');end=pull.index('if (dist < m_capture_distance)',start)
+start=pull.index('if (!_valid(dir)');end=pull.index('if (m_network_drag)',start)
 normalize=pull[start:end]
 a=pull.index('dJointSetAMotorAxis(m_ajoint, 0, 1,');b=pull.index('//float hi=',a)
 axes=pull[a:b]

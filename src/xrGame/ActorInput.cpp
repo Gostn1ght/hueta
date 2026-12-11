@@ -541,6 +541,15 @@ bool CActor::use_Holder(CHolderCustom* holder)
 	}
 }
 
+bool netcoop::corpse_drag_press(u16 expected_id)
+{
+    auto* actor=smart_cast<CActor*>(Level().CurrentControlEntity());
+    const auto& target=HUD().GetRQ();
+    const bool shift=!!Level().IR_GetKeyState(DIK_LSHIFT)||!!Level().IR_GetKeyState(DIK_RSHIFT);
+    if(!actor || !shift || !target.O || target.O->ID()!=expected_id)return false;
+    return corpse_drag_use(actor,target.O,u16(target.element),true);
+}
+
 void CActor::ActorUse()
 {
 	const collide::rq_result& drag_target = HUD().GetRQ();

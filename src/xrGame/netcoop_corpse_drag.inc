@@ -10,10 +10,51 @@ struct CorpseDrag
     CEntityAlive* body;
     u16 body_id;
     IPHCapture* capture;
+    CPhysicsShell* shell;
+    bool ignored_characters;
 };
 static xr_map<u16, CorpseDrag> s_corpse_drags;
 static CActor* s_drag_client_actor = nullptr;
 static bool s_drag_client_active = false;
+static u32 s_drag_press_frame=0xffffffff;
+static CActor* s_drag_press_actor=nullptr;
+static u16 s_drag_client_body_id=0xffff;
+static CPhysicsShell* s_drag_client_shell=nullptr;
+static bool s_drag_client_ignored=false;
+static const CLClassBits drag_no_character=CLClassBits(1)<<5;
+
+void corpse_drag_client_target(u16 id)
+{
+    if (s_drag_client_shell && g_pGameLevel) {
+        auto* body=smart_cast<CEntityAlive*>(Level().Objects.net_Find(s_drag_client_body_id));
+        if(body && body->PPhysicsShell()==s_drag_client_shell)
+            s_drag_client_shell->collide_class_bits().set(drag_no_character,s_drag_client_ignored);
+    }
+    s_drag_client_body_id=id;s_drag_client_shell=nullptr;
+    if(id==0xffff || !g_pGameLevel)return;
+    auto* body=smart_cast<CEntityAlive*>(Level().Objects.net_Find(id));
+    if(body && !body->g_Alive() && body->PPhysicsShell()) {
+        s_drag_client_shell=body->PPhysicsShell();
+        s_drag_client_ignored=!!s_drag_client_shell->collide_class_bits().test(drag_no_character);
+        s_drag_client_shell->collide_class_bits().set(drag_no_character,TRUE);
+    }
+}
+
+void corpse_drag_client_update()
+{
+    if(!s_drag_client_active || s_drag_client_body_id==0xffff || !g_pGameLevel)return;
+    auto* body=smart_cast<CEntityAlive*>(Level().Objects.net_Find(s_drag_client_body_id));
+    if(!body || body->PPhysicsShell()!=s_drag_client_shell)corpse_drag_client_target(s_drag_client_body_id);
+}
+
+bool corpse_drag_active(CActor* actor) {return s_drag_client_active && actor==s_drag_client_actor;}
+
+static Fvector corpse_drag_anchor(CActor* actor)
+{
+    Fvector forward=actor->XFORM().k;forward.y=0.f;forward.normalize_safe();
+    Fvector point;point.mad(actor->Position(),forward,.85f);point.y+=.65f;return point;
+}
+
 
 bool server_corpse_dragging(CObject* object)
 {
@@ -27,6 +68,7 @@ void corpse_drag_client_state(bool active)
     CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentControlEntity()) : nullptr;
     if (s_drag_client_actor == actor && actor && s_drag_client_active && !active)
         actor->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
+    if(!active)corpse_drag_client_target(0xffff);
     s_drag_client_actor = actor;
     s_drag_client_active = active && actor && actor->g_Alive();
     if (s_drag_client_active) actor->SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
@@ -35,13 +77,16 @@ void corpse_drag_client_state(bool active)
 bool corpse_drag_use(CActor* actor, CObject* target, u16 bone, bool shift)
 {
     if (!pure_client() || !actor || !actor->g_Alive() || actor->netcoop_seated()) return false;
+    if(s_drag_press_actor==actor && s_drag_press_frame==Device.dwFrame)return true;
     if (s_drag_client_active && s_drag_client_actor == actor)
     {
+        s_drag_press_actor=actor;s_drag_press_frame=Device.dwFrame;
         script_command("corpse_drag 65535 65535");
         return true;
     }
     CEntityAlive* body = smart_cast<CEntityAlive*>(target);
     if (!shift || !body || body->g_Alive()) return false;
+    s_drag_press_actor=actor;s_drag_press_frame=Device.dwFrame;
     string128 command;
     xr_sprintf(command, "corpse_drag %u %u", body->ID(), bone);
     script_command(command);
@@ -59,6 +104,9 @@ static void corpse_drag_stop(u16 id, const CorpseDrag& drag, LPCSTR reason)
         actor->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
         script_send_to_actor(id, "netcoop_corpse_drag", "0");
     }
+    auto* body=smart_cast<CEntityAlive*>(Level().Objects.net_Find(drag.body_id));
+    if(body==drag.body && body->PPhysicsShell()==drag.shell)
+        drag.shell->collide_class_bits().set(drag_no_character,drag.ignored_characters);
     Msg("[diag][corpse_drag] release actor=%u body=%u reason=%s", id, drag.body_id, reason);
 }
 
@@ -124,10 +172,15 @@ bool server_corpse_drag_command(xrServer* server, xrClientData* client, LPCSTR t
     if (!capture || capture->Failed())
     {
         Msg("! [diag][corpse_drag] stock capture failed actor=%u body=%u bone=%u", actor_id, body_id, bone);
+        if(capture)movement->PHReleaseObject();
         return true;
     }
-    s_corpse_drags[actor_id] = {actor, body, u16(body_id), capture};
+        const bool ignored=!!shell->collide_class_bits().test(drag_no_character);
+    shell->collide_class_bits().set(drag_no_character,TRUE);
+    capture->SetNetworkDragAnchor(corpse_drag_anchor(actor));
+    s_corpse_drags[actor_id] = {actor, body, u16(body_id), capture,shell,ignored};
     script_send_to_actor(actor_id, "netcoop_corpse_drag", "1");
+    string128 target;xr_sprintf(target,"%u",body_id);script_send_to_actor(actor_id,"netcoop_corpse_drag_target",target);
     Msg("[diag][corpse_drag] capture actor=%u body=%u bone=%u distance=%.2f", actor_id, body_id, bone, distance);
     return true;
 }
@@ -148,11 +201,11 @@ void server_corpse_drag_update(xrServer* server)
             xrClientData* client = server ? static_cast<xrClientData*>(server->FindClient(find)) : nullptr;
             valid = client && client->flags.bConnected && server_character_accepts(client, M_NETANOMALY_CMD) &&
                 actor->g_Alive() && !actor->getDestroy() && !actor->netcoop_seated() && !actor->m_netcoop_noclip &&
-                !body->g_Alive() && !body->getDestroy() && !body->H_Parent() && body->PPhysicsShell() &&
+                !body->g_Alive() && !body->getDestroy() && !body->H_Parent() && body->PPhysicsShell()==drag.shell &&
                 movement && movement->CharacterExist() && movement->PHCapture() == drag.capture && !drag.capture->Failed() &&
-                actor->Position().distance_to(body->Position()) < 5.f;
+                actor->Position().distance_to(body->Position()) < 10.f;
         }
-        if (valid) { ++it; continue; }
+        if (valid) { drag.shell->Enable();drag.capture->SetNetworkDragAnchor(corpse_drag_anchor(actor)); ++it; continue; }
         corpse_drag_stop(it->first, drag, "invalid, detached or disconnected");
         it = s_corpse_drags.erase(it);
     }

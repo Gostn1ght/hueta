@@ -1338,8 +1338,11 @@ void CCustomZone::OnEvent(NET_Packet& P, u16 type)
 	case GE_ZONE_STATE_CHANGE:
 		{
 			u8 S;
+            if(P.r_elapsed()<1)break;
 			P.r_u8(S);
-			OnStateSwitch(EZoneState(S));
+            // Network authority applies its transition before queuing the
+            // broadcast. A delayed loopback must never rewind a newer phase.
+            if (S<eZoneStateMax && !(netcoop::enabled() && OnServer())) OnStateSwitch(EZoneState(S));
 			break;
 		}
 	}
@@ -1367,6 +1370,10 @@ void CCustomZone::SwitchZoneState(EZoneState new_state)
 {
 	if (OnServer())
 	{
+        if (netcoop::enabled()) {
+            if (new_state == m_eZoneState) return;
+            OnStateSwitch(new_state);
+        }
 		// !!! Just single entry for given state !!!
 		NET_Packet P;
 		u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
@@ -1606,10 +1613,13 @@ void CCustomZone::UpdateOnOffState()
 void CCustomZone::GoDisabledState()
 {
 	//switch to disable	
+    if(netcoop::enabled() && OnServer()) SwitchZoneState(eZoneStateDisabled);
+    else {
 	NET_Packet P;
 	u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
 	P.w_u8(u8(eZoneStateDisabled));
 	u_EventSend(P);
+    }
 
 	OBJECT_INFO_VEC_IT it = m_ObjectInfoMap.begin();
 	OBJECT_INFO_VEC_IT it_e = m_ObjectInfoMap.end();
@@ -1624,10 +1634,13 @@ void CCustomZone::GoDisabledState()
 void CCustomZone::GoEnabledState()
 {
 	//switch to idle	
+    if(netcoop::enabled() && OnServer()) SwitchZoneState(eZoneStateIdle);
+    else {
 	NET_Packet P;
 	u_EventGen(P, GE_ZONE_STATE_CHANGE, ID());
 	P.w_u8(u8(eZoneStateIdle));
 	u_EventSend(P);
+    }
 }
 
 bool CCustomZone::feel_touch_on_contact(CObject* O)

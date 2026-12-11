@@ -3,6 +3,7 @@
 #include "script_engine.h"
 
 #include "actor.h"
+#include "netcoop.h"
 #include "inventory.h"
 #include "weapon.h"
 #include "../xrEngine/CameraBase.h"
@@ -632,6 +633,7 @@ bool CActor::CanRun()
 
 bool CActor::CanSprint()
 {
+    if(netcoop::corpse_drag_active(this))return false;
 	bool can_Sprint = CanAccelerate() && !conditions().IsCantSprint() &&
 		Game().PlayerCanSprint(this)
 		&& CanRun()
@@ -646,6 +648,7 @@ bool CActor::CanSprint()
 
 bool CActor::CanJump()
 {
+    if(netcoop::corpse_drag_active(this))return false;
 	bool can_Jump =
 		!conditions().IsCantSprint() && !character_physics_support()->movement()->PHCapture() && ((mstate_real & mcJump)
 			== 0) && (m_fJumpTime <= 0.f)

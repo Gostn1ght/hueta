@@ -378,6 +378,12 @@ void CUIActorMenu::OnInventoryAction(PIItem pItem, u16 action_type)
 	case GE_TRADE_SELL:
 	case GE_OWNERSHIP_REJECT:
 		{
+            // NPC attachments and other looters can remove an original while
+            // this bag is open. Retire its cell before the object is destroyed.
+            if (GetMenuMode() == mmDeadBodySearch) {
+                if (CurrentIItem() == pItem) SetCurrentItem(nullptr);
+                RemoveItemFromList(m_pDeadBodyBagList, pItem);
+            }
 			if (CUIDragDropListEx::m_drag_item)
 			{
 				CUIInventoryCellItem* ici = smart_cast<CUIInventoryCellItem*>(

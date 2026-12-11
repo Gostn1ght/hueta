@@ -7,6 +7,7 @@ public:
 	virtual bool Failed() =0;
 	virtual void RemoveConnection(IPhysicsShellHolder* O) = 0;
 	virtual void Release() =0;
+    virtual void SetNetworkDragAnchor(const Fvector&) {}
 protected:
 	virtual ~IPHCapture() =0
 	{

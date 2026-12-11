@@ -11,6 +11,7 @@
 #include "CharacterPhysicsSupport.h"
 #include "Car.h"
 #include "netcoop.h"
+#include "Actor.h"
 
 CBaseGraviZone::CBaseGraviZone(void)
 {
@@ -194,6 +195,10 @@ void CBaseGraviZone::AffectPullAlife(CEntityAlive* EA, const Fvector& throw_in_d
 {
 	float rel_power = RelativePower(dist, Radius());
 	float throw_power = m_fThrowInImpulseAlive * rel_power * rel_power * rel_power * rel_power * rel_power;
+    // Multiplayer players could walk out of the extremely weak fifth-power
+    // fringe. Keep the configured centre strength, with a stronger smooth field.
+    if (netcoop::enabled() && smart_cast<CActor*>(EA) && EA->Local())
+        throw_power = 1.8f * m_fThrowInImpulseAlive * rel_power * rel_power;
 
 	Fvector vel;
 	vel.set(throw_in_dir);
