@@ -1582,6 +1582,7 @@ void CCustomZone::PlayAwakingParticles()
 
 void CCustomZone::UpdateOnOffState()
 {
+    if(netcoop::pure_client())return; // clients consume authority phases, not their own uptime cycles
 	if (!m_zone_flags.test(eUseOnOffTime)) return;
 
 	bool dest_state;
@@ -1612,6 +1613,7 @@ void CCustomZone::UpdateOnOffState()
 
 void CCustomZone::GoDisabledState()
 {
+    if(netcoop::pure_client())return; // clients consume authority phases, not their own uptime cycles
 	//switch to disable	
     if(netcoop::enabled() && OnServer()) SwitchZoneState(eZoneStateDisabled);
     else {
@@ -1633,6 +1635,7 @@ void CCustomZone::GoDisabledState()
 
 void CCustomZone::GoEnabledState()
 {
+    if(netcoop::pure_client())return; // clients consume authority phases, not their own uptime cycles
 	//switch to idle	
     if(netcoop::enabled() && OnServer()) SwitchZoneState(eZoneStateIdle);
     else {

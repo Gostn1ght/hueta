@@ -28,7 +28,7 @@ struct Fvector{float x=0,y=0,z=0;void set(float a,float b,float c){x=a;y=b;z=c;}
  float magnitude()const{return std::sqrt(x*x+y*y+z*z);}float dotproduct(const Fvector&v)const{return x*v.x+y*v.y+z*v.z;}};
 bool _valid(float f){return std::isfinite(f);}bool _valid(const Fvector&v){return _valid(v.x)&&_valid(v.y)&&_valid(v.z);}
 namespace zones {
-namespace netcoop{bool active=true;bool enabled(){return active;}}
+namespace netcoop{bool active=true,client=false;bool enabled(){return active;}bool pure_client(){return active&&client;}}
 constexpr u16 GE_ZONE_STATE_CHANGE=1;
 struct NET_Packet{u8 value=0;bool present=true;unsigned r_elapsed(){return present?1:0;}void r_u8(u8&v){v=value;present=false;}void w_u8(u8 v){value=v;}};
 struct Base{void OnEvent(NET_Packet&,u16){}};
@@ -52,6 +52,7 @@ void test(){CCustomZone z;z.SwitchZoneState(CCustomZone::eZoneStateAwaking);asse
  CCustomZone observer;observer.server=false;auto packet=z.sent[0];observer.OnEvent(packet,GE_ZONE_STATE_CHANGE);assert(observer.waking==1);
  packet.value=255;packet.present=true;observer.OnEvent(packet,GE_ZONE_STATE_CHANGE);assert(observer.m_eZoneState==CCustomZone::eZoneStateAwaking);
  packet.present=false;observer.OnEvent(packet,GE_ZONE_STATE_CHANGE);assert(observer.waking==1);
+ netcoop::client=true;observer.GoDisabledState();observer.GoEnabledState();assert(observer.sent.empty());netcoop::client=false;
  netcoop::active=false;CCustomZone stock;stock.SwitchZoneState(CCustomZone::eZoneStateAwaking);assert(stock.m_eZoneState==CCustomZone::eZoneStateIdle);
  packet=stock.sent[0];stock.OnEvent(packet,GE_ZONE_STATE_CHANGE);assert(stock.waking==1);}
 }
