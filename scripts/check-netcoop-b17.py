@@ -37,6 +37,7 @@ lua.execute(r'''
 client=false;clock=100;ready={[1]=true,[2]=true,[3]=true};actors={};calls={};settings={electric_field_modifier=1}
 function time_global()return clock end
 function printf()end
+og_printf=printf
 function netcoop_players()return '1 2 3 4 1' end
 function netcoop_actor_ready(id)return ready[id] or false end
 function pos(x,y,z)return {x=x,y=y,z=z,distance_to_sqr=function(a,b)return (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2 end}end

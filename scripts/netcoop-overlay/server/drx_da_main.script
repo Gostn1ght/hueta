@@ -136,7 +136,7 @@ local function round(amount)
 end
 
 local og_printf = printf
-local function printf(str, ...)
+local function drx_log(str, ...)
 	if settings.debug_mode then
 		og_printf("DRX DA: " .. str, ...)
 	end
@@ -153,14 +153,14 @@ local function ema(key, value, def, steps, delta)
 
 	smoothed_values[key] = smoothed_values[key] and smoothed_values[key] + min(smoothing_alpha * (delta / steps), 1) * (value - smoothed_values[key]) or def or value
 
-	--printf("EMA fired, key %s, target %s, current %s, going %s", key, value, smoothed_values[key], (value > smoothed_values[key] and "up" or "down"))
+	--drx_log("EMA fired, key %s, target %s, current %s, going %s", key, value, smoothed_values[key], (value > smoothed_values[key] and "up" or "down"))
 	return smoothed_values[key]
 end
 
 local get_safe_sound_object = xr_sound.get_safe_sound_object
 local function play_sound_on_actor(snd, volume, frequency, obj)
 	if not snd then
-		printf("snd is nil")
+		drx_log("snd is nil")
 		return
 	end
 	local actor = db.actor
@@ -193,7 +193,7 @@ end
 local time_elapsed = 0
 timed_effects = {}
 function add_timed_effect(timer, effect_function, effect_args, on_end_function, on_end_args, key, not_save)
-	printf("current_time %s, adding effect %s", time_elapsed, time_elapsed + (timer or 0))
+	drx_log("current_time %s, adding effect %s", time_elapsed, time_elapsed + (timer or 0))
 
 	local dump = string.dump
 	local load = loadstring
@@ -226,11 +226,11 @@ end
 
 -- This is the simpler version of the function above if you do not care about persistence and saving states
 function add_simple_timed_effect(timer, effect_function, on_end_function, key, overwrite_mode)
-	-- printf("current_time %s, adding effect %s", time_elapsed, time_elapsed + (timer or 0))
+	-- drx_log("current_time %s, adding effect %s", time_elapsed, time_elapsed + (timer or 0))
 
 	if key and timed_effects[key] then
 		if overwrite_mode == false or overwrite_mode == 0 then
-			-- printf("can't add effect %s, already exists", k)
+			-- drx_log("can't add effect %s, already exists", k)
 			return
 		elseif overwrite_mode == 1 then
 			timed_effects[key].timer = time_elapsed + (timer or 0)
@@ -250,7 +250,7 @@ function add_simple_timed_effect(timer, effect_function, on_end_function, key, o
 	}
 
 	if effect.on_end then
-		-- printf("effect has on end function %s", effect.on_end)
+		-- drx_log("effect has on end function %s", effect.on_end)
 	end
 
 	if key then
@@ -263,9 +263,9 @@ end
 function remove_timed_effect(key, on_end)
 	if not timed_effects[key] then return end
 
-	printf("removing effect, key %s", key)
+	drx_log("removing effect, key %s", key)
 	if on_end and timed_effects[key].on_end then
-		printf("removing effect, firing on end, key %s", key)
+		drx_log("removing effect, firing on end, key %s", key)
 		timed_effects[key].on_end()
 	end
 	timed_effects[key] = nil
@@ -280,9 +280,9 @@ local function process_timed_effects()
 		if props.effect then
 			props.effect()
 		end
-		-- printf("effect %s, timer %s, current_time %s", key, props.timer, time_elapsed)
+		-- drx_log("effect %s, timer %s, current_time %s", key, props.timer, time_elapsed)
 		if props.timer < time_elapsed then
-			printf("removing effect, effect timer %s, current_time %s", props.timer, time_elapsed)
+			drx_log("removing effect, effect timer %s, current_time %s", props.timer, time_elapsed)
 			if props.on_end then
 				props.on_end()
 			end
@@ -306,14 +306,14 @@ function register_callback(callback, callback_function, on_end_function, key)
 
 	local key = key or (#callbacks + 1)
 	callbacks[key] = t
-	printf("registering callback %s, key %s", callback, key)
+	drx_log("registering callback %s, key %s", callback, key)
 	RegisterScriptCallback(callbacks[key].callback, callbacks[key].func)
 	return key
 end
 
 function unregister_callback(key)
 	if not callbacks[key] then return end
-	printf("unregistering callback %s, %s", key, callbacks[key].callback)
+	drx_log("unregistering callback %s, %s", key, callbacks[key].callback)
 	UnregisterScriptCallback(callbacks[key].callback, callbacks[key].func)
 	if callbacks[key].on_end then
 		callbacks[key].on_end()
@@ -505,12 +505,12 @@ function get_obj_restrictions(clean)
 				if true or se_obj_level == level_name then
 					local monster_data = get_monster_data(se_obj)
 					if monster_data then
-						-- printf(".")
-						-- printf("monster_data for %s, %s, level %s", se_obj:section_name(), se_obj.id, se_obj_level)
+						-- drx_log(".")
+						-- drx_log("monster_data for %s, %s, level %s", se_obj:section_name(), se_obj.id, se_obj_level)
 						for k, v in spairs(restrictions) do
-							-- printf("[%s] => %s", k, v)
+							-- drx_log("[%s] => %s", k, v)
 							if monster_data[k] and type(monster_data[k]) == "table" then
-								-- printf("..")
+								-- drx_log("..")
 								for k1, v1 in spairs(monster_data[k]) do
 									if not obj_restrictions[se_obj.id] then obj_restrictions[se_obj.id] = {} end
 									if not obj_restrictions[se_obj.id][k] then obj_restrictions[se_obj.id][k] = {} end
@@ -518,10 +518,10 @@ function get_obj_restrictions(clean)
 									in_restrictions[v1] = true
 									local nearest_smart_id, nearest_smart_name = get_nearest_smart_id(se_obj)
 									if  nearest_smart_name then
-										-- printf("%s",  nearest_smart_name)
+										-- drx_log("%s",  nearest_smart_name)
 										smart_restrictions[nearest_smart_name] = v1
 									end
-									-- printf("[%s] => %s", k1, v1)
+									-- drx_log("[%s] => %s", k1, v1)
 								end
 							end
 						end
@@ -585,7 +585,7 @@ function remove_all_restrictions(level_name)
 							if monster_data[k] and type(monster_data[k]) == "table" then
 								for k1, v1 in pairs(monster_data[k]) do
 									if anomalies_ids[se_obj_level][v1] then
-										printf("removed restriction %s for level %s", se_obj:name(), se_obj_level)
+										drx_log("removed restriction %s for level %s", se_obj:name(), se_obj_level)
 										sim_remove_in_restriction(sim, se_obj, v1)
 										sim_remove_out_restriction(sim, se_obj, v1)
 									end
@@ -601,7 +601,7 @@ function remove_all_restrictions(level_name)
 	-- for i = 1, 65534 do
 	-- 	local obj = level.object_by_id(i)
 	-- 	if obj and obj ~= 0 and IsMonster(obj) then
-	-- 		printf("removing restrictions for %s, %s", obj:section(), i)
+	-- 		drx_log("removing restrictions for %s, %s", obj:section(), i)
 	-- 		obj:remove_all_restrictions()
 	-- 	end
 	-- end
@@ -612,12 +612,12 @@ function get_anomaly_obj(id, level_name)
 	local obj = alife():object(id)
 
 	if not obj or obj == 0 or obj.id == 0 then
-		-- printf("Error, anomaly game object not found by id %s, level %s", id, level_name)
+		-- drx_log("Error, anomaly game object not found by id %s, level %s", id, level_name)
 		return
 	end
 
 	if not IsAnomaly(_, obj:clsid()) then
-		-- printf("Error, object is not an anomaly, %s, %s, on level %s", obj:section_name(), obj.id, level_name)
+		-- drx_log("Error, object is not an anomaly, %s, %s, on level %s", obj:section_name(), obj.id, level_name)
 		return
 	end
 
@@ -627,7 +627,7 @@ function get_anomaly_obj(id, level_name)
 	local gg_vertex = gg.vertex
 	local obj_level = sim_level_name(sim, gg_vertex(gg, obj.m_game_vertex_id):level_id())
 	if obj_level ~= level_name then
-		-- printf("Error, anomaly game object found by id %s but on different level %s, requested level %s", id, obj_level, level_name)
+		-- drx_log("Error, anomaly game object found by id %s but on different level %s, requested level %s", id, obj_level, level_name)
 		return
 	end
 
@@ -651,7 +651,7 @@ function get_anomalies_by_smart(level_name)
 			if se_obj then
 				for smart_name, smart in pairs(SIMBOARD.smarts_by_names) do
 					if smart and smart.m_game_vertex_id == se_obj.m_game_vertex_id then
-						printf("adding anomaly %s to smart %s", se_obj:section_name(), smart_name)
+						drx_log("adding anomaly %s to smart %s", se_obj:section_name(), smart_name)
 						if not updated_anomaly_levels[level_name].anomalies_by_smart then
 							updated_anomaly_levels[level_name].anomalies_by_smart = {}
 						end
@@ -682,7 +682,7 @@ function disable_anomaly_obj(id, level_name)
 	if obj then
 		local g_obj = level.object_by_id(id)
 		if g_obj and g_obj ~= 0 and g_obj:id() ~= 0 then
-			printf("disabling anomaly %s, %s, level %s", g_obj:section(), g_obj:id(), level_name)
+			drx_log("disabling anomaly %s, %s, level %s", g_obj:section(), g_obj:id(), level_name)
 			g_obj:disable_anomaly()
 		end
 	end
@@ -700,7 +700,7 @@ function enable_anomaly_obj(id, level_name)
 	if obj then
 		local g_obj = level.object_by_id(id)
 		if g_obj and g_obj ~= 0 and g_obj:id() ~= 0 then
-			printf("enabling anomaly %s, %s, level %s", g_obj:section(), g_obj:id(), level_name)
+			drx_log("enabling anomaly %s, %s, level %s", g_obj:section(), g_obj:id(), level_name)
 			g_obj:enable_anomaly()
 		end
 	end
@@ -717,11 +717,11 @@ function remove_anomaly_obj(id, level_name)
 	local obj = get_anomaly_obj(id, level_name)
 	if obj then
 		if not IsAnomaly(_, obj:clsid()) then
-			printf("Error, object is not an anomaly, %s, %s, on level %s", obj:section_name(), obj.id, level_name)
+			drx_log("Error, object is not an anomaly, %s, %s, on level %s", obj:section_name(), obj.id, level_name)
 			return
 		end
 
-		printf("removing anomaly object %s, %s, on level %s", obj:section_name(), obj.id, level_name)
+		drx_log("removing anomaly object %s, %s, on level %s", obj:section_name(), obj.id, level_name)
 		-- obj:disable_anomaly()
 
 		local db_tables = {
@@ -790,7 +790,7 @@ function clean_old_dynamic_anomalies_on_level(level_name)
 						if not in_restrictions[anom_id] then
 							remove_anomaly_obj(anom_id, level_name)
 						else
-							printf("Error, can't remove old anomaly %s, level %s, in restriction", anom_id, level_name)
+							drx_log("Error, can't remove old anomaly %s, level %s, in restriction", anom_id, level_name)
 							fully_cleaned = false
 						end
 					end
@@ -799,7 +799,7 @@ function clean_old_dynamic_anomalies_on_level(level_name)
 		end
 		updated_anomaly_levels[level_name].cleaned_old_anomalies = fully_cleaned
 	else
-		printf("old anomalies already cleaned on level %s", level_name)
+		drx_log("old anomalies already cleaned on level %s", level_name)
 	end
 end
 
@@ -807,7 +807,7 @@ end
 function clean_dynamic_anomalies_on_level_func(level_name)
 	local t = updated_anomaly_levels[level_name]
 	if not t then
-		printf("Error, updated_anomaly_levels table not found for %s", level_name)
+		drx_log("Error, updated_anomaly_levels table not found for %s", level_name)
 		return
 	end
 
@@ -829,12 +829,12 @@ function clean_dynamic_anomalies_on_level_func(level_name)
 			updated_anomaly_levels[level_name].anomalies_properties[t[i]] = nil
 			t[i] = nil
 		else
-			printf("Error, can't remove anomaly %s, level %s, in restriction", t[i], level_name)
+			drx_log("Error, can't remove anomaly %s, level %s, in restriction", t[i], level_name)
 		end
 	end
 
 	clean_old_dynamic_anomalies_on_level(level_name)
-	printf("Anomalies cleaned on level %s", level_name)
+	drx_log("Anomalies cleaned on level %s", level_name)
 end
 
 function clean_dynamic_anomalies_on_level(level_name, dont_clean_restrictions)
@@ -883,11 +883,11 @@ function clean_dynamic_anomalies_global()
 					local se_obj = sim_object(sim, v1)
 					if se_obj then
 						if IsAnomaly(_, se_obj:clsid()) then
-							printf("Deleting anomaly %s, %s globally, level %s", se_obj:section_name(), v1, k)
+							drx_log("Deleting anomaly %s, %s globally, level %s", se_obj:section_name(), v1, k)
 							alife_record(se_obj ,false)
 							sim:release(se_obj, true)
 						else
-							printf("Error, object is not an anomaly, %s, %s, on level %s", se_obj:section_name(), v1, k)
+							drx_log("Error, object is not an anomaly, %s, %s, on level %s", se_obj:section_name(), v1, k)
 						end
 					end
 
@@ -904,7 +904,7 @@ function clean_dynamic_anomalies_global()
 					v.anomalies_properties[v1] = nil
 					v.anomalies[k1] = nil
 				else
-					printf("can't delete anomaly %s globally, level %s, in restriction", v1, k)
+					drx_log("can't delete anomaly %s globally, level %s, in restriction", v1, k)
 				end
 			end
 
@@ -925,7 +925,7 @@ function clean_dynamic_anomalies_global()
 										sim:release(o, true)
 									end
 								else
-									printf("Error, can't remove old anomaly %s, level %s, in restriction", anom_id, k)
+									drx_log("Error, can't remove old anomaly %s, level %s, in restriction", anom_id, k)
 									fully_cleaned = false
 								end
 							end
@@ -934,11 +934,11 @@ function clean_dynamic_anomalies_global()
 				end
 				v.cleaned_old_anomalies = fully_cleaned
 			else
-				printf("old anomalies already cleaned on level %s", k)
+				drx_log("old anomalies already cleaned on level %s", k)
 			end
 		end
 	end
-	printf("Cleaned dynamic anomalies globally")
+	drx_log("Cleaned dynamic anomalies globally")
 	if settings.save_after_cleanup then
 		CreateTimeEvent("drx_da_save_after_cleanup", 0, 0.1, function()
 			exec_console_cmd("save " .. (user_name() or "") .. " - DAO tempsave")
@@ -952,7 +952,7 @@ function drx_da_spawn_anomaly_on_smart(level_file, smart_name, anomaly_type, lev
 	if level_name == "k01_darkscape" or level_name == "l05_bar" then return false end
 	local smart = SIMBOARD.smarts_by_names[smart_name]
 	if not smart then
-		printf("Error: Unable to create dynamic anomaly field for %s, the specified smart location does not exist", smart_name)
+		drx_log("Error: Unable to create dynamic anomaly field for %s, the specified smart location does not exist", smart_name)
 		return false
 	end
 
@@ -968,11 +968,11 @@ function drx_da_spawn_anomaly_on_smart(level_file, smart_name, anomaly_type, lev
 
 		-- Return the anomaly id:
 		if anom_id then
-			printf("Dynamic anomaly field %s spawned at %s, level %s", anomaly_type, smart_name, level_name)
+			drx_log("Dynamic anomaly field %s spawned at %s, level %s", anomaly_type, smart_name, level_name)
 			return anom_id
 		end
 	else
-		printf("Error: failed to generate position")
+		drx_log("Error: failed to generate position")
 	end
 end
 
@@ -980,28 +980,28 @@ function get_level_data(level_name)
 	local level_file_name = "hazardous_anomalies\\regions\\" .. level_name .. ".ltx"
 	local level_file = ini_file(level_file_name)
 	if not level_file then
-		printf("ltx file not found: %s", level_file_name)
+		drx_log("ltx file not found: %s", level_file_name)
 		return false
 	end
 
 	-- Get the percent chance for anomalies to spawn:
 	local spawn_percent = level_file:r_float_ex("spawn_properties", "spawn_percent") or 0
 	if not spawn_percent or spawn_percent <= 0 then
-		printf("Dynamic anomalies not spawned, spawn chance is 0")
+		drx_log("Dynamic anomalies not spawned, spawn chance is 0")
 		return false
 	end
 
 	-- Determine the maximum amount of anomalies spawned in each anomaly field:
 	local anomaly_max_number = level_file:r_float_ex("spawn_properties", "anomaly_max_number") or 0
 	if not anomaly_max_number or anomaly_max_number < 1 then
-		printf("Dynamic anomalies not spawned, max anomaly count is 0")
+		drx_log("Dynamic anomalies not spawned, max anomaly count is 0")
 		return false
 	end
 
 	-- Determine the maximum amount of anomalies active in each anomaly field:
 	local anomaly_max_active = level_file:r_float_ex("spawn_properties", "anomaly_max_active") or 0
 	if not anomaly_max_active or anomaly_max_active < 1 then
-		printf("Dynamic anomalies not spawned, max active count is 0")
+		drx_log("Dynamic anomalies not spawned, max active count is 0")
 		return false
 	end
 
@@ -1024,7 +1024,7 @@ end
 function drx_da_spawn_anomalies_on_level(level_name)
 	local level_data = get_level_data(level_name)
 	if not level_data then
-		printf("Error, unable to get data for %s", level_name)
+		drx_log("Error, unable to get data for %s", level_name)
 		return
 	end
 
@@ -1073,7 +1073,7 @@ function drx_da_spawn_anomalies_on_level(level_name)
 			if not drx_da_main_mcm.new_anomalies_sections[v] then
 				t[#t + 1] = v
 			else
-				printf("disable all new anomalies, found section %s", v)
+				drx_log("disable all new anomalies, found section %s", v)
 			end
 		end
 		anomaly_list = t
@@ -1084,7 +1084,7 @@ function drx_da_spawn_anomalies_on_level(level_name)
 				if drx_da_main_mcm.is_enabled_anomaly(v) then
 					t[#t + 1] = v
 				else
-					printf("anomaly %s is not enabled", v)
+					drx_log("anomaly %s is not enabled", v)
 				end
 			else
 				t[#t + 1] = v
@@ -1127,7 +1127,7 @@ function drx_da_spawn_anomalies_on_level(level_name)
 					-- 	anomaly_type = rad_fields[math.random(#rad_fields)]
 					-- end
 					
-					printf("picked anomaly type %s", anomaly_type)
+					drx_log("picked anomaly type %s", anomaly_type)
 
 					if not anomalies_by_smart[smart_name] then anomalies_by_smart[smart_name] = {} end
 					local j = size_table(anomalies_by_smart[smart_name])
@@ -1162,10 +1162,10 @@ function drx_da_spawn_anomalies_on_level(level_name)
 						j = j + 1
 					end
 				else
-					printf("No dynamic anomaly types specified for level %s", level_name)
+					drx_log("No dynamic anomaly types specified for level %s", level_name)
 				end
 			else
-				printf("no anomalies spawn on smart %s, level %s in restriction", smart_name, level_name)
+				drx_log("no anomalies spawn on smart %s, level %s in restriction", smart_name, level_name)
 			end
 		end
 		return #anomalies > 0
@@ -1210,7 +1210,7 @@ function drx_da_spawn_anomaly(anom_type, pos, lvid, gvid, level_file)
 		CreateTimeEvent("drx_da_abort_creation" .. se_obj_id, "drx_da_abort_creation" .. se_obj_id, 0.2, function()
 			local obj = alife():object(se_obj_id)
 			if obj then
-				printf("Error, anomaly %s failed to spawn correctly, releasing", anom_type)
+				drx_log("Error, anomaly %s failed to spawn correctly, releasing", anom_type)
 				alife_record(obj ,false)
 				alife():release(obj, true)
 			end
@@ -1224,14 +1224,14 @@ function drx_da_spawn_anomaly(anom_type, pos, lvid, gvid, level_file)
 	-- Spawn the anomaly:
 	local se_obj = alife():create(anom_type, pos, lvid, gvid)
 	if (not se_obj) then
-		printf("Error: Unable to spawn dynamic anomaly")
+		drx_log("Error: Unable to spawn dynamic anomaly")
 		return
 	end
 
 	-- Set anomaly properties:
 	local data = utils_stpk.get_anom_zone_data(se_obj)
 	if (not data) then
-		printf("Error: Unable to set dynamic anomaly properties")
+		drx_log("Error: Unable to set dynamic anomaly properties")
 		abort_creation(se_obj.id, anom_type)
 		return
 	end
@@ -1338,7 +1338,7 @@ function drx_da_generate_position(smart_name, anomaly_type, position_data)
 	-- Get the smart terrain:
 	local smart = SIMBOARD.smarts_by_names[smart_name]
 	if (not smart) then
-		printf("Error: Unable to generate positional data, specified smart location does not exist")
+		drx_log("Error: Unable to generate positional data, specified smart location does not exist")
 		return
 	end
 
@@ -1398,21 +1398,21 @@ function drx_da_generate_position(smart_name, anomaly_type, position_data)
 						if nearest and nearest[1] and nearest[1][2] then
 							local distance = sqrt(nearest[1][2]) - anomaly_radii[anomaly_type].max * 2
 							if distance >= settings.anomaly_zone_anomalies_distance_min then
-								printf("Anomaly type %s, Position data valid, distance %s, saving %s, %s, %s", anomaly_type, distance, pos_x, pos_y, pos_z)
+								drx_log("Anomaly type %s, Position data valid, distance %s, saving %s, %s, %s", anomaly_type, distance, pos_x, pos_y, pos_z)
 								position_data:insertAndRebuild({x = pos_x, y = pos_y, z = pos_z})
 								valid_lvid = true
 							else
-								printf("Anomaly type %s, Position data invalid, too close, distance %s, %s, %s, %s", anomaly_type, distance, pos_x, pos_y, pos_z)
+								drx_log("Anomaly type %s, Position data invalid, too close, distance %s, %s, %s, %s", anomaly_type, distance, pos_x, pos_y, pos_z)
 								valid_lvid = false
 							end
 						else
-							printf("Anomaly type %s, Can't check position data %s, %s, %s", anomaly_type, pos_x, pos_y, pos_z)
+							drx_log("Anomaly type %s, Can't check position data %s, %s, %s", anomaly_type, pos_x, pos_y, pos_z)
 							position_data:insertAndRebuild({x = pos_x, y = pos_y, z = pos_z})
 							valid_lvid = true
 						end
 					else
 						if position_data then
-							printf("Anomaly type %s, Position data provided, saving %s, %s, %s", anomaly_type, pos_x, pos_y, pos_z)
+							drx_log("Anomaly type %s, Position data provided, saving %s, %s, %s", anomaly_type, pos_x, pos_y, pos_z)
 							position_data:insertAndRebuild({x = pos_x, y = pos_y, z = pos_z})
 						end
 						valid_lvid = true
@@ -1424,7 +1424,7 @@ function drx_da_generate_position(smart_name, anomaly_type, position_data)
 		-- Decrement the number of tries left:
 		num_tries = (num_tries - 1)
 		if ((num_tries <= 0) and (valid_lvid ~= true)) then
-			printf("Error: Unable to generate valid lvid pos, aborting")
+			drx_log("Error: Unable to generate valid lvid pos, aborting")
 			return
 		end
 	end
@@ -1442,7 +1442,7 @@ function clean_artefacts_on_level(level_name)
 		for k, v in pairs(artefacts) do
 			local o = alife_object(k)
 			if o then safe_release_manager.release(o) end
-			printf("releasing artefact %s, sec %s, level_name %s", k, v, level_name)
+			drx_log("releasing artefact %s, sec %s, level_name %s", k, v, level_name)
 			artefacts[k] = nil
 		end
 	end
@@ -1453,14 +1453,14 @@ function spawn_artefact_on_smart(level_file, smart_name, picked_artefact, level_
 	local level_name = level_name or level.name()
 
 	if not picked_artefact then
-		printf("Error: Unable to create artefact %s, is nil", picked_artefact)
+		drx_log("Error: Unable to create artefact %s, is nil", picked_artefact)
 		return false
 	end
 
 	-- Get the smart terrain:
 	local smart = SIMBOARD.smarts_by_names[smart_name]
 	if not smart then
-		printf("Error: Unable to create artefact for %s, the specified smart location does not exist", smart_name)
+		drx_log("Error: Unable to create artefact for %s, the specified smart location does not exist", smart_name)
 		return false
 	end
 
@@ -1479,11 +1479,11 @@ function spawn_artefact_on_smart(level_file, smart_name, picked_artefact, level_
 
 		-- Return the anomaly id:
 		if artefact then
-			printf("Artefact %s, id %s spawned at %s, level %s", picked_artefact, artefact.id, smart_name, level_name)
+			drx_log("Artefact %s, id %s spawned at %s, level %s", picked_artefact, artefact.id, smart_name, level_name)
 			return artefact.id
 		end
 	else
-		printf("Error: failed to generate position")
+		drx_log("Error: failed to generate position")
 	end
 end
 
@@ -1493,7 +1493,7 @@ function spawn_artefacts_on_level(level_name)
 
 	local level_data = get_level_data(level_name)
 	if not level_data then
-		printf("Error, unable to get data for %s", level_name)
+		drx_log("Error, unable to get data for %s", level_name)
 		return
 	end
 
@@ -1520,19 +1520,19 @@ function spawn_artefacts_on_level(level_name)
 
 	-- Build anomalies table
 	if is_not_empty(smart_list) then
-		printf("%s has smarts with anomalies, try to spawn artefacts", level_name)
+		drx_log("%s has smarts with anomalies, try to spawn artefacts", level_name)
 		local artefacts = updated_anomaly_levels[level_name].artefacts or {}
 		local anomalies_by_smart =  updated_anomaly_levels[level_name].anomalies_by_smart
 		for smart_name, _ in pairs(anomalies_by_smart) do
-			printf("checking smart %s for spawning artefacts", smart_name)
+			drx_log("checking smart %s for spawning artefacts", smart_name)
 			if is_not_empty(anomalies_by_smart[smart_name]) and smart_list[smart_name] then
-				printf("try to spawn artefacts on smart %s", smart_name)
+				drx_log("try to spawn artefacts on smart %s", smart_name)
 				for i = 1, settings.max_artefacts_per_zone do
 
 					-- Increased chance by 2 times for underground levels
 					local dice_roll = random(100)
 					local chance = artefacts_map_chances or ceil(settings.artefacts_spawn_chance * ((level_weathers.bLevelUnderground or small_levels[level_name]) and 2 or 1))
-					printf("artefacts dice roll %s, chance %s, spawn %s", dice_roll, chance, dice_roll <= chance)
+					drx_log("artefacts dice roll %s, chance %s, spawn %s", dice_roll, chance, dice_roll <= chance)
 
 					if dice_roll <= chance then
 						-- Choose an artefact to spawn:
@@ -1550,26 +1550,26 @@ function spawn_artefacts_on_level(level_name)
 												t[#t + 1] = v
 											end
 										end
-										printf("picking artefact by level %s, anomaly zone %s has defined arty list", level_name, anomaly_type)
+										drx_log("picking artefact by level %s, anomaly zone %s has defined arty list", level_name, anomaly_type)
 										res = t[random(#t)]
 									else
-										printf("picking artefact by level %s", level_name)
+										drx_log("picking artefact by level %s", level_name)
 										res = artefacts_map_tiers[random(#artefacts_map_tiers)]
 									end
 
 									if not allowed_artefacts_flipped[res] then
-										printf("artefact is not allowed to spawn, repicking")
+										drx_log("artefact is not allowed to spawn, repicking")
 									end
 
 									tries = tries - 1
 								end
 							else
-								printf("picking random artefacts")
+								drx_log("picking random artefacts")
 								res = allowed_artefacts[random(#allowed_artefacts)]
 							end
 
 							if not res then
-								printf("failed to pick artefact by level, pick random from allowed, level_name %s, anomaly_type %s, has artefacts_map_tiers %s, has anomaly_type_to_artefacts %s", level_name, anomaly_type, artefacts_map_tiers ~= nil, anomaly_type_to_artefacts[anomaly_type] ~= nil)
+								drx_log("failed to pick artefact by level, pick random from allowed, level_name %s, anomaly_type %s, has artefacts_map_tiers %s, has anomaly_type_to_artefacts %s", level_name, anomaly_type, artefacts_map_tiers ~= nil, anomaly_type_to_artefacts[anomaly_type] ~= nil)
 								res = allowed_artefacts[random(#allowed_artefacts)]
 							end
 
@@ -1587,12 +1587,12 @@ function spawn_artefacts_on_level(level_name)
 							end
 						end
 
-						printf("picked artefact to spawn %s, anomaly_type %s, smart %s level %s", picked_artefact, anomaly_type, smart_name, level_name)
+						drx_log("picked artefact to spawn %s, anomaly_type %s, smart %s level %s", picked_artefact, anomaly_type, smart_name, level_name)
 						local artefact_id = spawn_artefact_on_smart(level_file, smart_name, picked_artefact, level_name)
 						if artefact_id then
 							artefacts[artefact_id] = picked_artefact
 						else
-							printf("error, unabled to spawn artefact %s, anomaly_type %s, smart %s level %s", picked_artefact, anomaly_type, smart_name, level_name)
+							drx_log("error, unabled to spawn artefact %s, anomaly_type %s, smart %s level %s", picked_artefact, anomaly_type, smart_name, level_name)
 						end
 					end
 				end
@@ -1600,7 +1600,7 @@ function spawn_artefacts_on_level(level_name)
 		end
 		return size_table(artefacts) > 0
 	else
-		printf("%s has no smarts with anomalies, dont spawn artefacts", level_name)
+		drx_log("%s has no smarts with anomalies, dont spawn artefacts", level_name)
 	end
 end
 
@@ -1609,14 +1609,14 @@ function drx_da_update_dynamic_anomalies(force)
 
 	-- Verify db.actor is available:
 	if not db.actor then
-		printf("Error: Cannot update anomalies, db.actor not available")
+		drx_log("Error: Cannot update anomalies, db.actor not available")
 		return false
 	end
 
 	-- Get surge manager:
 	local surgeman = surge_manager.get_surge_manager()
 	if not surgeman then
-		printf("Error: Cannot update anomalies, surge manager not available")
+		drx_log("Error: Cannot update anomalies, surge manager not available")
 		return false
 	end
 
@@ -1629,12 +1629,12 @@ function drx_da_update_dynamic_anomalies(force)
 		CreateTimeEvent("drx_da_spawn_anomalies_on_level", "drx_da_spawn_anomalies_on_level", 0.3, function()
 			local anomalies = drx_da_spawn_anomalies_on_level(level_name)
 			if not anomalies then
-				printf("Error, failed to spawn anomalies")
+				drx_log("Error, failed to spawn anomalies")
 				build_anomalies_pos_tree()
 				return true
 			end
 
-			printf("updated anomalies on level %s", level_name)
+			drx_log("updated anomalies on level %s", level_name)
 			updated_anomaly_levels[level_name].time = last_surge_time
 			updated_anomaly_levels[level_name].disabled = false
 			build_anomalies_pos_tree()
@@ -1643,7 +1643,7 @@ function drx_da_update_dynamic_anomalies(force)
 			return true
 		end)
 	else
-		printf("anomalies not updated on level %s, no emission happened, last_surge_time %s, level update time %s", level_name, last_surge_time, updated_anomaly_levels[level_name].time)
+		drx_log("anomalies not updated on level %s, no emission happened, last_surge_time %s, level update time %s", level_name, last_surge_time, updated_anomaly_levels[level_name].time)
 		if settings.enable_anomalies_behaviour or level_weathers.bLevelUnderground then register_anomalies_behaviour() end
 	end
 
@@ -1663,7 +1663,7 @@ function drx_da_actor_on_update_callback()
 	get_actor_psy_table()
 	init_anomaly_table_global(level.name())
 
-	printf("saved level %s, current level %s", alife_storage_manager.get_state().drx_da_previous_level, level.name())
+	drx_log("saved level %s, current level %s", alife_storage_manager.get_state().drx_da_previous_level, level.name())
 	if level.name() == alife_storage_manager.get_state().drx_da_previous_level then
 		local level_name = level.name()
 		if level_name and updated_anomaly_levels[level_name] and updated_anomaly_levels[level_name].disabled then
@@ -1673,7 +1673,7 @@ function drx_da_actor_on_update_callback()
 			end
 		end
 
-		printf("on the same level, only register behaviour")
+		drx_log("on the same level, only register behaviour")
 		if settings.enable_anomalies_behaviour or level_weathers.bLevelUnderground then register_anomalies_behaviour() end
 		unregister_drx_da()
 		build_anomalies_pos_tree()
@@ -1699,7 +1699,7 @@ function drx_da_actor_on_update_callback()
 end
 
 function unregister_drx_da()
-	printf("anomalies updated, unregistering")
+	drx_log("anomalies updated, unregistering")
 	UnregisterScriptCallback("actor_on_update", drx_da_actor_on_update_callback)
 end
 
@@ -1715,7 +1715,7 @@ anomalies_do_not_register_behaviour = {
 function register_anomalies_behaviour()
 	local level_name = level.name()
 	if is_empty(updated_anomaly_levels[level_name]) or is_empty(updated_anomaly_levels[level_name].anomalies) then
-		printf("anomalies behaviour, anomalies not found for level %s", level_name)
+		drx_log("anomalies behaviour, anomalies not found for level %s", level_name)
 		return
 	end
 
@@ -1727,7 +1727,7 @@ function register_anomalies_behaviour()
 		end
 	end
 
-	printf("anomalies behaviour, turning on behaviour for level %s", level_name)
+	drx_log("anomalies behaviour, turning on behaviour for level %s", level_name)
 
 	local now = time_global()
 	for k, v in pairs(updated_anomaly_levels[level_name].anomalies_properties) do
@@ -1741,7 +1741,7 @@ function register_anomalies_behaviour()
 		local t = time_global()
 
 		-- if is_empty(props) then
-		-- 	printf("Error, anomaly behaviour not found for %s, level %s", id, level_name)
+		-- 	drx_log("Error, anomaly behaviour not found for %s, level %s", id, level_name)
 		-- 	return true
 		-- end
 
@@ -1753,14 +1753,14 @@ function register_anomalies_behaviour()
 
 		if props.active then
 			if t - props.update_time > props.time_active then
-				-- printf("anomaly disabled, id %s, i %s, t %s, u %s", id, i, t, props.update_time)
+				-- drx_log("anomaly disabled, id %s, i %s, t %s, u %s", id, i, t, props.update_time)
 				props.update_time = t
 				props.active = false
 				obj:disable_anomaly()
 			end
 		else
 			if t - props.update_time > props.time_cooldown then
-				-- printf("anomaly enabled, id %s, i %s, t %s, u %s", id, i, t, props.update_time)
+				-- drx_log("anomaly enabled, id %s, i %s, t %s, u %s", id, i, t, props.update_time)
 				props.update_time = t
 				props.active = true
 				obj:enable_anomaly()
@@ -2030,7 +2030,7 @@ anomalies_near_actor_functions = {
 			"m_poltergeist_normal_flame",
 		}
 
-		printf("trying to spawn poltergeist")
+		drx_log("trying to spawn poltergeist")
 
 		if random() * 100 <= 0.5 then
 			anomaly.spawn_time = time_elapsed + spawn_cooldown
@@ -2215,12 +2215,12 @@ anomalies_near_actor_functions = {
 				reduction_coeff = clamp((1 - obstacle_distance / radius_sqr ^ 0.5) ^ 3.5, 0, 1)
 			end
 
-			-- _G.printf("reduction coeff due to obstacle - %s", reduction_coeff)
-			-- _G.printf("anom_to_actor_distance - %s", anom_to_actor_distance)
-			-- _G.printf("actor_to_anom_distance - %s", actor_to_anom_distance)
-			-- _G.printf("obstacle_distance - %s", obstacle_distance)
-			-- _G.printf("combined distance - %s", anom_to_actor_distance + obstacle_distance + actor_to_anom_distance)
-			-- _G.printf("input distance - %s", distance_to)
+			-- _G.drx_log("reduction coeff due to obstacle - %s", reduction_coeff)
+			-- _G.drx_log("anom_to_actor_distance - %s", anom_to_actor_distance)
+			-- _G.drx_log("actor_to_anom_distance - %s", actor_to_anom_distance)
+			-- _G.drx_log("obstacle_distance - %s", obstacle_distance)
+			-- _G.drx_log("combined distance - %s", anom_to_actor_distance + obstacle_distance + actor_to_anom_distance)
+			-- _G.drx_log("input distance - %s", distance_to)
 		end
 
 		hit_power = hit_power * reduction_coeff
@@ -2267,7 +2267,7 @@ anomalies_near_actor_functions = {
 			-- Final modifier
 			local hit_modifier = hit_additional >= 0 and 1 + hit_additional or 1 / (1 - hit_additional)
 			local actor_hit_power = hit_power / hit_modifier * 0.0015
-			-- printf("hit %s", actor_hit_power)
+			-- drx_log("hit %s", actor_hit_power)
 			actor:change_health(-actor_hit_power)
 
 			-- Affect condition of items
@@ -2741,7 +2741,7 @@ bind_anomaly_field.anomaly_field_binder.net_spawn = function(self, se_abstract)
 	if anom_zone_data and anom_zone_data.shapes[1] and anom_zone_data.shapes[1].radius then
 		self.radius_sqr = anomalies_near_actor_radii[section] or ((anom_zone_data.shapes[1].radius + 1) * 2)
 		self.radius_sqr = self.radius_sqr * self.radius_sqr
-		-- printf("getting anom radius from net packet, %s", self.radius_sqr)
+		-- drx_log("getting anom radius from net packet, %s", self.radius_sqr)
 	else
 		self.radius_sqr = get_anomaly_behaviour_radius(section)
 	end
@@ -2789,7 +2789,7 @@ bind_anomaly_field.anomaly_field_binder.net_spawn = function(self, se_abstract)
 			detector_functions.detector_anomaly_remove_factor(detector_functions, self, actor, distance_to_sqr, radius_sqr, true)
 			self.on_update_timer = clamp(self.on_update_timer_default * (distance_to_sqr / radius_sqr * 0.5), self.on_update_timer_default, self.on_update_timer_max)
 
-			-- _G.printf("%s, on_update_timer %s", self.object:name(), self.on_update_timer)
+			-- _G.drx_log("%s, on_update_timer %s", self.object:name(), self.on_update_timer)
 		end
 
 		self.on_update_time = tg + self.on_update_timer
@@ -2851,7 +2851,7 @@ function netcoop_electric_behaviour(self)
                 db.actor,_G.AC_ID=previous,previous_id
                 if not ok and time_global()>=(self.netcoop_aura_error or 0) then
                     self.netcoop_aura_error=time_global()+10000
-                    printf("! [Lost Zone][aura] %s actor=%s: %s",section,id,tostring(err))
+                    og_printf("! [Lost Zone][aura] %s actor=%s: %s",section,id,tostring(err))
                 end
             end
         end
@@ -2887,7 +2887,7 @@ bind_anomaly_field.anomaly_field_binder.update = function(self, delta)
 				anomalies_near_actor_functions[section](self, actor, distance_to_sqr, radius_sqr)
 			end
 
-			-- printf("actor near anomaly %s, firing effect, delta %s", section, delta)
+			-- drx_log("actor near anomaly %s, firing effect, delta %s", section, delta)
 		else
 			anomalies_vars.remove_factor(anomalies_vars, self, actor, distance_to_sqr, radius_sqr)
 		end
@@ -2962,16 +2962,16 @@ function actor_on_interaction(typ, obj, name)
 			CreateTimeEvent("clean_dynamic_anomalies_global", "clean_dynamic_anomalies_global", 0.5, function()
 				last_surge_time = get_time_elapsed()
 
-				printf("surge happened globally at %s", last_surge_time)
-				printf("update on level %s after emission", level.name())
+				drx_log("surge happened globally at %s", last_surge_time)
+				drx_log("update on level %s after emission", level.name())
 
 				clean_dynamic_anomalies_global()
 				build_anomalies_pos_tree()
 				return true
 			end)
 		else
-			printf("surge happened globally at %s", get_time_elapsed())
-			printf("update artefacts on level %s after emission", level.name())
+			drx_log("surge happened globally at %s", get_time_elapsed())
+			drx_log("update artefacts on level %s after emission", level.name())
 			clean_artefacts_on_level(level.name())
 			spawn_artefacts_on_level(level.name())
 			build_anomalies_pos_tree()
@@ -2983,7 +2983,7 @@ function actor_on_item_take(obj)
 	local level_name = level.name()
 	local id = obj:id()
 	if updated_anomaly_levels[level_name] and updated_anomaly_levels[level_name].artefacts and updated_anomaly_levels[level_name].artefacts[id] then
-		printf("taken created artefact %s, id %s, level_name %s", updated_anomaly_levels[level_name].artefacts[id], id, level_name)
+		drx_log("taken created artefact %s, id %s, level_name %s", updated_anomaly_levels[level_name].artefacts[id], id, level_name)
 		updated_anomaly_levels[level_name].artefacts[id] = nil
 	end
 end
@@ -2997,7 +2997,7 @@ anomalies_hit_functions = {
 
 	-- Flash special hit behaviour - Time travel
 	zone_mine_flash = function(s_hit, bone_id, flags, actor)
-		printf("change_time")
+		drx_log("change_time")
 		local health = actor.health
 		local change_hours = random(3, 8)
 		local change_minutes = random(1, 59)
@@ -3086,7 +3086,7 @@ anomalies_monster_hit_functions = {
 
 	-- Flash special hit behaviour - Time travel
 	zone_mine_flash = function(monster, s_hit, bone_id, flags, actor)
-		printf("flash got hit %s", monster:section())
+		drx_log("flash got hit %s", monster:section())
 		s_hit.power = 0
 		flags.ret_value = false
 		safe_release_manager.release(alife_object(monster:id()))
@@ -3095,7 +3095,7 @@ anomalies_monster_hit_functions = {
 	-- Reduce power for Rebounder
 	-- zone_mine_sphere = function(monster, s_hit, bone_id, flags, actor)
 	-- 	local sec = monster:section()
-	-- 	printf("rebounder got hit %s", sec)
+	-- 	drx_log("rebounder got hit %s", sec)
 	-- 	s_hit.power = 0
 	-- 	flags.ret_value = false
 
@@ -3205,7 +3205,7 @@ function save_level(m_data)
 end
 
 function on_before_level_changing()
-	printf("saving previous_level")
+	drx_log("saving previous_level")
 	alife_storage_manager.get_state().drx_da_previous_level = level.name()
 	UnregisterScriptCallback("save_state", save_level)
 end
@@ -3276,19 +3276,19 @@ opened_articles = {
 function open_anomaly_article(section)
 	-- If there is no article to begin with - return
 	if not additional_articles_to_category.encyclopedia_anomalies[section] then
-		printf("article not found for %s", section)
+		drx_log("article not found for %s", section)
 		return
 	end
 
 	-- If already opened - return
 	if opened_articles.encyclopedia_anomalies[additional_articles_to_category.encyclopedia_anomalies[section]] then
-		printf("article already opened for %s", section)
+		drx_log("article already opened for %s", section)
 		return
 	end
 
 	-- Return if the player didn't spend 3 hours in the zone
 	if not (has_alife_info("actor_spent_2_hrs_in_zone") or utils_obj.is_time_spent_in_zone(0,0,2)) then
-		printf("youre too stupid for article boy")
+		drx_log("youre too stupid for article boy")
 		return
 	end
 
@@ -3311,7 +3311,7 @@ function open_anomaly_article(section)
 	if zz_Encyclopedia_messages_restored or zz_encyclopedia_messages_restored or encyclopedia_messages_restored then
 		-- Article and category texts.
 		local message = game.translate_string("pda_encyclopedia_notify")
-		--printf("Monkeyzz " .. categories[index_c].section)
+		--drx_log("Monkeyzz " .. categories[index_c].section)
 		local text_c = game.translate_string("encyclopedia_anomalies")
 		local text_a = game.translate_string(additional_articles_to_category.encyclopedia_anomalies[section])
 		-- Other information.
@@ -3343,9 +3343,9 @@ function reset_timers()
 	last_surge_time = 0
 	for k, v in pairs(updated_anomaly_levels) do
 		v.time = -1
-		printf("time resetted for %s", k)
+		drx_log("time resetted for %s", k)
 	end
-	printf("last_surge_time is 0")
+	drx_log("last_surge_time is 0")
 end
 
 function print_anomalies()
@@ -3363,7 +3363,7 @@ function debug_spawn_anomaly(sec)
 	local level_name = level.name()
 	local level_data = get_level_data(level_name)
 	if not level_data then
-		printf("Error, unable to get data for %s", level_name)
+		drx_log("Error, unable to get data for %s", level_name)
 		return
 	end
 
@@ -3384,7 +3384,7 @@ function update_dynamic_anomalies_on_level_after_surge(level_name)
 	local function generate_anomalies()
 		local level_data = get_level_data(level_name)
 		if not level_data then
-			printf("Error, unable to get data for %s", level_name)
+			drx_log("Error, unable to get data for %s", level_name)
 			return
 		end
 
@@ -3414,7 +3414,7 @@ function update_dynamic_anomalies_on_level_after_surge(level_name)
 					local anomaly_list = collect_section(level_file, "anomaly_types")
 					if anomaly_list and #anomaly_list >= 1 then
 						local anomaly_type = anomaly_list[random(#anomaly_list)]
-						printf("picked anomaly type %s", anomaly_type)
+						drx_log("picked anomaly type %s", anomaly_type)
 
 						if not anomalies_by_smart[smart_name] then anomalies_by_smart[smart_name] = {} end
 						local j = size_table(anomalies_by_smart[smart_name])
@@ -3430,10 +3430,10 @@ function update_dynamic_anomalies_on_level_after_surge(level_name)
 							j = j + 1
 						end
 					else
-						printf("No dynamic anomaly types specified for level %s", level_name)
+						drx_log("No dynamic anomaly types specified for level %s", level_name)
 					end
 				else
-					printf("no anomalies spawn on smart %s, level %s in restriction", smart_name, level_name)
+					drx_log("no anomalies spawn on smart %s, level %s in restriction", smart_name, level_name)
 				end
 			end
 		end
@@ -3460,7 +3460,7 @@ function update_dynamic_anomalies_on_level_after_surge(level_name)
 			end
 			return true
 		end, function()
-			printf("anomalies updated after surge on level %s", level_name)
+			drx_log("anomalies updated after surge on level %s", level_name)
 		end)
 	end
 end
@@ -3499,11 +3499,11 @@ function force_clean_dynamic_anomalies_global()
 					local se_obj = sim_object(sim, v1)
 					if se_obj then
 						if IsAnomaly(_, se_obj:clsid()) then
-							printf("Deleting anomaly %s, %s globally, level %s", se_obj:section_name(), v1, k)
+							drx_log("Deleting anomaly %s, %s globally, level %s", se_obj:section_name(), v1, k)
 							alife_record(se_obj ,false)
 							sim:release(se_obj, true)
 						else
-							printf("Error, object is not an anomaly, %s, %s, on level %s", se_obj:section_name(), v1, k)
+							drx_log("Error, object is not an anomaly, %s, %s, on level %s", se_obj:section_name(), v1, k)
 						end
 					end
 
@@ -3520,7 +3520,7 @@ function force_clean_dynamic_anomalies_global()
 					v.anomalies_properties[v1] = nil
 					v.anomalies[k1] = nil
 				else
-					printf("can't delete anomaly %s globally, level %s, in restriction", v1, k)
+					drx_log("can't delete anomaly %s globally, level %s, in restriction", v1, k)
 				end
 			end
 
@@ -3541,7 +3541,7 @@ function force_clean_dynamic_anomalies_global()
 										sim:release(o, true)
 									end
 								else
-									printf("Error, can't remove old anomaly %s, level %s, in restriction", anom_id, k)
+									drx_log("Error, can't remove old anomaly %s, level %s, in restriction", anom_id, k)
 									fully_cleaned = false
 								end
 							end
@@ -3550,7 +3550,7 @@ function force_clean_dynamic_anomalies_global()
 				end
 				v.cleaned_old_anomalies = fully_cleaned
 			else
-				printf("old anomalies already cleaned on level %s", k)
+				drx_log("old anomalies already cleaned on level %s", k)
 			end
 		end
 	end
@@ -3583,7 +3583,7 @@ function force_clean_dynamic_anomalies_global()
 		end
 	end
 
-	printf("Cleaned dynamic anomalies globally")
+	drx_log("Cleaned dynamic anomalies globally")
 	if settings.save_after_cleanup then
 		CreateTimeEvent("drx_da_save_after_cleanup", 0, 0.1, function()
 			exec_console_cmd("save " .. (user_name() or "") .. " - DAO tempsave")
