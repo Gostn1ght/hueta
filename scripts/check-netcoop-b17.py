@@ -31,6 +31,7 @@ shift=false;f={ret_value=true};on_before_key_press(42,1,nil,f);assert(f.ret_valu
 client=false;assert(not netcoop_drag_prompt({},dead));client=true
 assert(not netcoop_drag_prompt({},{kind='npc',alive=function()return true end}))
 assert(not netcoop_drag_prompt({},{kind='box',alive=function()return false end}))
+clsid={script_actor=7};assert(netcoop_drag_prompt({},{kind='player',clsid=function()return 7 end,alive=function()return false end}))
 ''')
 lua.execute(r'''
 client=false;clock=100;ready={[1]=true,[2]=true,[3]=true};actors={};calls={};settings={electric_field_modifier=1}

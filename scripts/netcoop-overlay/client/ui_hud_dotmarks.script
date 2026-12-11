@@ -4037,7 +4037,9 @@ end
 --- @param mark utils_catspaw_hudmarks.UIHUDMarker
 function netcoop_drag_prompt(args,obj)
     if not (netcoop_pure_client and netcoop_pure_client() and obj and obj.alive and not obj:alive()) then return false end
-    if not ((IsStalker and IsStalker(obj)) or (IsMonster and IsMonster(obj))) then return false end
+    local class=obj.clsid and obj:clsid()
+    local player=class and clsid and ((clsid.script_actor and class==clsid.script_actor) or (clsid.actor and class==clsid.actor))
+    if not (player or (IsStalker and IsStalker(obj)) or (IsMonster and IsMonster(obj))) then return false end
     args.netcoop_drag=true;args.key=bind_to_dik(key_bindings.kUSE);args.mod=0;args.mode=0
     args.text=gts("st_netcoop_corpse_drag");args.act="";args.long=false
     args.func=function(id)if netcoop_corpse_drag_press then return netcoop_corpse_drag_press(id)end;return false end
