@@ -2451,8 +2451,8 @@ void CCar::PhDataUpdate(float step)
 		{
 			if (!bw.pwheel) continue;
 			const float base = bw.pwheel->collision_params.base_mu_factor > 0.f ? bw.pwheel->collision_params.base_mu_factor : 1.f;
-			const u16 dlvl = bw.pwheel->DamageLevel();
-			const float dmg_scale = (dlvl >= 2) ? 0.30f : (dlvl == 1) ? 0.65f : 1.f;
+			const float whp = bw.pwheel->Health();
+			const float dmg_scale = (whp <= 1.f) ? 0.30f : (whp <= 50.f) ? 0.65f : 1.f;
 			bw.pwheel->collision_params.mu_factor = base * dmg_scale * (drifting ? 0.42f : 1.f);
 		}
 	}
