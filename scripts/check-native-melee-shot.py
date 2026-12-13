@@ -34,8 +34,8 @@ struct CEntity{virtual ~CEntity()=default;bool local=true;Fvector pos;
  bool Local(){return local;}bool Local()const{return local;}u16 ID(){return 10;}Fvector Position(){return pos;}
  void g_fireParams(CWeapon*,Fvector& p,Fvector& d){p=pos;d={0,0,1};}};
 struct Item{CWeapon* weapon=nullptr;CWeapon* cast_weapon(){return weapon;}};using PIItem=Item*;
-struct CActor:CEntity{bool seated=false;Item* active=nullptr;
- bool netcoop_seated(){return seated;}CActor& inventory(){return *this;}PIItem ActiveItem(){return active;}} fixture_actor;
+struct CActor:CEntity{bool seated=false,zooming=false;Item* active=nullptr;
+ bool netcoop_seated(){return seated;}bool IsZoomAimingMode()const{return zooming;}void SetZoomAimingMode(bool v){zooming=v;}CActor& inventory(){return *this;}PIItem ActiveItem(){return active;}} fixture_actor;
 template<class T,class V>T smart_cast(V* p){return dynamic_cast<T>(p);}
 namespace netcoop{
  bool online=true,client=false,copy=true,owns=true;CActor* victim=nullptr;
@@ -70,6 +70,7 @@ struct CWeapon:CHudItem{
  bool server=true;CEntity* parent=&fixture_actor;Magazine m_magazine;int iAmmoElapsed=0;
  Fvector m_netcoop_aim_pos,m_netcoop_aim_dir;u32 m_netcoop_aim_time=0,m_netcoop_last_shot=0,m_netcoop_budget_time=1000;
  float m_netcoop_shot_budget=3,fOneShotTime=.1f,fModeShotTime=0;
+ struct{bool m_bIsZoomModeNow=false;float m_fZoomRotationFactor=0.f;}m_zoom_params;
  virtual ~CWeapon()=default;
  CEntity* H_Parent(){return parent;}bool OnServer(){return server;}u16 ID(){return 20;}
  std::string cNameSect(){return "wpn_knife";}

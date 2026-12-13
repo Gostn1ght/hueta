@@ -44,7 +44,7 @@ struct CGameObject:CObject{};
 struct Item{virtual ~Item()=default;};using PIItem=Item*;
 struct CTorch:Item{bool active=false;bool torch_active()const{return active;}};
 struct Inventory{std::vector<PIItem> m_all;};
-struct CActor:CGameObject{bool seated=false;bool netcoop_seated(){return seated;}Inventory bag;Inventory& inventory(){return bag;}};
+struct CActor:CGameObject{bool seated=false,zooming=false;bool netcoop_seated(){return seated;}bool IsZoomAimingMode()const{return zooming;}void SetZoomAimingMode(bool v){zooming=v;}Inventory bag;Inventory& inventory(){return bag;}};
 template<class T,class U>T smart_cast(U* o){return dynamic_cast<T>(o);}
 struct CEnvDescriptorMixer{Fvector sun_color,hemi_color,ambient;};
 struct EnvironmentState{CEnvDescriptorMixer* CurrentEnv=nullptr;};
@@ -76,6 +76,7 @@ struct CWeapon:CHudItem{
  float fOneShotTime=0.1f,fModeShotTime=0.f,m_netcoop_shot_budget=3.f;u32 m_netcoop_budget_time=0;
  struct Name{const char* c_str()const{return "wpn";}};Name cNameSect()const{return Name{};}
  bool netcoop_shot_allowed();
+ struct{bool m_bIsZoomModeNow=false;float m_fZoomRotationFactor=0.f;}m_zoom_params;
  unsigned iAmmoElapsed=1;std::vector<int> m_magazine{1};unsigned sounds=0,callbacks=0,bullets=0;
  CObject* H_Parent(){return parent;}bool OnServer(){return netcoop::enabled()&&!netcoop::pure_client();}
  void OnShot(){assert(bullets==0);if(OnServer())assert(netcoop::fixture_scoped_actor==parent);++sounds;++callbacks;}
