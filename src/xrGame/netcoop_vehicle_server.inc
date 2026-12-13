@@ -145,7 +145,7 @@ static void vehicle_send_state(xrServer* server, CCar* car, const VehicleRuntime
 	P.w_u16(car->ID());
 	P.w_u8(u8((car->netcoop_engine_on() ? 1 : 0) | (car->m_netcoop_lights ? 2 : 0) | (car->netcoop_aux_lights()<<2) |
 		(car->netcoop_is_heli() ? 64:0) | ((car->netcoop_is_heli() ? car->netcoop_heli_gear_down() : car->netcoop_parking_brake()) ? 32:0) |
-		(car->netcoop_is_heli() && car->netcoop_heli_gear_position()>0.01f && car->netcoop_heli_gear_position()<0.99f ? 128:0)));
+		(car->netcoop_heli_gear_moving() ? 128:0)));
 	P.w_u8(v.keys);
 	P.w_float(car->netcoop_rpm());
 	P.w_float(car->netcoop_steer());
@@ -661,10 +661,15 @@ void vehicle_server_update(xrServer* server)
 			v.keys = 0;
 			v.dirty = true;
 		}
-		const u32 period = occupied || car->netcoop_engine_on() ? 100u : 2000u;
+		const bool gear_moving=car->netcoop_heli_gear_moving();
+        // Keep sending while the last pilot is leaving. Deliver both change
+        // of direction (dirty above) and the final lock reliably.
+        if (v.sent_gear_moving!=gear_moving) v.dirty=true;
+        const u32 period = occupied || gear_moving || car->netcoop_engine_on() ? 100u : 2000u;
 		if (v.dirty || now - v.sent >= period)
 		{
 			vehicle_send_state(server, car, v, v.dirty);
+            v.sent_gear_moving=gear_moving;
 			v.sent = now;
 			v.dirty = false;
 		}

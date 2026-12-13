@@ -428,6 +428,12 @@ void CCar::net_Destroy()
 		if(gear.bone!=BI_NONE) pKinematics->LL_GetBoneInstance(gear.bone).reset_callback();
 		gear.geom=nullptr;gear.bone=BI_NONE;
 	}
+    for (auto& link : m_netcoop_heli.links) {
+        for (u16 id : {link.door, link.sleeve, link.piston})
+            if (id!=BI_NONE && pKinematics && id<pKinematics->LL_BoneCount())
+                pKinematics->LL_GetBoneInstance(id).reset_callback();
+        link=NetcoopHeli::Link();
+    }
 	m_netcoop_heli.on = false;
 	m_netcoop_heli.rotor_anim = false;
 	CScriptEntity::net_Destroy();

@@ -21,7 +21,8 @@ car = (ROOT / 'src/xrGame/Car.cpp').read_text(encoding='utf-8') + (ROOT / 'src/x
 header = (ROOT / 'src/xrGame/Car.h').read_text(encoding='utf-8')
 flight = body(car, 'void CCar::netcoop_heli_step(')
 safe_cycle = body(car, 'static CBlend* car_play_cycle_safe(')
-gear_code=body(car,'static void heli_gear_body_frame(')+'\n'+body(car,'static void heli_gear_form(')+'\n'+'\n'.join(body(car,signature) for signature in ('void CCar::netcoop_heli_gear_step(', 'void CCar::netcoop_heli_toggle_gear(', 'void CCar::netcoop_heli_gear_replica('))
+helpers=car[car.index('static void heli_gear_form('):car.index('void CCar::netcoop_heli_load()')]
+gear_code='\n'.join(body(car,signature) for signature in ('void CCar::netcoop_heli_apply_gear(', 'void CCar::netcoop_heli_gear_step(', 'void CCar::netcoop_heli_toggle_gear(', 'void CCar::netcoop_heli_gear_replica(', 'void CCar::netcoop_heli_sample_step('))
 gravity = '\n'.join(body(car, signature) for signature in (
     'void CCar::PhTune(', 'float CCar::EffectiveGravity(', 'float CCar::AntiGravityAccel('))
 heli = header[header.index('struct NetcoopHeli'):header.index('} m_netcoop_heli;') + len('} m_netcoop_heli;')]
@@ -111,13 +112,13 @@ struct CCar {
  CPhysicsShell* test_shell=nullptr;IKinematics visual;bool has_visual=true,b_engine_on=true;
  u8 m_netcoop_keys=0;float m_fuel=100,m_current_rpm=0,m_min_rpm=100,m_max_rpm=1000,m_fuel_consumption=0;
  unsigned crashes=0;float health=1;void netcoop_heli_crash(){++crashes;}
- void ChangeCondition(float delta){health+=delta;}void StopEngine(){b_engine_on=false;}unsigned ID(){return 42;}void netcoop_heli_gear_step(float);void netcoop_heli_toggle_gear();void netcoop_heli_gear_replica(bool,float);
+ void ChangeCondition(float delta){health+=delta;}void StopEngine(){b_engine_on=false;}unsigned ID(){return 42;}void netcoop_heli_apply_gear(float);void netcoop_heli_sample_step(float);void netcoop_heli_gear_step(float);void netcoop_heli_toggle_gear();void netcoop_heli_gear_replica(bool,float);
  CPhysicsShell* PPhysicsShell(){return test_shell;}
  IKinematics* Visual(){return has_visual?&visual:nullptr;}
  void netcoop_heli_weather() {}
  void netcoop_heli_step(float dt);
  void PhTune(float);float EffectiveGravity();float AntiGravityAccel();
-''' + heli + '\n};\n' + gravity + '\n' + flight + '\n' + gear_code + '\n' + safe_cycle + r'''
+''' + heli + '\n};\n' + gravity + '\n' + helpers + '\n' + flight + '\n' + gear_code + '\n' + safe_cycle + r'''
 void step(CCar& car,unsigned ticks){
  auto& s=*car.test_shell;
  for(unsigned t=0;t<ticks;++t){
@@ -212,6 +213,52 @@ int main(){
  Fvector expected,actual,model_point{1,.8f,-2};model_world.transform_tiny(expected,model_point);
  Fvector local_point;to_body.transform_tiny(local_point,model_point);body_world.transform_tiny(actual,local_point);
  assert(std::fabs(actual.x-expected.x)<1e-5f && std::fabs(actual.y-expected.y)<1e-5f && std::fabs(actual.z-expected.z)<1e-5f);
+ // Sweep both sides in model space. Check hydraulic end fittings, not
+ // just interpolation endpoints. Reversing must retrace the same path.
+ for(int i=0;i<=120;++i){
+  const float phase=i/120.f;
+  const float t=gear_fold(phase,false);
+  assert(t>=0&&t<=1&&gear_support_depth(phase)>=0);
+  assert(gear_fold(phase,true)>=0&&gear_fold(phase,true)<=1);
+  if(i && i<120)assert(t<=gear_fold((i-1)/120.f,false));
+  const float door=gear_door_angle(phase);
+  if(t>0 && t<1)assert(door>.87f);
+  for(float sign:{-1.f,1.f}){
+   Fvector pivot2{sign*.57f,.03f,-2.62f},axis2{0,0,1};
+   Fvector upper{sign*.77f,1.10f,-1.74f},lower{sign*1.355f,-.14338364f,-2.62f};
+   Fmatrix moved;moved.c=lower;
+   heli_gear_form(moved,axis2,pivot2,sign*1.902408885f,no_travel,t);
+   Fvector line;line.sub(moved.c,upper);
+   assert(line.magnitude()<1.71f&&line.magnitude()>.86f);
+   Fmatrix mount,rod;mount.c=upper;rod.c=lower;
+   gear_shock_form(mount,upper,lower,moved.c,false);
+   gear_shock_form(rod,upper,lower,moved.c,true);
+   Fvector error;error.sub(mount.c,upper);assert(error.magnitude()<.00001f);
+   error.sub(rod.c,moved.c);assert(error.magnitude()<.00001f);
+   Fvector initial,orient;initial.sub(lower,upper);mount.transform_dir(orient,initial);
+   error.crossproduct(orient,line);assert(error.magnitude()<.00001f&&orient.dotproduct(line)>0);
+  }
+ }
+ assert(gear_support_depth(0.f)==0.f&&std::fabs(gear_support_depth(1.f)-.50338364f)<.00001f);
+ assert(gear_door_angle(0.f)<-1.57f&&gear_door_angle(1.f)==0.f);
+ gh.articulated=true;gh.gears[0].angle=-1.902408885f;gh.gears[0].axis=axis;
+ gh.gears[0].pivot.set(-.57f,.03f,-2.62f);gh.gears[0].rest.c.set(-1.515f,-.14338364f,-2.62f);
+ gh.gears[0].travel=no_travel;
+ b.netcoop_heli_gear_replica(false,.475f);
+ assert(gh.gear_position==.5f);
+ b.netcoop_heli_sample_step(.016f);
+ assert(gh.gear_position<.5f&&gh.gear_position>.475f);
+ for(int i=0;i<20;++i)b.netcoop_heli_sample_step(.016f);
+ assert(gh.gear_position==.475f);
+ const Fvector intermediate=shape.form.c;
+ b.netcoop_heli_gear_replica(true,.525f);
+ for(int i=0;i<20;++i)b.netcoop_heli_sample_step(.016f);
+ assert(gh.gear_position==.525f);
+ b.netcoop_heli_gear_replica(false,.475f);
+ for(int i=0;i<20;++i)b.netcoop_heli_sample_step(.016f);
+ Fvector residual;residual.sub(intermediate,shape.form.c);assert(residual.magnitude()<.00001f);
+ b.netcoop_heli_gear_replica(false,0.f);assert(gh.gear_position==0&&shape.form.c.y>.9f);
+ b.netcoop_heli_gear_replica(true,1.f);assert(gh.gear_position==1&&shape.form.c.y<0);
  // Manual Mi-24 controls retain collective on release, not a height hold.
  CPhysicsShell manual_shell;CCar manual;manual.test_shell=&manual_shell;
  auto& mh=manual.m_netcoop_heli;mh.on=true;mh.pilot=true;mh.auto_collective=false;mh.auto_level=false;

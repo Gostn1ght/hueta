@@ -127,12 +127,15 @@ void client_on_vehicle(NET_Packet& P)
 	for (u16& id : seats)
 		id = P.r_u16();
 	VehicleHud hud;hud.rpm=rpm;hud.flags=flags;u64 glass=0;
-	float gear_position=1.f;
+	float gear_position=(flags & 32) ? 1.f:0.f;
 	if(P.r_elapsed()==26 || P.r_elapsed()==30) {
 		hud.speed=P.r_float();hud.fuel=P.r_float();hud.tank=P.r_float();hud.health=P.r_float();hud.gear=P.r_u16();glass=P.r_u64();
 		if(!_valid(hud.speed) || !_valid(hud.fuel) || !_valid(hud.tank) || !_valid(hud.health))return;
 		if(P.r_elapsed()==4) {gear_position=P.r_float();if(!_valid(gear_position) || gear_position<0.f || gear_position>1.f)return;}
-		s_vehicle_hud[car_id]=hud;
+		// Helicopters have no transmission. Reuse the local HUD field for
+        // extension percentage without changing the vehicle packet layout.
+        if (flags & 64) hud.gear=u16(gear_position*100.f+.5f);
+        s_vehicle_hud[car_id]=hud;
 	}
 	CCar* car = smart_cast<CCar*>(Level().Objects.net_Find(car_id));
 	if (!car)
