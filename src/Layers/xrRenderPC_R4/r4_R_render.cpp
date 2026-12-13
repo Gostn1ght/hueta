@@ -164,7 +164,7 @@ static void draw_ghost_geometry(IRenderVisual* visual, const Fmatrix& world, con
     LPCSTR tex = visual->getDebugTexture();
     if (!tex || !tex[0]) tex = "ed\\ed_nodata";
     string512 key;
-    xr_snprintf(key, sizeof(key), "%d|%s", mode, tex);
+    xr_sprintf(key, "%d|%s", mode, tex);
     ref_shader& shader = s_ghost_shaders[key];
     if (!shader)
     {

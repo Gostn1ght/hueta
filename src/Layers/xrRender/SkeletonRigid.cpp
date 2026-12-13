@@ -50,7 +50,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
 			float dist_k = dist / perceived_dist;
 			float ssa = _max(Device.CalcSSADynamic(sphere.P, sphere.R), 0.0001f);
 			float ssa_k = IK_CALC_SSA / ssa;
-			update_rate_k = clamp(ssa_k, 1.f, 6.f);
+			update_rate_k = _min(6.f, _max(1.f, ssa_k));
 
 			// Visibility check, perform always
 			bool visibleCheck = (perceived_dist < IK_ALWAYS_CALC_DIST) || ::Render->ViewBase.testSphere_dirty(sphere.P, sphere.R);
