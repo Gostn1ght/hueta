@@ -406,7 +406,9 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
 	{
 		CObject* pActor_owner = smart_cast<CObject*>(m_pOwner);
 
-		if (Level().CurrentViewEntity() == pActor_owner)
+		if (Level().CurrentViewEntity() == pActor_owner ||
+            (netcoop::pure_client() && CurrentGameUI()->GetActorMenu().GetMenuMode() == mmDeadBodySearch &&
+             m_pOwner == CurrentGameUI()->GetActorMenu().GetPartner()))
 			CurrentGameUI()->OnInventoryAction(pIItem, GE_OWNERSHIP_REJECT);
 	};
 	if (network_drop)

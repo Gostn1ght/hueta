@@ -14,6 +14,7 @@
 #include "Grenade.h"
 #include "PhysicsSkeletonObject.h"
 #include "netcoop.h"
+#include "netcoop_prop_mass.h"
 #include "entity_alive.h"
 #include "../xrServerEntities/PHSynchronize.h"
 #include "inventory_item.h"
@@ -300,12 +301,21 @@ BOOL CPhysicsShellHolder::net_Spawn(CSE_Abstract* DC)
 void CPhysicsShellHolder::PHHit(SHit& H)
 {
 	float impulse = H.phys_impulse();
+    // Replicated props use the authority's trajectory, never a second impulse.
+    if(netcoop::pure_client() && !smart_cast<CEntityAlive*>(this) &&
+       !smart_cast<CMissile*>(this) && !smart_cast<CCustomRocket*>(this))return;
+
 	if (netcoop::enabled() && !netcoop::pure_client() && m_pPhysicsShell &&
 		H.type() == ALife::eHitTypeFireWound && !smart_cast<CEntityAlive*>(this) && !smart_cast<CMissile*>(this))
 	{
 		// Bullet momentum, not a mass increase: a 7.62 mm shot cannot launch
 		// a barrel like a rocket. Explosion impulses and thrown missiles stay stock.
 		impulse = _min(impulse, _min(8.f, m_pPhysicsShell->getMass() * 0.6f));
+        if(cNameVisual().size() && netcoop_prop_mass::classify(cNameVisual().c_str())==netcoop_prop_mass::Kind::barrel) {
+            Fvector velocity;PHGetLinearVell(velocity);
+            const float available=_valid(velocity) ? _max(0.f,2.f-velocity.dotproduct(H.direction())):0.f;
+            impulse=_min(impulse,_min(1.25f,m_pPhysicsShell->getMass()*available));
+        }
 	}
 	if (impulse > 0)
 		if (m_pPhysicsShell) m_pPhysicsShell->applyHit(H.bone_space_position(), H.direction(), impulse,

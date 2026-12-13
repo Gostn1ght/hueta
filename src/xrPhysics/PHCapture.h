@@ -26,6 +26,7 @@ public:
 	bool Failed() { return e_state == cstFree; }
 
 	void Release();
+    void SetNetworkDragAnchor(const Fvector& anchor) override;
 	void RemoveConnection(IPhysicsShellHolder* O);
 
 protected:
@@ -50,6 +51,11 @@ protected:
 	bool b_collide;
 	bool b_disabled;
 	bool b_character_feedback;
+    bool m_network_drag=false;
+    Fvector m_network_anchor{},m_network_position{},m_network_velocity{};
+    bool m_network_seeded=false;
+    float m_network_step=.02f;
+    void CapturePosition(Fvector& point);
 
 private:
 	enum

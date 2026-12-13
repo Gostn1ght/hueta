@@ -52,6 +52,7 @@ void client_on_script(NET_Packet& P)
 	if (!xr_strcmp(channel, "netcoop_zones")) return client_on_zones(data);
     if(!xr_strcmp(channel,"netcoop_perf_capability")){s_client_perf_supported=!xr_strcmp(data,"1");return;}
 	if (!xr_strcmp(channel, "netcoop_corpse_drag")) return corpse_drag_client_state(!xr_strcmp(data, "1"));
+    if(!xr_strcmp(channel,"netcoop_corpse_drag_target")){unsigned id=65535;char extra=0;if(sscanf(data,"%u %c",&id,&extra)==1&&id<65535)corpse_drag_client_target(u16(id));return;}
 	if (!xr_strcmp(channel,"netcoop_life_ended")) {
 		::luabind::functor<void> ended;
 		if(ai().script_engine().functor("netcoop_login_ui.on_life_ended",ended)) {

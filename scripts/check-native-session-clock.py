@@ -40,6 +40,7 @@ bool pure=true;bool pure_client(){return pure;}
 u32 now=1000;u32 real_time_ms(){return now;}
 bool s_snapshot_clock_valid=false,s_clock_prev_valid=false,s_respawn_sent=false,s_own_dead=false;
 bool s_client_perf_supported=false;
+void corpse_drag_client_state(bool){}
 double s_clock_now_max=0,s_clock_prev_max=0,s_clock_candidate=0,s_clock_applied=0;
 u32 s_clock_bucket_time=0,s_clock_candidates=0,s_clock_applied_time=0;
 float s_snap_interval=33,s_frame_ema=33,s_snap_jitter=5;

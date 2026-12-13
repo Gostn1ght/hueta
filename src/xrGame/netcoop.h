@@ -170,6 +170,10 @@ void script_preview_draw();
 void script_command(LPCSTR text);
 bool corpse_drag_use(CActor* actor, CObject* target, u16 bone, bool shift);
 void corpse_drag_client_state(bool active);
+void corpse_drag_client_target(u16 id);
+void corpse_drag_client_update();
+bool corpse_drag_active(CActor* actor);
+bool corpse_drag_press(u16 expected_id);
 bool server_corpse_drag_command(xrServer* server, xrClientData* client, LPCSTR text);
 void server_corpse_drag_update(xrServer* server);
 bool server_corpse_dragging(CObject* object);
@@ -409,6 +413,7 @@ bool server_script_transfer(u16 from, u16 to, u16 item);
 bool script_item_action(int kind, u16 item, u16 target, LPCSTR action);
 // Lua (server): netcoop_actor_login(actor_id) -> account login of that player's Actor, "" otherwise.
 LPCSTR script_actor_login(u16 actor_id);
+bool script_actor_ready(u16 actor_id);
 // Lua (server): netcoop_players() -> "id id ..." of logged-in players' Actors.
 LPCSTR script_players();
 // Lua (server, location cluster): "map map ..." served by other servers of

@@ -74,8 +74,9 @@ bool CPHCapture::Invalid()
 		!m_character->b_exist;
 }
 
-void CPHCapture::PhDataUpdate(dReal /**step/**/)
+void CPHCapture::PhDataUpdate(dReal step)
 {
+    if (_valid(float(step)) && step>0) m_network_step=_min(float(step),.05f);
 	switch (e_state)
 	{
 	case cstFree:
@@ -141,9 +142,45 @@ void CPHCapture::PhTune(dReal /**step/**/)
 	}
 }
 
+void CPHCapture::SetNetworkDragAnchor(const Fvector& anchor)
+{
+    if (!_valid(anchor)) return;
+    m_network_drag=true;m_network_anchor=anchor;
+    m_pull_distance=_max(m_pull_distance,3.f);
+    b_character_feedback=false;
+    m_taget_element->Enable();
+}
+
+void CPHCapture::CapturePosition(Fvector& point)
+{
+    if (!m_network_drag) {
+        point.set(m_capture_bone->mTransform.c);
+        m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(point);
+        return;
+    }
+    point=m_network_anchor;
+    // Do not stretch a blocked ragdoll through a wall with the virtual hand.
+    Fvector body,delta;m_taget_element->GetGlobalPositionDynamic(&body);
+    delta.sub(point,body);float length=delta.magnitude();
+    if (length>.8f) point.mad(body,delta,.8f/length);
+    if(!m_network_seeded){m_network_position=point;m_network_velocity.set(0,0,0);m_network_seeded=true;}
+    else {
+        Fvector previous=m_network_position;
+        delta.sub(point,previous);length=delta.magnitude();
+        const float fraction=1.f-std::exp(-m_network_step/.06f);
+        const float scale=length>EPS ? _min(fraction,8.f*m_network_step/length):0.f;
+        point.mad(previous,delta,scale);
+        delta.sub(point,body);length=delta.magnitude();
+        if(length>.8f)point.mad(body,delta,.8f/length);
+        m_network_velocity.sub(point,previous);m_network_velocity.mul(1.f/m_network_step);
+        const float speed=m_network_velocity.magnitude();if(speed>8.f)m_network_velocity.mul(8.f/speed);
+        m_network_position=point;
+    }
+}
+
 void CPHCapture::PullingUpdate()
 {
-	if (!m_taget_element->isActive() || inl_ph_world().Device().dwTimeGlobal - m_time_start > m_capture_time)
+	if (!m_taget_element->isActive() || (!m_network_drag && inl_ph_world().Device().dwTimeGlobal - m_time_start > m_capture_time))
 	{
 		Release();
 		return;
@@ -152,8 +189,7 @@ void CPHCapture::PullingUpdate()
 	Fvector dir;
 	Fvector capture_bone_position;
 	//CObject* object=smart_cast<CObject*>(m_character->PhysicsRefObject());
-	capture_bone_position.set(m_capture_bone->mTransform.c);
-	m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(capture_bone_position);
+	CapturePosition(capture_bone_position);
 	m_taget_element->GetGlobalPositionDynamic(&dir);
 	dir.sub(capture_bone_position, dir);
 	if (!_valid(dir) || !_valid(m_pull_distance) || m_pull_distance <= 0.f)
@@ -176,6 +212,20 @@ void CPHCapture::PullingUpdate()
 	}
 	if (dist > EPS) dir.set(dir.x / dist, dir.y / dist, dir.z / dist);
 	else dir.set(1.f, 0.f, 0.f); // coincident anchors still need a valid motor basis
+    if (m_network_drag)
+    {
+        // Force-only network drag: no massive virtual hand, rigid rotation
+        // motor or reaction force on the capturer. ODE keeps world contacts.
+        Fvector velocity;static_cast<CPHElement*>(m_taget_element)->get_LinearVel(velocity);
+        const float mass=m_taget_element->PhysicsShell()->getMass();
+        if(!_valid(velocity)||!_valid(mass)||mass<=0.f){Release();return;}
+        Fvector acceleration;acceleration.set(dir);acceleration.mul(dist*64.f);
+        Fvector damping;damping.sub(m_network_velocity,velocity);damping.mul(16.f);acceleration.add(damping);
+        const float magnitude=acceleration.magnitude();
+        if(!_valid(magnitude)){Release();return;}
+        if(magnitude>EPS){acceleration.mul(1.f/magnitude);m_taget_element->applyForce(acceleration,_min(mass,120.f)*_min(magnitude,18.f));}
+        return;
+    }
 	if (dist < m_capture_distance)
 	{
 		m_back_force = 0.f;
@@ -198,6 +248,7 @@ void CPHCapture::PullingUpdate()
 		dJointSetBallAnchor(m_joint, capture_bone_position.x, capture_bone_position.y, capture_bone_position.z);
 
 
+
 		dJointSetAMotorAxis(m_ajoint, 0, 1, dir.x, dir.y, dir.z);
 
 		// Euler motor axes must be perpendicular for every direction, including
@@ -214,13 +265,13 @@ void CPHCapture::PullingUpdate()
 		//dJointSetAMotorParam(m_ajoint,dParamHiStop3 ,hi);	
 
 
-		dJointSetAMotorParam(m_ajoint, dParamFMax, m_capture_force * 0.2f);
+		dJointSetAMotorParam(m_ajoint, dParamFMax, m_network_drag ? 0.f : m_capture_force * 0.2f);
 		dJointSetAMotorParam(m_ajoint, dParamVel, 0.f);
 
-		dJointSetAMotorParam(m_ajoint, dParamFMax2, m_capture_force * 0.2f);
+		dJointSetAMotorParam(m_ajoint, dParamFMax2, m_network_drag ? 0.f : m_capture_force * 0.2f);
 		dJointSetAMotorParam(m_ajoint, dParamVel2, 0.f);
 
-		dJointSetAMotorParam(m_ajoint, dParamFMax3, m_capture_force * 0.2f);
+		dJointSetAMotorParam(m_ajoint, dParamFMax3, m_network_drag ? 0.f : m_capture_force * 0.2f);
 		dJointSetAMotorParam(m_ajoint, dParamVel3, 0.f);
 
 
@@ -274,8 +325,8 @@ void CPHCapture::CapturedUpdate()
 		m_taget_element->Enable();
 	}
 
-	if (!m_taget_element->isActive() || dDOT(m_joint_feedback.f2, m_joint_feedback.f2) > m_capture_force *
-		m_capture_force)
+	if (!m_taget_element->isActive() || (!m_network_drag && dDOT(m_joint_feedback.f2, m_joint_feedback.f2) > m_capture_force *
+		m_capture_force))
 	{
 		Release();
 		return;
@@ -293,8 +344,7 @@ void CPHCapture::CapturedUpdate()
 
 	Fvector capture_bone_position;
 	//CObject* object=smart_cast<CObject*>(m_character->PhysicsRefObject());
-	capture_bone_position.set(m_capture_bone->mTransform.c);
-	m_character->PhysicsRefObject()->ObjectXFORM().transform_tiny(capture_bone_position);
+	CapturePosition(capture_bone_position);
 	dBodySetPosition(m_body, capture_bone_position.x, capture_bone_position.y, capture_bone_position.z);
 }
 

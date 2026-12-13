@@ -1591,4 +1591,5 @@
   <string id="st_netcoop_workshop_timeout"><text>Ответ задерживается. Повторный клик повторит тот же запрос без повторного расхода.</text></string>
   <string id="st_netcoop_upgrade_missing"><text>Не хватает комплекта модификации: %s</text></string>
   <string id="st_netcoop_cooking_unconfirmed"><text>Получение блюда не подтверждено. Повторите тот же запрос — повторного расхода не будет.</text></string>
+    <string id="st_netcoop_corpse_drag"><text>Тащить / отпустить</text></string>
 </string_table>
