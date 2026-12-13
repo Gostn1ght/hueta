@@ -39,7 +39,7 @@ struct CCar{
  float m_fuel=1,m_current_rpm=0,m_netcoop_low_rpm_seconds=0;
  float m_min_rpm=100,m_torque_rpm=300,m_max_rpm=600,m_power_rpm=450;
  float m_rpm_increment_factor=.5f,m_rpm_decrement_factor=.5f,m_current_engine_power=10000;
- bool m_speed_governed=false,b_transmission_switching=false,b_clutch=true,fwp=true,bkp=false,brp=false,m_netcoop_parking=false;
+ bool m_speed_governed=false,b_transmission_switching=false,b_clutch=true,fwp=true,bkp=false,brp=false,m_netcoop_parking=false,m_netcoop_totalled=false;
  float wheels=0;float EngineRpmFromWheels(){return wheels;}
  bool netcoop_manual_controls()const{return netcoop::active;}
  float EngineDriveSpeed();float EngineCurTorque();bool b_engine_on=false,b_starting=false;unsigned m_dwStartTime=0;
