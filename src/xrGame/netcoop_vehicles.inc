@@ -299,6 +299,7 @@ struct VehicleRuntime
 	u8 keys = 0;
 	u32 keys_time = 0;
 	u32 sent = 0;
+    bool sent_gear_moving = false;
 	bool dirty = true;
 	u32 transit_check = 0; // driving into a passage (V6)
 	u32 transit_refused = 0;

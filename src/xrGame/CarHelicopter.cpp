@@ -56,6 +56,57 @@ static void heli_gear_body_frame(const Fmatrix& world_shape,const Fmatrix& body_
  inverse_body.invert(body_world);model_to_body.mul_43(inverse_body,model_world);
 }
 
+// The network value is the actuator clock (0 stowed, 1 locked down).
+// Evaluate from the bind pose on every update so a reversal retraces the path.
+static float gear_ease(float t)
+{
+    t=_max(0.f,_min(1.f,t));
+    return t*t*(3.f-2.f*t);
+}
+
+static float gear_fold(float position, bool nose)
+{
+    const float phase=1.f-position;
+    return nose ? gear_ease((phase-.04f)/.88f) : gear_ease((phase-.12f)/.65f);
+}
+
+static float gear_door_angle(float position)
+{
+    const float phase=1.f-position;
+    // The exported doors are open at 90 degrees. Lift them clear of the
+    // wheel envelope, then close only after the mains reach the wells.
+    return (50.f*gear_ease(phase/.12f)-140.f*gear_ease((phase-.77f)/.23f))*.01745329252f;
+}
+
+// Align two rigid sliding pieces with the current line from mount to axle.
+// Neither mesh is stretched. Translation moves only the lower pivot.
+static void gear_shock_form(Fmatrix& form, const Fvector& upper, const Fvector& axle,
+    const Fvector& moved, bool lower)
+{
+    Fvector from,to,axis,offset;
+    from.sub(axle,upper);to.sub(moved,upper);
+    const float length=from.magnitude()*to.magnitude();
+    if (!_valid(length) || length<EPS) return;
+    axis.crossproduct(from,to);
+    const float sine=axis.magnitude();
+    offset.set(0,0,0);
+    if (lower) offset.sub(moved,axle);
+    if (sine<EPS) {form.c.add(offset);return;}
+    axis.set(axis.x/sine,axis.y/sine,axis.z/sine);
+    heli_gear_form(form,axis,lower ? axle:upper,atan2f(sine,from.dotproduct(to)),offset,1.f);
+}
+
+// Below-hull projection of the two wheel boxes, in model Y (not ODE COM).
+static float gear_support_depth(float position)
+{
+    const float main=gear_fold(position,false)*1.902408885f;
+    const float nose=gear_fold(position,true)*1.570796327f;
+    const float mainY=.03f+.945f*sinf(main)-.17338364f*cosf(main);
+    const float noseY=.75f-.99838364f*cosf(nose)-.006f*sinf(nose);
+    return _max(0.f,_max(.16f*_abs(sinf(main))+.36f*_abs(cosf(main))-mainY,
+                         .255f*(_abs(sinf(nose))+_abs(cosf(nose)))-noseY));
+}
+
 void CCar::netcoop_heli_load()
 {
 	NetcoopHeli& h = m_netcoop_heli;
@@ -119,10 +170,9 @@ void CCar::netcoop_heli_load()
  const LPCSTR angle_keys[]={"heli_gear_fold_left","heli_gear_fold_right","heli_gear_fold_nose"};
 	if(root<rest.size()) for(u32 i=0;i<3;++i) {
 		NetcoopHeli::Gear& gear=h.gears[i];gear.bone=K->LL_BoneID(names[i]);
-		if(gear.bone==BI_NONE) continue;
+		if(gear.bone>=rest.size()) {gear.bone=BI_NONE;continue;}
 		gear.geom=PPhysicsShell() ? PPhysicsShell()->get_GeomByID(gear.bone):nullptr;
-		if(!gear.geom || !gear.geom->geometry_transform()) {gear.bone=BI_NONE;gear.geom=nullptr;continue;}
-		gear.geom->get_local_form_bt(gear.rest);
+        if (gear.geom && !gear.geom->geometry_transform()) gear.geom=nullptr;
 		gear.model_travel=READ_IF_EXISTS(pSettings,r_fvector3,section,travel_keys[i],travel[i]);
 		if(!_valid(gear.model_travel) || gear.model_travel.magnitude()>3.5f) gear.model_travel=travel[i];
 		gear.model_axis=READ_IF_EXISTS(pSettings,r_fvector3,section,axis_keys[i],Fvector().set(1.f,0.f,0.f));
@@ -131,66 +181,139 @@ void CCar::netcoop_heli_load()
   gear.angle=READ_IF_EXISTS(pSettings,r_float,section,angle_keys[i],0.f);
   if(!_valid(gear.angle) || _abs(gear.angle)>180.f) gear.angle=0.f;
   gear.angle=deg2rad(gear.angle);gear.model_pivot=rest[gear.bone].c;
-  Fmatrix world_shape,to_body;gear.geom->get_xform(world_shape);
-  heli_gear_body_frame(world_shape,gear.rest,XFORM(),to_body);
-  to_body.transform_dir(gear.travel,gear.model_travel);
-  to_body.transform_dir(gear.axis,gear.model_axis);to_body.transform_tiny(gear.pivot,gear.model_pivot);
-		K->LL_GetBoneInstance(gear.bone).set_callback(bctCustom,netcoop_heli_gear_bone,this);
-		h.gear_supported=true;
-	}
+        if (gear.geom) {
+            gear.geom->get_local_form_bt(gear.rest);
+            Fmatrix world_shape,to_body;gear.geom->get_xform(world_shape);
+            heli_gear_body_frame(world_shape,gear.rest,XFORM(),to_body);
+            to_body.transform_dir(gear.travel,gear.model_travel);
+            to_body.transform_dir(gear.axis,gear.model_axis);
+            to_body.transform_tiny(gear.pivot,gear.model_pivot);
+        }
+    }
+    // A replica can draw a full rig before it gets any local contact shapes.
+    // The authority may never retract just one or two of the three legs.
+    for (const auto& gear:h.gears)
+        if (gear.bone==BI_NONE || (!gear.geom && !netcoop::pure_client())) return;
+    const LPCSTR link_names[][3]={{"bay_left","sleeve_left","piston_left"},
+                                  {"bay_right","sleeve_right","piston_right"}};
+    for (u32 i=0;i<2;++i) {
+        auto& link=h.links[i];
+        link.door=K->LL_BoneID(link_names[i][0]);
+        link.sleeve=K->LL_BoneID(link_names[i][1]);
+        link.piston=K->LL_BoneID(link_names[i][2]);
+        if (link.door>=rest.size() || link.sleeve>=rest.size() || link.piston>=rest.size()) {
+            if (_abs(h.gears[i].angle)>EPS) {
+                Msg("! [diag][heli] incomplete gear rig on %s, locked down",section);
+                return;
+            }
+            break;
+        }
+        link.hinge=rest[link.door].c;
+        link.upper=rest[link.sleeve].c;
+        link.axle=rest[link.piston].c;
+        if (i==1) h.articulated=true;
+    }
+    for (auto& gear:h.gears)
+        K->LL_GetBoneInstance(gear.bone).set_callback(bctCustom,netcoop_heli_gear_bone,this);
+    if (h.articulated) for (auto& link:h.links)
+        for (u16 id : {link.door,link.sleeve,link.piston})
+            K->LL_GetBoneInstance(id).set_callback(bctCustom,netcoop_heli_gear_bone,this);
+    h.gear_supported=true;
+    K->CalculateBones_Invalidate();
 }
 
 void CCar::netcoop_heli_gear_bone(CBoneInstance* bone)
 {
-	CCar* car=static_cast<CCar*>(bone->callback_param());
-	IKinematics* model=smart_cast<IKinematics*>(car->Visual());
-	for(u32 i=0;model && i<3;++i) {
-		const auto& gear=car->m_netcoop_heli.gears[i];
-		if(gear.bone!=BI_NONE && &model->LL_GetBoneInstance(gear.bone)==bone)
-			heli_gear_form(bone->mTransform,gear.model_axis,gear.model_pivot,gear.angle,gear.model_travel,1.f-car->m_netcoop_heli.gear_position);
-	}
+    CCar* car=static_cast<CCar*>(bone->callback_param());
+    IKinematics* model=smart_cast<IKinematics*>(car->Visual());
+    const auto& h=car->m_netcoop_heli;
+    if (!model || !h.gear_supported) return;
+    for (u32 i=0;i<3;++i) {
+        const auto& gear=h.gears[i];
+        const float amount=h.articulated ? gear_fold(h.gear_position,i==2):1.f-h.gear_position;
+        if (&model->LL_GetBoneInstance(gear.bone)==bone) {
+            heli_gear_form(bone->mTransform,gear.model_axis,gear.model_pivot,gear.angle,gear.model_travel,amount);
+            return;
+        }
+        if (!h.articulated || i==2) continue;
+        const auto& link=h.links[i];
+        if (&model->LL_GetBoneInstance(link.door)==bone) {
+            heli_gear_form(bone->mTransform,gear.model_axis,link.hinge,
+                (i==0 ? -1.f:1.f)*gear_door_angle(h.gear_position),gear.model_travel,1.f);
+            return;
+        }
+        const bool lower=&model->LL_GetBoneInstance(link.piston)==bone;
+        if (lower || &model->LL_GetBoneInstance(link.sleeve)==bone) {
+            Fmatrix axle;axle.identity();axle.c=link.axle;
+            heli_gear_form(axle,gear.model_axis,gear.model_pivot,gear.angle,gear.model_travel,amount);
+            gear_shock_form(bone->mTransform,link.upper,link.axle,axle.c,lower);
+            return;
+        }
+    }
+}
+
+void CCar::netcoop_heli_apply_gear(float position)
+{
+    auto& h=m_netcoop_heli;
+    if (position==h.gear_position) return;
+    h.gear_position=position;
+    for (auto& gear:h.gears) if (gear.geom) {
+        const float amount=h.articulated ? gear_fold(position,&gear==&h.gears[2]):1.f-position;
+        Fmatrix form=gear.rest;
+        heli_gear_form(form,gear.axis,gear.pivot,gear.angle,gear.travel,amount);
+        gear.geom->set_local_form_bt(form);
+        gear.geom->clear_cashed_tries();
+        gear.geom->clear_motion_history(true);
+    }
+    if (IKinematics* model=smart_cast<IKinematics*>(Visual())) model->CalculateBones_Invalidate();
 }
 
 void CCar::netcoop_heli_gear_step(float dt)
 {
-	NetcoopHeli& h=m_netcoop_heli;
-	if(!h.gear_supported || !_valid(dt) || dt<=0.f) return;
-	const float before=h.gear_position;
-	const float step=_min(dt,0.05f)*0.25f; // four seconds, including hydraulic travel
-	h.gear_position=h.gear_down ? _min(1.f,before+step):_max(0.f,before-step);
-	if(h.gear_position==before) return;
-	for(auto& gear:h.gears) if(gear.geom) {
-		Fmatrix form=gear.rest;heli_gear_form(form,gear.axis,gear.pivot,gear.angle,gear.travel,1.f-h.gear_position);
-		gear.geom->set_local_form_bt(form);gear.geom->clear_cashed_tries();gear.geom->clear_motion_history(true);
-	}
-	if(IKinematics* model=smart_cast<IKinematics*>(Visual())) model->CalculateBones_Invalidate();
-	if(h.gear_position==0.f || h.gear_position==1.f)
-		Msg("[diag][heli] id=%u gear=%s locked=1",ID(),h.gear_down ? "down":"up");
+    auto& h=m_netcoop_heli;
+    if (!h.gear_supported || !_valid(dt) || dt<=0.f) return;
+    const float before=h.gear_position,step=_min(dt,.05f)*.25f;
+    const float next=h.gear_down ? _min(1.f,before+step):_max(0.f,before-step);
+    if (next==before) return;
+    netcoop_heli_apply_gear(next);
+    if (next==0.f || next==1.f)
+        Msg("[diag][heli] id=%u gear=%s locked=1",ID(),h.gear_down ? "down":"up");
 }
 
 void CCar::netcoop_heli_toggle_gear()
 {
-	NetcoopHeli& h=m_netcoop_heli;
-	if(!h.on || !h.gear_supported || !h.pilot || netcoop::pure_client()) return;
-	// Weight-on-wheels lock and hydraulic power. Extension remains available
-	// with a stopped engine as an emergency gravity-assisted extension.
-	if(h.gear_down && (h.ground_height<2.f || !b_engine_on || h.rotor<0.7f)) {
-		Msg("[diag][heli] id=%u gear retraction refused: clearance=%.2f rotor=%.2f engine=%u",ID(),h.ground_height,h.rotor,b_engine_on ? 1u:0u);return;
-	}
-	h.gear_down=!h.gear_down;
-	PPhysicsShell()->Enable();
-	Msg("[diag][heli] id=%u gear target=%s",ID(),h.gear_down ? "down":"up");
+    auto& h=m_netcoop_heli;
+    if (!h.on || !h.gear_supported || !h.pilot || netcoop::pure_client() || !PPhysicsShell()) return;
+    if (h.gear_down && (h.ground_height<2.f || !b_engine_on || h.rotor<.7f)) {
+        Msg("[diag][heli] id=%u gear retraction refused: clearance=%.2f rotor=%.2f engine=%u",ID(),h.ground_height,h.rotor,b_engine_on ? 1u:0u);
+        return;
+    }
+    h.gear_down=!h.gear_down;
+    PPhysicsShell()->Enable();
+    Msg("[diag][heli] id=%u gear target=%s",ID(),h.gear_down ? "down":"up");
 }
 
 void CCar::netcoop_heli_gear_replica(bool down,float position)
 {
-	if(!_valid(position) || position<0.f || position>1.f) return;
-	m_netcoop_heli.gear_down=down;m_netcoop_heli.gear_position=position;
-	for(auto& gear:m_netcoop_heli.gears) if(gear.geom) {
-		Fmatrix form=gear.rest;heli_gear_form(form,gear.axis,gear.pivot,gear.angle,gear.travel,1.f-position);
-		gear.geom->set_local_form_bt(form);gear.geom->clear_cashed_tries();gear.geom->clear_motion_history(true);
-	}
-	if(IKinematics* model=smart_cast<IKinematics*>(Visual())) model->CalculateBones_Invalidate();
+    auto& h=m_netcoop_heli;
+    if (!h.gear_supported || !_valid(position) || position<0.f || position>1.f) return;
+    h.gear_down=down;
+    h.sample_position=position;
+    // Join mid-cycle, or resume after going out of range, directly at the
+    // received phase. Ordinary snapshots are blended by UpdateCL.
+    if (!h.sample_received || _abs(h.gear_position-position)>.30f)
+        netcoop_heli_apply_gear(position);
+    h.sample_received=true;
+}
+
+void CCar::netcoop_heli_sample_step(float dt)
+{
+    const auto& h=m_netcoop_heli;
+    if (!h.sample_received || !_valid(dt) || dt<=0.f) return;
+    const float delta=h.sample_position-h.gear_position;
+    const float speed=_min(.65f,.25f+_max(0.f,_abs(delta)-.035f)*3.f);
+    const float step=speed*_min(dt,.1f);
+    netcoop_heli_apply_gear(_abs(delta)<=step ? h.sample_position:h.gear_position+(delta>0.f ? step:-step));
 }
 
 void CCar::netcoop_heli_rotor_speed(float speed)
@@ -210,6 +333,7 @@ void CCar::netcoop_heli_rotor_speed(float speed)
 void CCar::netcoop_heli_rotors()
 {
 	NetcoopHeli& h = m_netcoop_heli;
+	if (h.on && netcoop::pure_client()) netcoop_heli_sample_step(Device.fTimeDelta);
 	if (!h.on || !h.rotor_anim)
 		return;
 	float spool = h.rotor;
@@ -286,7 +410,7 @@ void CCar::netcoop_heli_step(float dt)
 		Fvector start = xform.c, down;
 		down.set(0.f, -1.f, 0.f);
 		start.y += 0.5f;
-		const float clearance=h.ground_clearance+(h.gear_supported ? h.gear_position*h.gear_clearance:0.f);
+		const float clearance=h.ground_clearance+(h.gear_supported ? (h.articulated ? gear_support_depth(h.gear_position) : h.gear_position*h.gear_clearance):0.f);
 		h.ground_height = Level().ObjectSpace.RayPick(start, down, h.rotor_diameter+clearance, collide::rqtStatic, hit, this)
 			? _max(0.f,hit.range - 0.5f-clearance) : 100.f;
 	}
@@ -295,7 +419,7 @@ void CCar::netcoop_heli_step(float dt)
 	else if(h.gear_supported) {
 		if(h.ground_height>1.f) h.airborne=true;
 		else if(h.airborne && h.ground_height<0.15f) {
-			const bool locked=h.gear_down && h.gear_position>=0.99f;
+			const bool locked=h.gear_down && h.gear_position==1.f;
 			const float damage=_max(0.f,h.recent_sink-(locked ? 2.8f:0.6f))*0.12f+(locked ? 0.f:0.35f);
 			if(damage>0.f) ChangeCondition(-_min(1.f,damage));
 			if(!locked) StopEngine();

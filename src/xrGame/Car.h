@@ -651,6 +651,13 @@ public:
 		u32 diagnostic_at = 0;
 		struct Gear {u16 bone=BI_NONE;CODEGeom* geom=nullptr;Fmatrix rest;Fvector travel,model_travel,pivot,model_pivot,axis,model_axis;float angle=0.f;};
 		Gear gears[3];
+        // The extra bones are rigid visual links, never additional ODE bodies.
+        struct Link {
+            u16 door=BI_NONE, sleeve=BI_NONE, piston=BI_NONE;
+            Fvector hinge{}, upper{}, axle{};
+        } links[2];
+        bool articulated=false, sample_received=false;
+        float sample_position=1.f;
 		bool gear_supported=false, gear_down=true, airborne=false;
 		float gear_position=1.f, recent_sink=0.f;
 		float lift_ratio = 1.4f; // full collective at full rotor: lift / weight
@@ -680,9 +687,14 @@ public:
 	void netcoop_heli_load();
 	void netcoop_heli_weather();
 	void netcoop_heli_gear_step(float dt);
+    void netcoop_heli_apply_gear(float position);
+    void netcoop_heli_sample_step(float dt);
 	void netcoop_heli_toggle_gear();
 	static void netcoop_heli_gear_bone(CBoneInstance* bone);
-	bool netcoop_heli_gear_down() const {return m_netcoop_heli.gear_down;}
+	bool netcoop_heli_gear_moving() const {
+        return m_netcoop_heli.gear_supported && m_netcoop_heli.gear_position!=(m_netcoop_heli.gear_down ? 1.f:0.f);
+    }
+    bool netcoop_heli_gear_down() const {return m_netcoop_heli.gear_down;}
 	float netcoop_heli_gear_position() const {return m_netcoop_heli.gear_position;}
 	void netcoop_heli_gear_replica(bool down,float position);
 	void netcoop_heli_step(float dt); // server physics step

@@ -15,4 +15,6 @@
 <string id="st_lz_heli_gear_down"><text>down</text></string>
 <string id="st_lz_heli_gear_up"><text>up</text></string>
 <string id="st_lz_heli_gear_moving"><text>moving</text></string>
+<string id="st_lz_heli_extending"><text>extending</text></string>
+<string id="st_lz_heli_retracting"><text>retracting</text></string>
 </string_table>
