@@ -200,6 +200,7 @@ public:
 		void SetSteerLimits(float hi, float lo);
 
 		virtual void ApplyDamage(u16 level);
+		float GetWheelHealth() const { return Health(); }
 
 		SWheel(CCar* acar)
 		{
@@ -326,6 +327,7 @@ public:
 		void Close();
 		void Break();
 		virtual void ApplyDamage(u16 level);
+		float GetWheelHealth() const { return Health(); }
 		void Update();
 		float GetAngle();
 		bool CanEnter(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos);
