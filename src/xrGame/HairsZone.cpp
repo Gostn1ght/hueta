@@ -101,7 +101,7 @@ void CHairsZone::Affect(SZoneObjectInfo* O)
 			}
 			else if (CEntityAlive* dead_ent = smart_cast<CEntityAlive*>(pGameObject))
 			{
-				if (!dead_ent->g_Alive() && !smart_cast<CActor*>(dead_ent) && O->total_damage > 1.5f)
+				if (!dead_ent->g_Alive() && !smart_cast<CActor*>(dead_ent) && O->dw_time_in_zone > 8000)
 				{
 					NET_Packet P_des;
 					u_EventGen(P_des, GE_DESTROY, pGameObject->ID());
