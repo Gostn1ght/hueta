@@ -26,8 +26,12 @@ inline float shell(Kind kind, float x, float y, float z)
     float material_volume;
     if (kind == Kind::barrel)
     {
+        // Fuel-filled red steel barrel (~95-120 kg) so player bumps/bullets don't launch it into walls.
         const float radius = (x + z) * 0.25f;
         material_volume = 2.f * 3.14159265358979323846f * radius * (radius + y) * thickness;
+        const float shell_mass = material_volume * density;
+        const float fuel_mass = 3.14159265358979323846f * radius * radius * y * 420.f;
+        return std::max(85.f, std::min(180.f, shell_mass + fuel_mass));
     }
     else
         material_volume = x * y * z - std::max(0.f, x - 2.f * thickness) *

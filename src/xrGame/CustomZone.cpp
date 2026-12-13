@@ -92,6 +92,8 @@ void CCustomZone::Load(LPCSTR section)
 	//загрузить времена для зоны
 	m_StateTime[eZoneStateIdle] = -1;
 	m_StateTime[eZoneStateAwaking] = pSettings->r_s32(section, "awaking_time");
+	if (m_eHitTypeBlowout == ALife::eHitTypeShock || m_eHitTypeBlowout == ALife::eHitTypeChemicalBurn)
+		m_StateTime[eZoneStateAwaking] = _min(m_StateTime[eZoneStateAwaking], 80);
 	m_StateTime[eZoneStateBlowout] = pSettings->r_s32(section, "blowout_time");
 	m_StateTime[eZoneStateAccumulate] = pSettings->r_s32(section, "accamulate_time");
 

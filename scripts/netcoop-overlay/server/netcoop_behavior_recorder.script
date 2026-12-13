@@ -1,0 +1,123 @@
+-- Lost Zone real-time player behavior telemetry recorder.
+-- Writes structured JSONL snapshots and interaction events for all online players
+-- into a dedicated folder (appdata/player_behavior_telemetry/YYYY-MM-DD/<level>.jsonl)
+-- with batched buffered flushes (zero per-tick fsync / zero FPS impact).
+
+local SAMPLE_MS = 500
+local FLUSH_MS = 5000
+local MAX_BUFFER = 128
+
+local buffer = {}
+local next_sample = 0
+local next_flush = 0
+local dir_ready = {}
+
+local function esc(s)
+	s = tostring(s or "")
+	return s:gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n"):gsub("\r", "")
+end
+
+local function ensure_dir(path)
+	if dir_ready[path] then return true end
+	if lfs and lfs.mkdir then
+		pcall(lfs.mkdir, path)
+	else
+		os.execute('mkdir "' .. path:gsub("/", "\\") .. '" >nul 2>&1')
+	end
+	dir_ready[path] = true
+	return true
+end
+
+local function output_path()
+	local root = getFS and getFS():update_path("$app_data_root$", "") or "appdata\\"
+	local base = root .. "player_behavior_telemetry"
+	local day = os.date("%Y-%m-%d")
+	local day_dir = base .. "\\" .. day
+	ensure_dir(base)
+	ensure_dir(day_dir)
+	local map = level and level.name and level.name() or "unknown"
+	return day_dir .. "\\" .. map .. ".jsonl"
+end
+
+local function flush()
+	if #buffer == 0 then return end
+	local ok, f = pcall(io.open, output_path(), "a")
+	if ok and f then
+		f:write(table.concat(buffer, "\n") .. "\n")
+		f:close()
+	end
+	buffer = {}
+end
+
+local function push(line)
+	buffer[#buffer + 1] = line
+	if #buffer >= MAX_BUFFER then
+		flush()
+	end
+end
+
+function record_event(kind, actor_id, extra)
+	if not (netcoop_enabled and netcoop_enabled()) then return end
+	local login = netcoop_actor_login and netcoop_actor_login(actor_id) or tostring(actor_id or 0)
+	local obj = actor_id and level and level.object_by_id and level.object_by_id(actor_id) or nil
+	local p = obj and obj:position() or vector():set(0, 0, 0)
+	push(string.format(
+		'{"ts":%d,"gt":%d,"ev":"%s","map":"%s","pid":%d,"login":"%s","pos":[%.2f,%.2f,%.2f],"extra":"%s"}',
+		os.time(), time_global(), esc(kind), esc(level.name()), tonumber(actor_id) or 0,
+		esc(login), p.x, p.y, p.z, esc(extra or "")
+	))
+end
+
+local function sample_players()
+	if not (netcoop_players and level and level.object_by_id) then return end
+	local now = time_global()
+	if now < next_sample then return end
+	next_sample = now + SAMPLE_MS
+	local list = netcoop_players() or ""
+	if list == "" then return end
+	local map = esc(level.name())
+	local ts = os.time()
+	for id_s in string.gmatch(list, "%d+") do
+		local pid = tonumber(id_s)
+		local p = pid and level.object_by_id(pid) or nil
+		if p then
+			local pos = p:position()
+			local dir = p:direction()
+			local act = p:active_item()
+			local wpn = act and act:section() or ""
+			local login = netcoop_actor_login and netcoop_actor_login(pid) or tostring(pid)
+			push(string.format(
+				'{"ts":%d,"gt":%d,"ev":"pose","map":"%s","pid":%d,"login":"%s","alive":%s,"hp":%.2f,"pos":[%.2f,%.2f,%.2f],"dir":[%.2f,%.2f,%.2f],"wpn":"%s"}',
+				ts, now, map, pid, esc(login), p:alive() and "true" or "false",
+				tonumber(p.health) or 0, pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, esc(wpn)
+			))
+		end
+	end
+	if now >= next_flush then
+		next_flush = now + FLUSH_MS
+		flush()
+	end
+end
+
+function on_game_start()
+	if not (netcoop_enabled and netcoop_enabled()) then return end
+	if AddUniqueCall then
+		AddUniqueCall(function()
+			pcall(sample_players)
+			return false
+		end)
+	end
+	RegisterScriptCallback("npc_on_death_callback", function(victim, who)
+		if who and victim then
+			pcall(record_event, "npc_kill", who:id(), victim:section())
+		end
+	end)
+	RegisterScriptCallback("monster_on_death_callback", function(victim, who)
+		if who and victim then
+			pcall(record_event, "mutant_kill", who:id(), victim:section())
+		end
+	end)
+	RegisterScriptCallback("actor_on_net_destroy", function()
+		pcall(flush)
+	end)
+end

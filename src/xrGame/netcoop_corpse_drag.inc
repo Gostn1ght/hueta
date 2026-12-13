@@ -51,8 +51,15 @@ bool corpse_drag_active(CActor* actor) {return s_drag_client_active && actor==s_
 
 static Fvector corpse_drag_anchor(CActor* actor)
 {
-    Fvector forward=actor->XFORM().k;forward.y=0.f;forward.normalize_safe();
-    Fvector point;point.mad(actor->Position(),forward,.85f);point.y+=.65f;return point;
+    Fvector forward;
+    forward.setHP(-actor->Orientation().yaw, 0.f);
+    forward.y = 0.f;
+    if (forward.square_magnitude() < EPS_S) { forward = actor->XFORM().k; forward.y = 0.f; }
+    forward.normalize_safe();
+    Fvector point;
+    point.mad(actor->Position(), forward, .55f);
+    point.y += .60f;
+    return point;
 }
 
 

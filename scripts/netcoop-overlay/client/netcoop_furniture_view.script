@@ -149,6 +149,16 @@ function install()
  local light=ui_furniture_light
  if light and not light.__netcoop_view then
   light.__netcoop_view=true
+  local orig_use_light=light.UseLight
+  if type(orig_use_light)=="function" then
+   light.UseLight=function(id)
+    local target=level and level.get_target_obj and level.get_target_obj() or nil
+    if target and ((IsMonster and IsMonster(target)) or (IsStalker and IsStalker(target))) then
+     return
+    end
+    return orig_use_light(id)
+   end
+  end
   light.toggle_light=function(id) local s=current(id);if s then return request(id,"light "..(s.is_on and "0" or "1")) end end
   if light.UIFurnitureLight then
    light.UIFurnitureLight.Pickup=function(self) pickup(self.light_id);self:Close() end
@@ -315,6 +325,28 @@ function install()
    if obj and is_proxy(obj:id()) then return nil end
    return orig_wpn(obj)
   end
+  -- Allow dead remote player actors to get normal DotMarks body prompts.
+  if dotmarks_main.class_checks and type(dotmarks_main.class_checks.Bodies)=="function" then
+   local orig_body_check=dotmarks_main.class_checks.Bodies
+   dotmarks_main.class_checks.Bodies=function(obj)
+    if orig_body_check(obj) then return true end
+    if obj and db and db.actor and obj:id()~=db.actor:id() and not obj:alive() then
+     local cls=obj:clsid()
+     if clsid and ((clsid.script_actor and cls==clsid.script_actor) or (clsid.actor and cls==clsid.actor)) then
+      return true
+     end
+    end
+    return false
+   end
+  end
+  -- Clear cached DotMarks ignore/checked state when a player drops an item so dropped items get DotMarks immediately.
+  RegisterScriptCallback("actor_on_item_drop",function(item)
+   if not(item and ui_hud_dotmarks) then return end
+   local id=item:id()
+   if ui_hud_dotmarks.checked_ids then ui_hud_dotmarks.checked_ids[id]=nil end
+   if ui_hud_dotmarks.ignored_ids then ui_hud_dotmarks.ignored_ids[id]=nil end
+   if ui_hud_dotmarks.seen_objs then ui_hud_dotmarks.seen_objs[id]=nil end
+  end)
  end
  local ws=weapon_showcase
  if ws and not ws.__netcoop_replicas then

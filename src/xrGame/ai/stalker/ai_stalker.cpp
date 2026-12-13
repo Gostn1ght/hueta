@@ -1253,6 +1253,8 @@ void CAI_Stalker::UpdateCL()
                         {
                         weapon->strapped_mode(!!(NET_Last.hands_flags & 1));
                         weapon->setVisible(!!(NET_Last.hands_flags & 8));
+                        if (weapon->strapped_mode() && weapon->IsWorking())
+                            weapon->FireEnd();
                     }
                 }
 				START_PROFILE("stalker/client_update/sight_manager")

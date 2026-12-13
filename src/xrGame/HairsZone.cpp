@@ -7,6 +7,8 @@
 #include "entity_alive.h"
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
+#include "inventory_item.h"
+#include "xrMessages.h"
 #include "../xrengine/xr_collide_form.h"
 
 bool CHairsZone::BlowoutState()
@@ -80,5 +82,32 @@ void CHairsZone::Affect(SZoneObjectInfo* O)
 		CreateHit(pGameObject->ID(), ID(), hit_dir, power, 0, position_in_bone_space, impulse, m_eHitTypeBlowout);
 
 		PlayHitParticles(pGameObject);
+
+		// Acid anomalies dissolve dropped non-quest items and dead non-player corpses on the server.
+		if (OnServer() && m_eHitTypeBlowout == ALife::eHitTypeChemicalBurn && !pGameObject->H_Parent())
+		{
+			if (CInventoryItem* item = smart_cast<CInventoryItem*>(pGameObject))
+			{
+				if (!item->IsQuestItem())
+				{
+					item->ChangeCondition(-_max(0.06f, 0.18f * power));
+					if (item->GetCondition() <= 0.01f)
+					{
+						NET_Packet P_des;
+						u_EventGen(P_des, GE_DESTROY, pGameObject->ID());
+						u_EventSend(P_des);
+					}
+				}
+			}
+			else if (CEntityAlive* dead_ent = smart_cast<CEntityAlive*>(pGameObject))
+			{
+				if (!dead_ent->g_Alive() && !smart_cast<CActor*>(dead_ent) && O->total_damage > 1.5f)
+				{
+					NET_Packet P_des;
+					u_EventGen(P_des, GE_DESTROY, pGameObject->ID());
+					u_EventSend(P_des);
+				}
+			}
+		}
 	}
 }

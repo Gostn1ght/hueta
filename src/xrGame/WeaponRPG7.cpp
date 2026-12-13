@@ -38,7 +38,10 @@ void CWeaponRPG7::FireTrace(const Fvector& P, const Fvector& D)
 		// The server launches the rocket; no invisible hitscan bullet as well.
 		if (netcoop::pure_client())
 		{
-			netcoop_send_shot(P, D, 1);
+			Fvector launch_pos = get_LastFP();
+			if (!_valid(launch_pos) || launch_pos.distance_to(P) > 2.0f)
+				launch_pos.mad(P, D, 0.55f);
+			netcoop_send_shot(launch_pos, D, 1);
 			netcoop_consume_projectile();
 		}
 		UpdateMissileVisibility();

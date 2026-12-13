@@ -198,7 +198,7 @@ void CBaseGraviZone::AffectPullAlife(CEntityAlive* EA, const Fvector& throw_in_d
     // Multiplayer players could walk out of the extremely weak fifth-power
     // fringe. Keep the configured centre strength, with a stronger smooth field.
     if (netcoop::enabled() && smart_cast<CActor*>(EA) && EA->Local()) {
-        throw_power = 1.8f * m_fThrowInImpulseAlive * rel_power * rel_power;
+        throw_power = 3.4f * m_fThrowInImpulseAlive * _max(0.35f, rel_power);
     }
 
 	Fvector vel;

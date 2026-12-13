@@ -41,23 +41,26 @@ function action_teleport:update(delta)
 			if player and player:alive() then
 				seen[pid] = true
 				local inside = self.object:inside(player:position())
-				if inside then
-					if not self.mp_timers[pid] then
-						self.mp_timers[pid] = now
-					elseif now - self.mp_timers[pid] >= self.st.timeout then
-						local v = pick_destination(self.st.points)
-						if v and patrol(v.point) then
-							local pos = patrol(v.point):point(0)
-							printf("[Lost Zone][teleport] warping player %s to %s", tostring(pid), tostring(v.point))
-							if netcoop_admin_teleport then
-								netcoop_admin_teleport(pid, pos.x, pos.y, pos.z)
-							else
-								player:set_actor_position(pos)
-							end
-						end
-						self.mp_timers[pid] = nil
+				if inside and not self.mp_timers[pid] then
+					self.mp_timers[pid] = now
+					if netcoop_send_to_actor then
+						netcoop_send_to_actor(pid, "sr_teleport_fx", "1")
+					elseif netcoop_broadcast then
+						netcoop_broadcast("sr_teleport_fx", tostring(pid))
 					end
-				else
+				end
+				-- Do NOT cancel if player falls through the mid-air restrictor during timeout (e.g. Cordon bridge).
+				if self.mp_timers[pid] and (now - self.mp_timers[pid] >= math.min(self.st.timeout or 0, 750)) then
+					local v = pick_destination(self.st.points)
+					if v and patrol(v.point) then
+						local pos = patrol(v.point):point(0)
+						printf("[Lost Zone][teleport] warping player %s to %s", tostring(pid), tostring(v.point))
+						if netcoop_admin_teleport then
+							netcoop_admin_teleport(pid, pos.x, pos.y, pos.z)
+						else
+							player:set_actor_position(pos)
+						end
+					end
 					self.mp_timers[pid] = nil
 				end
 			end

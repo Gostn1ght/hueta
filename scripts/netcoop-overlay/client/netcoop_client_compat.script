@@ -778,6 +778,13 @@ local function open_ui(data)
 	if SetEvent then SetEvent("used_npc_id", tonumber(id)) end
 	if kind == "trade" then
 		npc:start_trade(a)
+	elseif kind == "sr_teleport_fx" then
+		local pid = tonumber(data)
+		if (not pid or (db.actor and db.actor:id() == pid)) and level and level.add_pp_effector then
+			level.add_pp_effector("teleport.ppe", 2006, false)
+			local snd = sound_object("affects\\tinnitus3a")
+			if snd and db.actor then snd:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0) end
+		end
 	elseif kind == "upgrade" then
 		npc:start_upgrade(a)
 	elseif kind == "talk" then

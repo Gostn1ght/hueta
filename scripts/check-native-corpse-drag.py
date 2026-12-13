@@ -29,9 +29,12 @@ template<class A,class B>using xr_map=std::map<A,B>;
 template<class...T>void Msg(const char*,T...){}
 template<size_t N,class...T>void xr_sprintf(char(&p)[N],const char* f,T...v){std::snprintf(p,N,f,v...);}
 struct Fvector{float x=0,y=0,z=0;void mad(const Fvector&a,const Fvector&b,float k){x=a.x+b.x*k;y=a.y+b.y*k;z=a.z+b.z*k;}void normalize_safe(){float n=magnitude();if(n>1e-6f)mul(1/n);}
+ void setHP(float h,float){x=-std::sin(h);y=0;z=std::cos(h);}
+ float square_magnitude()const{return x*x+y*y+z*z;}
  void sub(const Fvector&a,const Fvector&b){x=a.x-b.x;y=a.y-b.y;z=a.z-b.z;}
  float magnitude()const{return std::sqrt(x*x+y*y+z*z);}void mul(float f){x*=f;y*=f;z*=f;}
  float distance_to(const Fvector&b)const{Fvector d;d.sub(*this,b);return d.magnitude();}};
+constexpr float EPS_S=1e-7f;
 bool _valid(float f){return std::isfinite(f);}bool _valid(const Fvector&v){return _valid(v.x)&&_valid(v.y)&&_valid(v.z);}
 struct SPHNetState{Fvector position={0,0.2f,1};};
 struct CPhysicsElement{u16 m_SelfID=1;SPHNetState state;void get_State(SPHNetState&s){s=state;}};
@@ -52,7 +55,8 @@ struct CPHMovementControl{bool exists=true,fail_start=false;IPHCapture capture;b
  void PHReleaseObject(){++releases;holding=false;}};
 struct Physics{CPHMovementControl move;CPHMovementControl*movement(){return &move;}};
 struct Matrix{Fvector k{0,0,1};};
-struct CActor:CEntityAlive{Matrix matrix;Matrix&XFORM(){return matrix;}bool seated=false,m_netcoop_noclip=false,hidden=false;Physics physics;
+struct Orient{float yaw=0;};
+struct CActor:CEntityAlive{Matrix matrix;Matrix&XFORM(){return matrix;}Orient orient;const Orient&Orientation()const{return orient;}bool seated=false,m_netcoop_noclip=false,hidden=false;Physics physics;
  Physics*character_physics_support(){return &physics;}bool netcoop_seated(){return seated;}void SetWeaponHideState(u16,bool v){hidden=v;}};
 template<class T>T smart_cast(CObject*o){return dynamic_cast<T>(o);}
 struct Owner{u16 ID=9;};

@@ -255,6 +255,20 @@ local function strike_player(actor, v)
 	netcoop_send_to_actor(actor:id(), "psi_hit", string.format("%.3f %.3f", psi, shock))
 end
 
+local SURFACE_MAPS = {
+	"l01_escape", "k00_marsh", "k01_darkscape", "l02_garbage", "l03_agroprom",
+	"l04_darkvalley", "k02_trucks_cemetery", "l05_bar", "l06_rostok", "l07_military",
+	"l08_yantar", "l09_deadcity", "l10_limansk", "l10_radar", "l10_red_forest",
+	"l11_hospital", "l11_pripyat", "l12_stancia", "l12_stancia_2", "l13_generators",
+	"zaton", "jupiter", "pripyat",
+}
+
+local function psi_map_selected(seed)
+	local n = tonumber(seed) or 0
+	local idx = ((math.floor(n) * 1103515245 + 12345) % #SURFACE_MAPS) + 1
+	return SURFACE_MAPS[idx] == level.name()
+end
+
 function update_world()
 	install()
 	if not started_at then
@@ -263,11 +277,19 @@ function update_world()
 			if master or required then
 				local state = alife_storage_manager.get_state()
 				local due, at, id = netcoop_master.event_due(master, "psi_storm", state.netcoop_master_psi_done)
-				if due and start(at) then state.netcoop_master_psi = id end
-				if not due then netcoop_master.align_manager(manager(), "last_psi_storm_time", master, "psi_storm") end
+				if due then
+					if psi_map_selected(id) then
+						if start(at) then state.netcoop_master_psi = id end
+					else
+						state.netcoop_master_psi_done = id
+					end
+				else
+					netcoop_master.align_manager(manager(), "last_psi_storm_time", master, "psi_storm")
+				end
 			elseif netcoop_emission.cluster_mode() then
 				local due, at = cluster_due()
-				if due then start(at) end
+				local slot = math.floor(game_hours() / frequency_hours())
+				if due and psi_map_selected(slot) then start(at) end
 			elseif single_due() then
 				start()
 			end
