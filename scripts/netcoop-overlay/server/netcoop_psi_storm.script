@@ -74,10 +74,29 @@ function scheduled_start(hours, frequency)
 	return at, slot
 end
 
+local SURFACE_MAPS = {
+	"l01_escape", "k00_marsh", "k01_darkscape", "l02_garbage", "l03_agroprom",
+	"l04_darkvalley", "k02_trucks_cemetery", "l05_bar", "l06_rostok", "l07_military",
+	"l08_yantar", "l09_deadcity", "l10_limansk", "l10_radar", "l10_red_forest",
+	"l11_hospital", "l11_pripyat", "l12_stancia", "l12_stancia_2", "l13_generators",
+	"zaton", "jupiter", "pripyat",
+}
+
+function target_map_for_seed(seed)
+	local n = tonumber(seed) or 0
+	local idx = ((math.floor(n) * 1103515245 + 12345) % #SURFACE_MAPS) + 1
+	return SURFACE_MAPS[idx]
+end
+
+local function psi_map_selected(seed)
+	return target_map_for_seed(seed) == level.name()
+end
+
 local function cluster_due()
 	local hours, frequency = game_hours(), frequency_hours()
 	local at, slot = scheduled_start(hours, frequency)
 	if not at or hours < at then return false end
+	if not psi_map_selected(slot) then return false end
 	local state = alife_storage_manager.get_state()
 	local span = duration * 10 / 3600
 	if state.netcoop_psi_slot == slot then
@@ -255,20 +274,6 @@ local function strike_player(actor, v)
 	netcoop_send_to_actor(actor:id(), "psi_hit", string.format("%.3f %.3f", psi, shock))
 end
 
-local SURFACE_MAPS = {
-	"l01_escape", "k00_marsh", "k01_darkscape", "l02_garbage", "l03_agroprom",
-	"l04_darkvalley", "k02_trucks_cemetery", "l05_bar", "l06_rostok", "l07_military",
-	"l08_yantar", "l09_deadcity", "l10_limansk", "l10_radar", "l10_red_forest",
-	"l11_hospital", "l11_pripyat", "l12_stancia", "l12_stancia_2", "l13_generators",
-	"zaton", "jupiter", "pripyat",
-}
-
-local function psi_map_selected(seed)
-	local n = tonumber(seed) or 0
-	local idx = ((math.floor(n) * 1103515245 + 12345) % #SURFACE_MAPS) + 1
-	return SURFACE_MAPS[idx] == level.name()
-end
-
 function update_world()
 	install()
 	if not started_at then
@@ -288,8 +293,7 @@ function update_world()
 				end
 			elseif netcoop_emission.cluster_mode() then
 				local due, at = cluster_due()
-				local slot = math.floor(game_hours() / frequency_hours())
-				if due and psi_map_selected(slot) then start(at) end
+				if due then start(at) end
 			elseif single_due() then
 				start()
 			end

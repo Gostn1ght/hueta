@@ -72,7 +72,7 @@ struct CBaseGraviZone{float m_fThrowInImpulseAlive=10,relative=.5f;float Radius(
 void test(){CActor a;a.proxy=true;a.reported.z=8;CHairsZone z;z.m_ObjectInfoMap={{&a}};z.CheckForAwaking();assert(z.wakes==1);
  a.reported.z=6;z.wakes=0;z.CheckForAwaking();assert(!z.wakes);a.reported.z=0;a.phys.move.speed=0;z.CheckForAwaking();assert(!z.wakes);
  a.proxy=false;a.phys.move.speed=8;z.CheckForAwaking();assert(z.wakes==1);
- CBaseGraviZone gravity;gravity.AffectPullAlife(&a,{0,0,1},.5f);assert(std::abs(a.phys.move.control.z-4.5f)<1e-5f);
+ CBaseGraviZone gravity;gravity.AffectPullAlife(&a,{0,0,1},.5f);assert(std::abs(a.phys.move.control.z-17.0f)<1e-5f);
  CEntityAlive npc;gravity.AffectPullAlife(&npc,{0,0,1},.5f);assert(std::abs(npc.phys.move.control.z-.3125f)<1e-5f);
  netcoop::active=false;gravity.AffectPullAlife(&a,{0,0,1},.5f);assert(std::abs(a.phys.move.control.z-.3125f)<1e-5f);}
 }

@@ -220,13 +220,19 @@ lua.execute("emission_running = 3; netcoop_psi_storm.update_world()")
 assert P.current_elapsed() < 0
 lua.execute("emission_running = -1")
 
-# Cluster: the slot's storm starts once, resumes its phase after a restart.
+# Cluster: a slot targets one random surface location; non-selected maps stay
+# clear while the selected map starts once and resumes its phase after restart.
 lua.execute("cluster = true; state = {}")
 at, slot = sched(5000.2, 24)
 assert at is not None
-lua.execute(f"game_seconds = {at} * 3600 + 36")
+target_map = P.target_map_for_seed(slot)
+other_map = "l01_escape" if target_map != "l01_escape" else "k00_marsh"
+lua.execute(f'level.name = function() return "{other_map}" end; game_seconds = {at} * 3600 + 36')
 P.update_world()
-assert P.current_elapsed() == 0  # the slot's storm starts
+assert P.current_elapsed() < 0  # non-target location stays clear
+lua.execute(f'level.name = function() return "{target_map}" end')
+P.update_world()
+assert P.current_elapsed() == 0  # the slot's storm starts on the selected map
 # Restart 0.1 game hour into it: a fresh module with the saved world state resumes its phase.
 g.netcoop_psi_storm = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
