@@ -2029,8 +2029,10 @@ void CCar::UpdateBack()
 		float time = (Device.fTimeGlobal - m_break_start);
 		if (netcoop::enabled())
 		{
-			const float ramp = _max(0.25f, m_break_time * 0.4f);
-			k *= (0.35f + 0.65f * _min(1.f, _max(0.f, time) / ramp));
+			const float ramp = (m_break_time * 0.4f > 0.25f) ? (m_break_time * 0.4f) : 0.25f;
+			float t_norm = (time > 0.f) ? (time / ramp) : 0.f;
+			if (t_norm > 1.f) t_norm = 1.f;
+			k *= (0.35f + 0.65f * t_norm);
 		}
 		else if (time < m_break_time)
 		{

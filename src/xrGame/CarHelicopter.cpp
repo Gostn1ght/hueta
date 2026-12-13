@@ -412,7 +412,9 @@ void CCar::netcoop_heli_step(float dt)
 		Fvector start = xform.c, down;
 		down.set(0.f, -1.f, 0.f);
 		start.y += 0.5f;
-		const float com_offset = (xform.c - XFORM().c).dotproduct(xform.j);
+		Fvector com_delta;
+		com_delta.sub(xform.c, XFORM().c);
+		const float com_offset = com_delta.dotproduct(xform.j);
 		const float clearance = h.ground_clearance
 			+ (h.articulated && _valid(com_offset) && com_offset > 0.f ? com_offset : 0.f)
 			+ (h.gear_supported ? (h.articulated ? gear_support_depth(h.gear_position) : h.gear_position * h.gear_clearance) : 0.f);

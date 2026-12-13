@@ -114,6 +114,7 @@ struct CCar {
  unsigned crashes=0;float health=1;void netcoop_heli_crash(){++crashes;}
  void ChangeCondition(float delta){health+=delta;}void StopEngine(){b_engine_on=false;}unsigned ID(){return 42;}void netcoop_heli_apply_gear(float);void netcoop_heli_sample_step(float);void netcoop_heli_gear_step(float);void netcoop_heli_toggle_gear();void netcoop_heli_gear_replica(bool,float);
  CPhysicsShell* PPhysicsShell(){return test_shell;}
+ const Fmatrix& XFORM() const {static Fmatrix id;return test_shell?&test_shell->element.form:id;}
  IKinematics* Visual(){return has_visual?&visual:nullptr;}
  void netcoop_heli_weather() {}
  void netcoop_heli_step(float dt);
