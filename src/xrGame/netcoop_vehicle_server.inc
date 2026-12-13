@@ -48,6 +48,15 @@ void server_on_vehicle(xrServer* server, xrClientData* CL, NET_Packet& P)
 			if(car->netcoop_door_bone(bone)==bone) {car->DoorSwitch(bone);v.dirty=true;}
 		}
 		break;
+	case vehicle_op_repair:
+		if (!actor->netcoop_seated() && actor->Position().distance_to(car->Position()) <= car->Radius() + 2.8f)
+		{
+			if (car->netcoop_totalled())
+				cluster_refuse(server, CL, "Vehicle is totalled and cannot be repaired");
+			else if (car->netcoop_repair(0.35f, true))
+				v.dirty = true;
+		}
+		break;
 	case vehicle_op_enter:
 		{
 			const u8 seat = P.r_u8();
@@ -482,7 +491,7 @@ static void vehicle_speed_limit(CCar* car)
 	if (found == limits.end())
 	{
 		const float kmh = READ_IF_EXISTS(pSettings, r_float, car->cNameSect(), "netcoop_max_speed_kmh",
-			car->netcoop_is_heli() ? 120.f : 70.f);
+			car->netcoop_is_heli() ? 240.f : 125.f);
 		found = limits.insert(std::make_pair(car->cNameSect(), _max(5.f, kmh) / 3.6f)).first;
 	}
 	CPhysicsShell* shell = car->PPhysicsShell();

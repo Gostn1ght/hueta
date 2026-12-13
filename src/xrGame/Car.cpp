@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "ai_space.h"
 #include "script_engine.h"
+#include "ParticlesObject.h"
 #include "car.h"
 #include "netcoop_vehicle_dynamics.h"
 #include "CustomZone.h"
@@ -221,6 +222,124 @@ void CCar::cb_Steer(CBoneInstance* B)
 #endif
 }
 
+void CCar::cb_Speedometer(CBoneInstance* B)
+{
+	CCar* C = static_cast<CCar*>(B->callback_param());
+	if (!C) return;
+	const float spd = _max(C->m_dashboard.speed_min, _min(C->m_dashboard.speed_max, C->m_netcoop_speed_kmh));
+	const float ang = (spd - C->m_dashboard.speed_min) * C->m_dashboard.speed_factor * (PI / 180.f) + C->m_dashboard.speed_offset;
+	Fmatrix m;
+	m.rotateZ(-ang);
+	B->mTransform.mulB_43(m);
+}
+
+void CCar::cb_Tachometer(CBoneInstance* B)
+{
+	CCar* C = static_cast<CCar*>(B->callback_param());
+	if (!C) return;
+	const float rpm = _max(0.f, C->m_current_rpm - C->m_dashboard.tacho_min);
+	const float ang = rpm * C->m_dashboard.tacho_factor * (PI / 180.f);
+	Fmatrix m;
+	m.rotateZ(-ang);
+	B->mTransform.mulB_43(m);
+}
+
+void CCar::cb_Fuel(CBoneInstance* B)
+{
+	CCar* C = static_cast<CCar*>(B->callback_param());
+	if (!C) return;
+	const float frac = _max(0.f, _min(1.f, C->m_netcoop_fuel_frac));
+	const float ang = frac * C->m_dashboard.fuel_angle + C->m_dashboard.fuel_offset;
+	Fmatrix m;
+	m.rotateZ(-ang);
+	B->mTransform.mulB_43(m);
+}
+
+void CCar::cb_Temp(CBoneInstance* B)
+{
+	CCar* C = static_cast<CCar*>(B->callback_param());
+	if (!C) return;
+	const float ang = _max(0.f, _min(1.f, C->m_netcoop_temp)) * C->m_dashboard.temp_angle;
+	Fmatrix m;
+	m.rotateZ(-ang);
+	B->mTransform.mulB_43(m);
+}
+
+void CCar::cb_Gear(CBoneInstance* B)
+{
+	CCar* C = static_cast<CCar*>(B->callback_param());
+	if (!C) return;
+	const u16 g = C->m_netcoop_gear_idx;
+	float rx = C->m_dashboard.gear_park_x;
+	float rz = C->m_dashboard.gear_mid;
+	if (g == 0) { rx = C->m_dashboard.gear_rev_x; rz = C->m_dashboard.gear_right; }
+	else if (g >= 1)
+	{
+		rx = (g % 2 == 1) ? C->m_dashboard.gear_drive_x : C->m_dashboard.gear_rev_x;
+		rz = (g <= 2) ? C->m_dashboard.gear_left : (g <= 4) ? C->m_dashboard.gear_mid : C->m_dashboard.gear_right;
+	}
+	Fmatrix m;
+	m.setXYZ(rx, 0.f, rz);
+	B->mTransform.mulB_43(m);
+}
+
+void CCar::netcoop_dashboard_init(IKinematics* K, CInifile* ini)
+{
+	m_dashboard = SDashboard();
+	if (!K || !ini) return;
+	auto bind_gauge = [&](LPCSTR bone_name, u16& slot, BoneCallback cb) -> bool {
+		u16 id = K->LL_BoneID(bone_name);
+		if (id == BI_NONE || id >= K->LL_BoneCount()) return false;
+		slot = id;
+		K->LL_GetBoneInstance(id).set_callback(bctCustom, cb, this);
+		return true;
+	};
+	if (ini->section_exist("speedometer") && bind_gauge("speedometer", m_dashboard.bone_speed, cb_Speedometer))
+	{
+		m_dashboard.speed_min = READ_IF_EXISTS(ini, r_float, "speedometer", "speedometer_min_speed", 0.f);
+		m_dashboard.speed_max = READ_IF_EXISTS(ini, r_float, "speedometer", "speedometer_max_speed", 180.f);
+		m_dashboard.speed_factor = READ_IF_EXISTS(ini, r_float, "speedometer", "speedometer_factor", 1.2f);
+		m_dashboard.speed_offset = READ_IF_EXISTS(ini, r_float, "speedometer", "speedometer_offset", 0.f);
+		m_dashboard.has_gauges = true;
+	}
+	if (ini->section_exist("tachometer") && bind_gauge("tachometer", m_dashboard.bone_tacho, cb_Tachometer))
+	{
+		m_dashboard.tacho_min = READ_IF_EXISTS(ini, r_float, "tachometer", "tachometer_min_rpm", 0.f);
+		m_dashboard.tacho_factor = READ_IF_EXISTS(ini, r_float, "tachometer", "tachometer_factor", 0.03f);
+		m_dashboard.has_gauges = true;
+	}
+	if (ini->section_exist("fuel") && bind_gauge("fuel", m_dashboard.bone_fuel, cb_Fuel))
+	{
+		m_dashboard.fuel_angle = READ_IF_EXISTS(ini, r_float, "fuel", "fuel_angle", 1.5f);
+		m_dashboard.fuel_offset = READ_IF_EXISTS(ini, r_float, "fuel", "fuel_offset", 0.f);
+		m_dashboard.has_gauges = true;
+	}
+	if (ini->section_exist("temp") && bind_gauge("temp", m_dashboard.bone_temp, cb_Temp))
+	{
+		m_dashboard.temp_angle = READ_IF_EXISTS(ini, r_float, "temp", "temp_angle", 1.2f);
+	}
+	if (ini->section_exist("gear") && bind_gauge("gear", m_dashboard.bone_gear, cb_Gear))
+	{
+		m_dashboard.gear_park_x = READ_IF_EXISTS(ini, r_float, "gear", "gear_park_angle_x", 0.f);
+		m_dashboard.gear_drive_x = READ_IF_EXISTS(ini, r_float, "gear", "gear_drive_angle_x", 0.25f);
+		m_dashboard.gear_rev_x = READ_IF_EXISTS(ini, r_float, "gear", "gear_reverse_angle_x", -0.25f);
+		m_dashboard.gear_left = READ_IF_EXISTS(ini, r_float, "gear", "gear_left_angle", -0.2f);
+		m_dashboard.gear_mid = READ_IF_EXISTS(ini, r_float, "gear", "gear_middle_angle", 0.f);
+		m_dashboard.gear_right = READ_IF_EXISTS(ini, r_float, "gear", "gear_right_angle", 0.2f);
+	}
+}
+
+void CCar::netcoop_dashboard_clear(IKinematics* K)
+{
+	if (K)
+	{
+		for (u16 id : {m_dashboard.bone_speed, m_dashboard.bone_tacho, m_dashboard.bone_fuel, m_dashboard.bone_temp, m_dashboard.bone_gear})
+			if (id != BI_NONE && id < K->LL_BoneCount())
+				K->LL_GetBoneInstance(id).reset_callback();
+	}
+	m_dashboard = SDashboard();
+}
+
 // Core events
 void CCar::Load(LPCSTR section)
 {
@@ -424,6 +543,7 @@ void CCar::net_Destroy()
 	{
 		pKinematics->LL_GetBoneInstance(m_bone_steer).reset_callback();
 	}
+	netcoop_dashboard_clear(pKinematics);
 	for(auto& gear:m_netcoop_heli.gears) {
 		if(gear.bone!=BI_NONE) pKinematics->LL_GetBoneInstance(gear.bone).reset_callback();
 		gear.geom=nullptr;gear.bone=BI_NONE;
@@ -763,7 +883,38 @@ void CCar::Hit(SHit* pHDS)
 			if(penetrates && model->LL_GetBoneVisible(HDS.boneID) && (strstr(name,"glass") || strstr(name,"window"))) {
 				model->LL_SetBoneVisible(HDS.boneID,FALSE,FALSE);
 				model->CalculateBones_Invalidate();
+				Fmatrix bm;
+				bm.mul_43(XFORM(), model->LL_GetTransform(HDS.boneID));
+				if (!g_dedicated_server)
+				{
+					if (CParticlesObject* ps = CParticlesObject::Create("hit_fx\\hit_glass_01", TRUE))
+					{
+						ps->UpdateParent(bm, zero_vel);
+						ps->Play(false);
+					}
+				}
 				Msg("[diag][vehicle] id=%u section=%s broken window=%s",ID(),cNameSect().c_str(),name);
+			}
+		}
+	}
+	// Anomaly effects on vehicles: Electro stalls engine, Chemical corrodes tires.
+	if (netcoop::enabled() && !netcoop::pure_client() && HDS.power > 0.f)
+	{
+		if (HDS.hit_type == ALife::eHitTypeShock && b_engine_on)
+			StopEngine();
+		else if (HDS.hit_type == ALife::eHitTypeChemicalBurn && !m_netcoop_heli.on)
+		{
+			for (auto& w : m_wheels_map)
+				WheelHit(HDS.power * 25.f, w.first, HDS.hit_type);
+		}
+		else if (m_netcoop_heli.on && HDS.boneID != BI_NONE)
+		{
+			IKinematics* hm = smart_cast<IKinematics*>(Visual());
+			if (hm && HDS.boneID < hm->LL_BoneCount())
+			{
+				LPCSTR bname = hm->LL_GetData(HDS.boneID).name.c_str();
+				if (strstr(bname, "back_propeller") || strstr(bname, "tail"))
+					m_netcoop_heli.tail_health = _max(0.f, m_netcoop_heli.tail_health - HDS.power * 0.45f);
 			}
 		}
 	}
@@ -802,6 +953,25 @@ void CCar::Hit(SHit* pHDS)
 		}
 	}
 #endif
+
+	// Logical durability for ground vehicles: bullets/crashes/anomalies disable
+	// the vehicle into an unrepairable dead hulk at 0% HP instead of exploding;
+	// only explosions or fire trigger catastrophic detonation.
+	if (netcoop::enabled() && !netcoop::pure_client() && !m_netcoop_heli.on &&
+		HDS.hit_type != ALife::eHitTypeExplosion && HDS.hit_type != ALife::eHitTypeBurn &&
+		GetfHealth() - HDS.power <= 0.01f)
+	{
+		HDS.power = 0.f;
+		SetfHealth(0.01f);
+		if (!m_netcoop_totalled)
+		{
+			m_netcoop_totalled = true;
+			StopEngine();
+			m_fuel = 0.f;
+			m_damage_particles.Play2(this);
+			Msg("[diag][vehicle] id=%u section=%s totalled (unrepairable, non-explosive)", ID(), cNameSect().c_str());
+		}
+	}
 
 	inherited::Hit(&HDS);
 
@@ -1205,6 +1375,8 @@ void CCar::Init()
 		VERIFY2(fsimilar(DET(pKinematics->LL_GetTransform(m_bone_steer)),1.f,EPS_L), "BBADD MTX");
 		pKinematics->LL_GetBoneInstance(m_bone_steer).set_callback(bctPhysics, cb_Steer, this);
 	}
+	netcoop_dashboard_init(pKinematics, ini);
+	m_netcoop_totalled = false;
 	m_steer_angle = 0.f;
 	//ref_wheel.Init();
 	m_ref_radius = ini->r_float("car_definition", "reference_radius"); //ref_wheel.radius;
@@ -1363,7 +1535,7 @@ void CCar::Drive()
 
 void CCar::StartEngine()
 {
-	if (m_fuel < EPS || b_engine_on) return;
+	if (m_netcoop_totalled || m_fuel < EPS || b_engine_on) return;
 	PlayExhausts();
 	m_car_sound->Start();
 	b_engine_on = true;
@@ -2224,6 +2396,8 @@ void CCar::PhDataUpdate(float step)
 		const float alpha = _min(1.f, _max(step, 0.001f) * 14.f);
 		m_current_rpm += (m_netcoop_rpm - m_current_rpm) * alpha;
 		m_steer_angle += (m_netcoop_steer - m_steer_angle) * alpha;
+		const float temp_target = b_engine_on ? 0.65f : 0.f;
+		m_netcoop_temp += (temp_target - m_netcoop_temp) * _min(1.f, _max(step, 0.001f) * 0.5f);
 		return;
 	}
 	if (m_netcoop_heli.on)
@@ -2264,6 +2438,24 @@ void CCar::PhDataUpdate(float step)
 	// UpdatePower above rewrites drive-axis torque on EVERY step. A single
 	// HandBreak call on exit was overwritten immediately on shared drive/brake
 	// wheels, so an unoccupied truck rolled away even with its engine off.
+	// Drift & traction modulation: pulling handbrake while moving reduces rear
+	// wheel lateral/longitudinal friction for controllable powerslides, while
+	// keeping full parking brake torque when parked or slow.
+	if (netcoop::enabled() && !m_netcoop_heli.on && m_pPhysicsShell && m_pPhysicsShell->isActive())
+	{
+		Fvector lv;
+		m_pPhysicsShell->get_LinearVel(lv);
+		const float spd_xz = _sqrt(lv.x * lv.x + lv.z * lv.z);
+		const bool drifting = (brp || m_netcoop_parking) && spd_xz > 4.0f;
+		for (auto& bw : m_breaking_wheels)
+		{
+			if (!bw.pwheel) continue;
+			const float base = bw.pwheel->collision_params.base_mu_factor > 0.f ? bw.pwheel->collision_params.base_mu_factor : 1.f;
+			const u16 dlvl = bw.pwheel->DamageLevel();
+			const float dmg_scale = (dlvl >= 2) ? 0.30f : (dlvl == 1) ? 0.65f : 1.f;
+			bw.pwheel->collision_params.mu_factor = base * dmg_scale * (drifting ? 0.42f : 1.f);
+		}
+	}
 	if (brp || (netcoop::enabled() && netcoop_parking_brake()))
 		HandBreak();
 	//////////////////////////////////////////////////////////
@@ -2321,6 +2513,39 @@ void CCar::CarExplode()
 	if (m_car_weapon)m_car_weapon->Action(CCarWeapon::eWpnActivate, 0);
 	m_lights.TurnOffHeadLights();
 	b_exploded = true;
+	// Detach/break all doors, hood, trunk, and blast wheels/doors outward so
+	// the vehicle physically breaks apart on explosion.
+	if (m_pPhysicsShell && m_pPhysicsShell->isActive())
+	{
+		const Fvector origin = Position();
+		for (auto& d : m_doors)
+		{
+			d.second.Break();
+			if (CPhysicsElement* el = m_pPhysicsShell->get_Element(d.first))
+			{
+				Fvector p, dir;
+				el->GetGlobalPositionDynamic(&p);
+				dir.sub(p, origin);
+				dir.y += 0.6f;
+				if (dir.square_magnitude() < EPS_S) dir.set(0.f, 1.f, 0.f);
+				dir.normalize();
+				el->applyImpulse(dir, _min(el->getMass(), 80.f) * 14.f);
+			}
+		}
+		for (auto& w : m_wheels_map)
+		{
+			if (CPhysicsElement* el = m_pPhysicsShell->get_Element(w.first))
+			{
+				Fvector p, dir;
+				el->GetGlobalPositionDynamic(&p);
+				dir.sub(p, origin);
+				dir.y += 0.4f;
+				if (dir.square_magnitude() < EPS_S) dir.set(0.f, 1.f, 0.f);
+				dir.normalize();
+				el->applyImpulse(dir, _min(el->getMass(), 60.f) * 10.f);
+			}
+		}
+	}
 	CExplosive::GenExplodeEvent(Position(), Fvector().set(0.f, 1.f, 0.f));
 
 	CActor* A = OwnerActor();
@@ -2862,11 +3087,76 @@ void CCar::netcoop_glass_state(u64 mask)
 {
 	IKinematics* model=smart_cast<IKinematics*>(Visual());
 	if(!model)return;
-	for(u16 id=0;id<model->LL_BoneCount() && id<64;++id)if(mask & (u64(1)<<id)) {
+	bool changed = false;
+	for(u16 id=0;id<model->LL_BoneCount() && id<64;++id) {
 		LPCSTR name=model->LL_GetData(id).name.c_str();
-		if(strstr(name,"glass") || strstr(name,"window"))model->LL_SetBoneVisible(id,FALSE,FALSE);
+		if(!(strstr(name,"glass") || strstr(name,"window"))) continue;
+		const bool want_visible = (mask & (u64(1)<<id)) == 0;
+		const bool was_visible = model->LL_GetBoneVisible(id) != FALSE;
+		if (was_visible != want_visible) {
+			model->LL_SetBoneVisible(id, want_visible ? TRUE : FALSE, FALSE);
+			changed = true;
+			if (!want_visible && !g_dedicated_server) {
+				Fmatrix bm;
+				bm.mul_43(XFORM(), model->LL_GetTransform(id));
+				if (CParticlesObject* ps = CParticlesObject::Create("hit_fx\\hit_glass_01", TRUE)) {
+					ps->UpdateParent(bm, zero_vel);
+					ps->Play(false);
+				}
+			}
+		}
 	}
-	model->CalculateBones_Invalidate();
+	if (changed) model->CalculateBones_Invalidate();
+}
+
+void CCar::netcoop_replica_hud(float speed_kmh, float fuel_frac, u16 gear_idx)
+{
+	m_netcoop_speed_kmh = _valid(speed_kmh) ? speed_kmh : 0.f;
+	m_netcoop_fuel_frac = _valid(fuel_frac) ? _max(0.f, _min(1.f, fuel_frac)) : 0.f;
+	m_netcoop_gear_idx = gear_idx;
+}
+
+bool CCar::netcoop_repair(float health_add, bool fix_parts)
+{
+	if (m_netcoop_totalled || b_exploded || CPHDestroyable::Destroyed())
+		return false;
+	const float next_hp = _max(0.05f, _min(1.f, GetfHealth() + _max(0.f, health_add)));
+	SetfHealth(next_hp);
+	if (next_hp > 0.66f)
+	{
+		m_damage_particles.Stop1(this);
+		m_damage_particles.Stop2(this);
+	}
+	else if (next_hp > 0.33f)
+	{
+		m_damage_particles.Stop2(this);
+	}
+	if (fix_parts)
+	{
+		for (auto& w : m_wheels_map)
+		{
+			w.second.SetHealth(100.f);
+			if (w.second.collision_params.base_mu_factor > 0.f)
+				w.second.collision_params.mu_factor = w.second.collision_params.base_mu_factor;
+		}
+		if (m_netcoop_heli.on)
+			m_netcoop_heli.tail_health = 1.f;
+		if (IKinematics* K = smart_cast<IKinematics*>(Visual()))
+		{
+			bool restored = false;
+			for (u16 id = 0; id < K->LL_BoneCount() && id < 64; ++id)
+			{
+				LPCSTR name = K->LL_GetData(id).name.c_str();
+				if ((strstr(name, "glass") || strstr(name, "window")) && !K->LL_GetBoneVisible(id))
+				{
+					K->LL_SetBoneVisible(id, TRUE, FALSE);
+					restored = true;
+				}
+			}
+			if (restored) K->CalculateBones_Invalidate();
+		}
+	}
+	return true;
 }
 
 u8 CCar::netcoop_aux_lights()

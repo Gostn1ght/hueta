@@ -176,6 +176,7 @@ public:
 			float spring_factor;
 			float damping_factor;
 			float mu_factor;
+			float base_mu_factor;
 			SWheelCollisionParams();
 		} collision_params;
 
@@ -619,6 +620,37 @@ public:
 	u8 netcoop_aux_lights();
 	float m_netcoop_rpm = 0.f; // client replica: from the server
 	float m_netcoop_steer = 0.f;
+	float m_netcoop_speed_kmh = 0.f;
+	float m_netcoop_fuel_frac = 1.f;
+	float m_netcoop_temp = 0.f;
+	u16 m_netcoop_gear_idx = 0;
+	bool m_netcoop_totalled = false; // 0% HP from bullets/crashes: dead hulk, unrepairable, no explosion
+	struct SDashboard
+	{
+		bool has_gauges = false;
+		u16 bone_speed = BI_NONE;
+		u16 bone_tacho = BI_NONE;
+		u16 bone_fuel = BI_NONE;
+		u16 bone_temp = BI_NONE;
+		u16 bone_gear = BI_NONE;
+		float speed_min = 0.f, speed_max = 180.f, speed_factor = 1.f, speed_offset = 0.f;
+		float tacho_min = 0.f, tacho_factor = 1.f;
+		float fuel_angle = 1.5f, fuel_offset = 0.f;
+		float temp_angle = 1.2f;
+		float gear_park_x = 0.f, gear_drive_x = 0.25f, gear_rev_x = -0.25f;
+		float gear_left = -0.2f, gear_mid = 0.f, gear_right = 0.2f;
+	} m_dashboard;
+	void netcoop_dashboard_init(IKinematics* K, CInifile* ini);
+	void netcoop_dashboard_clear(IKinematics* K);
+	bool netcoop_has_dashboard() const { return m_dashboard.has_gauges; }
+	bool netcoop_totalled() const { return m_netcoop_totalled; }
+	bool netcoop_repair(float health_add, bool fix_parts);
+	void netcoop_replica_hud(float speed_kmh, float fuel_frac, u16 gear_idx);
+	static void cb_Speedometer(CBoneInstance* B);
+	static void cb_Tachometer(CBoneInstance* B);
+	static void cb_Fuel(CBoneInstance* B);
+	static void cb_Temp(CBoneInstance* B);
+	static void cb_Gear(CBoneInstance* B);
 	void netcoop_drive(u8 keys); // server
 	void netcoop_engage(bool driver); // server: a driver sat down / left
 	void netcoop_toggle(u8 what); // server: 0 engine, 1 head lights
@@ -643,6 +675,7 @@ public:
 	{
 		bool on = false;
 		float collective = 0.f, rotor = 0.f; // 0..1
+		float tail_health = 1.f; // 0..1 tail rotor integrity (damage causes anti-torque yaw spin)
 		bool auto_collective = true, auto_level = true;
 		float manual_collective = 0.f, ground_clearance = 0.f, gear_clearance = 0.95f;
 		Fvector wind = {0.f,0.f,0.f};

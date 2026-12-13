@@ -27,6 +27,7 @@ enum
 	vehicle_op_door, // client -> server: u16 car, u16 physical door/hood/trunk bone
 	vehicle_op_animation, // server -> client: car, count, [actor, phase, time, outside point]
 	vehicle_op_platform, // server -> observers: actor, car, relative feet
+	vehicle_op_repair, // client -> server: u16 car (authoritative repair if not totalled)
 };
 
 // ---------------------------------------------------------------------------

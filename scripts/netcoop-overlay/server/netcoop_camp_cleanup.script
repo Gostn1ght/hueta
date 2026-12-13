@@ -100,8 +100,12 @@ function update()
 	local assigned = 0
 	for id, st in pairs(db.storage or {}) do
 		if assigned >= 2 then break end
-		local obj = st and st.object
-		if obj and not busy_corpses[id] and IsMonster and IsMonster(obj) and not obj:alive() then
+		local obj = type(id) == "number" and level.object_by_id and level.object_by_id(id) or nil
+		local ok_m, is_m = false, false
+		if obj and not busy_corpses[id] and IsMonster then
+			ok_m, is_m = pcall(IsMonster, obj)
+		end
+		if ok_m and is_m and obj.alive and not obj:alive() then
 			local cpos = obj:position()
 			local camp_pos = cpos and find_nearby_smart_center(cpos)
 			if camp_pos then

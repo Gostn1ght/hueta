@@ -207,6 +207,11 @@ void CGameObject::OnEvent(NET_Packet& P, u16 type)
 			if (!HDS.who)
 			{
 				Msg("! ERROR: hitter object [%d] is NULL on client.", HDS.whoID);
+				if (netcoop::pure_client())
+				{
+					Hitter = this;
+					HDS.who = this;
+				}
 			}
 			SetHitInfo(Hitter, Weapon, HDS.bone(), HDS.p_in_bone_space, HDS.dir);
 			Hit(&HDS);

@@ -338,7 +338,7 @@ void CCar::netcoop_heli_rotors()
 		return;
 	float spool = h.rotor;
 	if (netcoop::pure_client())
-		spool = m_max_rpm > m_min_rpm && b_engine_on ? _max(0.f, _min(1.f, (m_netcoop_rpm - m_min_rpm) / (m_max_rpm - m_min_rpm))) : 0.f;
+		spool = m_max_rpm > m_min_rpm ? _max(0.f, _min(1.f, (m_current_rpm - m_min_rpm) / (m_max_rpm - m_min_rpm))) : 0.f;
 	netcoop_heli_rotor_speed(spool * h.rotor_anim_speed);
 }
 
@@ -374,8 +374,10 @@ void CCar::netcoop_heli_step(float dt)
 	netcoop_heli_weather();
 	netcoop_heli_gear_step(dt);
 	const u8 keys = m_netcoop_keys;
-	// Rotor spool and collective. An empty tank spools the rotor down.
-	const float spool_target = b_engine_on && m_fuel > 0.f ? 1.f : 0.f;
+	// Rotor spool with governor droop under high collective & autorotation
+	// from upward disc inflow when engine is off in flight.
+	const float gov_droop = (b_engine_on && h.collective > 0.85f) ? (h.collective - 0.85f) * 0.35f : 0.f;
+	const float spool_target = b_engine_on && m_fuel > 0.f ? _max(0.85f, 1.f - gov_droop) : 0.f;
 	if (h.rotor < spool_target)
 		h.rotor = _min(spool_target, h.rotor + h.spool_up * dt);
 	else
@@ -433,8 +435,36 @@ void CCar::netcoop_heli_step(float dt)
 		return;
 	shell->Enable();
 
-	const float near_ground = h.ground_height < h.rotor_diameter ? 1.f - _max(0.f, h.ground_height) / h.rotor_diameter : 0.f;
-	const float lift_factor = h.lift_ratio * h.rotor * h.rotor * (1.f + h.ground_effect * near_ground);
+	// Autorotation: when unpowered in flight, upward airflow through the rotor
+	// disc sustains rotor RPM when collective is lowered, allowing a flare landing.
+	if ((!b_engine_on || m_fuel <= 0.f) && h.ground_height > 0.5f)
+	{
+		const float disc_inflow = -velocity.dotproduct(xform.j);
+		if (disc_inflow > 2.5f && h.collective < 0.45f)
+		{
+			const float auto_drive = _min(0.45f, (disc_inflow - 2.5f) * 0.045f * (1.f - h.collective));
+			h.rotor = _min(0.92f, h.rotor + auto_drive * dt);
+		}
+	}
+
+	// Cheeseman-Bennett ground effect + Effective Translational Lift (ETL) + Vortex Ring State (VRS).
+	const float radius = _max(1.f, h.rotor_diameter * 0.5f);
+	float ge_boost = 0.f;
+	if (h.ground_height < h.rotor_diameter)
+	{
+		const float z = _max(radius * 0.45f, h.ground_height);
+		const float ratio = radius / (4.f * z);
+		const float cb = (ratio < 0.85f) ? (1.f / (1.f - ratio * ratio) - 1.f) : 0.30f;
+		ge_boost = _min(0.32f, cb * (h.ground_effect / 0.15f));
+	}
+	Fvector air;
+	air.sub(velocity, h.wind);
+	const float horiz_air = sqrtf(air.x * air.x + air.z * air.z);
+	const float etl_boost = 0.14f * _max(0.f, _min(1.f, (horiz_air - 6.f) / 8.f));
+	const float vrs_loss = (-velocity.y > 4.0f && horiz_air < 5.0f && h.collective > 0.35f)
+		? _min(0.22f, (-velocity.y - 4.0f) * 0.045f * (1.f - horiz_air / 5.f))
+		: 0.f;
+	const float lift_factor = h.lift_ratio * h.rotor * h.rotor * _max(0.55f, 1.f + ge_boost + etl_boost - vrs_loss);
 
 	// Collective with a vertical speed hold: Space climbs, Ctrl sinks (slower
 	// close to the ground), neither holds the height. Standing on the ground
@@ -445,7 +475,7 @@ void CCar::netcoop_heli_step(float dt)
 	if(!h.auto_collective)
 	{
 		const float input=(keys & netcoop_key_handbrake ? 1.f:0.f)-(keys & netcoop_key_down ? 1.f:0.f);
-		if(h.pilot && b_engine_on) h.manual_collective=_max(0.f,_min(1.f,h.manual_collective+input*h.collective_rate*dt));
+		if(h.pilot && (b_engine_on || h.rotor > 0.25f)) h.manual_collective=_max(0.f,_min(1.f,h.manual_collective+input*h.collective_rate*dt));
 		else h.manual_collective=_max(0.f,h.manual_collective-h.collective_rate*dt);
 		collective=h.pilot ? h.manual_collective:0.f;
 	}
@@ -477,13 +507,20 @@ void CCar::netcoop_heli_step(float dt)
 		body->applyForce(-velocity.x*mass*brake,0.f,-velocity.z*mass*brake);
 	}
 
-	// Quadratic air drag on the whole body.
-	Fvector air;air.sub(velocity,h.wind);
-	const float airspeed=air.magnitude();
+	// Anisotropic quadratic fuselage drag (sideways and vertical drag > streamlined forward drag).
+	const float airspeed = air.magnitude();
 	if (airspeed > EPS_L)
 	{
-		const float drag = h.drag * 1e-3f * mass * airspeed;
-		body->applyForce(-air.x * drag, -air.y * drag, -air.z * drag);
+		const float ax = air.dotproduct(xform.i);
+		const float ay = air.dotproduct(xform.j);
+		const float az = air.dotproduct(xform.k);
+		const float k_base = h.drag * 1e-3f * mass * airspeed;
+		Fvector f_drag;
+		f_drag.set(0.f, 0.f, 0.f);
+		f_drag.mad(xform.i, -ax * k_base * 1.9f);
+		f_drag.mad(xform.j, -ay * k_base * 2.1f);
+		f_drag.mad(xform.k, -az * k_base * 1.0f);
+		body->applyForce(f_drag.x, f_drag.y, f_drag.z);
 	}
 	// One server-owned, smooth disturbance: clients never invent their own
 	// gusts. Rain and wind increase it, and ground support attenuates it.
@@ -512,14 +549,27 @@ void CCar::netcoop_heli_step(float dt)
 	target.x = _max(-h.pitch_rate, _min(h.pitch_rate, h.attitude_gain*pitch_error));
 	target.z = _max(-h.roll_rate, _min(h.roll_rate, h.attitude_gain*roll_error));
 	target.y = (keys & netcoop_key_yaw_right ? h.yaw_rate : 0.f) - (keys & netcoop_key_yaw_left ? h.yaw_rate : 0.f);
-	// A bank in forward flight turns the nose the same way.
+	// A bank in forward flight turns the nose the same way + weathercock stability into airflow.
 	target.y -= bank_left * h.bank_turn * _max(0.f, _min(1.f, forward_speed / 15.f));
+	if (forward_speed > 5.f)
+	{
+		const float side_air = air.dotproduct(xform.i);
+		target.y += _max(-0.45f, _min(0.45f, side_air * 0.04f));
+	}
 	target.y = _max(-h.yaw_rate, _min(h.yaw_rate, target.y));
+	// Damaged tail rotor induces main-rotor anti-torque yaw spin when powered.
+	if (h.tail_health < 0.85f && b_engine_on && h.rotor > 0.2f)
+		target.y += (1.f - h.tail_health) * _max(0.25f, h.collective) * 2.4f;
 	// Cyclic authority builds with rotor speed and stays limited on the
 	// ground. Starting an engine cannot tip its body from a stray held key.
 	const float authority=h.ground_height<0.3f && h.collective*lift_factor<0.95f ? 0.f:h.rotor*h.rotor;
 	target.x*=authority;target.y*=authority;target.z*=authority;
 	target.x+=weather*0.035f*sinf(phase*1.1f);target.z+=weather*0.045f*cosf(phase*1.4f);
+	if (vrs_loss > 0.02f)
+	{
+		target.x += vrs_loss * 0.35f * sinf(phase * 11.f);
+		target.z += vrs_loss * 0.45f * cosf(phase * 13.f);
+	}
 	Fvector error;
 	error.sub(target, local);
 	const float gain = h.rate_gain * mass * h.rotor;

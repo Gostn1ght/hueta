@@ -99,6 +99,10 @@ local function sample_players()
 	end
 end
 
+function update()
+	pcall(sample_players)
+end
+
 function on_game_start()
 	if not (netcoop_enabled and netcoop_enabled()) then return end
 	if AddUniqueCall then

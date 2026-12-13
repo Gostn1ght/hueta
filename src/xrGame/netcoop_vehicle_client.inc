@@ -141,6 +141,8 @@ void client_on_vehicle(NET_Packet& P)
 	if (!car)
 		return; // it comes again while the car is in use
 	car->netcoop_replica_state(!!(flags & 1), !!(flags & 2), rpm, steer);
+	if (hud.tank > 0.f)
+		car->netcoop_replica_hud(hud.speed, hud.fuel / hud.tank, hud.gear);
 	car->m_netcoop_aux_lights=u8((flags>>2)&7);
 	car->netcoop_glass_state(glass);
 	if(flags & 64) car->netcoop_heli_gear_replica(!!(flags & 32),gear_position);

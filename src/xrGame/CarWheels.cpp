@@ -19,6 +19,7 @@ CCar::SWheel::SWheelCollisionParams::SWheelCollisionParams()
 	spring_factor = 1;
 	damping_factor = 1;
 	mu_factor = 1;
+	base_mu_factor = 1;
 }
 
 IC void CCar::SWheel::applywheelCollisionParams(const dxGeomUserData* ud, bool& do_colide, dContact& c,
@@ -137,6 +138,7 @@ void CCar::SWheel::Load(LPCSTR section)
 		collision_params.spring_factor = ini->r_float("wheels_params", "spring_factor");
 		collision_params.mu_factor = ini->r_float("wheels_params", "friction_factor");
 	}
+	collision_params.base_mu_factor = collision_params.mu_factor;
 }
 
 void CCar::SWheel::ApplyDriveAxisTorque(float torque)
@@ -214,6 +216,8 @@ void CCar::SWheel::ApplyDamage(u16 level)
 		sf /= 20.f;
 		df *= 4.f;
 		joint->SetJointSDfactors(sf, df);
+		if (collision_params.base_mu_factor <= 0.f) collision_params.base_mu_factor = collision_params.mu_factor;
+		collision_params.mu_factor = collision_params.base_mu_factor * 0.65f;
 		car->m_damage_particles.PlayWheel1(car, bone_id);
 		break;
 	case 2:
@@ -237,6 +241,8 @@ void CCar::SWheel::ApplyDamage(u16 level)
 		sf /= 30.f;
 		df *= 8.f;
 		joint->SetJointSDfactors(sf, df);
+		if (collision_params.base_mu_factor <= 0.f) collision_params.base_mu_factor = collision_params.mu_factor;
+		collision_params.mu_factor = collision_params.base_mu_factor * 0.30f;
 		car->m_damage_particles.PlayWheel2(car, bone_id);
 		break;
 	default: NODEFAULT;
