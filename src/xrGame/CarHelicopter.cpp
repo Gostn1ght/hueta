@@ -517,8 +517,8 @@ void CCar::netcoop_heli_step(float dt)
 		const float k_base = h.drag * 1e-3f * mass * airspeed;
 		Fvector f_drag;
 		f_drag.set(0.f, 0.f, 0.f);
-		f_drag.mad(xform.i, -ax * k_base * 1.9f);
-		f_drag.mad(xform.j, -ay * k_base * 2.1f);
+		f_drag.mad(xform.i, -ax * k_base * 1.45f);
+		f_drag.mad(xform.j, -ay * k_base * 1.60f);
 		f_drag.mad(xform.k, -az * k_base * 1.0f);
 		body->applyForce(f_drag.x, f_drag.y, f_drag.z);
 	}
