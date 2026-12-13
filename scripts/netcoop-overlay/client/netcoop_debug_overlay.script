@@ -1,0 +1,329 @@
+----------------------------------------------------------------------
+-- Lost Zone: Built-in Diagnostic & Bug-Finding Overlay (F8 / F9)
+----------------------------------------------------------------------
+-- F8: Toggle real-time diagnostic HUD (FPS, frame ms, pos/lvid/gvid,
+--     target object under crosshair, vehicle telemetry, active tasks,
+--     and last 6 script/engine errors & warnings).
+-- F9: Dump a full diagnostic snapshot to $logs$\lz_debug_snapshot.log
+--     with nearby NPCs, vehicles, tasks, and last 50 error lines.
+
+local enabled = false
+local overlay_wnd = nil
+local last_update = 0
+local last_frame_time = 0
+local smooth_dt = 16.6
+local error_ring = {}
+local ERROR_MAX = 50
+local hooked_printf = false
+
+local function record_error(msg)
+	if type(msg) ~= "string" or msg == "" then return end
+	local low = string.lower(msg)
+	local is_err = (string.sub(msg, 1, 1) == "!")
+		or string.find(low, "script error", 1, true)
+		or string.find(low, "fatal", 1, true)
+		or string.find(low, "failed", 1, true)
+		or string.find(low, "refused", 1, true)
+		or string.find(low, "exception", 1, true)
+	if not is_err then return end
+	local stamp = string.format("%.1fs", (time_global and time_global() or 0) / 1000.0)
+	local clean = string.gsub(msg, "[\r\n]+", " ")
+	if #clean > 120 then clean = string.sub(clean, 1, 117) .. "..." end
+	error_ring[#error_ring + 1] = "[" .. stamp .. "] " .. clean
+	if #error_ring > ERROR_MAX then
+		table.remove(error_ring, 1)
+	end
+end
+
+local function install_error_hook()
+	if hooked_printf then return end
+	if type(_G.printf) ~= "function" then return end
+	hooked_printf = true
+	local orig_printf = _G.printf
+	_G.printf = function(fmt, ...)
+		if type(fmt) == "string" then
+			local ok, formatted = pcall(string.format, fmt, ...)
+			if ok then record_error(formatted) else record_error(fmt) end
+		end
+		return orig_printf(fmt, ...)
+	end
+end
+
+local function safe_str(fn, fallback)
+	local ok, v = pcall(fn)
+	if ok and v ~= nil then return tostring(v) end
+	return fallback or "?"
+end
+
+local function format_target_info()
+	local obj = level and level.get_target_obj and level.get_target_obj()
+	if not obj then
+		return "Target: <none>"
+	end
+	local id = safe_str(function() return obj:id() end)
+	local sec = safe_str(function() return obj:section() end)
+	local name = safe_str(function() return obj:name() end)
+	local vis = safe_str(function() return obj:get_visual_name() end, "-")
+	if #vis > 44 then vis = "..." .. string.sub(vis, -41) end
+	local dist = 0
+	if db.actor then
+		local ok, d = pcall(function() return db.actor:position():distance_to(obj:position()) end)
+		if ok and d then dist = d end
+	end
+	local hp = ""
+	local ok_alive, alive = pcall(function() return obj:alive() end)
+	if ok_alive then
+		local ok_h, h = pcall(function() return obj.health end)
+		hp = string.format(" | alive=%s hp=%.0f%%", alive and "1" or "0", (ok_h and tonumber(h) or 0) * 100)
+	end
+	local parent_str = ""
+	local ok_p, par = pcall(function() return obj:parent() end)
+	if ok_p and par then
+		parent_str = " | parent=" .. safe_str(function() return par:id() end)
+	end
+	local npc_extra = ""
+	local st = db.storage and db.storage[tonumber(id) or -1]
+	if st then
+		if st.active_scheme then
+			npc_extra = npc_extra .. " | scheme=" .. tostring(st.active_scheme)
+		end
+		if st.active_section then
+			npc_extra = npc_extra .. " (" .. tostring(st.active_section) .. ")"
+		end
+	end
+	return string.format(
+		"Target: [%s] %s (%s) %.1fm%s%s\n  Vis: %s%s",
+		id, sec, name, dist, hp, parent_str, vis, npc_extra
+	)
+end
+
+local function format_tasks_info()
+	if not db.actor then return "Tasks: <no actor>" end
+	local active_title = "<none>"
+	local ok_at, at = pcall(function() return db.actor:active_task() end)
+	if ok_at and at then
+		local tid = safe_str(function() return at:get_id() end, "?")
+		local ttl = safe_str(function() return at:get_title() end, "")
+		if #ttl > 40 then ttl = string.sub(ttl, 1, 37) .. "..." end
+		active_title = tid .. " (" .. ttl .. ")"
+	end
+	local count = 0
+	if task_manager and task_manager.get_task_manager then
+		local ok, tm = pcall(task_manager.get_task_manager)
+		if ok and tm and tm.task_info then
+			for _, info in pairs(tm.task_info) do
+				if info and info.status ~= "completed" and info.status ~= "fail" then
+					count = count + 1
+				end
+			end
+		end
+	end
+	return string.format("Tasks: active=%d | current=%s", count, active_title)
+end
+
+local function format_vehicle_info()
+	if not db.actor then return nil end
+	local ok_h, holder = pcall(function() return db.actor:get_holder() end)
+	if not (ok_h and holder) then return nil end
+	local sec = safe_str(function() return holder:section() end)
+	local id = safe_str(function() return holder:id() end)
+	local pos = holder:position()
+	local car = holder.get_car and holder:get_car()
+	local extra = ""
+	if car then
+		local hp = safe_str(function() return string.format("%.0f%%", (car:GetfHealth() or 0) * 100) end, "?")
+		extra = " | HP=" .. hp
+	end
+	return string.format("Vehicle: [%s] %s | pos=(%.1f, %.1f, %.1f)%s", id, sec, pos.x, pos.y, pos.z, extra)
+end
+
+local function build_overlay_text()
+	local lines = {}
+	local fps = smooth_dt > 0.01 and (1000.0 / smooth_dt) or 0
+	local map = (level and level.name and level.name()) or "?"
+	lines[#lines + 1] = string.format("=== LOST ZONE DEBUG [F8: hide | F9: dump] ===")
+	lines[#lines + 1] = string.format("FPS: %.1f (%.1f ms) | Map: %s | Errors: %d", fps, smooth_dt, map, #error_ring)
+
+	if db.actor then
+		local p = db.actor:position()
+		local d = device and device().cam_dir or vector():set(0, 0, 1)
+		local lvid = safe_str(function() return db.actor:level_vertex_id() end)
+		local gvid = safe_str(function() return db.actor:game_vertex_id() end)
+		local hp = (db.actor.health or 0) * 100
+		local stam = (db.actor.power or 0) * 100
+		lines[#lines + 1] = string.format(
+			"Actor: (%.2f, %.2f, %.2f) lvid=%s gvid=%s | HP=%.0f%% Stam=%.0f%%",
+			p.x, p.y, p.z, lvid, gvid, hp, stam
+		)
+		lines[#lines + 1] = string.format("Look: (%.2f, %.2f, %.2f)", d.x, d.y, d.z)
+	end
+
+	local veh = format_vehicle_info()
+	if veh then lines[#lines + 1] = veh end
+
+	lines[#lines + 1] = format_target_info()
+	lines[#lines + 1] = format_tasks_info()
+
+	if #error_ring > 0 then
+		lines[#lines + 1] = "--- Recent Errors/Warnings ---"
+		local start_i = math.max(1, #error_ring - 5)
+		for i = start_i, #error_ring do
+			lines[#lines + 1] = error_ring[i]
+		end
+	end
+
+	return table.concat(lines, "\n")
+end
+
+class "UILostZoneDebugOverlay" (CUIScriptWnd)
+function UILostZoneDebugOverlay:__init() super()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self.bg = CUIStatic()
+	self.bg:SetWndRect(Frect():set(10, 10, 560, 260))
+	self.bg:InitTexture("ui_inGame2_hint_wnd_main_window")
+	self.bg:SetStretchTexture(true)
+	self.bg:SetTextureColor(GetARGB(185, 12, 16, 20))
+	self:AttachChild(self.bg)
+
+	self.txt = CUIStatic()
+	self.txt:SetWndRect(Frect():set(18, 16, 552, 254))
+	self.txt:TextControl():SetFont(GetFontLetterica16Russian())
+	self.txt:TextControl():SetTextColor(GetARGB(255, 220, 240, 220))
+	self.txt:TextControl():SetTextComplexMode(true)
+	self:AttachChild(self.txt)
+
+	self.shown = false
+end
+
+function UILostZoneDebugOverlay:SetVisible(show)
+	local hud = get_hud()
+	if not hud then self.shown = false; return end
+	if show and not self.shown then
+		hud:AddDialogToRender(self)
+		self.shown = true
+	elseif not show and self.shown then
+		hud:RemoveDialogToRender(self)
+		self.shown = false
+	end
+end
+
+function UILostZoneDebugOverlay:SetText(str)
+	if self.txt and self.txt:TextControl() then
+		self.txt:TextControl():SetText(str or "")
+	end
+end
+
+function dump_snapshot()
+	local lines = {}
+	lines[#lines + 1] = "============================================================"
+	lines[#lines + 1] = "LOST ZONE BUG SNAPSHOT @ t=" .. tostring(time_global and time_global() or 0) .. "ms"
+	lines[#lines + 1] = "============================================================"
+	lines[#lines + 1] = build_overlay_text()
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = "--- Nearby Objects (within 35m) ---"
+	if db.actor and level and level.object_by_id then
+		local ap = db.actor:position()
+		local near = {}
+		for id = 1, 65534 do
+			local o = level.object_by_id(id)
+			if o and id ~= db.actor:id() then
+				local ok, p = pcall(function() return o:position() end)
+				if ok and p then
+					local d = ap:distance_to(p)
+					if d <= 35.0 then
+						local sec = safe_str(function() return o:section() end)
+						local vis = safe_str(function() return o:get_visual_name() end, "-")
+						near[#near + 1] = { d = d, s = string.format("  [%.1fm] id=%d sec=%s vis=%s", d, id, sec, vis) }
+					end
+				end
+			end
+		end
+		table.sort(near, function(a, b) return a.d < b.d end)
+		for i = 1, math.min(25, #near) do
+			lines[#lines + 1] = near[i].s
+		end
+	end
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = "--- All Captured Errors (" .. tostring(#error_ring) .. ") ---"
+	for i = 1, #error_ring do
+		lines[#lines + 1] = error_ring[i]
+	end
+	lines[#lines + 1] = ""
+
+	local path = nil
+	if getFS then
+		local ok, p = pcall(function() return getFS():update_path("$logs$", "lz_debug_snapshot.log") end)
+		if ok then path = p end
+	end
+	local saved = false
+	if path then
+		local f = io.open(path, "a")
+		if f then
+			f:write(table.concat(lines, "\n") .. "\n")
+			f:close()
+			saved = true
+		end
+	end
+	local msg = saved and ("Debug snapshot saved: " .. tostring(path)) or "Debug snapshot logged to console"
+	printf("[Lost Zone][debug] %s", msg)
+	if news_manager and news_manager.send_tip and db.actor then
+		pcall(news_manager.send_tip, db.actor, msg, 0, "default", 5000)
+	end
+end
+
+function toggle()
+	enabled = not enabled
+	if not overlay_wnd then
+		local ok, wnd = pcall(UILostZoneDebugOverlay)
+		if ok then overlay_wnd = wnd end
+	end
+	if overlay_wnd then
+		overlay_wnd:SetVisible(enabled)
+		if enabled then
+			local ok, text = pcall(build_overlay_text)
+			if ok then overlay_wnd:SetText(text) end
+		end
+	end
+	printf("[Lost Zone][debug] overlay %s", enabled and "ON" or "OFF")
+end
+
+local function on_key_press(key)
+	if key == DIK_keys.DIK_F8 then
+		pcall(toggle)
+	elseif key == DIK_keys.DIK_F9 then
+		pcall(dump_snapshot)
+	end
+end
+
+local function actor_on_update()
+	local now = time_global and time_global() or 0
+	if last_frame_time > 0 then
+		local dt = now - last_frame_time
+		if dt > 0 and dt < 500 then
+			smooth_dt = smooth_dt * 0.9 + dt * 0.1
+		end
+	end
+	last_frame_time = now
+	if not enabled then return end
+	if now - last_update < 200 then return end
+	last_update = now
+	if overlay_wnd then
+		local ok, text = pcall(build_overlay_text)
+		if ok then overlay_wnd:SetText(text) end
+	end
+end
+
+local function actor_on_net_destroy()
+	if overlay_wnd then
+		pcall(function() overlay_wnd:SetVisible(false) end)
+		overlay_wnd = nil
+	end
+	enabled = false
+end
+
+function on_game_start()
+	install_error_hook()
+	RegisterScriptCallback("on_key_press", on_key_press)
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("actor_on_net_destroy", actor_on_net_destroy)
+end

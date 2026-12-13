@@ -383,6 +383,12 @@ static dReal getHingeAngleFromRelativeQuat (dQuaternion qrel, dVector3 axis)
 static dReal getHingeAngle (dxBody *body1, dxBody *body2, dVector3 axis,
 			    dQuaternion q_initial)
 {
+  if (!body1) {
+    if (!body2) return 0;
+    dQuaternion qrel;
+    dQMultiply2 (qrel, body2->q, q_initial);
+    return -getHingeAngleFromRelativeQuat (qrel, axis);
+  }
   // get qrel = relative rotation between the two bodies
   dQuaternion qrel;
   if (body2) {
@@ -752,6 +758,11 @@ static void hingeInit (dxJointHinge *j)
 
 static void hingeGetInfo1 (dxJointHinge *j, dxJoint::Info1 *info)
 {
+  if (!j->node[0].body && !j->node[1].body) {
+    info->m = 0;
+    info->nub = 0;
+    return;
+  }
   info->nub = 5;
 
   // see if joint is powered
@@ -771,6 +782,8 @@ static void hingeGetInfo1 (dxJointHinge *j, dxJoint::Info1 *info)
 
 static void hingeGetInfo2 (dxJointHinge *joint, dxJoint::Info2 *info)
 {
+  if (!joint->node[0].body && !joint->node[1].body)
+    return;
   // set the three ball-and-socket rows
   setBall (joint,info,joint->anchor1,joint->anchor2);
 
@@ -784,7 +797,14 @@ static void hingeGetInfo2 (dxJointHinge *joint, dxJoint::Info2 *info)
 
   dVector3 ax1;  // length 1 joint axis in global coordinates, from 1st body
   dVector3 p,q;  // plane space vectors for ax1
-  dMULTIPLY0_331 (ax1,joint->node[0].body->R,joint->axis1);
+  if (joint->node[0].body) {
+    dMULTIPLY0_331 (ax1,joint->node[0].body->R,joint->axis1);
+  }
+  else {
+    ax1[0] = joint->axis1[0];
+    ax1[1] = joint->axis1[1];
+    ax1[2] = joint->axis1[2];
+  }
   dPlaneSpace (ax1,p,q);
 
   int s3=3*info->rowskip;

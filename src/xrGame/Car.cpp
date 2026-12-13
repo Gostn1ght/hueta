@@ -2027,7 +2027,12 @@ void CCar::UpdateBack()
 	{
 		float k = 1.f;
 		float time = (Device.fTimeGlobal - m_break_start);
-		if (time < m_break_time)
+		if (netcoop::enabled())
+		{
+			const float ramp = _max(0.25f, m_break_time * 0.4f);
+			k *= (0.35f + 0.65f * _min(1.f, _max(0.f, time) / ramp));
+		}
+		else if (time < m_break_time)
 		{
 			k *= (time / m_break_time);
 		}
@@ -2268,10 +2273,18 @@ float CCar::EngineDriveSpeed()
 	float calc_rpm = 0.f;
 	if (b_transmission_switching)
 	{
-		calc_rpm = m_max_rpm;
-		if (m_current_rpm > m_power_rpm)
+		if (netcoop::enabled())
 		{
+			calc_rpm = _max(m_min_rpm, EngineRpmFromWheels());
 			b_transmission_switching = false;
+		}
+		else
+		{
+			calc_rpm = m_max_rpm;
+			if (m_current_rpm > m_power_rpm)
+			{
+				b_transmission_switching = false;
+			}
 		}
 	}
 	else
@@ -2443,17 +2456,43 @@ void CCar::PhDataUpdate(float step)
 	// keeping full parking brake torque when parked or slow.
 	if (netcoop::enabled() && !m_netcoop_heli.on && m_pPhysicsShell && m_pPhysicsShell->isActive())
 	{
-		Fvector lv;
+		Fvector lv, av;
 		m_pPhysicsShell->get_LinearVel(lv);
+		m_pPhysicsShell->get_AngularVel(av);
 		const float spd_xz = _sqrt(lv.x * lv.x + lv.z * lv.z);
 		const bool drifting = (brp || m_netcoop_parking) && spd_xz > 4.0f;
 		for (auto& bw : m_breaking_wheels)
 		{
 			if (!bw.pwheel) continue;
+			bool is_steer = false;
+			for (const auto& sw : m_steering_wheels)
+			{
+				if (sw.pwheel == bw.pwheel) { is_steer = true; break; }
+			}
 			const float base = bw.pwheel->collision_params.base_mu_factor > 0.f ? bw.pwheel->collision_params.base_mu_factor : 1.f;
 			const float whp = bw.pwheel->GetWheelHealth();
 			const float dmg_scale = (whp <= 1.f) ? 0.30f : (whp <= 50.f) ? 0.65f : 1.f;
-			bw.pwheel->collision_params.mu_factor = base * dmg_scale * (drifting ? 0.42f : 1.f);
+			// Only reduce rear (non-steering) wheel grip during handbrake drift so front tires keep steering bite.
+			const float drift_scale = (drifting && !is_steer) ? 0.42f : 1.f;
+			bw.pwheel->collision_params.mu_factor = base * dmg_scale * drift_scale;
+		}
+		// Anti-roll bar + roll-rate damping + gentle speed downforce under full 9.81 m/s^2 gravity.
+		if (CPhysicsElement* root_el = m_pPhysicsShell->get_ElementByStoreOrder(0))
+		{
+			if (root_el->isActive() && !root_el->isFixed() && XFORM().j.y > 0.55f && spd_xz > 2.0f)
+			{
+				const float mass = m_pPhysicsShell->getMass();
+				const float bank = XFORM().i.y; // roll tilt
+				const float roll_vel = av.dotproduct(XFORM().k);
+				const float anti_roll = _max(-mass * 18.f, _min(mass * 18.f, (-bank * 14.f - roll_vel * 4.5f) * mass));
+				Fvector torque;
+				torque.mul(XFORM().k, anti_roll);
+				if (_valid(torque))
+					root_el->applyTorque(torque.x, torque.y, torque.z);
+				const float downforce = -0.012f * mass * _min(spd_xz * spd_xz, 900.f);
+				if (_valid(downforce))
+					root_el->applyForce(0.f, downforce, 0.f);
+			}
 		}
 	}
 	if (brp || (netcoop::enabled() && netcoop_parking_brake()))
@@ -2514,8 +2553,9 @@ void CCar::CarExplode()
 	m_lights.TurnOffHeadLights();
 	b_exploded = true;
 	// Detach/break all doors, hood, trunk, and blast wheels/doors outward so
-	// the vehicle physically breaks apart on explosion.
-	if (m_pPhysicsShell && m_pPhysicsShell->isActive())
+	// the vehicle physically breaks apart on explosion. Only run on authoritative
+	// physics (never on a pure client replica whose chassis body is fixed/kinematic).
+	if (!netcoop::pure_client() && m_pPhysicsShell && m_pPhysicsShell->isActive())
 	{
 		const Fvector origin = Position();
 		for (auto& d : m_doors)
@@ -2523,26 +2563,32 @@ void CCar::CarExplode()
 			d.second.Break();
 			if (CPhysicsElement* el = m_pPhysicsShell->get_Element(d.first))
 			{
-				Fvector p, dir;
-				el->GetGlobalPositionDynamic(&p);
-				dir.sub(p, origin);
-				dir.y += 0.6f;
-				if (dir.square_magnitude() < EPS_S) dir.set(0.f, 1.f, 0.f);
-				dir.normalize();
-				el->applyImpulse(dir, _min(el->getMass(), 80.f) * 14.f);
+				if (el->isActive() && !el->isFixed())
+				{
+					Fvector p = origin, dir;
+					el->GetGlobalPositionDynamic(&p);
+					dir.sub(p, origin);
+					dir.y += 0.6f;
+					if (!_valid(dir) || dir.square_magnitude() < EPS_S) dir.set(0.f, 1.f, 0.f);
+					dir.normalize();
+					el->applyImpulse(dir, _min(el->getMass(), 80.f) * 14.f);
+				}
 			}
 		}
 		for (auto& w : m_wheels_map)
 		{
 			if (CPhysicsElement* el = m_pPhysicsShell->get_Element(w.first))
 			{
-				Fvector p, dir;
-				el->GetGlobalPositionDynamic(&p);
-				dir.sub(p, origin);
-				dir.y += 0.4f;
-				if (dir.square_magnitude() < EPS_S) dir.set(0.f, 1.f, 0.f);
-				dir.normalize();
-				el->applyImpulse(dir, _min(el->getMass(), 60.f) * 10.f);
+				if (el->isActive() && !el->isFixed())
+				{
+					Fvector p = origin, dir;
+					el->GetGlobalPositionDynamic(&p);
+					dir.sub(p, origin);
+					dir.y += 0.4f;
+					if (!_valid(dir) || dir.square_magnitude() < EPS_S) dir.set(0.f, 1.f, 0.f);
+					dir.normalize();
+					el->applyImpulse(dir, _min(el->getMass(), 60.f) * 10.f);
+				}
 			}
 		}
 	}

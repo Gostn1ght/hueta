@@ -201,10 +201,14 @@ void CUITaskWnd::ReloadTaskInfo()
 			m_bQuestNpcsEnabled ? b->location->EnableSpot() : b->location->DisableSpot();
 	}
 
-	if (!t)
-		return;
-
 	m_actual_frame = Level().GameTaskManager().ActualFrame();
+
+	if (!t)
+	{
+		if (m_task_wnd->IsShown())
+			m_task_wnd->UpdateList();
+		return;
+	}
 
 	u32 task_count = Level().GameTaskManager().GetTaskCount(eTaskStateInProgress);
 	if (task_count)

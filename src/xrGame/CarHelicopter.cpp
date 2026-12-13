@@ -412,9 +412,12 @@ void CCar::netcoop_heli_step(float dt)
 		Fvector start = xform.c, down;
 		down.set(0.f, -1.f, 0.f);
 		start.y += 0.5f;
-		const float clearance=h.ground_clearance+(h.gear_supported ? (h.articulated ? gear_support_depth(h.gear_position) : h.gear_position*h.gear_clearance):0.f);
-		h.ground_height = Level().ObjectSpace.RayPick(start, down, h.rotor_diameter+clearance, collide::rqtStatic, hit, this)
-			? _max(0.f,hit.range - 0.5f-clearance) : 100.f;
+		const float com_offset = (xform.c - XFORM().c).dotproduct(xform.j);
+		const float clearance = h.ground_clearance
+			+ (h.articulated && _valid(com_offset) && com_offset > 0.f ? com_offset : 0.f)
+			+ (h.gear_supported ? (h.articulated ? gear_support_depth(h.gear_position) : h.gear_position * h.gear_clearance) : 0.f);
+		h.ground_height = Level().ObjectSpace.RayPick(start, down, h.rotor_diameter + clearance, collide::rqtStatic, hit, this)
+			? _max(0.f, hit.range - 0.5f - clearance) : 100.f;
 	}
 	h.recent_sink=_max(-velocity.y,h.recent_sink-3.f*dt);
 	if(Device.dwTimeGlobal<h.crash_armed) {h.airborne=false;h.recent_sink=0.f;}
@@ -573,11 +576,14 @@ void CCar::netcoop_heli_step(float dt)
 	Fvector error;
 	error.sub(target, local);
 	const float gain = h.rate_gain * mass * h.rotor;
+	// Roll inertia I_zz on long helicopter fuselages is much smaller than pitch/yaw;
+	// scale roll gain so banking is smooth and planted without oscillating.
+	const float roll_gain = gain * 0.35f;
 	Fvector torque;
 	torque.set(0.f, 0.f, 0.f);
 	torque.mad(xform.i, error.x * gain);
 	torque.mad(xform.j, error.y * gain);
-	torque.mad(xform.k, error.z * gain);
+	torque.mad(xform.k, error.z * roll_gain);
 	if (_valid(torque))
 		body->applyTorque(torque.x, torque.y, torque.z);
 	if(h.pilot && Device.dwTimeGlobal>=h.diagnostic_at) {

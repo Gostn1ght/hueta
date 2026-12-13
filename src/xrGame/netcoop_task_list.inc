@@ -5,8 +5,8 @@
 // task list replication
 // ---------------------------------------------------------------------------
 static const u32 tasks_update_interval = 500; // ms
-static const u32 tasks_packet_budget = 12000;
-static xr_map<u32, u32> s_sent_tasks_crc; // client id -> crc of the last list sent
+static const u32 tasks_packet_budget = 15500;
+static xr_map<u64, u32> s_sent_tasks_crc; // ((u64)client_id << 16) | actor_id -> crc of the last list sent
 
 struct TaskPlayer
 {
@@ -51,7 +51,11 @@ static void write_tasks(CGameTaskManager* manager, NET_Packet& P)
 			t->save_task(w);
 			const u32 size = tasks[i].task_id.size() + 1 + 2 + w.size();
 			if (w.size() > 0xffff || P.w_tell() + size > tasks_packet_budget)
+			{
+				Msg("! [Lost Zone][tasks] packet budget exceeded (%u + %u > %u), skipped task '%s'",
+					P.w_tell(), size, tasks_packet_budget, tasks[i].task_id.c_str());
 				continue;
+			}
 			P.w_stringZ(tasks[i].task_id.c_str());
 			P.w_u16(u16(w.size()));
 			P.w(w.pointer(), w.size());
@@ -136,6 +140,13 @@ void server_tasks_update(xrServer* server)
 	{
 		server_release_task_manager(gone[i]);
 		s_sent_task_positions.erase(gone[i]);
+		for (auto it = s_sent_tasks_crc.begin(); it != s_sent_tasks_crc.end(); )
+		{
+			if ((it->first & 0xffffULL) == gone[i])
+				it = s_sent_tasks_crc.erase(it);
+			else
+				++it;
+		}
 	}
 
 	xr_vector<TaskPlayer> players;
@@ -182,10 +193,11 @@ void server_tasks_update(xrServer* server)
 			continue;
 
 		const u32 crc = crc32(P.B.data, P.B.count);
-		u32& sent = s_sent_tasks_crc[players[i].client.value()];
-		if (sent == crc)
+		const u64 crc_key = (static_cast<u64>(players[i].client.value()) << 16) | static_cast<u64>(players[i].actor);
+		auto it = s_sent_tasks_crc.find(crc_key);
+		if (it != s_sent_tasks_crc.end() && it->second == crc)
 			continue;
-		sent = crc;
+		s_sent_tasks_crc[crc_key] = crc;
 		server->SendTo(players[i].client, P, net_flags(TRUE, TRUE));
 	}
 	if (now >= s_task_positions_next) s_task_positions_next = now + 2000;

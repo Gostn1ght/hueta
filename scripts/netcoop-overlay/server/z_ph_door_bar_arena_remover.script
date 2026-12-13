@@ -5,12 +5,62 @@ local npc_door_blacklist = {
 	["bar_arena_door_3"] = true,
 }
 
+local function is_owned_door(id)
+	return netcoop_server_compat and netcoop_server_compat.can_access and not netcoop_server_compat.can_access(id, "")
+end
+
+local function install_owned_door_guard()
+	if not (ph_door and ph_door.action_door) or ph_door.action_door.__netcoop_lock_guard then return end
+	ph_door.action_door.__netcoop_lock_guard = true
+
+	local orig_init = ph_door.action_door.init_door
+	if orig_init then
+		ph_door.action_door.init_door = function(self, ...)
+			if self and self.object and self.st and is_owned_door(self.object:id()) then
+				self.st.not_for_npc = true
+			end
+			local res = orig_init(self, ...)
+			if self and self.object and is_owned_door(self.object:id()) then
+				if self.st then self.st.not_for_npc = true end
+				if self.object.unregister_door_for_npc then
+					pcall(self.object.unregister_door_for_npc, self.object)
+				end
+			end
+			return res
+		end
+	end
+
+	local orig_use = ph_door.action_door.use_callback
+	if orig_use then
+		ph_door.action_door.use_callback = function(self, obj, who)
+			local target = obj or (self and self.object)
+			local id = target and target:id()
+			if id and is_owned_door(id) then
+				if self and self.st then self.st.not_for_npc = true end
+				if target.unregister_door_for_npc then
+					pcall(target.unregister_door_for_npc, target)
+				end
+				-- Reject NPCs (and nil callers) from toggling player-owned doors.
+				-- Authorized players toggle via netanomaly_server.use_door -> action:use_callback(obj, actor).
+				if not who then return end
+				local login = (type(netcoop_actor_login) == "function") and netcoop_actor_login(who:id()) or ""
+				if login == "" or not netcoop_server_compat.can_access(id, login) then
+					return
+				end
+			end
+			return orig_use(self, obj, who)
+		end
+	end
+end
+
+install_owned_door_guard()
+
 try_to_open_door = ph_door.try_to_open_door
 function ph_door.try_to_open_door(npc, opened_doors)
 	if not (npc and db and db.level_doors and db.storage) then return end
 	local npc_position = npc:position()
 	for id, position in pairs(db.level_doors) do
-		if not npc_door_blacklist_id[id] then
+		if not npc_door_blacklist_id[id] and not is_owned_door(id) then
 			local st = db.storage[id]
 			if st and st.ph_door and st.ph_door.door_action and position and npc_position:distance_to_sqr(position) <= 3 then
 				local action = st.ph_door.door_action
@@ -29,7 +79,7 @@ function ph_door.try_to_close_door(npc, doors)
 	local npc_position = npc:position()
 	local closed_doors = {}
 	for id, v in pairs(doors) do
-		if not npc_door_blacklist_id[id] then
+		if not npc_door_blacklist_id[id] and not is_owned_door(id) then
 			local st = db.storage[id]
 			local door_pos = db.level_doors[id]
 			if st and st.ph_door and st.ph_door.door_action and door_pos then
@@ -67,5 +117,6 @@ function actor_on_first_update()
 end
 
 function on_game_start()
+	install_owned_door_guard()
 	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
 end

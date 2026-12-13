@@ -2,6 +2,7 @@
 local current_id, current
 local fetch_save, fetch_load
 local offer_tables = setmetatable({}, {__mode = "k"})
+local skipped_tables = setmetatable({}, {__mode = "k"})
 
 -- Only ordinary item requests are independent instances of one template.
 -- Story/world targets and escort squads must keep their exclusive claim.
@@ -100,7 +101,12 @@ function bind_actor(actor)
             if context then offer_tables[context] = offers end
         end
         axr_task_manager.available_tasks = offers
-        if axr_task_manager.clear_skipped_tasks then axr_task_manager.clear_skipped_tasks() end
+        local skipped = context and skipped_tables[context]
+        if not skipped then
+            skipped = {}
+            if context then skipped_tables[context] = skipped end
+        end
+        axr_task_manager.skipped_tasks = skipped
     end
     if fetch_load then fetch_load({tasks_fetch_ids = context and context.fetch or {}}) end
 end

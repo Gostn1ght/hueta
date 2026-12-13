@@ -72,8 +72,8 @@ local function list(id)
 			local sim = string.find(npc:section(), "sim_") ~= nil
 			if netcoop_server_compat.talk_speaker then netcoop_server_compat.talk_speaker(npc:id()) end
 			pcall(axr_task_manager.generate_available_tasks, npc, (ACTUALLY_SIM[npc:section()] and not sim) or (not ACTUALLY_SIM[npc:section()] and sim))
+			if netcoop_server_compat.talk_speaker then netcoop_server_compat.talk_speaker(65535) end
 		end
-		if netcoop_server_compat.talk_speaker then netcoop_server_compat.talk_speaker(65535) end
 	end
 	local ok = with_board(function() board.refresh_tasks() end)
 	board.trigger_generate_available_tasks = trigger
@@ -83,7 +83,8 @@ local function list(id)
 	for _, category in ipairs(board.get_sorted_keys(data)) do
 		for _, task in ipairs(data[category] or {}) do
 			local npc = level.object_by_id(task.npc_id)
-			if npc then
+			local taken = (type(netcoop_task_taken) == "function") and netcoop_task_taken(id, task.task_id)
+			if npc and not taken then
 				local details = board.get_details(task) or {}
 				local blocked = false
 				pcall(function() blocked = dialogs.has_tasks_by_npc(npc) end)
@@ -110,13 +111,26 @@ local function accept(id, task_id, npc_id)
 	local blocked = false
 	pcall(function() blocked = dialogs.has_tasks_by_npc(npc) end)
 	if blocked then return send(id, "refused|limit") end
-	offers[id][task_id .. "|" .. npc_id] = nil
 	local tm = task_manager.get_task_manager()
-	local had = tm.task_info and tm.task_info[task_id]
+	local prev = tm.task_info and tm.task_info[task_id]
+	local was_active = (db.actor:get_task(task_id, true) ~= nil)
+		or (prev ~= nil and prev.status ~= "completed" and prev.status ~= "fail")
 	if netcoop_server_compat.talk_speaker then netcoop_server_compat.talk_speaker(npc_id) end
 	with_board(function() board.accept_task(task_id, npc_id) end)
+	local now_active = (db.actor:get_task(task_id, true) ~= nil)
+		or (tm.task_info and tm.task_info[task_id] and tm.task_info[task_id].status ~= "completed" and tm.task_info[task_id].status ~= "fail")
+	if not was_active and not now_active then
+		-- Another player may have overwritten pda_taskboard's global cache between list() and accept().
+		-- Give the verified offer directly through task_manager.
+		pcall(function() tm:give_task(task_id, npc_id) end)
+		now_active = (db.actor:get_task(task_id, true) ~= nil)
+			or (tm.task_info and tm.task_info[task_id] and tm.task_info[task_id].status ~= "completed" and tm.task_info[task_id].status ~= "fail")
+	end
 	if netcoop_server_compat.talk_speaker then netcoop_server_compat.talk_speaker(65535) end
-	local given = not had and tm.task_info and tm.task_info[task_id]
+	local given = (not was_active) and now_active
+	if given then
+		offers[id][task_id .. "|" .. npc_id] = nil
+	end
 	send(id, (given and "accepted|" or "refused|taken|") .. task_id)
 	printf("[Lost Zone][taskboard] %s %s %s from %s", tostring(id), given and "took" or "could not take", task_id, npc:name())
 end
@@ -297,7 +311,7 @@ function command(entity_id, args)
 		if pda_taskboard and axr_task_manager then list(entity_id) else send(entity_id, "1/1|" .. netcoop_transit.serialize({})) end
 		send_jobs(entity_id)
 	elseif verb == "accept" then
-		local task_id, npc_id = string.match(rest or "", "^([%w_]+) (%d+)$")
+		local task_id, npc_id = string.match(rest or "", "^(%S+) (%d+)$")
 		if task_id and pda_taskboard then accept(entity_id, task_id, tonumber(npc_id)) end
 	elseif verb == "post" then
 		post_job(entity_id, rest)

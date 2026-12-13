@@ -661,6 +661,8 @@ void CCar::SDoor::SetDefaultNetState()
 
 void CCar::SDoor::Break()
 {
+	if (state == broken)
+		return;
 	switch (state)
 	{
 	case closed:
@@ -672,7 +674,7 @@ void CCar::SDoor::Break()
 	case opening:
 		ApplyTorque(torque / 10.f, 0.f);
 	}
-	if (joint)
+	if (joint && joint->bActive)
 	{
 		//dVector3 v;
 		Fvector v;

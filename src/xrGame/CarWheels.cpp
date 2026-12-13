@@ -74,19 +74,20 @@ static bool car_apply_suspension_profile(CInifile* ini, CPhysicsJoint* joint, LP
 		// stiffness or damping into ODE. Legacy models have neither key.
 		if (!_valid(factors[i]) || factors[i]<=0.f || factors[i]>100.f) return false;
 	}
-	if (!configured) return false;
+	if (!configured && !(netcoop::enabled() && mass > 0.f && _valid(mass) && wheels)) return false;
 	// DCP's travel values were ignored by the base engine. With a heavy
 	// chassis and the stock 20 kN/m spring, static sag exceeded its wheel
 	// clearance. Keep at most 30% of configured travel as static sag and
 	// use near-critical damping, based on the real physics-shell mass.
-	if(mass>0.f && _valid(mass) && wheels && ini->line_exist("wheels_params","suspension_distance")) {
-		const float travel=ini->r_float("wheels_params","suspension_distance");
-		if(_valid(travel) && travel>0.f && travel<=2.f) {
-			const float sag=std::max(.03f,std::min(.12f,travel*.3f));
-			const float supported=mass/float(wheels);
-			const float stiffness=std::max(20000.f*factors[0],supported*9.81f/sag);
-			factors[0]=std::min(100.f,stiffness/20000.f);
-			factors[1]=std::min(100.f,std::max(factors[1],1.6f*sqrtf(stiffness*supported)/1000.f));
+	if (mass > 0.f && _valid(mass) && wheels) {
+		const float travel = ini->line_exist("wheels_params", "suspension_distance")
+			? ini->r_float("wheels_params", "suspension_distance") : 0.28f;
+		if (_valid(travel) && travel > 0.f && travel <= 2.f) {
+			const float sag = std::max(.03f, std::min(.12f, travel * .3f));
+			const float supported = mass / float(wheels);
+			const float stiffness = std::max(20000.f * factors[0], supported * 9.81f / sag);
+			factors[0] = std::min(100.f, stiffness / 20000.f);
+			factors[1] = std::min(100.f, std::max(factors[1], 1.6f * sqrtf(stiffness * supported) / 1000.f));
 		}
 	}
 	joint->SetJointSDfactors(factors[0],factors[1]);
@@ -339,17 +340,28 @@ void CCar::SWheelSteer::Init()
 	limited = false;
 }
 
+static float car_speed_steer_scale(CCar* car)
+{
+	if (!netcoop::enabled() || !car || !car->PPhysicsShell() || !car->PPhysicsShell()->isActive())
+		return 1.f;
+	Fvector lv;
+	car->PPhysicsShell()->get_LinearVel(lv);
+	const float spd_xz_sq = lv.x * lv.x + lv.z * lv.z;
+	return _max(0.30f, 1.f / (1.f + spd_xz_sq / 225.f));
+}
+
 void CCar::SWheelSteer::SteerRight()
 {
 	limited = true; //no need to limit wheels when steering
+	const float scale = car_speed_steer_scale(pwheel->car);
 	if (pos_right > 0)
 	{
-		pwheel->SetSteerHiLimit(hi_limit);
+		pwheel->SetSteerHiLimit(hi_limit * scale);
 		pwheel->ApplySteerAxisVel(pwheel->car->m_steering_speed);
 	}
 	else
 	{
-		pwheel->SetSteerLoLimit(lo_limit);
+		pwheel->SetSteerLoLimit(lo_limit * scale);
 		pwheel->ApplySteerAxisVel(-pwheel->car->m_steering_speed);
 	}
 }
@@ -357,14 +369,15 @@ void CCar::SWheelSteer::SteerRight()
 void CCar::SWheelSteer::SteerLeft()
 {
 	limited = true; //no need to limit wheels when steering
+	const float scale = car_speed_steer_scale(pwheel->car);
 	if (pos_right < 0)
 	{
-		pwheel->SetSteerHiLimit(hi_limit);
+		pwheel->SetSteerHiLimit(hi_limit * scale);
 		pwheel->ApplySteerAxisVel(pwheel->car->m_steering_speed);
 	}
 	else
 	{
-		pwheel->SetSteerLoLimit(lo_limit);
+		pwheel->SetSteerLoLimit(lo_limit * scale);
 		pwheel->ApplySteerAxisVel(-pwheel->car->m_steering_speed);
 	}
 }
@@ -372,17 +385,18 @@ void CCar::SWheelSteer::SteerLeft()
 void CCar::SWheelSteer::SteerIdle()
 {
 	limited = false;
+	const float return_speed = pwheel->car->m_steering_speed * (netcoop::enabled() ? 1.35f : 1.f);
 	if (pwheel->car->e_state_steer == right)
 	{
 		if (pos_right < 0)
 		{
 			pwheel->SetSteerHiLimit(0.f);
-			pwheel->ApplySteerAxisVel(pwheel->car->m_steering_speed);
+			pwheel->ApplySteerAxisVel(return_speed);
 		}
 		else
 		{
 			pwheel->SetSteerLoLimit(0.f);
-			pwheel->ApplySteerAxisVel(-pwheel->car->m_steering_speed);
+			pwheel->ApplySteerAxisVel(-return_speed);
 		}
 	}
 	else
@@ -390,12 +404,12 @@ void CCar::SWheelSteer::SteerIdle()
 		if (pos_right > 0)
 		{
 			pwheel->SetSteerHiLimit(0.f);
-			pwheel->ApplySteerAxisVel(pwheel->car->m_steering_speed);
+			pwheel->ApplySteerAxisVel(return_speed);
 		}
 		else
 		{
 			pwheel->SetSteerLoLimit(0.f);
-			pwheel->ApplySteerAxisVel(-pwheel->car->m_steering_speed);
+			pwheel->ApplySteerAxisVel(-return_speed);
 		}
 	}
 }
@@ -476,9 +490,21 @@ void CCar::SWheelBreak::Break(float k)
 void CCar::SWheelBreak::HandBreak()
 {
 	CCar* car = pwheel->car;
-	const float torque = netcoop_vehicle_dynamics::parking_torque(netcoop::enabled(),
-		100000.f * hand_break_torque, car->PPhysicsShell()->getMass(),
-		car->EffectiveGravity(), pwheel->radius, unsigned(car->m_breaking_wheels.size()));
+	bool moving_drift = false;
+	if (netcoop::enabled() && car->PPhysicsShell() && car->PPhysicsShell()->isActive())
+	{
+		Fvector lv;
+		car->PPhysicsShell()->get_LinearVel(lv);
+		if (lv.x * lv.x + lv.z * lv.z > 4.f)
+			moving_drift = true;
+	}
+	if (moving_drift && hand_break_torque <= EPS_S)
+		return;
+	const float torque = moving_drift
+		? 100000.f * hand_break_torque
+		: netcoop_vehicle_dynamics::parking_torque(netcoop::enabled(),
+			100000.f * hand_break_torque, car->PPhysicsShell()->getMass(),
+			car->EffectiveGravity(), pwheel->radius, unsigned(car->m_breaking_wheels.size()));
 	pwheel->ApplyDriveAxisVelTorque(0.f, torque);
 }
 

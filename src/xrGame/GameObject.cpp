@@ -633,13 +633,15 @@ u32 CGameObject::new_level_vertex_id() const
 void CGameObject::update_ai_locations(bool decrement_reference)
 {
 	u32 l_dwNewLevelVertexID = new_level_vertex_id();
+	if (!ai().level_graph().valid_vertex_id(l_dwNewLevelVertexID))
+		return;
 	VERIFY(ai().level_graph().valid_vertex_id(l_dwNewLevelVertexID));
 	if (decrement_reference && (ai_location().level_vertex_id() == l_dwNewLevelVertexID))
 		return;
 
 	ai_location().level_vertex(l_dwNewLevelVertexID);
 
-	if (!ai().get_game_graph() && ai().get_cross_table())
+	if (!ai().get_game_graph() || !ai().get_cross_table())
 		return;
 
 	ai_location().game_vertex(ai().cross_table().vertex(ai_location().level_vertex_id()).game_vertex_id());
