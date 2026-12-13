@@ -234,13 +234,28 @@ end
 -- ones are updated by ALife and were fine. Every second, the online smarts
 -- of this map get their update here.
 local next_smart_update = 0
+local smart_queue = {}
+local smart_queue_idx = 1
 local function update_online_smarts()
-    if time_global() < next_smart_update then return false end
-    next_smart_update = time_global() + 1000
-    for _, smart in pairs(SIMBOARD and SIMBOARD.smarts or {}) do
-        local s = smart.smrt
+    local now = time_global()
+    if now < next_smart_update then return false end
+    next_smart_update = now + 150
+    if smart_queue_idx > #smart_queue then
+        smart_queue = {}
+        smart_queue_idx = 1
+        for _, smart in pairs(SIMBOARD and SIMBOARD.smarts or {}) do
+            local s = smart.smrt
+            if s and s.online and s.update then
+                smart_queue[#smart_queue + 1] = s
+            end
+        end
+    end
+    local limit = math.min(#smart_queue, smart_queue_idx + 5)
+    for i = smart_queue_idx, limit do
+        local s = smart_queue[i]
         if s and s.online and s.update then pcall(s.update, s) end
     end
+    smart_queue_idx = limit + 1
     return false
 end
 local smart_updates_installed = false

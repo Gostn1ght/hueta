@@ -923,6 +923,12 @@ function on_script_message(channel, data)
 	elseif channel == "psi_storm" then
 		netcoop_psi_view.receive(data)
 		return
+	elseif channel == "raid_news" then
+		local hdr, body = tostring(data or ""):match("^(.-)|(.+)$")
+		if body and news_manager and news_manager.send_tip and db and db.actor then
+			pcall(news_manager.send_tip, db.actor, body, 0, nil, 12000, nil, hdr ~= "" and hdr or nil)
+		end
+		return
 	elseif channel == "psi_vortex" then
 		netcoop_psi_view.vortex(data)
 		return

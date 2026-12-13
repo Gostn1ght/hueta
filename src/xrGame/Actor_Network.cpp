@@ -1845,7 +1845,8 @@ void CActor::netcoop_update_remote()
 		const float span = float(B.dwTimeStamp - A.dwTimeStamp);
 		const float f = float(t - A.dwTimeStamp) / span;
 		cur = B;
-		cur.mstate = f < 1.f ? A.mstate : B.mstate;
+		const bool walk_start = !(A.mstate & mcAnyMove) && (B.mstate & mcAnyMove) && f > 0.05f;
+		cur.mstate = (f < 1.f && !walk_start) ? A.mstate : B.mstate;
 		cur.p_pos.lerp(A.p_pos, B.p_pos, f);
 		cur.o_model = angle_lerp(A.o_model, B.o_model, f);
 		cur.o_torso.yaw = angle_lerp(A.o_torso.yaw, B.o_torso.yaw, f);
@@ -1895,6 +1896,8 @@ void CActor::netcoop_update_remote()
 	// Build the model matrix from the facing (and strafe lean); without it
 	// the model kept its spawn orientation.
 	g_Orientate(mstate_real, Device.fTimeDelta);
+	g_SetAnimation(mstate_real);
+	mstate_old = mstate_real;
 	const s32 lead = s32(netcoop::snapshot_now() - NET.back().dwTimeStamp);
 	netcoop::metric_player_frame(extrapolating, lead, frame_step);
 	netcoop::metric_puppet_frame(ID(), cur.p_pos, extrapolating, lead);

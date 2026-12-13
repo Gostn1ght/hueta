@@ -238,6 +238,7 @@ local function diag_tick(npc, st)
 end
 
 local function install_npc_diagnostic()
+	if not _G.netcoop_diag_npc then return end
 	RegisterScriptCallback("npc_on_update", diag_tick)
 	printf("[Lost Zone][npc] NPC update diagnostic installed")
 end
@@ -1756,7 +1757,7 @@ function on_game_start()
 		AddUniqueCall(server_event_queue)
 		AddUniqueCall(server_world_loop)
 		AddUniqueCall(companion_roster_update)
-		AddUniqueCall(function() process_pending_inventory(); owned_objects_update(); stash_visits_update(); stash_fill_update(); keep_switch_distance(); if netcoop_transit then netcoop_transit.update() end; if netcoop_factions then netcoop_factions.update_online() end; if netcoop_ranks then netcoop_ranks.update() end; if netcoop_squads then netcoop_squads.update() end; if netcoop_corpses then netcoop_corpses.update() end; if netcoop_traders then netcoop_traders.update() end; if netcoop_box_contents then netcoop_box_contents.update() end; if netcoop_mines then netcoop_mines.update() end; return false end)
+		AddUniqueCall(function() process_pending_inventory(); owned_objects_update(); stash_visits_update(); stash_fill_update(); keep_switch_distance(); if netcoop_transit then netcoop_transit.update() end; if netcoop_factions then netcoop_factions.update_online() end; if netcoop_ranks then netcoop_ranks.update() end; if netcoop_squads then netcoop_squads.update() end; if netcoop_corpses then netcoop_corpses.update() end; if netcoop_traders then netcoop_traders.update() end; if netcoop_box_contents then netcoop_box_contents.update() end; if netcoop_mines then netcoop_mines.update() end; if netcoop_camp_cleanup then netcoop_camp_cleanup.update() end; if netcoop_base_raids then netcoop_base_raids.update() end; if netcoop_behavior_recorder then netcoop_behavior_recorder.update() end; return false end)
 		printf("[Lost Zone] server time event queue installed")
 	end
 	-- base-game's NPC vision hook reads db.actor (torch, flashlight) for every
@@ -2488,7 +2489,7 @@ end
 -- netcoop server keeps them online to 650 m; beyond 250 m they think at the
 -- reduced rate (CCustomMonster::shedule_Scale), the cheap "Reduced" level.
 -- xr_patch sets its own value on load; it is put back after it.
-local WORLD_SWITCH_DISTANCE = 650
+local WORLD_SWITCH_DISTANCE = 350
 local next_switch_check = 0
 
 function keep_switch_distance()

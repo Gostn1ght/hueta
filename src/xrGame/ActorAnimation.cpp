@@ -882,6 +882,27 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 
 		return;
 	}
+	if (this == Level().CurrentViewEntity())
+	{
+		if (mstate_rl & mcAnyMove)
+		{
+			if ((mstate_rl & mcSprint) != (mstate_old & mcSprint))
+			{
+				g_player_hud->OnMovementChanged(mcSprint);
+			}
+			else if ((mstate_rl & mcCrouch) != (mstate_old & mcCrouch))
+			{
+				g_player_hud->OnMovementChanged(mcCrouch);
+			}
+			else if ((mstate_rl & mcAccel) != (mstate_old & mcAccel) && !Actor()->IsZoomAimingMode())
+			{
+				g_player_hud->OnMovementChanged(mcAccel);
+			}
+		}
+
+		if (!(mstate_old & mcAnyMove) && (mstate_rl & mcAnyMove) || (mstate_old & mcAnyMove) && !(mstate_rl & mcAnyMove))
+			g_player_hud->OnMovementChanged(mcAnyMove);
+	}
 	if(netcoop_prone_animation(mstate_rl)) return;
 	STorsoWpn::eMovingState moving_idx = STorsoWpn::eIdle;
 	CCustomDevice* drawn_device = netcoop_drawn_device(this);
@@ -941,28 +962,6 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 		g_SetSprintAnimation(mstate_rl, M_head, M_torso, M_legs);
 		moving_idx = STorsoWpn::eSprint;
 	}
-
-	if (this == Level().CurrentViewEntity())
-	{
-		if (mstate_rl & mcAnyMove)
-		{
-			if ((mstate_rl & mcSprint) != (mstate_old & mcSprint))
-			{
-				g_player_hud->OnMovementChanged(mcSprint);
-			}
-			else if ((mstate_rl & mcCrouch) != (mstate_old & mcCrouch))
-			{
-				g_player_hud->OnMovementChanged(mcCrouch);
-			}
-			else if ((mstate_rl & mcAccel) != (mstate_old & mcAccel) && !Actor()->IsZoomAimingMode())
-			{
-				g_player_hud->OnMovementChanged(mcAccel);
-			}
-		}
-
-		if (!(mstate_old & mcAnyMove) && (mstate_rl & mcAnyMove) || (mstate_old & mcAnyMove) && !(mstate_rl & mcAnyMove))
-			g_player_hud->OnMovementChanged(mcAnyMove);
-	};
 
 	//-----------------------------------------------------------------------
 	// Torso

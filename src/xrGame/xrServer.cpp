@@ -572,7 +572,7 @@ void xrServer::SendUpdatesAOI()
 			(smart_cast<CSE_ALifeItemBolt*>(&Test) != NULL ||
 			 smart_cast<CSE_ALifeItemGrenade*>(&Test) != NULL ||
 			 smart_cast<CSE_ALifeItemExplosive*>(&Test) != NULL);
-		c.full_rate = c.player || airborne_projectile || smart_cast<CSE_ALifeCreatureAbstract*>(root) != NULL;
+		c.full_rate = c.player || airborne_projectile || (&Test == root && smart_cast<CSE_ALifeCreatureAbstract*>(&Test) != NULL);
 		c.owner_only = owner_only;
 		c.position = root->o_Position;
 		c.hash=0;c.hash_ready=false;

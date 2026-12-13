@@ -179,7 +179,7 @@ void CMissile::spawn_fake_missile()
 	{
 		CSE_Abstract* object = Level().spawn_item(
 			*cNameSect(),
-			Position(),
+			m_netcoop_throw_pending ? m_netcoop_throw_matrix.c : Position(),
 			(g_dedicated_server) ? u32(-1) : ai_location().level_vertex_id(),
 			ID(),
 			true
@@ -646,14 +646,18 @@ void CMissile::OnEvent(NET_Packet& P, u16 type)
 	case GE_OWNERSHIP_REJECT:
 		{
 			P.r_u16(id);
+			CMissile* missile = smart_cast<CMissile*>(Level().Objects.net_Find(id));
 			bool IsFakeMissile = false;
 			if (m_fake_missile && (id == m_fake_missile->ID()))
 			{
 				m_fake_missile = NULL;
 				IsFakeMissile = true;
 			}
+			else if (OnClient() && missile && missile->H_Parent() == this)
+			{
+				IsFakeMissile = true;
+			}
 
-			CMissile* missile = smart_cast<CMissile*>(Level().Objects.net_Find(id));
 			if (!missile)
 			{
 				break;

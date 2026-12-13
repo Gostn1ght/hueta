@@ -28,9 +28,9 @@
 #include "agent_enemy_manager.h"
 #include "netcoop.h"
 
-u32 ENEMY_INERTIA_TIME_TO_SOMEBODY = 3000;
-u32 ENEMY_INERTIA_TIME_TO_ACTOR = 0;
-u32 ENEMY_INERTIA_TIME_FROM_ACTOR = 6000;
+u32 ENEMY_INERTIA_TIME_TO_SOMEBODY = 2000;
+u32 ENEMY_INERTIA_TIME_TO_ACTOR = 1500;
+u32 ENEMY_INERTIA_TIME_FROM_ACTOR = 1500;
 
 #ifdef _DEBUG
 bool g_enemy_manager_second_update	 = false;
@@ -92,7 +92,7 @@ bool CEnemyManager::useful(const CEntityAlive* entity_alive) const
 		m_object->human_being() &&
 		!entity_alive->human_being() &&
 		!expedient(entity_alive) &&
-		(evaluate(entity_alive) >= m_ignore_monster_threshold) &&
+		(m_max_ignore_distance > 0.f) &&
 		(m_object->Position().distance_to(entity_alive->Position()) >= m_max_ignore_distance)
 	)
 		return (false);
@@ -175,7 +175,7 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
 	// if object is actor and he/she sees us
 	if (actor) {
 		if (actor->memory().visual().visible_now(m_object))
-			penalty -= (m_visible_enemy_bias_actor >= 0.f) ? m_visible_enemy_bias_actor : 900.f;
+			penalty -= (m_visible_enemy_bias_actor >= 0.f) ? m_visible_enemy_bias_actor : 300.f;
 	}
 	else {
 		// if object is npc and it sees us
@@ -434,8 +434,8 @@ bool CEnemyManager::need_update(const bool& only_wounded) const
 			return (true);
 	}
 
-	//	if (Actor() && m_object->memory().visual().visible_now(Actor()))
-	//		return					(true);
+	if (enable_enemy_change() && Device.dwTimeGlobal > m_last_enemy_change + 1200)
+		return (true);
 
 	return (false);
 }

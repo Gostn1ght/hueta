@@ -498,11 +498,12 @@ static void netcoop_prewarm_update()
 float netcoop_nearest_actor_distance(const Fvector& position)
 {
 	float best = flt_max;
-	if (ai().get_alife() && ai().alife().graph().actor())
-		best = ai().alife().graph().actor()->o_Position.distance_to(position);
-
 	if (!s_netcoop_game)
+	{
+		if (ai().get_alife() && ai().alife().graph().actor())
+			best = ai().alife().graph().actor()->o_Position.distance_to(position);
 		return best;
+	}
 
 	netcoop_prewarm_update();
 	for (xr_vector<u16>::iterator it = s_netcoop_actor_ids.begin(); it != s_netcoop_actor_ids.end();)
@@ -518,6 +519,8 @@ float netcoop_nearest_actor_distance(const Fvector& position)
 	}
 	for (const Fvector& ahead : s_netcoop_prewarm_points)
 		best = _min(best, ahead.distance_to(position));
+	if (best == flt_max && ai().get_alife() && ai().alife().graph().actor())
+		best = ai().alife().graph().actor()->o_Position.distance_to(position);
 	return best;
 }
 

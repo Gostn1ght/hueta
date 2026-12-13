@@ -1260,6 +1260,7 @@ void CAI_Stalker::UpdateCL()
                                 weapon->SwitchState(CWeapon::eIdle);
                         }
                     }
+                    animation().update();
                 }
 				START_PROFILE("stalker/client_update/sight_manager")
 					VERIFY(!m_pPhysicsShell);

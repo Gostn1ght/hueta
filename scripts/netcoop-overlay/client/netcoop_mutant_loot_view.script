@@ -76,7 +76,20 @@ function install()
 		local request = take_request(self.loot, chosen, loot_all)
 		if not request then return end
 		netcoop_item_action(2, self.id, 65535, "mloot_take " .. request)
-		if actor_effects and actor_effects.play_item_fx then
+		local played_fdda = false
+		if liz_fdda_redone_mutant_skinning and lam2 and lam2.add_action and liz_fdda_redone_mutant_skinning.get_template_action_mutant_skin then
+			local skin_en = not (liz_fdda_redone_mcm and liz_fdda_redone_mcm.get_config) or (liz_fdda_redone_mcm.get_config("skinning/enable") ~= false)
+			if skin_en then
+				local ok_act, act = pcall(liz_fdda_redone_mutant_skinning.get_template_action_mutant_skin, self.obj)
+				if ok_act and act then
+					-- Knife wear is already applied on the server in netcoop_mutant_loot.script.
+					act.on_exit = nil
+					pcall(lam2.add_action, act)
+					played_fdda = true
+				end
+			end
+		end
+		if not played_fdda and actor_effects and actor_effects.play_item_fx then
 			local actor, kit = db.actor, nil
 			local backpack = actor:item_in_slot(13)
 			if ui_options.get("gameplay/general/need_equipped_hkit") then kit = backpack and backpack:section() == "kit_hunt"

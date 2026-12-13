@@ -1,0 +1,140 @@
+-- Camp mutant-corpse dragging/clearing (OP-2.2 style): idle stalkers near a
+-- camp drag dead mutants away from the camp perimeter so corpses do not pile up
+-- around campfires and shelters.
+local CHECK_INTERVAL = 8000
+local CAMP_RADIUS = 18.0
+local DROP_DIST = 28.0
+local MAX_DRAG_TIME = 25000
+
+local next_check = 0
+local active_tasks = {} -- [npc_id] = { corpse_id, dest, started, phase }
+
+local function find_nearby_smart_center(pos)
+	if not (SIMBOARD and SIMBOARD.smarts) then return nil end
+	for _, entry in pairs(SIMBOARD.smarts) do
+		local smrt = entry and entry.smrt
+		if smrt and smrt.online and smrt.position then
+			local d = smrt.position:distance_to(pos)
+			if d <= CAMP_RADIUS then
+				return smrt.position
+			end
+		end
+	end
+	return nil
+end
+
+local function is_idle_stalker(npc)
+	if not (npc and IsStalker and IsStalker(npc) and npc:alive()) then return false end
+	if npc.best_enemy and npc:best_enemy() then return false end
+	if xr_wounded and xr_wounded.is_wounded and xr_wounded.is_wounded(npc) then return false end
+	local comm = npc:character_community()
+	if comm == "zombied" or comm == "monolith" then return false end
+	return true
+end
+
+local function compute_dump_point(camp_pos, corpse_pos)
+	local dx = corpse_pos.x - camp_pos.x
+	local dz = corpse_pos.z - camp_pos.z
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 0.5 then
+		local ang = math.random() * math.pi * 2
+		dx, dz, len = math.cos(ang), math.sin(ang), 1.0
+	end
+	dx, dz = dx / len, dz / len
+	local dst = vector():set(camp_pos.x + dx * DROP_DIST, camp_pos.y, camp_pos.z + dz * DROP_DIST)
+	local lvid = level and level.vertex_id and level.vertex_id(dst) or 4294967295
+	if lvid and lvid < 4294967295 and level.vertex_position then
+		dst = level.vertex_position(lvid)
+	end
+	return dst, lvid
+end
+
+local function step_active(now)
+	for npc_id, task in pairs(active_tasks) do
+		local npc = level.object_by_id and level.object_by_id(npc_id)
+		local corpse = level.object_by_id and level.object_by_id(task.corpse_id)
+		if not (npc and corpse and is_idle_stalker(npc) and not corpse:alive()) or (now - task.started > MAX_DRAG_TIME) then
+			active_tasks[npc_id] = nil
+		else
+			local npos = npc:position()
+			local cpos = corpse:position()
+			if task.phase == "approach" then
+				if npos:distance_to(cpos) <= 2.4 then
+					task.phase = "haul"
+					if task.lvid and task.lvid < 4294967295 and npc.set_dest_level_vertex_id then
+						pcall(npc.set_dest_level_vertex_id, npc, task.lvid)
+					end
+				elseif now - task.started > 10000 then
+					active_tasks[npc_id] = nil
+				end
+			elseif task.phase == "haul" then
+				local shell = corpse.get_physics_shell and corpse:get_physics_shell()
+				if shell and shell.apply_force then
+					local dir = vector():set(npos.x - cpos.x, 0.35, npos.z - cpos.z)
+					local dist = dir:magnitude()
+					if dist > 0.25 and dist < 5.0 then
+						dir:normalize()
+						local mass = corpse.mass and corpse:mass() or 35
+						local f = math.min(mass * 18, 900)
+						pcall(shell.apply_force, shell, dir.x * f, dir.y * f, dir.z * f)
+					end
+				end
+				if cpos:distance_to(task.camp_pos) >= DROP_DIST - 4.0 or npos:distance_to(task.dest) <= 3.0 then
+					active_tasks[npc_id] = nil
+				end
+			end
+		end
+	end
+end
+
+function update()
+	if not (level and db and db.OnlineStalkers and time_global) then return end
+	local now = time_global()
+	step_active(now)
+	if now < next_check then return end
+	next_check = now + CHECK_INTERVAL
+
+	local busy_corpses = {}
+	for _, t in pairs(active_tasks) do busy_corpses[t.corpse_id] = true end
+
+	local assigned = 0
+	for id, st in pairs(db.storage or {}) do
+		if assigned >= 2 then break end
+		local obj = st and st.object
+		if obj and not busy_corpses[id] and IsMonster and IsMonster(obj) and not obj:alive() then
+			local cpos = obj:position()
+			local camp_pos = cpos and find_nearby_smart_center(cpos)
+			if camp_pos then
+				local best_npc, best_dist = nil, 25.0
+				for _, sid in ipairs(db.OnlineStalkers) do
+					if not active_tasks[sid] then
+						local npc = level.object_by_id and level.object_by_id(sid)
+						if is_idle_stalker(npc) then
+							local d = npc:position():distance_to(cpos)
+							if d < best_dist then
+								best_npc, best_dist = npc, d
+							end
+						end
+					end
+				end
+				if best_npc then
+					local dst, lvid = compute_dump_point(camp_pos, cpos)
+					local clvid = obj.level_vertex_id and obj:level_vertex_id() or 4294967295
+					if clvid and clvid < 4294967295 and best_npc.set_dest_level_vertex_id then
+						pcall(best_npc.set_dest_level_vertex_id, best_npc, clvid)
+					end
+					active_tasks[best_npc:id()] = {
+						corpse_id = id,
+						camp_pos = camp_pos,
+						dest = dst,
+						lvid = lvid,
+						started = now,
+						phase = "approach",
+					}
+					busy_corpses[id] = true
+					assigned = assigned + 1
+				end
+			end
+		end
+	end
+end

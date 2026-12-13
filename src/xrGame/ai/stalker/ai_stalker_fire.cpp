@@ -72,8 +72,8 @@ u32   g_ai_fire_make_sense_interval = 10000;
 
 static float const min_throw_distance = 10.f;
 
-float g_dispersion_base = 1.0f;
-float g_dispersion_factor = 1.0f;
+float g_dispersion_base = 0.30f;
+float g_dispersion_factor = 0.45f;
 
 float CAI_Stalker::GetWeaponAccuracy() const
 {

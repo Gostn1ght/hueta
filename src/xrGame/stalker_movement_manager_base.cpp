@@ -117,7 +117,7 @@ void stalker_movement_manager_base::init_velocity_masks()
 	             PI * 100.f / 180.f, cf * PI * 100.f / 180.f);
 	add_velocity(eVelocityRunFreePositive,
 	             m_velocities->velocity(eMentalStateFree, eBodyStateStand, eMovementTypeRun, eMovementDirectionForward),
-	             PI_DIV_8 / 2, cf * PI_DIV_8 / 2);
+	             PI_DIV_2, cf * PI_DIV_2);
 	add_velocity(eVelocityWalkDangerStandPositive,
 	             m_velocities->velocity(eMentalStateDanger, eBodyStateStand, eMovementTypeWalk,
 	                                    eMovementDirectionForward), 100 * PI, cf * PI);
@@ -462,7 +462,7 @@ void stalker_movement_manager_base::parse_velocity_mask(stalker_movement_params&
 		if (
 			(movement_params.m_mental_state != eMentalStateFree) ||
 			//				(object().sight().current_action().sight_type() != SightManager::eSightTypePathDirection) ||
-			fis_zero(path_direction_angle(), EPS_L) ||
+			fis_zero(path_direction_angle(), 0.25f) ||
 			(m_last_turn_index == detail().curr_travel_point_index())
 		)
 		{
@@ -497,7 +497,7 @@ void stalker_movement_manager_base::parse_velocity_mask(stalker_movement_params&
 			{
 				CDetailPathManager::STravelParams const& path_velocity = detail().velocity(
 					path()[detail().curr_travel_point_index()].velocity);
-				if (!fis_zero(path_direction_angle(), path_velocity.real_angular_velocity))
+				if (!fis_zero(path_direction_angle(), _max(path_velocity.real_angular_velocity, PI_DIV_2)))
 				{
 					setup_body_orientation();
 					guard.enable(false);

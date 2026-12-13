@@ -71,7 +71,9 @@ void CWeapon::netcoop_send_shot(const Fvector& pos, const Fvector& dir, u8 kind)
 	u_EventGen(aim, GE_NETCOOP_WPN_AIM, ID());
 	aim.w_vec3(pos);
 	aim.w_vec3(dir);
-	aim.w_u8(kind);
+	const bool zoomed = IsZoomed() && !IsRotatingToZoom();
+	const u8 wire_kind = static_cast<u8>((kind & 0x7f) | (zoomed ? 0x80 : 0));
+	aim.w_u8(wire_kind);
 	u_EventSend(aim);
 }
 

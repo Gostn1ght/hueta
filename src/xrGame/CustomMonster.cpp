@@ -471,7 +471,8 @@ void CCustomMonster::shedule_Update(u32 DT)
 
 void CCustomMonster::net_update::lerp(CCustomMonster::net_update& A, CCustomMonster::net_update& B, float f)
 {
-	*this = f < 1.f ? A : B;
+	const bool move_start = (A.speed <= 0.1f && B.speed > 0.1f && f > 0.05f);
+	*this = (f < 1.f && !move_start) ? A : B;
 	o_model = angle_lerp(A.o_model, B.o_model, f);
 	o_torso.yaw = angle_lerp(A.o_torso.yaw, B.o_torso.yaw, f);
 	o_torso.pitch = angle_lerp(A.o_torso.pitch, B.o_torso.pitch, f);
@@ -657,8 +658,9 @@ void CCustomMonster::UpdateCL()
 				{
 					Fvector error;
 					error.sub(m_netcoop_shown_pos, NET_Last.p_pos);
-					if (error.magnitude() < 3.f)
-						shown.mad(NET_Last.p_pos, error, expf(-_min(Device.fTimeDelta, 0.1f) / 0.05f));
+					const float err_mag = error.magnitude();
+					if (err_mag > 0.04f && err_mag < 3.f)
+						shown.mad(NET_Last.p_pos, error, expf(-_min(Device.fTimeDelta, 0.1f) / 0.025f));
 				}
 				m_netcoop_shown_pos = shown;
 				m_netcoop_shown_valid = true;

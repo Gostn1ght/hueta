@@ -1,0 +1,154 @@
+-- Dynamic base raids with faction squad spawns & Zone PDA news broadcasts,
+-- plus OP-2.2 hardcore AI console tuning on server startup.
+local RAID_MIN_MS = 18 * 60 * 1000
+local RAID_MAX_MS = 30 * 60 * 1000
+
+local next_raid_at = 0
+local ai_tuned = false
+
+local MAP_RAIDS = {
+	l01_escape = {
+		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Бандиты", target = "Кордон (лагерь сталкеров)" },
+		{ faction = "army", squad = "army_sim_squad_novice", name = "Военные", target = "Кордон (северный пост)" },
+	},
+	k00_marsh = {
+		{ faction = "renegade", squad = "renegade_sim_squad_novice", name = "Ренегаты", target = "Болота (база Чистого Неба)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Бандиты", target = "Болота (насосная станция)" },
+	},
+	l02_garbage = {
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Свалка (Барахолка)" },
+		{ faction = "dolg", squad = "duty_sim_squad_novice", name = "Долг", target = "Свалка (Депо)" },
+	},
+	l03_agroprom = {
+		{ faction = "army", squad = "army_sim_squad_advanced", name = "Военные", target = "Агропром (комплекс)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Агропром (северный завод)" },
+	},
+	l04_darkvalley = {
+		{ faction = "dolg", squad = "duty_sim_squad_advanced", name = "Долг", target = "Тёмная Долина (база бандитов)" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Тёмная Долина (ферма)" },
+	},
+	l05_bar = {
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Росток (подступы к Бару)" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Росток (южный блокпост)" },
+	},
+	l07_military = {
+		{ faction = "dolg", squad = "duty_sim_squad_veteran", name = "Долг", target = "Армейские склады (база Свободы)" },
+		{ faction = "monolith", squad = "monolith_sim_squad_advanced", name = "Монолит", target = "Армейские склады (Барьер)" },
+	},
+	l08_yantar = {
+		{ faction = "zombied", squad = "zombied_sim_squad_novice", name = "Зомбированные", target = "Янтарь (бункер учёных)" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Янтарь (завод)" },
+	},
+	l09_deadcity = {
+		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "Монолит", target = "Мёртвый город (центр)" },
+		{ faction = "freedom", squad = "freedom_sim_squad_advanced", name = "Свобода", target = "Мёртвый город (штаб наёмников)" },
+	},
+	zaton = {
+		{ faction = "bandit", squad = "bandit_sim_squad_veteran", name = "Бандиты", target = "Затон (Скадовск)" },
+		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "Наёмники", target = "Затон (Шевченко)" },
+	},
+	jupiter = {
+		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "Монолит", target = "Юпитер (станция Янов)" },
+		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "Наёмники", target = "Юпитер (завод)" },
+	},
+}
+
+local function apply_op22_ai_cvars()
+	if ai_tuned then return end
+	ai_tuned = true
+	local c = get_console and get_console()
+	if not (c and c.execute) then return end
+	local cmds = {
+		"ai_move_to_cover_run 1",
+		"ai_vision_speed_boost 1.8",
+		"ai_reload_threshold 0.25",
+		"ai_hold_position_inertia_base 500",
+		"ai_hold_position_inertia_random 800",
+		"ai_wait_in_smart_cover_time 8000",
+	}
+	for _, cmd in ipairs(cmds) do
+		pcall(c.execute, c, cmd)
+	end
+end
+
+local function has_online_players()
+	if not (netcoop_players and type(netcoop_players) == "function") then
+		return db and db.actor ~= nil
+	end
+	local list = netcoop_players()
+	return list and #list > 0
+end
+
+local function pick_target_and_spawn_smart()
+	if not (SIMBOARD and SIMBOARD.smarts) then return nil, nil end
+	local bases, spawns = {}, {}
+	for _, entry in pairs(SIMBOARD.smarts) do
+		local smrt = entry and entry.smrt
+		if smrt and smrt.online and smrt.position then
+			if smrt.props and (tonumber(smrt.props.base) or 0) > 0 then
+				bases[#bases + 1] = smrt
+			else
+				spawns[#spawns + 1] = smrt
+			end
+		end
+	end
+	if #bases == 0 or #spawns == 0 then return nil, nil end
+	local target = bases[math.random(1, #bases)]
+	local best_spawn, best_dist = nil, 99999
+	for _, s in ipairs(spawns) do
+		local d = s.position:distance_to(target.position)
+		if d >= 70 and d <= 260 and d < best_dist then
+			best_spawn, best_dist = s, d
+		end
+	end
+	if not best_spawn then best_spawn = spawns[math.random(1, #spawns)] end
+	return target, best_spawn
+end
+
+function trigger_raid()
+	local map = level and level.name and level.name() or ""
+	local pool = MAP_RAIDS[map]
+	if not pool or #pool == 0 then return false end
+	if not (SIMBOARD and SIMBOARD.create_squad and system_ini) then return false end
+	local target, spawn_smart = pick_target_and_spawn_smart()
+	if not (target and spawn_smart) then return false end
+
+	local raid = pool[math.random(1, #pool)]
+	if not system_ini():section_exist(raid.squad) then return false end
+
+	local ok, squad = pcall(SIMBOARD.create_squad, SIMBOARD, spawn_smart, raid.squad)
+	if not (ok and squad) then return false end
+
+	squad.scripted_target = target:name()
+	squad.rush_to_target = true
+	if target.set_alarm then pcall(target.set_alarm, target) end
+
+	local header = "РЕЙД НА БАЗУ"
+	local body = string.format("%s выдвинулись на штурм: %s!", raid.name, raid.target)
+	if news_manager and news_manager.send_tip then
+		pcall(news_manager.send_tip, db.actor, body, 0, nil, 12000, nil, header)
+	end
+	if netcoop_broadcast then
+		pcall(netcoop_broadcast, "raid_news", header .. "|" .. body)
+	end
+	printf("[Lost Zone] base raid spawned: %s -> %s", raid.squad, target:name())
+	return true
+end
+
+function update()
+	apply_op22_ai_cvars()
+	if not time_global then return end
+	local now = time_global()
+	if next_raid_at == 0 then
+		next_raid_at = now + math.random(RAID_MIN_MS, RAID_MAX_MS)
+		return
+	end
+	if now < next_raid_at then return end
+	next_raid_at = now + math.random(RAID_MIN_MS, RAID_MAX_MS)
+
+	if netcoop_emission and netcoop_emission.current_elapsed and netcoop_emission.current_elapsed() >= 0 then return end
+	if netcoop_psi_storm and netcoop_psi_storm.current_elapsed and netcoop_psi_storm.current_elapsed() >= 0 then return end
+	if not has_online_players() then return end
+
+	trigger_raid()
+end

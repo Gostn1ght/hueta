@@ -1312,7 +1312,9 @@ void CWeapon::OnEvent(NET_Packet& P, u16 type)
 			P.r_vec3(pos);
 			P.r_vec3(dir);
 			if (P.r_elapsed() > 1) break;
-			const u8 kind = P.r_elapsed() ? P.r_u8() : 0;
+			const u8 raw_kind = P.r_elapsed() ? P.r_u8() : 0;
+			const bool zoomed = (raw_kind & 0x80) != 0;
+			const u8 kind = raw_kind & 0x7f;
 			// The server accepts a shot origin near the holder only.
 			if (OnServer() && H_Parent() && _valid(pos) && _valid(dir) && dir.square_magnitude() > EPS &&
 				pos.distance_to(H_Parent()->Position()) < 3.f)
@@ -1329,11 +1331,21 @@ void CWeapon::OnEvent(NET_Packet& P, u16 type)
 					netcoop_shot_allowed())
 				{
 					m_netcoop_last_shot = Device.dwTimeGlobal;
-					netcoop::ServerVictimScope shot_actor_scope(smart_cast<CActor*>(H_Parent()));
+					CActor* shot_actor = smart_cast<CActor*>(H_Parent());
+					netcoop::ServerVictimScope shot_actor_scope(shot_actor);
+					const bool prev_actor_zoom = shot_actor ? shot_actor->IsZoomAimingMode() : false;
+					const bool prev_wpn_zoom = m_zoom_params.m_bIsZoomModeNow;
+					const float prev_zoom_rot = m_zoom_params.m_fZoomRotationFactor;
+					if (shot_actor) shot_actor->SetZoomAimingMode(zoomed);
+					m_zoom_params.m_bIsZoomModeNow = zoomed;
+					m_zoom_params.m_fZoomRotationFactor = zoomed ? 1.f : 0.f;
 					// FireTrace creates bullets but does not run the ordinary shot
 					// sound/weapon-fired callbacks. NPC hearing and GAMMA's shot
 					// visibility stimulus need them on the authority as well.
 					netcoop_fire_shot(kind, m_netcoop_aim_pos, m_netcoop_aim_dir);
+					if (shot_actor) shot_actor->SetZoomAimingMode(prev_actor_zoom);
+					m_zoom_params.m_bIsZoomModeNow = prev_wpn_zoom;
+					m_zoom_params.m_fZoomRotationFactor = prev_zoom_rot;
 				}
 			}
 			// Other clients: the owner fired once - its sound, flash and smoke.

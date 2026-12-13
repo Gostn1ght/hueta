@@ -29,7 +29,7 @@
 #	define	DBG_PH_MOVE_CONDITIONS(c)					
 #endif // DEBUG
 
-#define DISTANCE_PHISICS_ENABLE_CHARACTERS 2.f
+#define DISTANCE_PHISICS_ENABLE_CHARACTERS 4.f
 
 float CMovementManager::speed(CPHMovementControl* movement_control) const
 {

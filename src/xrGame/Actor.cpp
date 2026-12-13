@@ -2092,14 +2092,10 @@ void CActor::shedule_Update(u32 DT)
 	}
 	else if (!authoritative_remote && Remote() && netcoop::pure_client())
 	{
-		// Another player on a netcoop client: placed every frame from the
-		// server snapshots (netcoop_update_remote); only animate here.
+		// Another player on a netcoop client: placed and animated every frame
+		// in netcoop_update_remote(); only sync state box here.
 		if (NET.size())
-		{
-			g_SetAnimation(mstate_real);
 			set_state_box(NET_Last.mstate);
-		}
-		mstate_old = mstate_real;
 	}
 	else if (!authoritative_remote)
 	{
@@ -2422,7 +2418,7 @@ bool CActor::AllowActorShadow()
 
 #include "debug_renderer.h"
 BOOL legs_in_demo_record = FALSE;
-BOOL legs_in_low_crouch = FALSE;
+BOOL legs_in_low_crouch = TRUE;
 BOOL legs_render_attachments_shadow = TRUE;
 extern BOOL g_legs_enabled;
 

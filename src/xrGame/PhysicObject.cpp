@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "entity_alive.h"
 #include "physicobject.h"
 #include "../xrphysics/PhysicsShell.h"
 //#include "Physics.h"
@@ -197,6 +198,12 @@ static void door_ignore(bool& do_collide, bool bo1, dContact& c, SGameMtl* /*mat
 	CPhysicsShellHolder* collide_obj = retrive_collide_object(bo1, c);
 	if (!collide_obj || collide_obj->cast_actor())
 		return;
+
+	if (CEntityAlive* ea = collide_obj->cast_entity_alive())
+	{
+		if (!ea->human_being())
+			return;
+	}
 
 	CPhysicsShell* ph_shell = collide_obj->PPhysicsShell();
 	if (!ph_shell)

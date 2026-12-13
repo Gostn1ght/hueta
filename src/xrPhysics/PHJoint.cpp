@@ -417,14 +417,14 @@ void CPHJoint::CreateFullControl()
 		dJointSetAMotorParam(m_joint1, dParamVel3, axes[2].velocity);
 	}
 
-	dJointSetAMotorParam(m_joint1, dParamStopERP, axes[0].erp);
-	dJointSetAMotorParam(m_joint1, dParamStopCFM, axes[0].cfm);
+	dJointSetAMotorParam(m_joint1, dParamStopERP, _max(axes[0].erp, 0.75f));
+	dJointSetAMotorParam(m_joint1, dParamStopCFM, _min(axes[0].cfm, 0.005f));
 
-	dJointSetAMotorParam(m_joint1, dParamStopERP2, axes[1].erp);
-	dJointSetAMotorParam(m_joint1, dParamStopCFM2, axes[1].cfm);
+	dJointSetAMotorParam(m_joint1, dParamStopERP2, _max(axes[1].erp, 0.75f));
+	dJointSetAMotorParam(m_joint1, dParamStopCFM2, _min(axes[1].cfm, 0.005f));
 
-	dJointSetAMotorParam(m_joint1, dParamStopERP3, axes[2].erp);
-	dJointSetAMotorParam(m_joint1, dParamStopCFM3, axes[2].cfm);
+	dJointSetAMotorParam(m_joint1, dParamStopERP3, _max(axes[2].erp, 0.75f));
+	dJointSetAMotorParam(m_joint1, dParamStopCFM3, _min(axes[2].cfm, 0.005f));
 	/////////////////////////////////////////////////////////////////////
 		///dJointSetAMotorParam(m_joint1,dParamFudgeFactor ,0.1f);
 	//dJointSetAMotorParam(m_joint1,dParamFudgeFactor2 ,0.1f);
