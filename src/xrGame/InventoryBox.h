@@ -27,6 +27,7 @@ public:
 	virtual void OnEvent(NET_Packet& P, u16 type);
 	virtual BOOL net_Spawn(CSE_Abstract* DC);
 	virtual void net_Destroy();
+	virtual Fvector spatial_sector_point() { Fvector p; Center(p); p.y += 0.15f; return p; }
 	virtual void net_Relcase(CObject* O);
 	void AddAvailableItems(TIItemContainer& items_container) const;
 	IC bool IsEmpty() const { return m_items.empty(); }

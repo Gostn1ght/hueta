@@ -12,6 +12,8 @@
 #include "detail_path_manager.h"
 #include "level.h"
 #include "custommonster.h"
+#include "entity_alive.h"
+#include "PhysicObject.h"
 #include "../xrphysics/IColisiondamageInfo.h"
 
 #include "profiler.h"
@@ -71,6 +73,15 @@ void CMovementManager::apply_collision_hit(CPHMovementControl* movement_control)
 #endif
 		const ICollisionDamageInfo* di = movement_control->CollisionDamageInfo();
 		VERIFY(di);
+		// Prevent AI from dying to spawn crowding or swinging doors (e.g. ph_door / squad spawn).
+		if (di->HitType() == ALife::eHitTypeStrike)
+		{
+			if (Device.dwTimeGlobal - object().spawn_time() < 5000)
+				return;
+			CObject* initiator = di->DamageInitiator();
+			if (!initiator || smart_cast<CEntityAlive*>(initiator) || smart_cast<CPhysicObject*>(initiator))
+				return;
+		}
 		Fvector dir;
 		di->HitDir(dir);
 

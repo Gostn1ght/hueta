@@ -34,7 +34,12 @@ void CKinematics::CalculateBones(BOOL bForceExact)
 	float update_rate_k = 1.f;
 
 #ifdef OPTIMIZE_CALCULATE_BONES
-	if (g_bootComplete)
+	// Never skip the initial bone calculation on newly spawned models (prevents T-pose / invisible / exploded meshes).
+	if (UCalc_Time == 0)
+	{
+		bForceExact = TRUE;
+	}
+	else if (g_bootComplete)
 	{
 		if (spatialParent)
 		{
@@ -43,9 +48,9 @@ void CKinematics::CalculateBones(BOOL bForceExact)
 			float dist = 0.f;
 			float perceived_dist = Device.GetPerceivedDist(sphere.P, &dist);
 			float dist_k = dist / perceived_dist;
-			float ssa = Device.CalcSSADynamic(sphere.P, sphere.R);
+			float ssa = _max(Device.CalcSSADynamic(sphere.P, sphere.R), 0.0001f);
 			float ssa_k = IK_CALC_SSA / ssa;
-			update_rate_k = _max(1.f, ssa_k);
+			update_rate_k = clamp(ssa_k, 1.f, 6.f);
 
 			// Visibility check, perform always
 			bool visibleCheck = (perceived_dist < IK_ALWAYS_CALC_DIST) || ::Render->ViewBase.testSphere_dirty(sphere.P, sphere.R);
@@ -53,22 +58,12 @@ void CKinematics::CalculateBones(BOOL bForceExact)
 			{
 				bForceExact = FALSE;
 				update_rate_k = _max(2.f, update_rate_k);
-
-				/*if (RDEVICE.dwTimeGlobal % 100 < 10)
-				{
-					Msg("CKinematics::CalculateBones, object out of frustum, dist %.2f, update_rate_k %.2f", dist / dist_k, update_rate_k);
-				}*/
 			}
 
 			// screen space area check, perform when cvar is enabled and can be optimized
 			if (r_optimize_calculate_bones && canBeOptimized() && (ssa < IK_CALC_SSA))
 			{
 				bForceExact = FALSE;
-
-				/*if (RDEVICE.dwTimeGlobal % 100 < 10)
-				{
-					Msg("CKinematics::CalculateBones, object canBeOptimized and dist > IK_CALC_DIST * dist_k, dist %.2f, update_rate_k %.2f, ssa %.4f", dist / dist_k, update_rate_k, ssa);
-				}*/
 			}
 		}
 	}

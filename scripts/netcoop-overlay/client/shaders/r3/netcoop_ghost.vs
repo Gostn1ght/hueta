@@ -6,6 +6,7 @@ struct ghost_vertex
 	float4 position : SV_Position;
 	float3 normal   : TEXCOORD0;
 	float3 world    : TEXCOORD1;
+	float2 uv       : TEXCOORD2;
 };
 
 ghost_vertex ghost_main(v_model vertex)
@@ -14,6 +15,7 @@ ghost_vertex ghost_main(v_model vertex)
 	result.position = mul(m_WVP, vertex.P);
 	result.world    = mul(m_W, vertex.P).xyz;
 	result.normal   = mul((float3x3)m_W, vertex.N);
+	result.uv       = vertex.tc;
 	return result;
 }
 

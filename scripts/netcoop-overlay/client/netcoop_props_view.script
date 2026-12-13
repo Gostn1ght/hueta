@@ -87,6 +87,9 @@ local function is_furniture_item(o)
  local sec=o:section()
  return(ini_sys:r_string_ex(sec,"placeable_section")~=nil)or(ini_sys:r_string_ex(sec,"placeable_type")~=nil)
 end
+function get_active_lift()
+ return mode and mode.lift or nil
+end
 function handle_place(section,pos,rotation)
  local pf=placeable_furniture
  local m=mode
@@ -95,7 +98,11 @@ function handle_place(section,pos,rotation)
  local o=level.object_by_id(m.id)
  if not o or o:section()~=m.section then return true end
  local q=rotation and rotation.w and rotation or aol_rotation.Quaternion(rotation or vector():set(0,0,0))
+ if netcoop_furniture_view and netcoop_furniture_view.apply_extra_rotation then
+  q=netcoop_furniture_view.apply_extra_rotation(q)
+ end
  local angles=q:to_euler_angles();local target=vector():set(pos):add(q:rotate_vector(m.lift))
+ if netcoop_ghost_clear then netcoop_ghost_clear() end
  local function normal(n)return(n+math.pi)%(2*math.pi)-math.pi end
  local command=string.format("%s %.3f %.3f %.3f %.3f %.3f %.3f",m.move and"pm"or"pp",target.x,target.y,target.z,normal(angles.x),normal(angles.y),normal(angles.z))
  netcoop_item_action(m.move and 2 or 1,m.id,65535,command)

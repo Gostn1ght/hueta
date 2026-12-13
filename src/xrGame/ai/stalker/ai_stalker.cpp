@@ -955,8 +955,17 @@ void CAI_Stalker::net_Export(NET_Packet& P)
 	u8 anim_mode = 0;
 	MotionID anims[3];
 	CStalkerAnimationManager& am = animation();
+	const float move_speed = movement().speed(character_physics_support()->movement());
 	if (!g_Alive())
 		anim_mode = 0;
+	else if (move_speed > 0.35f && am.legs().animation() && am.torso().animation())
+	{
+		// Prefer active locomotion over stale script/inspect animations while moving.
+		anim_mode = 3;
+		anims[0] = am.head().animation();
+		anims[1] = am.torso().animation();
+		anims[2] = am.legs().animation();
+	}
 	else if (!am.script_animations().empty() && am.script().animation())
 	{
 		anim_mode = 1;

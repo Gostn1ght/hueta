@@ -142,12 +142,12 @@ static void draw_ui_geometry(IRenderVisual* visual, const Fmatrix& world, bool d
 
 static IRenderVisual* s_ghost_visual = nullptr;
 static xr_string s_ghost_name;
-static ref_shader s_ghost_shaders[6];
+static xr_map<xr_string, ref_shader> s_ghost_shaders;
 static void release_netcoop_ghost()
 {
     if (s_ghost_visual) { RImplementation.model_Delete(s_ghost_visual, FALSE); s_ghost_visual = nullptr; }
     s_ghost_name.clear();
-    for (auto& s : s_ghost_shaders) s.destroy();
+    s_ghost_shaders.clear();
 }
 static void draw_ghost_geometry(IRenderVisual* visual, const Fmatrix& world, const Fvector4& color)
 {
@@ -161,11 +161,15 @@ static void draw_ghost_geometry(IRenderVisual* visual, const Fmatrix& world, con
     if (!geometry) return;
     auto skin = fast_dynamic_cast<CSkeletonX*>(visual);
     const int mode = skin ? skin->UISkinningMode() : -1;
-    auto& shader = s_ghost_shaders[_max(0, _min(5, mode + 1))];
+    LPCSTR tex = visual->getDebugTexture();
+    if (!tex || !tex[0]) tex = "ed\\ed_nodata";
+    string512 key;
+    xr_snprintf(key, sizeof(key), "%d|%s", mode, tex);
+    ref_shader& shader = s_ghost_shaders[key];
     if (!shader)
     {
         RImplementation.shader_option_skinning(mode);
-        shader.create("netcoop_ghost");
+        shader.create("netcoop_ghost", tex);
         RImplementation.shader_option_skinning(-1);
     }
     if (!shader) return;

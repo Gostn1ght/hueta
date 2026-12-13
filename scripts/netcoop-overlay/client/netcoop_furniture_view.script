@@ -177,23 +177,88 @@ function install()
   end
   -- Keep pf.func_place_item and pf.start_placing_item unwrapped because both
   -- netcoop_client_compat and netcoop_props_view inspect their upvalues.
+  local extra_pitch,extra_roll,hid_weapon=0,0,false
+  local function set_placing_lock(active)
+   if level and level.block_all_except_movement then level.block_all_except_movement(active) end
+   if db and db.actor then
+    if active and not hid_weapon then
+     db.actor:hide_weapon(); hid_weapon=true
+    elseif not active and hid_weapon then
+     db.actor:restore_weapon(); hid_weapon=false
+    end
+   end
+  end
+  function apply_extra_rotation(q)
+   if not(q and q.w and aol_rotation and aol_rotation.get_rotation_around) then return q end
+   if extra_pitch==0 and extra_roll==0 then return q end
+   local res=q
+   if extra_pitch~=0 then
+    res=res:multiply(aol_rotation.get_rotation_around(vector():set(1,0,0),extra_pitch))
+   end
+   if extra_roll~=0 then
+    res=res:multiply(aol_rotation.get_rotation_around(vector():set(0,0,1),extra_roll))
+   end
+   return res
+  end
   local orig_trans=pf.on_state_transition
   if type(orig_trans)=="function" then
    pf.on_state_transition=function(old_state,new_state)
     local res=orig_trans(old_state,new_state)
-    if new_state==pf.states.IDLE and netcoop_ghost_clear then netcoop_ghost_clear() end
-    if new_state==pf.states.HOLDING and pf.align_states and pf.align_states.SURFACE then
+    local placing=(new_state~=pf.states.IDLE)
+    set_placing_lock(placing)
+    if not placing then
+     extra_pitch,extra_roll=0,0
+     if netcoop_ghost_clear then netcoop_ghost_clear() end
+    elseif new_state==pf.states.HOLDING and pf.align_states and pf.align_states.SURFACE then
      local sec=pf.get_phy_obj_section and pf.get_phy_obj_section() or ""
      if type(sec)=="string" and sec:find("pegboard") then pf.align_state=pf.align_states.SURFACE end
     end
     return res
    end
   end
+  if not pf.__netcoop_input_guard then
+   pf.__netcoop_input_guard=true
+   local allowed_binds={
+    [key_bindings.kFWD]=true,[key_bindings.kBACK]=true,[key_bindings.kL_STRAFE]=true,[key_bindings.kR_STRAFE]=true,
+    [key_bindings.kJUMP]=true,[key_bindings.kCROUCH]=true,[key_bindings.kACCEL]=true,[key_bindings.kSPRINT_TOGGLE]=true,
+    [key_bindings.kUSE]=true,[key_bindings.kQUIT]=true,[key_bindings.kCONSOLE]=true,[key_bindings.kSCREENSHOT]=true,
+   }
+   local allowed_diks={
+    [DIK_keys.DIK_TAB]=true,[DIK_keys.DIK_CAPITAL]=true,[DIK_keys.DIK_HOME]=true,[DIK_keys.DIK_ESCAPE]=true,
+    [DIK_keys.DIK_Q]=true,[DIK_keys.DIK_E]=true,[DIK_keys.DIK_R]=true,
+    [DIK_keys.DIK_LSHIFT]=true,[DIK_keys.DIK_RSHIFT]=true,[DIK_keys.DIK_LCONTROL]=true,[DIK_keys.DIK_RCONTROL]=true,
+    [DIK_keys.DIK_UP]=true,[DIK_keys.DIK_DOWN]=true,[DIK_keys.DIK_LEFT]=true,[DIK_keys.DIK_RIGHT]=true,
+   }
+   RegisterScriptCallback("on_before_key_press",function(dik,bind,dis,flags)
+    if not(pf.in_placing_state and pf.in_placing_state()) then return end
+    if not allowed_binds[bind] and not allowed_diks[dik] then
+     flags.ret_value=false
+    end
+   end)
+   RegisterScriptCallback("on_key_press",function(dik)
+    if not(pf.in_placing_state and pf.in_placing_state()) then return end
+    local step=math.rad(15)
+    local shift=(key_state(DIK_keys.DIK_LSHIFT) or 0)~=0 or (key_state(DIK_keys.DIK_RSHIFT) or 0)~=0
+    local ctrl=(key_state(DIK_keys.DIK_LCONTROL) or 0)~=0 or (key_state(DIK_keys.DIK_RCONTROL) or 0)~=0
+    if dik==DIK_keys.DIK_Q then
+     if shift then extra_pitch=extra_pitch+step
+     elseif ctrl then extra_roll=extra_roll+step end
+    elseif dik==DIK_keys.DIK_E then
+     if shift then extra_pitch=extra_pitch-step
+     elseif ctrl then extra_roll=extra_roll-step end
+    elseif dik==DIK_keys.DIK_R then
+     extra_pitch,extra_roll=0,0
+    end
+   end)
+  end
   local hfb=hf_bshape
   if hfb and hfb.bshape_renderer and not hfb.__netcoop_ghost and netcoop_ghost_set then
    hfb.__netcoop_ghost=true
    local orig_draw=hfb.bshape_renderer.DrawBShapeCollider
    local orig_stop=hfb.bshape_renderer.Stop
+   local function safe_stop(self)
+    if orig_stop and (self.gizmos or self.crosshair_gizmo) then pcall(orig_stop,self) end
+   end
    local function current_section()
     if pf.get_phy_obj_section then
      local s=pf.get_phy_obj_section()
@@ -212,16 +277,23 @@ function install()
     local sec=current_section()
     local vis=sec and ini_sys and ini_sys:r_string_ex(sec,"visual") or nil
     if vis and vis~="" and collider and collider.world_origin then
-     if orig_stop then pcall(orig_stop,self) end
+     safe_stop(self)
+     local q=collider.rotation
+     if q and q.w then q=apply_extra_rotation(q) end
      local ang=vector():set(0,0,0)
-     if collider.rotation then
-      if collider.rotation.to_euler_angles then ang=collider.rotation:to_euler_angles()
-      elseif collider.rotation.x then ang=collider.rotation end
+     if q then
+      if q.to_euler_angles then ang=q:to_euler_angles()
+      elseif q.x then ang=q end
+     end
+     local draw_pos=vector():set(collider.world_origin)
+     local lift=netcoop_props_view and netcoop_props_view.get_active_lift and netcoop_props_view.get_active_lift() or nil
+     if lift and q and q.rotate_vector then
+      draw_pos:add(q:rotate_vector(lift))
      end
      if collider.is_colliding then
-      netcoop_ghost_set(vis,collider.world_origin,ang,1.0,0.16,0.14,0.55)
+      netcoop_ghost_set(vis,draw_pos,ang,1.0,0.18,0.15,0.58)
      else
-      netcoop_ghost_set(vis,collider.world_origin,ang,0.15,0.58,1.0,0.45)
+      netcoop_ghost_set(vis,draw_pos,ang,0.18,0.62,1.0,0.50)
      end
      return
     end
@@ -229,9 +301,19 @@ function install()
     if orig_draw then return orig_draw(self,collider) end
    end
    hfb.bshape_renderer.Stop=function(self)
+    extra_pitch,extra_roll=0,0
     if netcoop_ghost_clear then netcoop_ghost_clear() end
-    if orig_stop then return orig_stop(self) end
+    set_placing_lock(false)
+    safe_stop(self)
    end
+  end
+ end
+ if dotmarks_main and dotmarks_main.class_handlers and dotmarks_main.class_handlers.Weapons and not dotmarks_main.__netcoop_proxy_filter then
+  dotmarks_main.__netcoop_proxy_filter=true
+  local orig_wpn=dotmarks_main.class_handlers.Weapons
+  dotmarks_main.class_handlers.Weapons=function(obj)
+   if obj and is_proxy(obj:id()) then return nil end
+   return orig_wpn(obj)
   end
  end
  local ws=weapon_showcase

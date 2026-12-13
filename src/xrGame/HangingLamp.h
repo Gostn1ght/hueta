@@ -60,6 +60,7 @@ public:
 	virtual void Load(LPCSTR section);
 	virtual BOOL net_Spawn(CSE_Abstract* DC);
 	virtual void net_Destroy();
+	virtual Fvector spatial_sector_point() { Fvector p; Center(p); p.y += 0.15f; return p; }
 	virtual void shedule_Update(u32 dt); // Called by sheduler
 	virtual void UpdateCL(); // Called each frame, so no need for dt
 

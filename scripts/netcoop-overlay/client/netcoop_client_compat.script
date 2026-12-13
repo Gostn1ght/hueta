@@ -1315,7 +1315,12 @@ local function install_server_furniture()
 			end
 			local item_id = upvalue(pf.func_place_item, "item_id")
 			if not (item_id and location) then return nil end
-			local angles = rotation and rotation.w and rotation:to_euler_angles() or rotation or vector():set(0, 0, 0)
+			local rot_q = rotation
+			if rot_q and rot_q.w and netcoop_furniture_view and netcoop_furniture_view.apply_extra_rotation then
+				rot_q = netcoop_furniture_view.apply_extra_rotation(rot_q)
+			end
+			local angles = rot_q and rot_q.w and rot_q:to_euler_angles() or rot_q or vector():set(0, 0, 0)
+			if netcoop_ghost_clear then netcoop_ghost_clear() end
 			netcoop_item_action(1, item_id, 65535, string.format("furniture_place %.2f %.2f %.2f %.3f %.3f %.3f",
 				location.x, location.y, location.z, angles.x, angles.y, angles.z))
 			return nil -- the object arrives as a normal network spawn

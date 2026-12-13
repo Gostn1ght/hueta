@@ -1472,6 +1472,10 @@ function item_pickup_intercept(obj, flags)
 	vl("[%s][ret_val: %s][item_pickup_intercept] Actor tried to take item %s", now, flags.ret_value, nameid(obj))
 
 	local curr_target, taken_obj
+	if obj and netcoop_furniture_view and netcoop_furniture_view.is_proxy and netcoop_furniture_view.is_proxy(obj:id()) then
+		flags.ret_value = false
+		return
+	end
 	curr_target = get_current_target()
 	taken_obj = curr_target and get_game_object(curr_target)
 	

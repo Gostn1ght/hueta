@@ -106,7 +106,8 @@ function update()
  local ok,err=pcall(function()
   local boxes={}
   for box in game_objects_iter() do
-   local limit=ws.valid_stash[box:section()]
+   local sec=box:section()
+   local limit=not string.find(sec,"^placeable_wcase_") and ws.valid_stash[sec] or nil
    if limit then
     local id=box:id();boxes[id]=true;local contents={}
     box:iterate_inventory_box(function(_,item)

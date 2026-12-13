@@ -1710,7 +1710,7 @@ float SetBlendAnmTime(LPCSTR name, float time)
 void script_ghost_set(LPCSTR visual, const Fvector& pos, const Fvector& angle, float r, float g, float b, float a)
 {
 	Fmatrix xform;
-	xform.setXYZi(angle.x, angle.y, angle.z);
+	xform.setXYZ(angle.x, angle.y, angle.z);
 	xform.c.set(pos);
 	Fvector4 col;
 	col.set(r, g, b, a);
