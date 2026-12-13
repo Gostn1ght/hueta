@@ -33,6 +33,14 @@ function trunk_box(car_id)
 		end
 		list[car_id] = se.id
 		printf("[Lost Zone][vehicle] trunk %s for car %s (%s)", se.id, car_id, car:section())
+	else
+		local pos = car:position()
+		if pos and se.position and se.position:distance_to_xz(pos) > 30 then
+			local dst = vector():set(pos.x, pos.y - 50, pos.z)
+			if alife().teleport_object then
+				pcall(alife().teleport_object, alife(), se.id, car:game_vertex_id(), car:level_vertex_id(), dst)
+			end
+		end
 	end
 	-- Always online, wherever the car drives.
 	alife():set_switch_online(se.id, true)

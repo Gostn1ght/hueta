@@ -209,7 +209,7 @@ void CCar::cb_Steer(CBoneInstance* B)
 	Fmatrix m;
 
 
-	m.rotateZ(C->m_steer_angle);
+	m.rotateZ(C->m_steer_angle * 2.5f);
 
 	B->mTransform.mulB_43(m);
 #ifdef DEBUG
@@ -2215,8 +2215,9 @@ void CCar::PhDataUpdate(float step)
 	// from the fixed replica wheels stalled the engine on every client.
 	if (netcoop::pure_client())
 	{
-		m_current_rpm = m_netcoop_rpm;
-		m_steer_angle = m_netcoop_steer;
+		const float alpha = _min(1.f, _max(step, 0.001f) * 14.f);
+		m_current_rpm += (m_netcoop_rpm - m_current_rpm) * alpha;
+		m_steer_angle += (m_netcoop_steer - m_steer_angle) * alpha;
 		return;
 	}
 	if (m_netcoop_heli.on)
@@ -2249,7 +2250,7 @@ void CCar::PhDataUpdate(float step)
 		}
 	}
 
-	if (bkp)
+	if (bkp || (netcoop_manual_controls() && fwp && CurrentTransmission() == 0))
 	{
 		UpdateBack();
 	}
@@ -2897,6 +2898,4 @@ void CCar::netcoop_replica_state(bool engine, bool lights, float rpm, float stee
 	}
 	m_netcoop_rpm = rpm;
 	m_netcoop_steer = steer;
-	m_current_rpm = rpm;
-	m_steer_angle = steer;
 }

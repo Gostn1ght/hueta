@@ -178,6 +178,17 @@ void player_legs_controller::copy_bones_from_actor(CActor* actor, bool isShadowP
                     m_model->LL_SetBoneVisible(bone_id, want_visible, true);
             }
         }
+        // Hide upper chest/clavicles non-recursively while seated in a vehicle so
+        // jacket collars/hoods/backpacks do not clip into the 1st-person camera,
+        // while keeping arms/hands on the steering wheel and legs visible below.
+        static LPCSTR seatedTorsoHide[] = { "bip01_spine2", "bip01_l_clavicle", "bip01_r_clavicle" };
+        const BOOL torso_visible = actor->netcoop_seated() ? FALSE : TRUE;
+        for (const auto& bone : seatedTorsoHide)
+        {
+            u16 bone_id = m_model->LL_BoneID(bone);
+            if (bone_id != BI_NONE && m_model->LL_GetBoneVisible(bone_id) != torso_visible)
+                m_model->LL_SetBoneVisible(bone_id, torso_visible, false);
+        }
     }
 
     // Skeletons with the same bone count can still assign different numeric IDs.
