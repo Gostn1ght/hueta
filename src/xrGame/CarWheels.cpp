@@ -74,14 +74,13 @@ static bool car_apply_suspension_profile(CInifile* ini, CPhysicsJoint* joint, LP
 		// stiffness or damping into ODE. Legacy models have neither key.
 		if (!_valid(factors[i]) || factors[i]<=0.f || factors[i]>100.f) return false;
 	}
-	if (!configured && !(netcoop::enabled() && mass > 0.f && _valid(mass) && wheels)) return false;
+	if (!configured) return false;
 	// DCP's travel values were ignored by the base engine. With a heavy
 	// chassis and the stock 20 kN/m spring, static sag exceeded its wheel
 	// clearance. Keep at most 30% of configured travel as static sag and
 	// use near-critical damping, based on the real physics-shell mass.
-	if (mass > 0.f && _valid(mass) && wheels) {
-		const float travel = ini->line_exist("wheels_params", "suspension_distance")
-			? ini->r_float("wheels_params", "suspension_distance") : 0.28f;
+	if (mass > 0.f && _valid(mass) && wheels && ini->line_exist("wheels_params", "suspension_distance")) {
+		const float travel = ini->r_float("wheels_params", "suspension_distance");
 		if (_valid(travel) && travel > 0.f && travel <= 2.f) {
 			const float sag = std::max(.03f, std::min(.12f, travel * .3f));
 			const float supported = mass / float(wheels);
