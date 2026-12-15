@@ -498,7 +498,7 @@ void CCar::SWheelBreak::HandBreak()
 		if (lv.x * lv.x + lv.z * lv.z > 4.f)
 			moving_drift = true;
 	}
-	if (moving_drift && hand_break_torque <= EPS_S)
+	if (moving_drift && hand_break_torque <= EPS)
 		return;
 	const float torque = moving_drift
 		? 100000.f * hand_break_torque

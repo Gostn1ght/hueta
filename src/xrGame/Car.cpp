@@ -2277,7 +2277,8 @@ float CCar::EngineDriveSpeed()
 	{
 		if (netcoop::enabled())
 		{
-			calc_rpm = _max(m_min_rpm, EngineRpmFromWheels());
+			const float wrpm = EngineRpmFromWheels();
+			calc_rpm = (wrpm > m_min_rpm) ? wrpm : m_min_rpm;
 			b_transmission_switching = false;
 		}
 		else

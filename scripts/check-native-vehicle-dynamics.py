@@ -32,7 +32,8 @@ source = r'''
 #include "netcoop_vehicle_dynamics.h"
 namespace netcoop {bool active=true;bool enabled(){return active;}}
 struct {unsigned dwTimeGlobal=12345;} Device;
-struct Shell{float mass=1000;float getMass(){return mass;}};
+struct Fvector{float x=0,y=0,z=0;};
+struct Shell{float mass=1000;Fvector vel;float getMass(){return mass;}bool isActive(){return true;}void get_LinearVel(Fvector&v){v=vel;}};
 struct Sound{void Start(){}};
 struct CCar{
  Shell shell;Sound sound;Sound*m_car_sound=&sound;
