@@ -232,13 +232,15 @@ void CKinematics::Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 mask_channel, bool ig
 
 void CKinematics::Bone_Calculate(CBoneData* bd, Fmatrix* parent)
 {
+	if (!bd) return;
 	xrCriticalSectionGuard g(UCalc_Mutex2);
 	u16 SelfID = bd->GetSelfID();
+	if (SelfID >= LL_BoneCount()) return;
 	CBoneInstance& BONE_INST = LL_GetBoneInstance(SelfID);
 	CLBone(bd, BONE_INST, parent, u8(-1));
 	// Calculate children
 	for (xr_vector<CBoneData*>::iterator C = bd->children.begin(); C != bd->children.end(); C++)
-		Bone_Calculate(*C, &BONE_INST.mTransform);
+		if (*C) Bone_Calculate(*C, &BONE_INST.mTransform);
 }
 
 void CKinematics::BoneChain_Calculate(const CBoneData* bd, CBoneInstance& bi, u8 mask_channel, bool ignore_callbacks)

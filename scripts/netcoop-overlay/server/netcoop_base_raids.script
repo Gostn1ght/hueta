@@ -8,48 +8,48 @@ local ai_tuned = false
 
 local MAP_RAIDS = {
 	l01_escape = {
-		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Р‘Р°РЅРґРёС‚С‹", target = "РљРѕСЂРґРѕРЅ (Р»Р°РіРµСЂСЊ СЃС‚Р°Р»РєРµСЂРѕРІ)" },
-		{ faction = "army", squad = "army_sim_squad_novice", name = "Р’РѕРµРЅРЅС‹Рµ", target = "РљРѕСЂРґРѕРЅ (СЃРµРІРµСЂРЅС‹Р№ РїРѕСЃС‚)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Бандиты", target = "Кордон (лагерь сталкеров)" },
+		{ faction = "army", squad = "army_sim_squad_novice", name = "Военные", target = "Кордон (северный пост)" },
 	},
 	k00_marsh = {
-		{ faction = "renegade", squad = "renegade_sim_squad_novice", name = "Р РµРЅРµРіР°С‚С‹", target = "Р‘РѕР»РѕС‚Р° (Р±Р°Р·Р° Р§РёСЃС‚РѕРіРѕ РќРµР±Р°)" },
-		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Р‘Р°РЅРґРёС‚С‹", target = "Р‘РѕР»РѕС‚Р° (РЅР°СЃРѕСЃРЅР°СЏ СЃС‚Р°РЅС†РёСЏ)" },
+		{ faction = "renegade", squad = "renegade_sim_squad_novice", name = "Ренегаты", target = "Болота (база Чистого Неба)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Бандиты", target = "Болота (насосная станция)" },
 	},
 	l02_garbage = {
-		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Р‘Р°РЅРґРёС‚С‹", target = "РЎРІР°Р»РєР° (Р‘Р°СЂР°С…РѕР»РєР°)" },
-		{ faction = "dolg", squad = "duty_sim_squad_novice", name = "Р”РѕР»Рі", target = "РЎРІР°Р»РєР° (Р”РµРїРѕ)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Свалка (Барахолка)" },
+		{ faction = "dolg", squad = "duty_sim_squad_novice", name = "Долг", target = "Свалка (Депо)" },
 	},
 	l03_agroprom = {
-		{ faction = "army", squad = "army_sim_squad_advanced", name = "Р’РѕРµРЅРЅС‹Рµ", target = "РђРіСЂРѕРїСЂРѕРј (РєРѕРјРїР»РµРєСЃ)" },
-		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Р‘Р°РЅРґРёС‚С‹", target = "РђРіСЂРѕРїСЂРѕРј (СЃРµРІРµСЂРЅС‹Р№ Р·Р°РІРѕРґ)" },
+		{ faction = "army", squad = "army_sim_squad_advanced", name = "Военные", target = "Агропром (комплекс)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Агропром (северный завод)" },
 	},
 	l04_darkvalley = {
-		{ faction = "dolg", squad = "duty_sim_squad_advanced", name = "Р”РѕР»Рі", target = "РўС‘РјРЅР°СЏ Р”РѕР»РёРЅР° (Р±Р°Р·Р° Р±Р°РЅРґРёС‚РѕРІ)" },
-		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "РќР°С‘РјРЅРёРєРё", target = "РўС‘РјРЅР°СЏ Р”РѕР»РёРЅР° (С„РµСЂРјР°)" },
+		{ faction = "dolg", squad = "duty_sim_squad_advanced", name = "Долг", target = "Тёмная Долина (база бандитов)" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Тёмная Долина (ферма)" },
 	},
 	l05_bar = {
-		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Р‘Р°РЅРґРёС‚С‹", target = "Р РѕСЃС‚РѕРє (РїРѕРґСЃС‚СѓРїС‹ Рє Р‘Р°СЂСѓ)" },
-		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "РќР°С‘РјРЅРёРєРё", target = "Р РѕСЃС‚РѕРє (СЋР¶РЅС‹Р№ Р±Р»РѕРєРїРѕСЃС‚)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Росток (подступы к Бару)" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Росток (южный блокпост)" },
 	},
 	l07_military = {
-		{ faction = "dolg", squad = "duty_sim_squad_veteran", name = "Р”РѕР»Рі", target = "РђСЂРјРµР№СЃРєРёРµ СЃРєР»Р°РґС‹ (Р±Р°Р·Р° РЎРІРѕР±РѕРґС‹)" },
-		{ faction = "monolith", squad = "monolith_sim_squad_advanced", name = "РњРѕРЅРѕР»РёС‚", target = "РђСЂРјРµР№СЃРєРёРµ СЃРєР»Р°РґС‹ (Р‘Р°СЂСЊРµСЂ)" },
+		{ faction = "dolg", squad = "duty_sim_squad_veteran", name = "Долг", target = "Армейские склады (база Свободы)" },
+		{ faction = "monolith", squad = "monolith_sim_squad_advanced", name = "Монолит", target = "Армейские склады (Барьер)" },
 	},
 	l08_yantar = {
-		{ faction = "zombied", squad = "zombied_sim_squad_novice", name = "Р—РѕРјР±РёСЂРѕРІР°РЅРЅС‹Рµ", target = "РЇРЅС‚Р°СЂСЊ (Р±СѓРЅРєРµСЂ СѓС‡С‘РЅС‹С…)" },
-		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "РќР°С‘РјРЅРёРєРё", target = "РЇРЅС‚Р°СЂСЊ (Р·Р°РІРѕРґ)" },
+		{ faction = "zombied", squad = "zombied_sim_squad_novice", name = "Зомбированные", target = "Янтарь (бункер учёных)" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Янтарь (завод)" },
 	},
 	l09_deadcity = {
-		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "РњРѕРЅРѕР»РёС‚", target = "РњС‘СЂС‚РІС‹Р№ РіРѕСЂРѕРґ (С†РµРЅС‚СЂ)" },
-		{ faction = "freedom", squad = "freedom_sim_squad_advanced", name = "РЎРІРѕР±РѕРґР°", target = "РњС‘СЂС‚РІС‹Р№ РіРѕСЂРѕРґ (С€С‚Р°Р± РЅР°С‘РјРЅРёРєРѕРІ)" },
+		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "Монолит", target = "Мёртвый город (центр)" },
+		{ faction = "freedom", squad = "freedom_sim_squad_advanced", name = "Свобода", target = "Мёртвый город (штаб наёмников)" },
 	},
 	zaton = {
-		{ faction = "bandit", squad = "bandit_sim_squad_veteran", name = "Р‘Р°РЅРґРёС‚С‹", target = "Р—Р°С‚РѕРЅ (РЎРєР°РґРѕРІСЃРє)" },
-		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "РќР°С‘РјРЅРёРєРё", target = "Р—Р°С‚РѕРЅ (РЁРµРІС‡РµРЅРєРѕ)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_veteran", name = "Бандиты", target = "Затон (Скадовск)" },
+		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "Наёмники", target = "Затон (Шевченко)" },
 	},
 	jupiter = {
-		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "РњРѕРЅРѕР»РёС‚", target = "Р®РїРёС‚РµСЂ (СЃС‚Р°РЅС†РёСЏ РЇРЅРѕРІ)" },
-		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "РќР°С‘РјРЅРёРєРё", target = "Р®РїРёС‚РµСЂ (Р·Р°РІРѕРґ)" },
+		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "Монолит", target = "Юпитер (станция Янов)" },
+		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "Наёмники", target = "Юпитер (завод)" },
 	},
 }
 
@@ -123,8 +123,8 @@ function trigger_raid()
 	squad.rush_to_target = true
 	if target.set_alarm then pcall(target.set_alarm, target) end
 
-	local header = "Р Р•Р™Р” РќРђ Р‘РђР—РЈ"
-	local body = string.format("%s РІС‹РґРІРёРЅСѓР»РёСЃСЊ РЅР° С€С‚СѓСЂРј: %s!", raid.name, raid.target)
+	local header = "РЕЙД НА БАЗУ"
+	local body = string.format("%s выдвинулись на штурм: %s!", raid.name, raid.target)
 	if news_manager and news_manager.send_tip then
 		pcall(news_manager.send_tip, db.actor, body, 0, nil, 12000, nil, header)
 	end
