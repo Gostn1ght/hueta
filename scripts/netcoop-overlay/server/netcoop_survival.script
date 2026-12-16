@@ -62,20 +62,6 @@ function claim(actor)
  if not r then waiting(actor,"reservation_missing");return "legacy" end
  if r.name~=actor:character_name() then waiting(actor,"character_identity_changed");return "legacy" end
  if #r.items==0 then return "-" end
- -- Drop unrecoverable items whose server object or corpse disappeared after crash/kick
- -- so stale reservations never deadlock reconnects until save wipe.
- local se_body = r.body and alife():object(r.body) or nil
- local valid_items = {}
- for _,id in ipairs(r.items) do
-  local se_item = alife():object(id)
-  if se_item and (se_item.parent_id == actor:id() or (se_body and se_item.parent_id == r.body)) then
-   valid_items[#valid_items + 1] = id
-  else
-   printf("! [diag][survival] dropping unrecoverable reserved item=%s (body=%s exists=%s)", tostring(id), tostring(r.body), tostring(se_body ~= nil))
-  end
- end
- r.items = valid_items
- if #r.items==0 then claim_reports[actor:id()]=nil; return "-" end
  local needs_body = false
  for _,id in ipairs(r.items) do
   local item=level.object_by_id(id)
