@@ -177,9 +177,23 @@ void CBaseGraviZone::ThrowInCenter(Fvector& C)
 
 void CBaseGraviZone::AffectPull(CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist)
 {
-	// The direct pull bypasses CCar::PHHit. Transport keeps normal gravity
-	// and receives the blowout's damage, without being lifted as loose debris.
-	if (netcoop::enabled() && smart_cast<CCar*>(GO)) return;
+	if (netcoop::enabled() && smart_cast<CCar*>(GO))
+	{
+		if (CPhysicsShell* shell = GO->PPhysicsShell())
+		{
+			if (shell->isActive())
+			{
+				if (CPhysicsElement* root = shell->get_ElementByStoreOrder(0))
+				{
+					const float mass = shell->getMass();
+					const float pull = _min(mass * 4.5f, _max(0.f, dist) * 0.6f * mass);
+					if (_valid(pull) && pull > 0.f)
+						root->applyImpulse(throw_in_dir, pull);
+				}
+			}
+		}
+		return;
+	}
 	CEntityAlive* EA = smart_cast<CEntityAlive*>(GO);
 	if (EA && EA->g_Alive())
 	{

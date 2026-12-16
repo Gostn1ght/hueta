@@ -937,7 +937,10 @@ void CCar::Hit(SHit* pHDS)
 	DoorHit(HDS.damage(), HDS.bone(), HDS.hit_type);
 	float hitScale = 1.f, woundScale = 1.f;
 	if (HDS.hit_type != ALife::eHitTypeStrike) CDamageManager::HitScale(HDS.bone(), hitScale, woundScale);
-	HDS.power *= GetHitImmunity(HDS.hit_type) * hitScale;
+	float eff_imm = GetHitImmunity(HDS.hit_type);
+	if (netcoop::enabled() && HDS.who && smart_cast<CCustomZone*>(HDS.who))
+		eff_imm = _max(eff_imm, 0.35f);
+	HDS.power *= eff_imm * hitScale;
 
 #ifdef CAR_NEW
 	if (m_on_before_hit_callback && strlen(m_on_before_hit_callback))
@@ -1025,8 +1028,9 @@ void CCar::PHHit(SHit& H)
 			const float limit=mass*8.f;
 			H.impulse=_valid(H.impulse) ? _max(0.f,_min(H.impulse,limit)):0.f;
 			if(H.who && smart_cast<CActor*>(H.who) && H.hit_type==ALife::eHitTypeStrike)H.impulse=_min(H.impulse,mass*.1f);
+			if(anomaly) H.impulse=_min(H.impulse, mass*3.5f);
 		}
-		if(anomaly)H.impulse=0.f; // damage is processed separately by Hit()
+		else if(anomaly) H.impulse=0.f;
 	}
 	if (m_bone_steer == H.bone()) return;
 	if (CPHUpdateObject::IsActive())
@@ -1346,7 +1350,26 @@ void CCar::CreateSkeleton(CSE_Abstract* po)
 	m_pPhysicsShell->Activate(true);
 	m_pPhysicsShell->SetAirResistance(0.f,0.f);
 	*/
-	m_pPhysicsShell = P_build_Shell(this, false, &bone_map);
+	if (READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "netcoop_heli", false) &&
+		pSettings->line_exist(cNameSect(), "heli_com"))
+	{
+		m_pPhysicsShell = P_create_Shell();
+		m_pPhysicsShell->build_FromKinematics(pK, &bone_map);
+		if (CPhysicsElement* root_el = m_pPhysicsShell->get_ElementByStoreOrder(0))
+		{
+			const Fvector com = pSettings->r_fvector3(cNameSect(), "heli_com");
+			if (_valid(com))
+				root_el->setMassMC(root_el->getMass(), com);
+		}
+		m_pPhysicsShell->set_PhysicsRefObject(this);
+		m_pPhysicsShell->mXFORM.set(XFORM());
+		m_pPhysicsShell->Activate(false);
+		m_pPhysicsShell->SetAirResistance();
+	}
+	else
+	{
+		m_pPhysicsShell = P_build_Shell(this, false, &bone_map);
+	}
 	//-Alundaio
 	m_pPhysicsShell->SetPrefereExactIntegration();
 
@@ -2532,20 +2555,40 @@ u16 CCar::DriverAnimationType()
 	return m_driver_anim_type;
 }
 
+void CCar::HideExplosive()
+{
+	if (!CPHDestroyable::CanDestroy())
+	{
+		// Keep exploded cars and helicopters visible and solid as burnt/smoking wrecks
+		// instead of making them vanish into thin air.
+		m_bAlreadyHidden = true;
+		return;
+	}
+	CExplosive::HideExplosive();
+}
+
 void CCar::OnAfterExplosion()
 {
-#ifdef CAR_NEW
-	CExplosive::OnAfterExplosion();
-#endif
+	// Keep the smoking/burnt hulk in the world when no separate destroyed_visual
+	// replacement exists; do NOT call CExplosive::OnAfterExplosion() -> DestroyObject().
+	if (m_pExpParticle)
+	{
+		CParticlesObject::Destroy(m_pExpParticle);
+		m_pExpParticle = nullptr;
+	}
+	if (!CPHDestroyable::CanDestroy())
+		m_damage_particles.Play2(this);
 }
 
 void CCar::OnBeforeExplosion()
 {
-#ifdef CAR_NEW
-	CExplosive::OnBeforeExplosion();
-#else
-	setEnabled(FALSE);
-#endif
+	b_exploded = true;
+	m_netcoop_totalled = true;
+	StopEngine();
+	m_fuel = 0.f;
+	m_lights.TurnOffHeadLights();
+	if (CPHDestroyable::CanDestroy())
+		setEnabled(FALSE);
 }
 
 void CCar::CarExplode()

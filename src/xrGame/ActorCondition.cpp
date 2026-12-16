@@ -484,6 +484,20 @@ float CActorCondition::GetZoneDanger() const
 void CActorCondition::UpdateRadiation()
 {
 	inherited::UpdateRadiation();
+	// GAMMA zeroes radiation_health_v in LTX and uses Lua grok_progressive_rad_damages
+	// on SP db.actor only. Apply the same progressive curve authoritatively on the server
+	// so radiation deals real health damage to all connected players.
+	if (netcoop::enabled() && !netcoop::pure_client() && CanBeHarmed() &&
+		!psActorFlags.test(AF_GODMODE_RT) && m_fRadiation > 0.01f &&
+		change_v().m_fV_RadiationHealth <= EPS_S)
+	{
+		const float tf = _max(1.f, Level().GetGameTimeFactor());
+		const float real_dt = m_fDeltaTime / tf;
+		const float actor_rad = m_fRadiation * 3.87f;
+		const float prog_dps = (0.0024f * actor_rad * actor_rad * actor_rad * actor_rad) / 0.925f;
+		const float base_dps = 0.0020f * m_fRadiation;
+		m_fDeltaHealth -= (prog_dps + base_dps) * real_dt;
+	}
 }
 
 void CActorCondition::UpdateSatiety()

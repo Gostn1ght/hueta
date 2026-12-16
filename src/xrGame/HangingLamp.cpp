@@ -117,8 +117,10 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
 	clr.mul_rgb(fBrightness);
 	def_clr = clr;
 
+	const bool is_placeable_light = pSettings->line_exist(cNameSect(), "placeable_type");
 	light_render = ::Render->light_create();
-	light_render->set_shadow(READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "shadow", !!lamp->flags.is(CSE_ALifeObjectHangingLamp::flCastShadow)));
+	light_render->set_shadow(READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "shadow",
+		is_placeable_light ? true : !!lamp->flags.is(CSE_ALifeObjectHangingLamp::flCastShadow)));
 	light_render->set_volumetric(READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "volumetric", !!lamp->flags.is(CSE_ALifeObjectHangingLamp::flVolumetric)));
 	light_render->set_type(lamp->flags.is(CSE_ALifeObjectHangingLamp::flTypeSpot)
 		                       ? IRender_Light::SPOT
@@ -140,7 +142,8 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
 		glow_render->set_radius(lamp->glow_radius);
 	}
 
-	if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPointAmbient))
+	if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPointAmbient) &&
+		(!is_placeable_light || READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "allow_point_ambient", false)))
 	{
 		ambient_power = lamp->m_ambient_power;
 		light_ambient = ::Render->light_create();

@@ -284,7 +284,7 @@ void CCar::netcoop_heli_toggle_gear()
 {
     auto& h=m_netcoop_heli;
     if (!h.on || !h.gear_supported || !h.pilot || netcoop::pure_client() || !PPhysicsShell()) return;
-    if (h.gear_down && (h.ground_height<2.f || !b_engine_on || h.rotor<.7f)) {
+    if (h.gear_down && (h.ground_height<1.2f || !b_engine_on || h.rotor<.6f)) {
         Msg("[diag][heli] id=%u gear retraction refused: clearance=%.2f rotor=%.2f engine=%u",ID(),h.ground_height,h.rotor,b_engine_on ? 1u:0u);
         return;
     }

@@ -225,7 +225,7 @@ void CEntityAlive::shedule_Update(u32 dt)
 	conditions().UpdateWounds();
 
 	//убить сущность
-	if (Local() && !g_Alive() && !AlreadyDie())
+	if ((Local() || netcoop::server_player_copy(this)) && !g_Alive() && !AlreadyDie())
 	{
 		if (conditions().GetWhoHitLastTime())
 		{

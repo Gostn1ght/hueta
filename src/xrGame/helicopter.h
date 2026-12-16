@@ -251,6 +251,15 @@ protected:
 	virtual void OnAfterExplosion()
 	{
 	};
+	virtual void HideExplosive() override
+	{
+		if (!CPHDestroyable::CanDestroy())
+		{
+			m_bAlreadyHidden = true;
+			return;
+		}
+		CExplosive::HideExplosive();
+	}
 	virtual void GetRayExplosionSourcePos(Fvector& pos) { random_point_in_object_box(pos, this); }
 
 	virtual void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)

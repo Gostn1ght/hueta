@@ -26,6 +26,14 @@ function create(section,pos,rotation,lvid,gvid)
   local t=cfg(section,"placeable_type") or "prop"
   local init=hf_furniture_types.get_func(t)
   if init then init(obj.id) end
+  if t=="light" and utils_stpk and utils_stpk.get_lamp_data and utils_stpk.set_lamp_data then
+   local ldata=utils_stpk.get_lamp_data(obj)
+   if ldata and ldata.light_flags then
+    -- Enable flCastShadow (2) and clear unshadowed flPointAmbient (32) so lamps don't bleed through walls/floors.
+    ldata.light_flags=bit_and(bit_or(ldata.light_flags,2),bit_not(32))
+    utils_stpk.set_lamp_data(ldata,obj)
+   end
+  end
   local class=cfg(section,"class")
   if class=="O_PHYS_S" or class=="O_PHYSIC" or class=="P_DSTRBL" or class=="O_DSTRBL" or class=="O_DSTR_S" then
    local physics=utils_stpk.get_physic_data(obj)

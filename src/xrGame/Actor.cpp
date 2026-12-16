@@ -2424,10 +2424,11 @@ extern BOOL g_legs_enabled;
 
 bool canRenderLegs(CActor* actor, CHolderCustom* m_holder) noexcept
 {
-    return (g_legs_enabled || actor->netcoop_seated()) && actor == Level().CurrentViewEntity()
-        && (actor->netcoop_seated() || legs_in_low_crouch || !(actor->MovingState() & mcCrouch && actor->MovingState() & mcAccel))
+    return g_legs_enabled && actor == Level().CurrentViewEntity()
+        && (legs_in_low_crouch || !(actor->MovingState() & mcCrouch && actor->MovingState() & mcAccel))
         && g_player_hud
         && !m_holder
+        && !actor->netcoop_seated()
         && (legs_in_demo_record || pDemoRecords.empty())
         && showActorBody == 0
         && !actor->m_FPCam;

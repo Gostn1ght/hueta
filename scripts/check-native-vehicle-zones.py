@@ -38,6 +38,8 @@ struct Fvector {
 struct CPhysicsElement {
  float mass=10;u16 m_SelfID=1;bool isActive(){return true;}float getMass(){return mass;}
  float getRadius(){return 1;}void applyImpulseTrace(Fvector,Fvector,float,u16){}
+ unsigned impulses=0;float last_impulse=0;
+ void applyImpulse(const Fvector&,float imp){++impulses;last_impulse=imp;}
 };
 struct CPhysicsShell {
  bool gravity=true;unsigned writes=0,hits=0;float last=0;CPhysicsElement root,door;
@@ -106,12 +108,12 @@ int main(){
  CActor player;hit.boneID=2;hit.who=&player;hit.hit_type=ALife::eHitTypeStrike;
  hit.impulse=10000;car.PHHit(hit);assert(hit.impulse==1&&car.shell.last==1);
  CCustomZone anomaly;hit.who=&anomaly;hit.impulse=10000;
- unsigned before=car.shell.hits;car.PHHit(hit);assert(hit.impulse==0&&car.shell.hits==before);
+ unsigned before=car.shell.hits;car.PHHit(hit);assert(hit.impulse==35&&car.shell.hits==before+1);
  hit.who=nullptr;hit.impulse=std::numeric_limits<float>::quiet_NaN();car.PHHit(hit);assert(hit.impulse==0);
  hit.impulse=-100;car.PHHit(hit);assert(hit.impulse==0);
  netcoop::active=false;hit.impulse=10000;car.PHHit(hit);assert(hit.impulse==10000);netcoop::active=true;
  CBaseGraviZone gravi;Fvector direction{0,1,0};
- gravi.AffectPull(&car,direction,2);assert(gravi.dead_pulls==0&&gravi.alive_pulls==0);
+ gravi.AffectPull(&car,direction,2);assert(gravi.dead_pulls==0&&gravi.alive_pulls==0&&car.shell.door.impulses==1&&car.shell.door.last_impulse<=9000);
  gravi.AffectPull(&player,direction,2);assert(gravi.alive_pulls==1);
  CPhysicsShellHolder prop;gravi.AffectPull(&prop,direction,2);assert(gravi.dead_pulls==1);
  CNoGravityZone no_gravity;SZoneObjectInfo object{&car};

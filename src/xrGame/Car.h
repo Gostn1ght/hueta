@@ -783,6 +783,7 @@ public:
 	virtual void OnEvent(NET_Packet& P, u16 type);
 	virtual void OnAfterExplosion();
 	virtual void OnBeforeExplosion();
+	virtual void HideExplosive();
 	virtual void GetRayExplosionSourcePos(Fvector& pos);
 
 	virtual void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)

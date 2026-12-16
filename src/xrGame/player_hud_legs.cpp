@@ -228,13 +228,13 @@ void player_legs_controller::update(CActor* actor, bool isShadowPass)
 {
     if (actor) actor->XFORMShadow.set(actor->XFORM());
 
-    if (!actor || actor != Level().CurrentViewEntity() || (!g_legs_enabled && !actor->netcoop_seated()) || showActorBody != 0)
+    if (!actor || actor != Level().CurrentViewEntity() || !g_legs_enabled || showActorBody != 0)
     {
         destroy();
         return;
     }
 
-    if (actor->Holder() != nullptr)
+    if (actor->Holder() != nullptr || actor->netcoop_seated())
     {
         destroy();
         return;
