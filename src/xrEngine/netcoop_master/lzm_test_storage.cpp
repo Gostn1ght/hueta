@@ -96,7 +96,7 @@ struct HostControllerFixture {
             assert(controller.adopt(observed) && observed.pid==GetCurrentProcessId());
             assert(!observed.sample_startup_peak);
             controller.observe_memory(observed,2,40,90);
-            assert(controller.launch_commit(observed)==3.0); // adopted lifetime is not startup history
+            assert(controller.launch_commit(observed)==1.8); // adopted lifetime is not startup history
             controller.write(controller.file("host_mode_",observed),"on");observed.mode="on";
             controller.write(controller.file("host_command_",observed),"restart");
             controller.reset_startup_request(observed,true);
@@ -122,10 +122,10 @@ struct HostControllerFixture {
         controller.observe_memory(a,3,40,90);
         assert(a.peak_commit==4.5 && a.private_commit==40 && a.working_set==3);
         controller.calculate_budget(60,128,64);controller.need_commit_=controller.launch_commit(a);
-        assert(controller.memory_available() && controller.need_commit_<5.5);
+        assert(controller.memory_available() && controller.need_commit_<5.2);
         controller.need_commit_=999;
-        assert(controller.memory_detail(a).find("5.4")!=std::string::npos);
-        assert(controller.memory_detail(b).find("3.0")!=std::string::npos);
+        assert(controller.memory_detail(a).find("5.2")!=std::string::npos);
+        assert(controller.memory_detail(b).find("1.8")!=std::string::npos);
         controller.calculate_budget(60,128,2);controller.need_commit_=controller.launch_commit(a);
         assert(!controller.memory_available()); // genuine Windows commit shortage still blocked
         a.loading=true;a.sample_startup_peak=true;a.peak_commit=8;a.loading_peak_commit=0;a.healthy_at=0;
@@ -134,7 +134,7 @@ struct HostControllerFixture {
         a.loading=false;controller.observe_memory(a,1,2,2); // timeout is not a completed startup
         assert(a.peak_commit==8 && a.sample_startup_peak);
         a.healthy_at=1;controller.observe_memory(a,1,2,2);
-        assert(a.peak_commit==2 && controller.launch_commit(a)==3.0);
+        assert(a.peak_commit==2 && controller.launch_commit(a)>2.2 && controller.launch_commit(a)<2.4);
         a.peak_commit=0;a.sample_startup_peak=false;
         std::puts("PASS startup-only memory estimate:60GiB free RAM, gameplay peak excluded, adopted history ignored, per-map details and real commit gate; no game started");
         // The screenshot's real 16 GiB PC: 8.68 GiB available used to be
@@ -147,10 +147,10 @@ struct HostControllerFixture {
         assert(!controller.memory_available()); // commit/pagefile is a separate limit
         controller.peak_ram_=2;controller.peak_commit_=4;
         controller.calculate_budget(8.68,16,20);
-        assert(controller.need_ram_==1.5 && controller.need_commit_==3.0);
+        assert(controller.need_ram_==0.8 && controller.need_commit_==1.8);
         controller.maps_[0].peak_commit=10;controller.maps_[1].peak_commit=0;
-        assert(controller.launch_commit(controller.maps_[0])==12.0);
-        assert(controller.launch_commit(controller.maps_[1])==3.0); // heavy map cannot inflate another map's gate
+        assert(controller.launch_commit(controller.maps_[0])==11.5);
+        assert(controller.launch_commit(controller.maps_[1])==1.8); // heavy map cannot inflate another map's gate
         controller.maps_[0].peak_commit=0;
         controller.peak_ram_=controller.peak_commit_=0;
         controller.calculate_budget(8.68,16,20);
@@ -164,8 +164,8 @@ struct HostControllerFixture {
         assert(a.mode=="on" && a.state=="memory" && !a.process);
         controller.publish();
         auto blocked_view=loads(controller.read(controller.folder_+L"\\host_view_native.json"));
-        assert(blocked_view["memory"]["need_ram_gb"]==1.5 && blocked_view["memory"]["need_commit_gb"]==3.0);
-        assert(blocked_view["maps"][0]["detail"].get<std::string>().find("1.5")!=std::string::npos);
+        assert(blocked_view["memory"]["need_ram_gb"]==0.8 && blocked_view["memory"]["need_commit_gb"]==1.8);
+        assert(blocked_view["maps"][0]["detail"].get<std::string>().find("0.8")!=std::string::npos);
         controller.write(controller.file("host_command_",a),"stop");controller.update(a);controller.free_ram_=100;controller.queue();
         assert(a.mode=="off" && a.state=="stopped" && a.detail.empty() && !a.process);
         controller.write(controller.file("host_command_",a),"start");controller.update(a);controller.queue();

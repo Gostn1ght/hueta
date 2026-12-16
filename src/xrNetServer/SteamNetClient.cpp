@@ -187,7 +187,7 @@ bool SteamNetClient::CreateConnection(ClientConnectionOptions & connectOpt)
 	// overloaded PC). Local connections get two minutes, others 30 s.
 	const bool loopback = stricmp(connectOpt.server_name, "localhost") == 0 ||
 		!strncmp(connectOpt.server_name, "127.", 4) || !strcmp(connectOpt.server_name, "::1");
-	options[2].SetInt32(k_ESteamNetworkingConfig_TimeoutConnected, loopback ? 120000 : 30000);
+	options[2].SetInt32(k_ESteamNetworkingConfig_TimeoutConnected, loopback ? 120000 : 60000);
 
 	// Экземпляр для маршрутизации колбэков обязан существовать ДО создания
 	// соединения. На листен-сервере обе стороны делят один

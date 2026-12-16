@@ -183,7 +183,7 @@ Service::Service(const Options& options) : cluster_(options.cluster), runtime_ro
     director_ = std::make_unique<Director>(*world_, *timelines_, config.contains("director") ? config["director"] : json());
     worker_succeeded(0);
     if(!options.runtime_root.empty()) world_files_=std::make_unique<WorldFiles>(*store_,options.runtime_root,options.cluster);
-    http_ = std::make_unique<HttpServer>("127.0.0.1", port, 16, [this](HttpRequest& r, const std::function<bool(size_t)>& body) { return handle(r, body); });
+    http_ = std::make_unique<HttpServer>("127.0.0.1", port, 48, [this](HttpRequest& r, const std::function<bool(size_t)>& body) { return handle(r, body); });
     log_line(format("Lost Zone World listening on 127.0.0.1:%d; epoch=%lld", http_->port(), (long long)*store_->epoch));
     if (options.gateway_port > 0)
     {

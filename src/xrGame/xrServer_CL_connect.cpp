@@ -4,6 +4,7 @@
 #include "xrserver_objects.h"
 #include "xrServer_Objects_Alife_Monsters.h"
 #include "Level.h"
+#include "netcoop.h"
 
 // Join admission (doc 43 M05). Every joining player gets the whole world
 // (about 1700 spawn messages) at once; 60+ players joining together queued
@@ -69,15 +70,24 @@ void xrServer::Perform_connect_spawn(CSE_Abstract* E, xrClientData* CL, NET_Pack
 	Flags16 save = E->s_flags;
 	//-------------------------------------------------
 	E->s_flags.set(M_SPAWN_UPDATE,TRUE);
-	if (0 == E->owner)
+	const bool allow_claim = (0 == E->owner) && (!netcoop::enabled() || CL->flags.bLocal);
+	if (allow_claim)
 	{
 		// PROCESS NAME; Name this entity
 		if (E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
 		{
-			if (CL->owner != E)
-				CL->ClearInputState();
-			CL->owner = E;
-			if (CL->ps) E->set_name_replace(CL->ps->getName()); //netcoop: player state may not exist yet
+			if (!netcoop::enabled() || !CL->owner || E->ID == 0)
+			{
+				if (CL->owner != E)
+					CL->ClearInputState();
+				CL->owner = E;
+				if (CL->ps) E->set_name_replace(CL->ps->getName()); //netcoop: player state may not exist yet
+			}
+			else
+			{
+				// netcoop: saved non-story player actors in .scop must never overwrite SV_Client->owner
+				E->s_flags.set(M_SPAWN_OBJECT_ASPLAYER, FALSE);
+			}
 		}
 
 		// Associate

@@ -54,8 +54,11 @@ void CRender::level_Load(IReader* fs)
 	}
 
 	// Components
-	Wallmarks = xr_new<CWallmarksEngine>();
-	Details = xr_new<CDetailManager>();
+	if (!g_dedicated_server)
+	{
+		Wallmarks = xr_new<CWallmarksEngine>();
+		Details = xr_new<CDetailManager>();
+	}
 
 	if (!g_dedicated_server)
 	{
@@ -130,7 +133,8 @@ void CRender::level_Unload()
 	HOM.Unload();
 
 	//*** Details
-	Details->Unload();
+	if (Details)
+		Details->Unload();
 
 	//*** Sectors
 	// 1.

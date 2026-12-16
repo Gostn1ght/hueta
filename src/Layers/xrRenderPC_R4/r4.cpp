@@ -535,7 +535,8 @@ void CRender::create()
 	Target = xr_new<CRenderTarget>(); // Main target
 
 	Models = xr_new<CModelPool>();
-	PSLibrary.OnCreate();
+	if (!g_dedicated_server)
+		PSLibrary.OnCreate();
 	HWOCC.occq_create(occq_size);
 
 	rmNormal();
@@ -676,8 +677,9 @@ void CRender::OnFrame()
 				fastdelegate::FastDelegate0<>(Details, &CDetailManager::MT_CALC));
 
 		// MT-HOM (@front)
-		Device.seqParallel.insert(Device.seqParallel.begin(),
-			fastdelegate::FastDelegate0<>(&HOM, &CHOM::MT_RENDER));
+		if (!g_dedicated_server)
+			Device.seqParallel.insert(Device.seqParallel.begin(),
+				fastdelegate::FastDelegate0<>(&HOM, &CHOM::MT_RENDER));
 	}
 
 	if (Details)
@@ -859,7 +861,7 @@ void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::
 
 void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts, float ttl, bool ignore_opt, float rotation)
 {
-	if (T->suppress_wm) return;
+	if (!Wallmarks || T->suppress_wm) return;
 	VERIFY2(_valid(P) && _valid(s) && T && verts && (s > EPS_L), "Invalid static wallmark params");
 	Wallmarks->AddStaticWallmark(T, verts, P, &*S, s, ttl, ignore_opt, rotation);
 }
@@ -884,18 +886,21 @@ void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, 
 
 void CRender::clear_static_wallmarks()
 {
-	Wallmarks->clear();
+	if (Wallmarks)
+		Wallmarks->clear();
 }
 
 void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
 {
-	Wallmarks->AddSkeletonWallmark(wm);
+	if (Wallmarks)
+		Wallmarks->AddSkeletonWallmark(wm);
 }
 
 void CRender::add_SkeletonWallmark(const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start,
                                    const Fvector& dir, float size, float ttl, bool ignore_opt)
 {
-	Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size, ttl, ignore_opt);
+	if (Wallmarks)
+		Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size, ttl, ignore_opt);
 }
 
 void CRender::add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,

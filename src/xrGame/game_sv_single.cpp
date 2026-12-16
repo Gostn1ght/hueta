@@ -656,7 +656,18 @@ CSE_ALifeCreatureActor* game_sv_Single::netcoop_host_actor()
 		return NULL;
 
 	xrClientData* host = (xrClientData*)SV;
-	return smart_cast<CSE_ALifeCreatureActor*>(host->owner);
+	CSE_ALifeCreatureActor* actor = smart_cast<CSE_ALifeCreatureActor*>(host->owner);
+	if (!actor && ai().get_alife())
+	{
+		actor = ai().alife().graph().actor();
+		if (actor)
+		{
+			host->owner = actor;
+			if (!actor->owner)
+				actor->owner = host;
+		}
+	}
+	return actor;
 }
 
 void game_sv_Single::netcoop_spawn_actor(ClientID id_who)

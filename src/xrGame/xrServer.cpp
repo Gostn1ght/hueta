@@ -1584,6 +1584,8 @@ u8 g_sv_maxPingWarningsCount = 5;
 
 void xrServer::PerformCheckClientsForMaxPing()
 {
+	if (netcoop::enabled())
+		return;
 	struct MaxPingClientDisconnector
 	{
 		xrServer* m_owner;

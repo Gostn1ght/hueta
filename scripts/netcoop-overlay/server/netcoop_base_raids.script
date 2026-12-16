@@ -8,48 +8,48 @@ local ai_tuned = false
 
 local MAP_RAIDS = {
 	l01_escape = {
-		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Бандиты", target = "Кордон (лагерь сталкеров)" },
-		{ faction = "army", squad = "army_sim_squad_novice", name = "Военные", target = "Кордон (северный пост)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Бандиты", target = "Кордон (Деревня новичков)", smart = "esc_smart_terrain_2_12" },
+		{ faction = "army", squad = "army_sim_squad_novice", name = "Военные", target = "Кордон (Ферма)", smart = "esc_smart_terrain_5_7" },
 	},
 	k00_marsh = {
-		{ faction = "renegade", squad = "renegade_sim_squad_novice", name = "Ренегаты", target = "Болота (база Чистого Неба)" },
-		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Бандиты", target = "Болота (насосная станция)" },
+		{ faction = "renegade", squad = "renegade_sim_squad_novice", name = "Ренегаты", target = "Болота (база Чистого Неба)", smart = "mar_smart_terrain_base" },
+		{ faction = "bandit", squad = "bandit_sim_squad_novice", name = "Бандиты", target = "Болота (насосная станция)", smart = "mar_smart_terrain_5_8" },
 	},
 	l02_garbage = {
-		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Свалка (Барахолка)" },
-		{ faction = "dolg", squad = "duty_sim_squad_novice", name = "Долг", target = "Свалка (Депо)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Свалка (Барахолка)", smart = "gar_smart_terrain_6_3" },
+		{ faction = "dolg", squad = "duty_sim_squad_novice", name = "Долг", target = "Свалка (Депо)", smart = "gar_smart_terrain_3_5" },
 	},
 	l03_agroprom = {
-		{ faction = "army", squad = "army_sim_squad_advanced", name = "Военные", target = "Агропром (комплекс)" },
-		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Агропром (северный завод)" },
+		{ faction = "army", squad = "army_sim_squad_advanced", name = "Военные", target = "Агропром (комплекс)", smart = "agr_smart_terrain_1_6" },
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Агропром (северный завод)", smart = "agr_smart_terrain_4_4" },
 	},
 	l04_darkvalley = {
-		{ faction = "dolg", squad = "duty_sim_squad_advanced", name = "Долг", target = "Тёмная Долина (база бандитов)" },
-		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Тёмная Долина (ферма)" },
+		{ faction = "dolg", squad = "duty_sim_squad_advanced", name = "Долг", target = "Тёмная Долина (база бандитов)", smart = "val_smart_terrain_7_4" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Тёмная Долина (ферма)", smart = "val_smart_terrain_4_0" },
 	},
 	l05_bar = {
-		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Росток (подступы к Бару)" },
-		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Росток (южный блокпост)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_advanced", name = "Бандиты", target = "Росток (подступы к Бару)", smart = "bar_visitors" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Росток (база Долга)", smart = "bar_dolg_general" },
 	},
 	l07_military = {
-		{ faction = "dolg", squad = "duty_sim_squad_veteran", name = "Долг", target = "Армейские склады (база Свободы)" },
-		{ faction = "monolith", squad = "monolith_sim_squad_advanced", name = "Монолит", target = "Армейские склады (Барьер)" },
+		{ faction = "dolg", squad = "duty_sim_squad_veteran", name = "Долг", target = "Армейские склады (база Свободы)", smart = "mil_smart_terrain_7_7" },
+		{ faction = "monolith", squad = "monolith_sim_squad_advanced", name = "Монолит", target = "Армейские склады (Барьер)", smart = "mil_smart_terrain_3_8" },
 	},
 	l08_yantar = {
-		{ faction = "zombied", squad = "zombied_sim_squad_novice", name = "Зомбированные", target = "Янтарь (бункер учёных)" },
-		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Янтарь (завод)" },
+		{ faction = "zombied", squad = "zombied_sim_squad_novice", name = "Зомбированные", target = "Янтарь (бункер учёных)", smart = "yan_smart_terrain_6_4" },
+		{ faction = "killer", squad = "merc_sim_squad_advanced", name = "Наёмники", target = "Янтарь (завод)", smart = "yan_smart_terrain_3_6" },
 	},
 	l09_deadcity = {
-		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "Монолит", target = "Мёртвый город (центр)" },
-		{ faction = "freedom", squad = "freedom_sim_squad_advanced", name = "Свобода", target = "Мёртвый город (штаб наёмников)" },
+		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "Монолит", target = "Мёртвый город (центр)", smart = "cit_killers" },
+		{ faction = "freedom", squad = "freedom_sim_squad_advanced", name = "Свобода", target = "Мёртвый город (штаб наёмников)", smart = "cit_killers" },
 	},
 	zaton = {
-		{ faction = "bandit", squad = "bandit_sim_squad_veteran", name = "Бандиты", target = "Затон (Скадовск)" },
-		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "Наёмники", target = "Затон (Шевченко)" },
+		{ faction = "bandit", squad = "bandit_sim_squad_veteran", name = "Бандиты", target = "Затон (Скадовск)", smart = "zat_stalker_base_smart" },
+		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "Наёмники", target = "Затон (Шевченко)", smart = "zat_b7" },
 	},
 	jupiter = {
-		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "Монолит", target = "Юпитер (станция Янов)" },
-		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "Наёмники", target = "Юпитер (завод)" },
+		{ faction = "monolith", squad = "monolith_sim_squad_veteran", name = "Монолит", target = "Юпитер (станция Янов)", smart = "jup_a6" },
+		{ faction = "killer", squad = "merc_sim_squad_veteran", name = "Наёмники", target = "Юпитер (завод)", smart = "jup_b41" },
 	},
 }
 
@@ -79,26 +79,55 @@ local function has_online_players()
 	return list and #list > 0
 end
 
-local function pick_target_and_spawn_smart()
+local function smart_on_current_level(smrt)
+	if not (smrt and smrt.position) then return false end
+	if simulation_objects and simulation_objects.is_on_the_same_level and alife then
+		local act = alife():actor()
+		if act then
+			local ok, same = pcall(simulation_objects.is_on_the_same_level, act, smrt)
+			if ok then return same end
+		end
+	end
+	return smrt.online == true
+end
+
+local function pick_target_and_spawn_smart(raid)
 	if not (SIMBOARD and SIMBOARD.smarts) then return nil, nil end
+	local preferred = raid.smart and SIMBOARD.smarts_by_names and SIMBOARD.smarts_by_names[raid.smart] or nil
 	local bases, spawns = {}, {}
 	for _, entry in pairs(SIMBOARD.smarts) do
 		local smrt = entry and entry.smrt
-		if smrt and smrt.online and smrt.position then
+		if smrt and smart_on_current_level(smrt) then
 			if smrt.props and (tonumber(smrt.props.base) or 0) > 0 then
-				bases[#bases + 1] = smrt
+				local same_faction = raid.faction and smrt.props[raid.faction] and (tonumber(smrt.props[raid.faction]) or 0) > 0
+				if not same_faction then
+					bases[#bases + 1] = smrt
+				end
 			else
 				spawns[#spawns + 1] = smrt
 			end
 		end
 	end
-	if #bases == 0 or #spawns == 0 then return nil, nil end
-	local target = bases[math.random(1, #bases)]
+	local target = (preferred and smart_on_current_level(preferred)) and preferred or (#bases > 0 and bases[math.random(1, #bases)] or nil)
+	if not target or #spawns == 0 then return nil, nil end
+
 	local best_spawn, best_dist = nil, 99999
 	for _, s in ipairs(spawns) do
-		local d = s.position:distance_to(target.position)
-		if d >= 70 and d <= 260 and d < best_dist then
-			best_spawn, best_dist = s, d
+		if s.id ~= target.id then
+			local d = s.position:distance_to(target.position)
+			if d >= 60 and d <= 220 and d < best_dist then
+				best_spawn, best_dist = s, d
+			end
+		end
+	end
+	if not best_spawn then
+		for _, s in ipairs(spawns) do
+			if s.id ~= target.id then
+				local d = s.position:distance_to(target.position)
+				if d >= 40 and d < best_dist then
+					best_spawn, best_dist = s, d
+				end
+			end
 		end
 	end
 	if not best_spawn then best_spawn = spawns[math.random(1, #spawns)] end
@@ -110,17 +139,28 @@ function trigger_raid()
 	local pool = MAP_RAIDS[map]
 	if not pool or #pool == 0 then return false end
 	if not (SIMBOARD and SIMBOARD.create_squad and system_ini) then return false end
-	local target, spawn_smart = pick_target_and_spawn_smart()
-	if not (target and spawn_smart) then return false end
 
 	local raid = pool[math.random(1, #pool)]
 	if not system_ini():section_exist(raid.squad) then return false end
+	local target, spawn_smart = pick_target_and_spawn_smart(raid)
+	if not (target and spawn_smart) then return false end
 
 	local ok, squad = pcall(SIMBOARD.create_squad, SIMBOARD, spawn_smart, raid.squad)
 	if not (ok and squad) then return false end
 
+	-- Explicitly reassign and route the squad to the target base so it actually
+	-- leaves spawn_smart instead of staying parked in current_action == 1.
 	squad.scripted_target = target:name()
+	squad.assigned_target_id = target.id
+	squad.current_target_id = nil
+	squad.current_action = 0
 	squad.rush_to_target = true
+	if SIMBOARD.assign_squad_to_smart then
+		pcall(SIMBOARD.assign_squad_to_smart, SIMBOARD, squad, target.id)
+	end
+	if squad.specific_update then
+		pcall(squad.specific_update, squad, target.id)
+	end
 	if target.set_alarm then pcall(target.set_alarm, target) end
 
 	local header = "РЕЙД НА БАЗУ"
@@ -131,7 +171,7 @@ function trigger_raid()
 	if netcoop_broadcast then
 		pcall(netcoop_broadcast, "raid_news", header .. "|" .. body)
 	end
-	printf("[Lost Zone] base raid spawned: %s -> %s", raid.squad, target:name())
+	printf("[Lost Zone] base raid spawned: %s from %s -> %s (dist=%.0fm)", raid.squad, spawn_smart:name(), target:name(), spawn_smart.position:distance_to(target.position))
 	return true
 end
 

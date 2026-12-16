@@ -478,6 +478,7 @@ void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
 				u32 crc = crc32(_verts_, size);
 				Vertices1W.create(crc, V.vCount, (vertBoned1W*)_verts_);
 			}
+			if (g_dedicated_server) break;
 
 			u32 vStride = D3DXGetDeclVertexSize(dwDecl_01W, 0);
 			VERIFY(vStride==sizeof(vertHW_1W));
@@ -523,6 +524,7 @@ void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
 				u32 crc = crc32(_verts_, size);
 				Vertices2W.create(crc, V.vCount, (vertBoned2W*)_verts_);
 			}
+			if (g_dedicated_server) break;
 
 			u32 vStride = D3DXGetDeclVertexSize(dwDecl_2W, 0);
 			VERIFY(vStride==sizeof(vertHW_2W));
@@ -569,6 +571,7 @@ void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
 				u32 crc = crc32(_verts_, size);
 				Vertices3W.create(crc, V.vCount, (vertBoned3W*)_verts_);
 			}
+			if (g_dedicated_server) break;
 
 			u32 vStride = D3DXGetDeclVertexSize(dwDecl_3W, 0);
 			VERIFY(vStride==sizeof(vertHW_3W));
@@ -617,6 +620,7 @@ void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
 				u32 crc = crc32(_verts_, size);
 				Vertices4W.create(crc, V.vCount, (vertBoned4W*)_verts_);
 			}
+			if (g_dedicated_server) break;
 
 			u32 vStride = D3DXGetDeclVertexSize(dwDecl_4W, 0);
 			VERIFY(vStride==sizeof(vertHW_4W));

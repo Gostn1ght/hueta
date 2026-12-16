@@ -201,13 +201,13 @@ class HostController
         free_commit_=std::max(0.0,available_commit-reserve_commit_);
         // Trimming an idle process releases physical pages, not its commit.
         // Keep a small physical startup budget and learn commit per map.
-        need_ram_=1.5;
-        need_commit_=3.0;
+        need_ram_=0.8;
+        need_commit_=1.8;
     }
-    double launch_commit(const Map& map) const {return std::max(3.0,map.peak_commit*1.2);}
+    double launch_commit(const Map& map) const {return std::max(1.8,map.peak_commit*1.15);}
     bool memory_available() const {return free_ram_>=need_ram_ && free_commit_>=need_commit_;}
     std::string memory_detail(const Map& map) const {
-        return format("ОЗУ после резерва ОС: доступно %.1f ГБ, для запуска нужно 1.5 ГБ. Доступное выделение памяти Windows: %.1f ГБ, для этой локации нужно %.1f ГБ. Свободная ОЗУ и лимит выделения — разные показатели.",
+        return format("ОЗУ после резерва ОС: доступно %.1f ГБ, для запуска нужно 0.8 ГБ. Доступное выделение памяти Windows: %.1f ГБ, для этой локации нужно %.1f ГБ. Свободная ОЗУ и лимит выделения — разные показатели.",
             free_ram_,free_commit_,launch_commit(map));
     }
     void observe_memory(Map& map,double resident,double committed,double lifetime_peak) {
@@ -254,7 +254,7 @@ class HostController
         DeleteFileW((folder_+L"\\idle_exit_"+std::to_wstring(m.plan.port)+L".txt").c_str());
         STARTUPINFOW si{sizeof(si)};si.dwFlags=STARTF_USESHOWWINDOW;si.wShowWindow=SW_HIDE;
         PROCESS_INFORMATION p{};
-        if(!CreateProcessW(exe_.c_str(),args.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW|NORMAL_PRIORITY_CLASS,nullptr,root_.c_str(),&si,&p)) {
+        if(!CreateProcessW(exe_.c_str(),args.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW|BELOW_NORMAL_PRIORITY_CLASS,nullptr,root_.c_str(),&si,&p)) {
             m.blocked=true;transition(m,"failed","CreateProcess Win32="+std::to_string(GetLastError()));return;
         }
         CloseHandle(p.hThread);m.process=p.hProcess;m.pid=p.dwProcessId;m.loading=true;m.expected=false;m.launched=GetTickCount64();
@@ -274,7 +274,7 @@ class HostController
             if(m.retry_at>GetTickCount64()) continue;
             if(loading) {transition(m,"queued","another map is loading");continue;}
             // Learn this map's loading peak, not its lifetime gameplay peak.
-            need_ram_=1.5;need_commit_=launch_commit(m);
+            need_ram_=0.8;need_commit_=launch_commit(m);
             if(!memory_available()) {transition(m,"memory","insufficient loading budget; see memory counters");continue;}
             if(exists(file("host_command_",m))) continue; // consume a late stop before launch
             launch(m);loading=m.process && m.loading;

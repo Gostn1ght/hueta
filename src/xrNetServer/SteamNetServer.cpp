@@ -165,9 +165,9 @@ bool SteamNetServer::CreateConnection(GameDescriptionData& game_descr, ServerCon
 	SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_SendRateMin, int(send_rate_max));
 	SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_SendRateMax, 4 * 1024 * 1024);
 	m_send_rates.clear();
-	// A connected player is dropped after 30 s without traffic instead of the
-	// library's 10 s: load spikes (a crowd joining) cut whole servers off.
-	SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_TimeoutConnected, 30000);
+	// A connected player is dropped after 60 s without traffic instead of the
+	// library's 10 s: load spikes (a crowd joining or another map starting) cut whole servers off.
+	SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_TimeoutConnected, 60000);
 
 	// CREATE LISTENER
 	// То же самое, что на клиенте: экземпляр маршрутизации должен существовать

@@ -498,8 +498,8 @@ void CSoundRender_CoreA::_initialize(int stage)
 		alcGetIntegerv(pDevice, ALC_MONO_SOURCES, 1, &mono_sources);
 		alcGetIntegerv(pDevice, ALC_STEREO_SOURCES, 1, &stereo_sources);
 		const int available_sources = mono_sources + stereo_sources;
-		const int target_limit = available_sources > 0 ?
-			_min(psSoundTargets, _max(1, available_sources - 32)) : psSoundTargets;
+		const int target_limit = g_dedicated_server ? 1 : (available_sources > 0 ?
+			_min(psSoundTargets, _max(1, available_sources - 32)) : psSoundTargets);
 		// Pre-create targets
 		CSoundRender_Target* T = nullptr;
 		for (u32 tit = 0; tit < u32(target_limit); tit++)
@@ -520,7 +520,7 @@ void CSoundRender_CoreA::_initialize(int stage)
 				break;
 			}
 		}
-		if (!m_voice) m_voice = create_sound_voice();
+		if (!g_dedicated_server && !m_voice) m_voice = create_sound_voice();
 	}
 }
 

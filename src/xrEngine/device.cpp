@@ -607,7 +607,7 @@ void CRenderDevice::on_idle()
 		static int frame_ms = -1;
 		if (frame_ms < 0)
 		{
-			const int normal = bots_process ? 10 : 5;
+			const int normal = 10;
 			LPCSTR option = strstr(Core.Params, "-netcoop_frame_ms=");
 			frame_ms = option ? atoi(option + xr_strlen("-netcoop_frame_ms=")) : normal;
 			if (frame_ms < 0 || frame_ms > 100) frame_ms = normal;

@@ -148,6 +148,7 @@ void xrMemory::mem_compact()
 #ifdef DEBUG_MEMORY_MANAGER
 	RegFlushKey(HKEY_CLASSES_ROOT);
 	RegFlushKey(HKEY_CURRENT_USER);
+#endif
 	if (g_allow_heap_min)
 		_heapmin();
 	HeapCompact(GetProcessHeap(), 0);
@@ -155,7 +156,6 @@ void xrMemory::mem_compact()
 	if (g_pSharedMemoryContainer) g_pSharedMemoryContainer->clean();
 	if (strstr(Core.Params, "-swap_on_compact"))
 		SetProcessWorkingSetSize(GetCurrentProcess(), size_t(-1), size_t(-1));
-#endif
 }
 
 #ifdef DEBUG_MEMORY_MANAGER

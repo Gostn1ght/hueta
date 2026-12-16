@@ -1048,7 +1048,7 @@ static void cluster_hibernate(xrServer* server, u32 now)
 		SetProcessWorkingSetSize(GetCurrentProcess(), SIZE_T(-1), SIZE_T(-1));
 	}
 	const u32 waiting=real_time_ms();
-	{ProfileScope idle(prof_idle_wait);Sleep(100);}
+	{ProfileScope idle(prof_idle_wait);Sleep(250);}
 	metric_idle_wait(u32(real_time_ms()-waiting));
 }
 

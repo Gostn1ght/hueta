@@ -1356,7 +1356,7 @@ void CInifile::Load(IReader* F, LPCSTR path
 	// Insert all finalized sections into final container
 	InsertIntoDATA(ResolvedData);
 
-    if (dltx_use_cache && IsValidFileNameForCache())
+    if (dltx_use_cache && !(Core.Params && (strstr(Core.Params, "-netcoop_background") || strstr(Core.Params, "-dedicated"))) && IsValidFileNameForCache())
     {
         xr_string FileName(m_file_name);
         toLowerCase(FileName);

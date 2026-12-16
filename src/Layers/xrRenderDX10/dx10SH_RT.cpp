@@ -107,6 +107,15 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount)
 	DEV->Evict();
 	//_hr = HW.pDevice->CreateTexture		(w, h, 1, usage, f, D3DPOOL_DEFAULT, &pSurface,NULL);
 	//if (FAILED(_hr) || (0==pSurface))	return;
+	// Dedicated server never renders; clamp all WARP software render targets to 1x1
+	// so each location server saves ~250-450 MB of system RAM private commit.
+	if (g_dedicated_server)
+	{
+		dwWidth = 1;
+		dwHeight = 1;
+		SampleCount = 1;
+	}
+
 	// Create the render target texture
 	D3D_TEXTURE2D_DESC desc;
 	ZeroMemory(&desc, sizeof(desc));

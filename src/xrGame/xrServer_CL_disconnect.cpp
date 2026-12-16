@@ -34,12 +34,18 @@ void xrServer::OnCL_Disconnected(IClient* CL)
 	xrS_entities::iterator I = entities.begin(), E = entities.end();
 	if (GetClientsCount() > 1 && !CL->flags.bLocal)
 	{
+		xrClientData* sv_client = (xrClientData*)GetServerClient();
 		// Migrate entities
 		for (; I != E; ++I)
 		{
 			CSE_Abstract* entity = I->second;
-			if (entity->owner == CL) PerformMigration(entity, (xrClientData*)CL,
-			                                          SelectBestClientToMigrateTo(entity,TRUE));
+			if (entity->owner == CL)
+			{
+				PerformMigration(entity, (xrClientData*)CL,
+				                 SelectBestClientToMigrateTo(entity,TRUE));
+				if (entity->owner == CL)
+					entity->owner = sv_client;
+			}
 		}
 	}
 	else

@@ -287,7 +287,11 @@ static void world_store_cleanup_loaded()
 	for (const auto& entry : static_cast<const CALifeSimulator*>(sim)->objects().objects())
 	{
 		CSE_ALifeCreatureActor* actor = smart_cast<CSE_ALifeCreatureActor*>(entry.second);
-		if (actor && actor != story && actor->get_health() > 0.f) players.push_back(entry.second);
+		if (actor && actor != story)
+		{
+			actor->s_flags.set(M_SPAWN_OBJECT_ASPLAYER, FALSE);
+			if (actor->get_health() > 0.f) players.push_back(entry.second);
+		}
 	}
 	for (CSE_ALifeDynamicObject* actor : players)
 	{
@@ -427,7 +431,7 @@ static void world_store_update(xrServer* server)
 	// Characters with items from the world wait for this; at most once a minute.
 	else if (s_world_save_requested && now - s_world_last_save >= 60000 &&
 		now - s_world_last_attempt >= world_save_retry_ms) world_store_save_now("player items");
-	else if (now - s_world_last_save >= world_store_period_ms() &&
+	else if (counter.count > 0 && now - s_world_last_save >= world_store_period_ms() &&
 		now - s_world_last_attempt >= world_save_retry_ms) world_store_save_now("periodic");
 	s_world_previous_players = counter.count;
 }

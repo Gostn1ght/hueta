@@ -3323,6 +3323,8 @@ void CWeapon::modify_holder_params(float& range, float& fov) const
 
 bool CWeapon::render_item_ui_query()
 {
+	if (!m_pInventory)
+		return false;
 	bool b_is_active_item = (m_pInventory->ActiveItem() == this);
 	bool res = b_is_active_item && IsZoomed() && ZoomHideCrosshair() && ZoomTexture() && !IsRotatingToZoom();
 	return res;
@@ -3332,6 +3334,9 @@ void CWeapon::render_item_ui()
 {
 	if (m_zoom_params.m_pVision)
 		m_zoom_params.m_pVision->Draw();
+
+	if (!ZoomTexture())
+		return;
 
 	ZoomTexture()->Update();
 	ZoomTexture()->Draw();

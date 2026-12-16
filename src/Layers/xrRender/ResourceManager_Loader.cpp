@@ -50,6 +50,7 @@ void CResourceManager::OnDeviceDestroy(BOOL)
 void CResourceManager::OnDeviceCreate(IReader* F)
 {
 	if (!RDEVICE.b_is_Ready) return;
+	if (g_dedicated_server) return;
 
 	string256 name;
 
