@@ -171,7 +171,7 @@ function trigger_raid()
 	if netcoop_broadcast then
 		pcall(netcoop_broadcast, "raid_news", header .. "|" .. body)
 	end
-	printf("[Lost Zone] base raid spawned: %s from %s -> %s (dist=%.0fm)", raid.squad, spawn_smart:name(), target:name(), spawn_smart.position:distance_to(target.position))
+	printf("[Lost Zone] base raid spawned: %s from %s -> %s (dist=%sm)", raid.squad, spawn_smart:name(), target:name(), math.floor(spawn_smart.position:distance_to(target.position)))
 	return true
 end
 
