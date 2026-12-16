@@ -602,9 +602,8 @@ void CCustomZone::UpdateCL()
 	if (m_zone_flags.test(eFastMode))
 	{
 		// Fast blowout simulation previously consumed a scheduler-old touch
-		// list. Run on pure clients too so the local player is in m_ObjectInfoMap
-		// immediately when gravity blowout pull runs.
-		if (netcoop::enabled()) UpdateContacts(0);
+		// list. A player could cross a short field before ever entering it.
+		if (netcoop::enabled() && !netcoop::pure_client()) UpdateContacts(0);
 		UpdateWorkload(Device.dwTimeDelta);
 	}
 }

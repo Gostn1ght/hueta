@@ -70,6 +70,27 @@ bool CBaseGraviZone::BlowoutState()
 
 	UpdateBlowout();
 	AffectObjects();
+	// On pure clients, m_ObjectInfoMap may lag behind server-triggered blowouts;
+	// pull the local player directly whenever inside the anomaly radius.
+	if (netcoop::pure_client())
+	{
+		if (CActor* local_actor = smart_cast<CActor*>(Level().CurrentControlEntity()))
+		{
+			if (local_actor->g_Alive() && !local_actor->netcoop_seated())
+			{
+				Fvector center, pos, dir;
+				ThrowInCenter(center);
+				local_actor->Center(pos);
+				dir.sub(center, pos);
+				const float dist = dir.magnitude();
+				if (dist > EPS_S && dist <= Radius())
+				{
+					dir.div(dist);
+					AffectPullAlife(local_actor, dir, dist);
+				}
+			}
+		}
+	}
 
 	return result;
 }

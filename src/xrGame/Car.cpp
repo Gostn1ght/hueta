@@ -1350,17 +1350,11 @@ void CCar::CreateSkeleton(CSE_Abstract* po)
 	m_pPhysicsShell->Activate(true);
 	m_pPhysicsShell->SetAirResistance(0.f,0.f);
 	*/
-	if (READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "netcoop_heli", false) &&
-		pSettings->line_exist(cNameSect(), "heli_com"))
+	if (READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "netcoop_heli", false))
 	{
 		m_pPhysicsShell = P_create_Shell();
 		m_pPhysicsShell->build_FromKinematics(pK, &bone_map);
-		if (CPhysicsElement* root_el = m_pPhysicsShell->get_ElementByStoreOrder(0))
-		{
-			const Fvector com = pSettings->r_fvector3(cNameSect(), "heli_com");
-			if (_valid(com))
-				root_el->setMassMC(root_el->getMass(), com);
-		}
+		netcoop_heli_apply_com();
 		m_pPhysicsShell->set_PhysicsRefObject(this);
 		m_pPhysicsShell->mXFORM.set(XFORM());
 		m_pPhysicsShell->Activate(false);

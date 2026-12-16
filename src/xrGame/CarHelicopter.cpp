@@ -107,6 +107,19 @@ static float gear_support_depth(float position)
                          .255f*(_abs(sinf(nose))+_abs(cosf(nose)))-noseY));
 }
 
+void CCar::netcoop_heli_apply_com()
+{
+	LPCSTR section = cNameSect().c_str();
+	if (!m_pPhysicsShell || !pSettings->line_exist(section, "heli_com"))
+		return;
+	if (CPhysicsElement* root_el = m_pPhysicsShell->get_ElementByStoreOrder(0))
+	{
+		const Fvector com = pSettings->r_fvector3(section, "heli_com");
+		if (_valid(com))
+			root_el->setMassMC(root_el->getMass(), com);
+	}
+}
+
 void CCar::netcoop_heli_load()
 {
 	NetcoopHeli& h = m_netcoop_heli;

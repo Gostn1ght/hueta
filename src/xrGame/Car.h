@@ -719,6 +719,7 @@ public:
 	} m_netcoop_heli;
 	bool netcoop_is_heli() const { return m_netcoop_heli.on; }
 	void netcoop_heli_load();
+	void netcoop_heli_apply_com();
 	void netcoop_heli_weather();
 	void netcoop_heli_gear_step(float dt);
     void netcoop_heli_apply_gear(float position);
