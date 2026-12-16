@@ -108,16 +108,21 @@ void CWeaponRPG7::UpdateMissileVisibility()
 {
 	bool vis_hud, vis_weap;
 	vis_hud = (!!iAmmoElapsed || GetState() == eReload);
-	vis_weap = !!iAmmoElapsed;
+	vis_weap = (!!iAmmoElapsed || GetState() == eReload);
 
 	if (GetHUDmode())
 	{
-		HudItemData()->set_bone_visible("grenade", vis_hud,TRUE);
+		HudItemData()->set_bone_visible("grenade", vis_hud, TRUE);
 	}
 
 	IKinematics* pWeaponVisual = smart_cast<IKinematics*>(Visual());
 	VERIFY(pWeaponVisual);
-	if (pWeaponVisual) pWeaponVisual->LL_SetBoneVisible(pWeaponVisual->LL_BoneID("grenade"), vis_weap, TRUE);
+	if (pWeaponVisual)
+	{
+		u16 bone_id = pWeaponVisual->LL_BoneID("grenade");
+		if (bone_id != BI_NONE && (!!pWeaponVisual->LL_GetBoneVisible(bone_id) != vis_weap))
+			pWeaponVisual->LL_SetBoneVisible(bone_id, vis_weap, TRUE);
+	}
 }
 
 BOOL CWeaponRPG7::net_Spawn(CSE_Abstract* DC)
@@ -149,6 +154,7 @@ void CWeaponRPG7::UnloadMagazine(bool spawn_ammo)
 void CWeaponRPG7::ReloadMagazine()
 {
 	inherited::ReloadMagazine();
+	UpdateMissileVisibility();
 
 	if (iAmmoElapsed && !getRocketCount() && (!netcoop::enabled() || !m_netcoop_rocket_spawning))
 	{
@@ -234,6 +240,7 @@ void CWeaponRPG7::switch2_Fire()
 void CWeaponRPG7::PlayAnimReload()
 {
 	VERIFY(GetState()==eReload);
+	UpdateMissileVisibility();
 	PlayHUDMotion("anm_reload", TRUE, this, GetState(), 1.f, 0.f, false);
 }
 

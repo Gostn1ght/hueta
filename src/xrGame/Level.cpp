@@ -1013,15 +1013,15 @@ void CLevel::OnFrame()
 	{
 		static u32 netcoop_last_frame_tick = 0;
 		const u32 frame_tick = GetTickCount();
-		if (g_netcoop_last_server_rx && netcoop_last_frame_tick && frame_tick - netcoop_last_frame_tick > 2000)
+		if (g_netcoop_last_server_rx && netcoop_last_frame_tick && frame_tick - netcoop_last_frame_tick > 1000)
 			g_netcoop_last_server_rx = frame_tick;
 		netcoop_last_frame_tick = frame_tick;
 	}
 	if (!Server && OnClient() && CurrentControlEntity() && g_netcoop_last_server_rx &&
 		!net_isDisconnected() && strstr(Core.Params, "-netcoop") &&
-		GetTickCount() - g_netcoop_last_server_rx > 15000)
+		GetTickCount() - g_netcoop_last_server_rx > 45000)
 	{
-		Msg("! [Lost Zone] no data from the server for 15 s, leaving the session");
+		Msg("! [Lost Zone] no data from the server for 45 s, leaving the session");
 		g_netcoop_last_server_rx = 0;
 		OnSessionTerminate("@Connection to the server was lost");
 		Engine.Event.Defer("kernel:disconnect");

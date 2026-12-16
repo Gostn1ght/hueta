@@ -25,7 +25,7 @@ static CCar* platform_surface(CActor* actor,const Fvector& feet,CCar* required=n
  Fvector hit_points[3];CCar* car=nullptr;
  for(u32 i=0;i<3;++i) {
   Fvector start=feet,down;start.y+=.3f;down.set(0,-1,0);
-  if(i==1) start.x+=.12f;if(i==2) start.z+=.12f;
+  if(i==1) start.x+=.08f;if(i==2) start.z+=.08f;
   collide::rq_result hit;
   if(!Level().ObjectSpace.RayPick(start,down,.65f,collide::rqtObject,hit,actor)) return nullptr;
   CCar* found=smart_cast<CCar*>(hit.O);
@@ -35,7 +35,7 @@ static CCar* platform_surface(CActor* actor,const Fvector& feet,CCar* required=n
  }
  Fvector a,b,normal;a.sub(hit_points[2],hit_points[0]);b.sub(hit_points[1],hit_points[0]);normal.crossproduct(a,b);
  if(normal.square_magnitude()<EPS_S) return nullptr;
- normal.normalize();if(_abs(normal.y)<.75f) return nullptr;
+ normal.normalize();if(_abs(normal.y)<.65f) return nullptr;
  const float gap=feet.y-hit_points[0].y;
  return gap>=-.10f && gap<=.23f ? car:nullptr;
 }

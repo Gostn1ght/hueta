@@ -488,13 +488,14 @@ void CCar::ActorObstacleCallback(bool& do_colide, bool bo1, dContact& c, SGameMt
 		if (material_1 && material_1->Flags.test(SGameMtl::flActorObstacle))do_colide = true;
 		if (material_2 && material_2->Flags.test(SGameMtl::flActorObstacle))do_colide = true;
 	}
-	if (!do_colide || !netcoop::enabled()) return;
+	if (!do_colide || !netcoop::enabled() || netcoop::pure_client()) return;
 	// A controller can overlap a door/body after dismount or a network
-	// correction. Do not ask ODE to resolve the entire penetration in one
+	// correction. Do not ask ODE to resolve a deep penetration in one
 	// step: the resulting separating impulse launched the articulated car.
-	// Keep the contact (and run-over hits); soften only car/player pairs.
+	// Keep normal walking/standing contacts (depth <= 5 cm) solid.
 	dxGeomUserData* other = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
 	if (!other || !PHIsShellHolderLive(other->ph_ref_object) || !other->ph_ref_object->IsActor()) return;
+	if (c.geom.depth <= 0.05f) return;
 	c.geom.depth = _min(c.geom.depth, 0.02f);
 	c.surface.mode |= dContactSoftERP | dContactSoftCFM;
 	c.surface.soft_erp = _min(c.surface.soft_erp, 0.08f);

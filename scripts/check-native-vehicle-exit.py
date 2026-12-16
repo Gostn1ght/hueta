@@ -57,7 +57,7 @@ struct dContact {
  struct{void* g1=nullptr;void* g2=nullptr;float depth=.8f;}geom;
  struct{int mode=0;float soft_erp=.2f,soft_cfm=.00001f,mu=1.f,bounce=.5f;}surface;
 };
-namespace netcoop{bool active=true;bool enabled(){return active;}}
+namespace netcoop{bool active=true;bool enabled(){return active;}bool pure_client(){return false;}}
 struct CCar:CObject {static void ActorObstacleCallback(bool&,bool,dContact&,SGameMtl*,SGameMtl*);};
 namespace collide {struct rq_result{float range=0;};enum{rqtStatic=1};}
 struct Space {
