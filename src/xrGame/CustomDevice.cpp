@@ -129,6 +129,17 @@ void CCustomDevice::ToggleDevice(bool bFastMode)
 	m_bNeedActivation = false;
 	m_bFastAnimMode = bFastMode;
 
+	// Recover if a previous show/hide transition was interrupted while detached
+	// from the HUD (e.g. reconnect, vehicle seat, or forced holster), otherwise
+	// pressing kDETECTOR would stay stuck trying to hide an already hidden device.
+	if (GetState() != eHidden && !IsAttachedToHUD())
+	{
+		StopCurrentAnimWithoutCallback();
+		SetState(eHidden);
+		SetNextState(eHidden);
+		SetPending(FALSE);
+	}
+
 	if (GetState() == eHidden)
 	{
 		PIItem iitem = m_pInventory->ActiveItem();
@@ -144,6 +155,18 @@ void CCustomDevice::ToggleDevice(bool bFastMode)
 			}
 			else
 				SwitchState(eShowing);
+		}
+		else if (itm && !itm->IsPending())
+		{
+			// Holding an incompatible two-handed weapon with no pistol/knife/bolt
+			// available: holster the weapon cleanly so the detector can still be drawn.
+			CWeapon* wpn = smart_cast<CWeapon*>(itm);
+			const bool busy = wpn && (wpn->GetState() == CWeapon::eReload || wpn->GetState() == CWeapon::eSwitch || wpn->IsZoomed());
+			if (!busy)
+			{
+				m_pInventory->Activate(NO_ACTIVE_SLOT);
+				m_bNeedActivation = true;
+			}
 		}
 	}
 	else

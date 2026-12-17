@@ -1743,6 +1743,22 @@ function on_game_start()
 	netcoop_pdanet_client.install_notification_sound()
 	install_weather_follow()
 	if AddUniqueCall then AddUniqueCall(campfires_near_update) end
+	-- Prevent stuck FDDA check_anim.anim_playing from permanently blocking kDETECTOR.
+	if AddUniqueCall then
+		local next_anim_guard = 0
+		AddUniqueCall(function()
+			local now = time_global()
+			if now < next_anim_guard then return false end
+			next_anim_guard = now + 1000
+			if check_anim and check_anim.anim_playing and lam2 and type(lam2.is_running) == "function" then
+				local ok, running = pcall(lam2.is_running)
+				if ok and not running then
+					check_anim.anim_playing = false
+				end
+			end
+			return false
+		end)
+	end
 	install_campfire_hands()
 	RegisterScriptCallback("actor_on_net_destroy", netcoop_campfire_hands.reset)
 	-- Disguise is the server's (netcoop_factions, spec 7.2): GAMMA's switch on

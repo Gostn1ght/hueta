@@ -1,3 +1,6 @@
+[lz_metro_damage_default]
+default = 1.0, -1, 0.3
+
 ; Lost Zone Ч Metro Mutants (DLTX creature definitions + F7 Spawner integration)
 ; Species:
 ;   lz_forest_god       Ч ’оз€ин леса (соло-территориальный медведь)
@@ -13,6 +16,15 @@
 ;   lz_rat_metro        Ч  рот /  рыса-землерой (узкие норы)
 
 [lz_forest_god]:gigant_normal
+visual                  = monsters\metro\lz_forest_god
+corpse_visual           = monsters\metro\lz_forest_god
+damage                  = lz_metro_damage_default
+bone_head               = ValveBiped.Bip01_Head1
+bone_fire               = ValveBiped.Bip01_Head1
+bone_torso              = ValveBiped.Bip01_Spine2
+bone_spin               = ValveBiped.Bip01_Spine1
+bone_eye_left           = ValveBiped.Bip01_Head1
+bone_eye_right          = ValveBiped.Bip01_Head1
 $spawn                  = "monsters\metro\lz_forest_god"
 species                 = giant
 community               = monster
@@ -35,6 +47,15 @@ lz_warn_distance        = 24
 lz_chase_distance       = 55
 
 [lz_mother_bear]:gigant_normal
+visual                  = monsters\metro\lz_mother_bear
+corpse_visual           = monsters\metro\lz_mother_bear
+damage                  = lz_metro_damage_default
+bone_head               = Mother_Head
+bone_fire               = Mother_Head
+bone_torso              = Mother_Chest
+bone_spin               = Mother_Chest
+bone_eye_left           = Mother_Head
+bone_eye_right          = Mother_Head
 $spawn                  = "monsters\metro\lz_mother_bear"
 species                 = giant
 community               = monster
@@ -55,11 +76,29 @@ lz_warn_distance        = 22
 lz_chase_distance       = 28
 
 [lz_mother_bear_solo]:lz_mother_bear
+visual                  = monsters\metro\lz_mother_bear_solo
+corpse_visual           = monsters\metro\lz_mother_bear_solo
+damage                  = lz_metro_damage_default
+bone_head               = Mother_Head
+bone_fire               = Mother_Head
+bone_torso              = Mother_Chest
+bone_spin               = Mother_Chest
+bone_eye_left           = Mother_Head
+bone_eye_right          = Mother_Head
 $spawn                  = "monsters\metro\lz_mother_bear_solo"
 lz_has_cub              = false
 lz_chase_distance       = 48
 
 [lz_bear_cub]:boar_normal
+visual                  = monsters\metro\lz_bear_cub
+corpse_visual           = monsters\metro\lz_bear_cub
+damage                  = lz_metro_damage_default
+bone_head               = Cub_Head
+bone_fire               = Cub_Head
+bone_torso              = Cub_Chest
+bone_spin               = Cub_Chest
+bone_eye_left           = Cub_Head
+bone_eye_right          = Cub_Head
 $spawn                  = "monsters\metro\lz_bear_cub"
 species                 = boar
 community               = monster
@@ -73,7 +112,16 @@ going_speed             = 2.6
 current_level_going_speed = 2.6
 lz_metro_species        = bear_cub
 
-[lz_nosalis]:lurker_1_normal
+[lz_nosalis]:snork_normal
+visual                  = monsters\metro\lz_nosalis
+corpse_visual           = monsters\metro\lz_nosalis
+damage                  = lz_metro_damage_default
+bone_head               = bip01_head
+bone_fire               = bip01_head
+bone_torso              = bip01_spine2
+bone_spin               = bip01_spine1
+bone_eye_left           = eye_left
+bone_eye_right          = eye_right
 $spawn                  = "monsters\metro\lz_nosalis"
 species                 = chimera
 community               = monster
@@ -90,6 +138,15 @@ lz_burrow_capable       = true
 lz_chase_distance       = 50
 
 [lz_demon]:chimera_normal2
+visual                  = monsters\metro\lz_demon
+corpse_visual           = monsters\metro\lz_demon
+damage                  = lz_metro_damage_default
+bone_head               = bip01_head
+bone_fire               = bip01_head
+bone_torso              = bip01_spine2
+bone_spin               = bip01_spine1
+bone_eye_left           = l_eye_r
+bone_eye_right          = l_eye_r
 $spawn                  = "monsters\metro\lz_demon"
 species                 = chimera
 community               = monster
@@ -108,6 +165,15 @@ lz_winged               = true
 lz_chase_distance       = 85
 
 [lz_librarian_metro]:bibliotekar_normal
+visual                  = monsters\metro\lz_librarian_metro
+corpse_visual           = monsters\metro\lz_librarian_metro
+damage                  = lz_metro_damage_default
+bone_head               = ValveBiped.Bip01_Head1
+bone_fire               = ValveBiped.Bip01_Head1
+bone_torso              = ValveBiped.Bip01_Spine2
+bone_spin               = ValveBiped.Bip01_Spine1
+bone_eye_left           = ValveBiped.Bip01_Head1
+bone_eye_right          = ValveBiped.Bip01_Head1
 $spawn                  = "monsters\metro\lz_librarian_metro"
 species                 = giant
 community               = monster
@@ -122,6 +188,15 @@ lz_warn_distance        = 18
 lz_chase_distance       = 45
 
 [lz_watchman]:pseudodog_normal
+visual                  = monsters\metro\lz_watchman
+corpse_visual           = monsters\metro\lz_watchman
+damage                  = lz_metro_damage_default
+bone_head               = bip01_head
+bone_fire               = bip01_head
+bone_torso              = bip01_spine2
+bone_spin               = bip01_spine1
+bone_eye_left           = bip01_head
+bone_eye_right          = bip01_head
 $spawn                  = "monsters\metro\lz_watchman"
 species                 = pseudodog
 community               = monster
@@ -138,6 +213,15 @@ lz_pack_call_radius     = 45
 lz_chase_distance       = 55
 
 [lz_humanimal]:snork_normal
+visual                  = monsters\metro\lz_humanimal
+corpse_visual           = monsters\metro\lz_humanimal
+damage                  = lz_metro_damage_default
+bone_head               = ValveBiped.Bip01_Head1
+bone_fire               = ValveBiped.Bip01_Head1
+bone_torso              = ValveBiped.Bip01_Spine2
+bone_spin               = ValveBiped.Bip01_Spine1
+bone_eye_left           = ValveBiped.Bip01_Head1
+bone_eye_right          = ValveBiped.Bip01_Head1
 $spawn                  = "monsters\metro\lz_humanimal"
 species                 = snork
 community               = monster
@@ -149,6 +233,15 @@ lz_metro_species        = humanimal
 lz_chase_distance       = 42
 
 [lz_attack_dog]:dog_strong_red
+visual                  = monsters\metro\lz_attack_dog
+corpse_visual           = monsters\metro\lz_attack_dog
+damage                  = lz_metro_damage_default
+bone_head               = dog_head
+bone_fire               = dog_head
+bone_torso              = dog_spine2
+bone_spin               = dog_spine1
+bone_eye_left           = dog_head
+bone_eye_right          = dog_head
 $spawn                  = "monsters\metro\lz_attack_dog"
 species                 = dog
 community               = monster
@@ -160,6 +253,15 @@ lz_metro_species        = attack_dog
 lz_chase_distance       = 48
 
 [lz_rat_metro]:tushkano_normal
+visual                  = monsters\metro\lz_rat_metro
+corpse_visual           = monsters\metro\lz_rat_metro
+damage                  = lz_metro_damage_default
+bone_head               = head
+bone_fire               = head
+bone_torso              = chest
+bone_spin               = chest
+bone_eye_left           = head
+bone_eye_right          = head
 $spawn                  = "monsters\metro\lz_rat_metro"
 species                 = tushkano
 community               = monster
