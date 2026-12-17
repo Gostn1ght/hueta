@@ -2,6 +2,12 @@ name: Lost Zone Metro Mutants OGF Export
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - gemini/work-20261206
+    paths:
+      - tools/convert_metro_mutants.py
+      - .github/workflows/lostzone-metro-mutants.yml
 
 permissions:
   contents: read
