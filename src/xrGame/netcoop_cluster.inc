@@ -696,111 +696,6 @@ static bool cluster_move(xrServer* server, xrClientData* CL, CLevelChanger* chan
 	return true;
 }
 
-LPCSTR script_admin_change_level(u16 actor_id, LPCSTR target_level)
-{
-	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server || !target_level || !target_level[0])
-		return "unavailable";
-	xrServer* server = Level().Server;
-	FindActorOwner find;
-	find.actor_id = actor_id;
-	xrClientData* CL = static_cast<xrClientData*>(server->FindClient(find));
-	if (!CL || CL->netcoop_role != role_admin || !CL->owner || !CL->netcoop_login.size() || server_client_leaving(CL))
-		return "admin actor unavailable";
-	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
-	if (!actor || !actor->g_Alive())
-		return "character is not alive";
-	if (actor->netcoop_seated())
-		return "exit vehicle first";
-	if (!xr_strcmp(target_level, cluster_current_level()))
-		return "already on this map";
-	xr_string host; u32 port = 0;
-	if (!cluster_location(target_level, host, port))
-		return "no server runs that map yet";
-	if (port == cluster_port())
-		return "cluster config points the map at this server";
-	if (LPCSTR problem = cluster_target_problem(port))
-		if (problem[0])
-		{
-			if (strstr(problem, "offline") && cluster_on_demand(target_level))
-			{
-				cluster_wake(target_level);
-				return "the server of that map is starting";
-			}
-			return problem;
-		}
-	if (s_character_restore.find(actor_id) != s_character_restore.end())
-		return "the character is still loading";
-
-	// Resolve a valid destination graph vertex on target_level.
-	GameGraph::_GRAPH_ID game_vertex = GameGraph::_GRAPH_ID(-1);
-	u32 level_vertex = u32(-1);
-	Fvector dest_pos = Fvector().set(0.f, 0.f, 0.f);
-	if (ai().get_game_graph())
-	{
-		const auto& gg = ai().game_graph();
-		const u32 count = gg.header().vertex_count();
-		for (u32 i = 0; i < count; ++i)
-		{
-			const GameGraph::CVertex* v = gg.vertex(GameGraph::_GRAPH_ID(i));
-			if (!v) continue;
-			LPCSTR lname = *gg.header().level(v->level_id()).name();
-			if (lname && !xr_strcmp(lname, target_level))
-			{
-				game_vertex = GameGraph::_GRAPH_ID(i);
-				level_vertex = v->level_vertex_id();
-				dest_pos = v->level_point();
-				break;
-			}
-		}
-	}
-	if (game_vertex == GameGraph::_GRAPH_ID(-1))
-		return "unknown map in game graph";
-
-	if (!cluster_ticket_write(CL->netcoop_login.c_str(), CL->netcoop_character_slot, target_level))
-		return "the transfer ticket could not be saved";
-
-	store_money(CL);
-	if (!accounts_save())
-	{
-		string_path ticket;
-		cluster_file("ticket", CL->netcoop_login.c_str(), CL->netcoop_character_slot, ticket);
-		DeleteFileA(ticket);
-		return "the account wallet could not be saved";
-	}
-	ClusterLeaving& leaving = s_cluster_leaving[CL->ID.value()];
-	leaving.actor = actor_id; leaving.since = real_time_ms(); leaving.level = target_level;
-	CharacterDestination destination;
-	destination.game_vertex = game_vertex; destination.level_vertex = level_vertex;
-	destination.position = dest_pos; destination.angles.set(0.f, 0.f, 0.f);
-	if (!character_save_actor(actor_id, &destination))
-	{
-		string_path ticket;
-		cluster_file("ticket", CL->netcoop_login.c_str(), CL->netcoop_character_slot, ticket);
-		DeleteFileA(ticket);
-		s_cluster_leaving.erase(CL->ID.value());
-		return "the character could not be saved";
-	}
-	if (admission_active() && admission_admitted(CL->netcoop_login.c_str(), CL->netcoop_character_slot))
-	{
-		const u64 ticket = admission_depart(CL->netcoop_login.c_str(), CL->netcoop_character_slot, target_level);
-		if (!ticket)
-		{
-			cluster_departure_undo(server, CL, actor_id, "the world master is unavailable for this passage");
-			return "the world master is unavailable";
-		}
-		leaving.departure = ticket; leaving.host = host; leaving.port = port;
-		Msg("[Lost Zone][admin-tp] %s -> %s: waiting for world master handoff", CL->netcoop_login.c_str(), target_level);
-		return "ok";
-	}
-	s_actor_character.erase(actor_id);
-	cluster_lease_release(CL->netcoop_login.c_str());
-	string256 data;
-	xr_sprintf(data, "%s|%u|%s", cluster_client_host(host), port, target_level);
-	script_send_to_actor(actor_id, "netcoop_transfer", data);
-	Msg("[Lost Zone][admin-tp] %s -> %s (%s:%u)", CL->netcoop_login.c_str(), target_level, host.c_str(), port);
-	return "ok";
-}
-
 // -netcoop_cluster_selftest: headless bots (nbot_*) go through the first
 // open changer to another cluster map 20 s after they appear, again and
 // again: a soak test of the whole handoff with real servers and clients.
@@ -1236,4 +1131,109 @@ static void client_cluster_transfer(LPCSTR data)
 	string512 command;
 	xr_sprintf(command, "start client(%s/name=%s/port=%u)", host, name.c_str(), port);
 	Console->Execute(command);
+}
+
+LPCSTR script_admin_change_level(u16 actor_id, LPCSTR target_level)
+{
+	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server || !target_level || !target_level[0])
+		return "unavailable";
+	xrServer* server = Level().Server;
+	FindActorOwner find;
+	find.actor_id = actor_id;
+	xrClientData* CL = static_cast<xrClientData*>(server->FindClient(find));
+	if (!CL || CL->netcoop_role != role_admin || !CL->owner || !CL->netcoop_login.size() || server_client_leaving(CL))
+		return "admin actor unavailable";
+	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
+	if (!actor || !actor->g_Alive())
+		return "character is not alive";
+	if (actor->netcoop_seated())
+		return "exit vehicle first";
+	if (!xr_strcmp(target_level, cluster_current_level()))
+		return "already on this map";
+	xr_string host; u32 port = 0;
+	if (!cluster_location(target_level, host, port))
+		return "no server runs that map yet";
+	if (port == cluster_port())
+		return "cluster config points the map at this server";
+	if (LPCSTR problem = cluster_target_problem(port))
+		if (problem[0])
+		{
+			if (strstr(problem, "offline") && cluster_on_demand(target_level))
+			{
+				cluster_wake(target_level);
+				return "the server of that map is starting";
+			}
+			return problem;
+		}
+	if (s_character_restore.find(actor_id) != s_character_restore.end())
+		return "the character is still loading";
+
+	// Resolve a valid destination graph vertex on target_level.
+	GameGraph::_GRAPH_ID game_vertex = GameGraph::_GRAPH_ID(-1);
+	u32 level_vertex = u32(-1);
+	Fvector dest_pos = Fvector().set(0.f, 0.f, 0.f);
+	if (ai().get_game_graph())
+	{
+		const auto& gg = ai().game_graph();
+		const u32 count = gg.header().vertex_count();
+		for (u32 i = 0; i < count; ++i)
+		{
+			const GameGraph::CVertex* v = gg.vertex(GameGraph::_GRAPH_ID(i));
+			if (!v) continue;
+			LPCSTR lname = *gg.header().level(v->level_id()).name();
+			if (lname && !xr_strcmp(lname, target_level))
+			{
+				game_vertex = GameGraph::_GRAPH_ID(i);
+				level_vertex = v->level_vertex_id();
+				dest_pos = v->level_point();
+				break;
+			}
+		}
+	}
+	if (game_vertex == GameGraph::_GRAPH_ID(-1))
+		return "unknown map in game graph";
+
+	if (!cluster_ticket_write(CL->netcoop_login.c_str(), CL->netcoop_character_slot, target_level))
+		return "the transfer ticket could not be saved";
+
+	store_money(CL);
+	if (!accounts_save())
+	{
+		string_path ticket;
+		cluster_file("ticket", CL->netcoop_login.c_str(), CL->netcoop_character_slot, ticket);
+		DeleteFileA(ticket);
+		return "the account wallet could not be saved";
+	}
+	ClusterLeaving& leaving = s_cluster_leaving[CL->ID.value()];
+	leaving.actor = actor_id; leaving.since = real_time_ms(); leaving.level = target_level;
+	CharacterDestination destination;
+	destination.game_vertex = game_vertex; destination.level_vertex = level_vertex;
+	destination.position = dest_pos; destination.angles.set(0.f, 0.f, 0.f);
+	if (!character_save_actor(actor_id, &destination))
+	{
+		string_path ticket;
+		cluster_file("ticket", CL->netcoop_login.c_str(), CL->netcoop_character_slot, ticket);
+		DeleteFileA(ticket);
+		s_cluster_leaving.erase(CL->ID.value());
+		return "the character could not be saved";
+	}
+	if (admission_active() && admission_admitted(CL->netcoop_login.c_str(), CL->netcoop_character_slot))
+	{
+		const u64 ticket = admission_depart(CL->netcoop_login.c_str(), CL->netcoop_character_slot, target_level);
+		if (!ticket)
+		{
+			cluster_departure_undo(server, CL, actor_id, "the world master is unavailable for this passage");
+			return "the world master is unavailable";
+		}
+		leaving.departure = ticket; leaving.host = host; leaving.port = port;
+		Msg("[Lost Zone][admin-tp] %s -> %s: waiting for world master handoff", CL->netcoop_login.c_str(), target_level);
+		return "ok";
+	}
+	s_actor_character.erase(actor_id);
+	cluster_lease_release(CL->netcoop_login.c_str());
+	string256 data;
+	xr_sprintf(data, "%s|%u|%s", cluster_client_host(host), port, target_level);
+	script_send_to_actor(actor_id, "netcoop_transfer", data);
+	Msg("[Lost Zone][admin-tp] %s -> %s (%s:%u)", CL->netcoop_login.c_str(), target_level, host.c_str(), port);
+	return "ok";
 }

@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix='lz native v2 ') as temporary:
     assert 'l01_escape = custom_start' in text and 'entry_port = 9446' in text
     assert 'appdata\\master\\pending\\worlds\\' in (game / 'fsgame_server.ltx').read_text()
     assert 'l08_yantar = 127.0.0.1:1319' in text and 'l13u_warlab = 127.0.0.1:1359' in text
-    assert len([c for c in actual['credentials'] if c.startswith('location:')]) == 33
+    assert len([c for c in actual['credentials'] if c.startswith('location:')]) == 38
     writer = game / 'appdata/server/netcoop_world_writer_l08_yantar.json'
     damaged = json.loads(writer.read_text())
     damaged['token'] = 'x' * 64
