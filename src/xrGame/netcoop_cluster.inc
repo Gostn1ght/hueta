@@ -1138,8 +1138,14 @@ LPCSTR script_admin_change_level(u16 actor_id, LPCSTR target_level)
 	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server || !target_level || !target_level[0])
 		return "unavailable";
 	xrServer* server = Level().Server;
-	FindActorOwner find;
-	find.actor_id = actor_id;
+	struct FindAdminActor {
+		u16 id;
+		bool operator()(IClient* C) const {
+			xrClientData* d = static_cast<xrClientData*>(C);
+			return d && d->owner && d->owner->ID == id;
+		}
+	};
+	FindAdminActor find{actor_id};
 	xrClientData* CL = static_cast<xrClientData*>(server->FindClient(find));
 	if (!CL || CL->netcoop_role != role_admin || !CL->owner || !CL->netcoop_login.size() || server_client_leaving(CL))
 		return "admin actor unavailable";
