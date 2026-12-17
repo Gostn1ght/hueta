@@ -416,12 +416,24 @@ def export_textures_to_dds(mesh_objs, species_id, out_dir):
                     ]
                     subprocess.run(cmd2, check=True)
 
-                # Repoint Blender image to the generated DDS so io_scene_xray writes exact path
+                # Repoint Blender image to the generated DDS and remove extra TEX_IMAGE nodes
+                # (io_scene_xray errors if a material has >1 image texture node)
                 new_img = bpy.data.images.load(str(dds_abs), check_existing=True)
                 if mat.use_nodes and mat.node_tree:
-                    for node in mat.node_tree.nodes:
-                        if node.type == "TEX_IMAGE":
-                            node.image = new_img
+                    nt = mat.node_tree
+                    tex_nodes = [n for n in nt.nodes if n.type == "TEX_IMAGE"]
+                    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                    # Keep one TEX_IMAGE node, remove the rest
+                    keep_node = tex_nodes[0] if tex_nodes else nt.nodes.new("ShaderNodeTexImage")
+                    for extra in tex_nodes[1:]:
+                        nt.nodes.remove(extra)
+                    keep_node.image = new_img
+                    if bsdf is not None:
+                        base_in = bsdf.inputs.get("Base Color")
+                        if base_in is not None:
+                            for link in list(base_in.links):
+                                nt.links.remove(link)
+                            nt.links.new(keep_node.outputs["Color"], base_in)
 
             # Set X-Ray material properties
             if hasattr(mat, "xray"):
@@ -605,6 +617,14 @@ def convert_one(species_id, glb_path, scale, mesh_filter, base_class, out_dir):
 
     # Export DDS textures and configure X-Ray material properties
     exported_tex = export_textures_to_dds(meshes, species_id, out_dir)
+
+    # Assign all bones to a single bone collection ("default") as required by io_scene_xray OGF export
+    if hasattr(arm_obj.data, "collections"):
+        for c in list(arm_obj.data.collections):
+            arm_obj.data.collections.remove(c)
+        default_coll = arm_obj.data.collections.new("default")
+        for b in arm_obj.data.bones:
+            default_coll.assign(b)
 
     # Setup bone collision shapes and X-Ray bone properties
     setup_bone_shapes_and_xray_props(arm_obj, meshes)
