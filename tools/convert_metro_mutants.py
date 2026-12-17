@@ -460,7 +460,7 @@ def setup_bone_shapes_and_xray_props(arm_obj, mesh_objs):
         b.xray.exportable = True
         b.xray.gamemtl = "default_object"
         b.xray.mass.value = 10.0
-        b.xray.shape.type = "SPHERE"
+        b.xray.shape.type = "2"  # 0=None, 1=Box, 2=Sphere, 3=Cylinder
         pts = bone_pts.get(b.name, [])
         if pts:
             center = sum(pts, Vector((0, 0, 0))) / len(pts)
@@ -520,33 +520,30 @@ def convert_one(species_id, glb_path, scale, mesh_filter, base_class, out_dir):
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     print(f"  Imported: {len(armatures)} armatures, {len(meshes)} meshes, {len(bpy.data.actions)} actions")
 
-    # Filter for mother vs cub in mother.glb
+    # Filter out unskinned dummy/helper meshes (e.g. GLB root icospheres)
+    meshes = [m for m in meshes if len(m.vertex_groups) > 0]
+
+    # Filter for mother vs cub in mother.glb (both live inside one 34-bone armature!)
     if mesh_filter is not None:
-        keep_arms = []
-        keep_meshes = []
-        for a in armatures:
-            bnames = " ".join(b.name.lower() for b in a.data.bones)
-            if mesh_filter == "cub" and "cub_" in bnames:
-                keep_arms.append(a)
-            elif mesh_filter == "mother" and "mother_" in bnames:
-                keep_arms.append(a)
-        for m in meshes:
-            # Check armature modifier or parent
-            arm_ref = m.parent if (m.parent and m.parent.type == "ARMATURE") else None
-            if arm_ref is None:
-                for mod in m.modifiers:
-                    if mod.type == "ARMATURE" and mod.object:
-                        arm_ref = mod.object
-                        break
-            if arm_ref in keep_arms:
-                keep_meshes.append(m)
-        # Delete unselected objects
-        keep_set = set(keep_arms) | set(keep_meshes)
+        prefix = "cub_" if mesh_filter == "cub" else "mother_"
+        keep_meshes = [
+            m for m in meshes
+            if any(vg.name.lower().startswith(prefix) for vg in m.vertex_groups)
+        ]
+        keep_set = set(armatures) | set(keep_meshes)
         for o in list(bpy.context.scene.objects):
             if o not in keep_set:
                 bpy.data.objects.remove(o, do_unlink=True)
-        armatures = keep_arms
         meshes = keep_meshes
+        # Remove the other half's bones from the shared armature
+        arm_obj = armatures[0]
+        bpy.context.view_layer.objects.active = arm_obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        ebones = arm_obj.data.edit_bones
+        for b in list(ebones):
+            if not b.name.lower().startswith(prefix):
+                ebones.remove(b)
+        bpy.ops.object.mode_set(mode="OBJECT")
 
     if not armatures or not meshes:
         raise RuntimeError(f"No armature or mesh found for {species_id}")
