@@ -1,0 +1,215 @@
+; Lost Zone Ч Metro Mutants (DLTX creature definitions + F7 Spawner integration)
+; Species:
+;   lz_forest_god       Ч ’оз€ин леса (соло-территориальный медведь)
+;   lz_mother_bear      Ч ћедведица с медвежонком (парный спавн + защита детЄныша)
+;   lz_mother_bear_solo Ч ћедведица одна
+;   lz_bear_cub         Ч ћедвежонок (отдельна€ сущность, св€зана с медведицей)
+;   lz_nosalis          Ч Ќосач (норы, засады, подземные проходы)
+;   lz_demon            Ч ƒемон (крылатый: наземна€ походка, взлЄт, полЄт, пикирование)
+;   lz_librarian_metro  Ч Ѕиблиотекарь / —лепец (старый облик без лишней шерсти, угроза)
+;   lz_watchman         Ч —траж (стайный хищник, призыв стаи)
+;   lz_humanimal        Ч «веролюд (засада, подкрадывание, прыжок)
+;   lz_attack_dog       Ч Ѕоевой пЄс (быстрый след и выпад)
+;   lz_rat_metro        Ч  рот /  рыса-землерой (узкие норы)
+
+[lz_forest_god]:gigant_normal
+$spawn                  = "monsters\metro\lz_forest_god"
+species                 = giant
+community               = monster
+Health                  = 2400
+MaxHealthValue          = 2400
+ph_mass                 = 620
+panic_threshold         = 0.0
+MinSpeed                = 1.2
+MaxSpeed                = 5.8
+going_speed             = 3.4
+current_level_going_speed = 3.4
+eye_fov                 = 130
+eye_range               = 75
+DayTime_Begin           = 0
+DayTime_End             = 24
+; Custom Metro AI tag
+lz_metro_species        = forest_god
+lz_territory_radius     = 45
+lz_warn_distance        = 24
+lz_chase_distance       = 55
+
+[lz_mother_bear]:gigant_normal
+$spawn                  = "monsters\metro\lz_mother_bear"
+species                 = giant
+community               = monster
+Health                  = 2000
+MaxHealthValue          = 2000
+ph_mass                 = 540
+panic_threshold         = 0.0
+MinSpeed                = 1.1
+MaxSpeed                = 5.4
+going_speed             = 3.0
+current_level_going_speed = 3.0
+eye_fov                 = 135
+eye_range               = 65
+lz_metro_species        = mother_bear
+lz_has_cub              = true
+lz_cub_section          = lz_bear_cub
+lz_warn_distance        = 22
+lz_chase_distance       = 28
+
+[lz_mother_bear_solo]:lz_mother_bear
+$spawn                  = "monsters\metro\lz_mother_bear_solo"
+lz_has_cub              = false
+lz_chase_distance       = 48
+
+[lz_bear_cub]:boar_normal
+$spawn                  = "monsters\metro\lz_bear_cub"
+species                 = boar
+community               = monster
+Health                  = 320
+MaxHealthValue          = 320
+ph_mass                 = 65
+panic_threshold         = 0.45
+MinSpeed                = 1.0
+MaxSpeed                = 4.2
+going_speed             = 2.6
+current_level_going_speed = 2.6
+lz_metro_species        = bear_cub
+
+[lz_nosalis]:lurker_1_normal
+$spawn                  = "monsters\metro\lz_nosalis"
+species                 = chimera
+community               = monster
+Health                  = 650
+MaxHealthValue          = 650
+ph_mass                 = 135
+panic_threshold         = 0.05
+MinSpeed                = 1.5
+MaxSpeed                = 6.4
+going_speed             = 3.8
+current_level_going_speed = 3.8
+lz_metro_species        = nosalis
+lz_burrow_capable       = true
+lz_chase_distance       = 50
+
+[lz_demon]:chimera_normal2
+$spawn                  = "monsters\metro\lz_demon"
+species                 = chimera
+community               = monster
+Health                  = 1450
+MaxHealthValue          = 1450
+ph_mass                 = 260
+panic_threshold         = 0.0
+MinSpeed                = 1.6
+MaxSpeed                = 7.2
+going_speed             = 4.2
+current_level_going_speed = 4.2
+eye_fov                 = 160
+eye_range               = 110
+lz_metro_species        = demon
+lz_winged               = true
+lz_chase_distance       = 85
+
+[lz_librarian_metro]:bibliotekar_normal
+$spawn                  = "monsters\metro\lz_librarian_metro"
+species                 = giant
+community               = monster
+Health                  = 2200
+MaxHealthValue          = 2200
+ph_mass                 = 480
+panic_threshold         = 0.0
+eye_fov                 = 120
+eye_range               = 55
+lz_metro_species        = librarian
+lz_warn_distance        = 18
+lz_chase_distance       = 45
+
+[lz_watchman]:pseudodog_normal
+$spawn                  = "monsters\metro\lz_watchman"
+species                 = pseudodog
+community               = monster
+Health                  = 520
+MaxHealthValue          = 520
+ph_mass                 = 95
+panic_threshold         = 0.1
+MinSpeed                = 1.6
+MaxSpeed                = 6.8
+going_speed             = 4.0
+current_level_going_speed = 4.0
+lz_metro_species        = watchman
+lz_pack_call_radius     = 45
+lz_chase_distance       = 55
+
+[lz_humanimal]:snork_normal
+$spawn                  = "monsters\metro\lz_humanimal"
+species                 = snork
+community               = monster
+Health                  = 460
+MaxHealthValue          = 460
+ph_mass                 = 82
+panic_threshold         = 0.05
+lz_metro_species        = humanimal
+lz_chase_distance       = 42
+
+[lz_attack_dog]:dog_strong_red
+$spawn                  = "monsters\metro\lz_attack_dog"
+species                 = dog
+community               = monster
+Health                  = 380
+MaxHealthValue          = 380
+ph_mass                 = 55
+panic_threshold         = 0.15
+lz_metro_species        = attack_dog
+lz_chase_distance       = 48
+
+[lz_rat_metro]:tushkano_normal
+$spawn                  = "monsters\metro\lz_rat_metro"
+species                 = tushkano
+community               = monster
+Health                  = 90
+MaxHealthValue          = 90
+ph_mass                 = 12
+panic_threshold         = 0.25
+lz_metro_species        = mole_rat
+lz_burrow_capable       = true
+lz_chase_distance       = 25
+
+; ---- Mutant Squads (also auto-listed in F7 Spawner -> Squads (Mutant)) ----
+[lz_squad_forest_god]:online_offline_group
+faction                 = monster_predatory_day
+npc                     = lz_forest_god
+target_smart            = nil
+spawn_point             = nil
+
+[lz_squad_mother_bear]:online_offline_group
+faction                 = monster_predatory_day
+npc                     = lz_mother_bear
+target_smart            = nil
+spawn_point             = nil
+
+[lz_squad_nosalis_pack]:online_offline_group
+faction                 = monster_predatory_night
+npc                     = lz_nosalis, lz_nosalis, lz_nosalis
+target_smart            = nil
+spawn_point             = nil
+
+[lz_squad_demon]:online_offline_group
+faction                 = monster_predatory_day
+npc                     = lz_demon
+target_smart            = nil
+spawn_point             = nil
+
+[lz_squad_watchman_pack]:online_offline_group
+faction                 = monster_predatory_day
+npc                     = lz_watchman, lz_watchman, lz_watchman, lz_watchman
+target_smart            = nil
+spawn_point             = nil
+
+[lz_squad_humanimal_pack]:online_offline_group
+faction                 = monster_predatory_night
+npc                     = lz_humanimal, lz_humanimal, lz_humanimal
+target_smart            = nil
+spawn_point             = nil
+
+[lz_squad_librarian]:online_offline_group
+faction                 = monster_predatory_night
+npc                     = lz_librarian_metro
+target_smart            = nil
+spawn_point             = nil

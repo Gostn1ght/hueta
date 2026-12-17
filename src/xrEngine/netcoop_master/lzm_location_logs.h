@@ -33,7 +33,10 @@ public:
         const auto suffix=name.substr(9);
         if(suffix.rfind("l0",0)==0 || suffix.rfind("l1",0)==0 || suffix.rfind("k0",0)==0 ||
             suffix.rfind("y04_",0)==0 || suffix.rfind("jupiter",0)==0 || suffix.rfind("zaton",0)==0 ||
-            suffix.rfind("pripyat",0)==0 || suffix.rfind("labx8",0)==0) return "";
+            suffix.rfind("pripyat",0)==0 || suffix.rfind("labx8",0)==0 ||
+            suffix.rfind("promzona",0)==0 || suffix.rfind("grimwood",0)==0 ||
+            suffix.rfind("poselok_ug",0)==0 || suffix.rfind("bunker_a1",0)==0 ||
+            suffix.rfind("collaider",0)==0) return "";
         return std::find(maps.begin(),maps.end(),"k00_marsh")!=maps.end() ? "k00_marsh":"";
     }
     void poll(const std::filesystem::path& root,const std::vector<std::string>& maps) {

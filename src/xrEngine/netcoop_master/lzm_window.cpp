@@ -64,7 +64,9 @@ const std::map<std::string, std::wstring> MAP_NAMES = {
     { "l12_stancia", L"ЧАЭС" }, { "l12_stancia_2", L"ЧАЭС-2" }, { "l12u_control_monolith", L"Монолит" }, { "l12u_sarcofag", L"Саркофаг" },
     { "l13_generators", L"Генераторы" }, { "l13u_warlab", L"Варлаб" }, { "k01_darkscape", L"Тёмная лощина" },
     { "k02_trucks_cemetery", L"Кладбище техники" }, { "y04_pole", L"Поляна" }, { "zaton", L"Затон" }, { "jupiter", L"Юпитер" },
-    { "jupiter_underground", L"Путепровод «Припять-1»" }, { "pripyat", L"Припять (ЗП)" }, { "labx8", L"Лаборатория X-8" } };
+    { "jupiter_underground", L"Путепровод «Припять-1»" }, { "pripyat", L"Припять (ЗП)" }, { "labx8", L"Лаборатория X-8" },
+    { "promzona", L"Промзона" }, { "grimwood", L"Мрачный лес" }, { "poselok_ug", L"Посёлок Южный" },
+    { "bunker_a1", L"Бункер А-1" }, { "collaider", L"Коллайдер" } };
 const std::vector<std::pair<std::string, std::wstring>> WEATHER = { { "clear", L"ясно" }, { "partly", L"переменная облачность" },
                                                                      { "cloudy", L"облачно" }, { "rain", L"дождь" }, { "storm", L"гроза" },
                                                                      { "foggy", L"туман" } };

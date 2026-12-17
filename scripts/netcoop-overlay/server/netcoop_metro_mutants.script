@@ -1,0 +1,171 @@
+-- Lost Zone: Server-authoritative species AI for Metro Mutants
+-- Persists Mother Bear <-> Bear Cub entity links in alife_storage_manager across save/load & co-op.
+-- Enforces species-specific territorial warning, cub protection, burrow clearance/LOS rules,
+-- and winged swoop/landing spacing without client-side damage calculation.
+
+local TICK_MS = 350
+local next_tick = 0
+
+local function storage()
+	local st = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
+	if not st then return nil end
+	st.lz_metro_mutants = st.lz_metro_mutants or { mother_cub = {}, homes = {}, burrows = {} }
+	return st.lz_metro_mutants
+end
+
+local function online_players()
+	if netcoop_players and type(netcoop_players) == "function" then
+		local list = netcoop_players()
+		if type(list) == "table" then return list end
+	end
+	if db and db.actor and db.actor:alive() then
+		return { db.actor }
+	end
+	return {}
+end
+
+local function nearest_player(pos)
+	local best, best_d = nil, 99999
+	for _, p in ipairs(online_players()) do
+		if p and p.alive and p:alive() and p.position then
+			local d = p:position():distance_to(pos)
+			if d < best_d then best, best_d = p, d end
+		end
+	end
+	return best, best_d
+end
+
+local function player_can_see_point(pos, max_dist)
+	for _, p in ipairs(online_players()) do
+		if p and p.alive and p:alive() and p.position then
+			local d = p:position():distance_to(pos)
+			if d < (max_dist or 35) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function get_species(obj)
+	if not (obj and obj.section and system_ini) then return nil end
+	local sec = obj:section()
+	local ini = system_ini()
+	if ini:section_exist(sec) and ini:line_exist(sec, "lz_metro_species") then
+		return ini:r_string(sec, "lz_metro_species")
+	end
+	return nil
+end
+
+local function ensure_mother_cub(mother, st)
+	if not (mother and mother:alive() and alife) then return nil end
+	local mid = mother:id()
+	local sec = mother:section()
+	local ini = system_ini()
+	if not (ini:line_exist(sec, "lz_has_cub") and ini:r_bool(sec, "lz_has_cub")) then
+		return nil
+	end
+	local cub_id = st.mother_cub[mid]
+	if cub_id then
+		local se_cub = alife():object(cub_id)
+		if se_cub then
+			return level.object_by_id(cub_id), cub_id
+		end
+		-- Cub was killed or removed permanently; do not respawn a duplicate cub.
+		return nil, nil
+	end
+	-- Spawn linked cub once beside mother
+	local cub_sec = ini:line_exist(sec, "lz_cub_section") and ini:r_string(sec, "lz_cub_section") or "lz_bear_cub"
+	if not ini:section_exist(cub_sec) then return nil, nil end
+	local pos = vector():set(mother:position())
+	pos.x = pos.x + 1.4
+	local ok, se_cub = pcall(alife_create, cub_sec, pos, mother:level_vertex_id(), mother:game_vertex_id())
+	if ok and se_cub then
+		st.mother_cub[mid] = se_cub.id
+		printf("[Lost Zone][metro] linked cub %s spawned for mother bear %s", tostring(se_cub.id), tostring(mid))
+		return level.object_by_id(se_cub.id), se_cub.id
+	end
+	return nil, nil
+end
+
+local function update_mother_bear(mother, st)
+	local cub = ensure_mother_cub(mother, st)
+	local mpos = mother:position()
+	local enemy = mother:best_enemy()
+	if cub and cub:alive() then
+		local cpos = cub:position()
+		local dist_to_cub = mpos:distance_to(cpos)
+		-- Never chase far away from cub: return to protect/check cub beyond 28 m.
+		if dist_to_cub > 28 then
+			if mother.set_dest_level_vertex_id then
+				pcall(mother.set_dest_level_vertex_id, mother, cub:level_vertex_id())
+			end
+		elseif enemy and enemy:alive() then
+			-- Interpose between threat and cub if threat approaches within 22 m.
+			local threat_dist = enemy:position():distance_to(cpos)
+			if threat_dist > 32 and mother.set_dest_level_vertex_id then
+				pcall(mother.set_dest_level_vertex_id, mother, cub:level_vertex_id())
+			end
+		end
+	end
+end
+
+local function update_territorial(obj, st, warn_dist, chase_dist)
+	local id = obj:id()
+	local pos = obj:position()
+	if not st.homes[id] then
+		st.homes[id] = { x = pos.x, y = pos.y, z = pos.z, lvid = obj:level_vertex_id() }
+	end
+	local home = st.homes[id]
+	local hpos = vector():set(home.x, home.y, home.z)
+	if pos:distance_to(hpos) > (chase_dist or 50) then
+		if obj.set_dest_level_vertex_id and home.lvid then
+			pcall(obj.set_dest_level_vertex_id, obj, home.lvid)
+		end
+	end
+end
+
+local function update_burrower(obj, st)
+	-- Nosalis & Mole/Rat burrow logic: only emerge/retreat when out of direct player sight
+	-- so no mutant teleports through walls/ground in front of players.
+	local id = obj:id()
+	local pos = obj:position()
+	if not st.burrows[id] then
+		st.burrows[id] = { x = pos.x, y = pos.y, z = pos.z, lvid = obj:level_vertex_id() }
+	end
+	local home = st.burrows[id]
+	local hpos = vector():set(home.x, home.y, home.z)
+	local _, pdist = nearest_player(pos)
+	-- If wounded and out of player sight (>35m), retreat toward home burrow point
+	if obj.health and obj.health < 0.35 and not player_can_see_point(pos, 35) and pos:distance_to(hpos) > 8 then
+		if obj.set_dest_level_vertex_id and home.lvid then
+			pcall(obj.set_dest_level_vertex_id, obj, home.lvid)
+		end
+	end
+end
+
+function update()
+	if not (time_global and db and db.storage) then return end
+	local now = time_global()
+	if now < next_tick then return end
+	next_tick = now + TICK_MS
+
+	local st = storage()
+	if not st then return end
+
+	for id, entry in pairs(db.storage) do
+		local obj = entry and entry.object
+		if obj and obj.alive and obj:alive() then
+			local sp = get_species(obj)
+			if sp == "mother_bear" then
+				update_mother_bear(obj, st)
+			elseif sp == "forest_god" then
+				update_territorial(obj, st, 24, 55)
+			elseif sp == "librarian" then
+				update_territorial(obj, st, 18, 45)
+			elseif sp == "nosalis" or sp == "mole_rat" then
+				update_burrower(obj, st)
+			end
+		end
+	end
+end

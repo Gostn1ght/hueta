@@ -8,7 +8,8 @@ local CATEGORIES = {
 	{ id = "south",  label = "Юг" },
 	{ id = "center", label = "Центр" },
 	{ id = "north",  label = "Север" },
-	{ id = "labs",   label = "Лаборатории" },
+	{ id = "labs",   label = "Лабы" },
+	{ id = "new",    label = "Новые" },
 }
 
 local MAPS = {
@@ -48,6 +49,12 @@ local MAPS = {
 	{ id = "l13u_warlab",            name = "Варлаб",                cat = "labs" },
 	{ id = "jupiter_underground",    name = "Путепровод «Припять-1»", cat = "labs" },
 	{ id = "labx8",                  name = "Лаборатория X-8",       cat = "labs" },
+	-- Новые локации (Промзона пак)
+	{ id = "promzona",               name = "Промзона",              cat = "new" },
+	{ id = "grimwood",               name = "Мрачный лес",           cat = "new" },
+	{ id = "poselok_ug",             name = "Посёлок Южный",         cat = "new" },
+	{ id = "bunker_a1",              name = "Бункер А-1",            cat = "new" },
+	{ id = "collaider",              name = "Коллайдер",             cat = "new" },
 }
 
 local CLR_TITLE  = GetARGB(255, 235, 210, 145)
@@ -106,7 +113,7 @@ function UIAdminMapTeleport:InitControls()
 	local tx = 20
 	for i, cat in ipairs(CATEGORIES) do
 		local b = CUI3tButton()
-		local bw = (cat.id == "labs") and 140 or 126
+		local bw = 110
 		b:SetWndRect(Frect():set(tx, 48, tx + bw, 74))
 		b:InitTexture("ui_inGame2_pda_button")
 		b:SetStretchTexture(true)
@@ -119,14 +126,14 @@ function UIAdminMapTeleport:InitControls()
 		tx = tx + bw + 8
 	end
 
-	-- 2-column grid of 34 slots (17 rows x 2 cols)
+	-- 2-column grid of 40 slots (20 rows x 2 cols)
 	local col_w = 342
-	local row_h = 26
+	local row_h = 23
 	local gap_x = 16
-	local gap_y = 3
+	local gap_y = 2
 	local start_x = 20
-	local start_y = 86
-	for idx = 1, 34 do
+	local start_y = 84
+	for idx = 1, 40 do
 		local col = (idx - 1) % 2
 		local row = math.floor((idx - 1) / 2)
 		local x1 = start_x + col * (col_w + gap_x)
@@ -160,7 +167,7 @@ function UIAdminMapTeleport:InitCallbacks()
 			self:RefreshList()
 		end, self)
 	end
-	for idx = 1, 34 do
+	for idx = 1, 40 do
 		local i = idx
 		self:AddCallback("map_btn_" .. i, ui_events.BUTTON_CLICKED, function()
 			self:OnMapClicked(i)
@@ -184,7 +191,7 @@ function UIAdminMapTeleport:RefreshList()
 		end
 	end
 
-	for idx = 1, 34 do
+	for idx = 1, 40 do
 		local b = self.map_btns[idx]
 		local m = filtered[idx]
 		if m then
