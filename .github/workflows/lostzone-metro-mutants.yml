@@ -1,0 +1,79 @@
+name: Lost Zone Metro Mutants OGF Export
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-metro-mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system deps and Blender 4.2 LTS
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick libxrender1 libxi6 libxkbcommon0 libgl1 libxxf86vm1 libxfixes3 libsm6
+          BLENDER_VER="4.2.3"
+          curl -sSL "https://download.blender.org/release/Blender4.2/blender-${BLENDER_VER}-linux-x64.tar.xz" -o /tmp/blender.tar.xz
+          mkdir -p /tmp/blender
+          tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1
+          /tmp/blender/blender --version
+
+      - name: Install io_scene_xray addon (PavelBlend/blender-xray)
+        run: |
+          git clone --depth 1 https://github.com/PavelBlend/blender-xray.git /tmp/blender-xray
+          ADDON_DIR="/tmp/blender/4.2/scripts/addons_core/io_scene_xray"
+          cp -r /tmp/blender-xray/io_scene_xray "$ADDON_DIR"
+          ls -la "$ADDON_DIR"
+
+      - name: Download Metro Mutants source GLBs from private release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/metro_src
+          gh release download metro-mutants-src --repo "${{ github.repository }}" --pattern "metro_mutants_glb.zip" --dir /tmp
+          unzip -q /tmp/metro_mutants_glb.zip -d /tmp/metro_src
+          ls -lh /tmp/metro_src
+
+      - name: Convert all 10 GLBs to 11 X-Ray OGF4 models + DDS textures
+        run: |
+          mkdir -p /tmp/metro_out
+          /tmp/blender/blender --background --python tools/convert_metro_mutants.py -- \
+            --input-dir /tmp/metro_src \
+            --output-dir /tmp/metro_out
+
+      - name: Verify exported OGF and DDS files
+        run: |
+          python3 - <<'EOF'
+          import json, pathlib, struct
+          out = pathlib.Path("/tmp/metro_out")
+          manifest = json.loads((out / "metro_mutants_manifest.json").read_text(encoding="utf-8"))
+          assert not manifest["errors"], f"Errors: {manifest['errors']}"
+          assert len(manifest["converted"]) == 11, f"Expected 11 species, got {len(manifest['converted'])}"
+          for sid, info in sorted(manifest["converted"].items()):
+              ogf = out / "meshes" / "monsters" / "metro" / f"{sid}.ogf"
+              assert ogf.exists() and ogf.stat().st_size > 1024, f"Bad OGF: {ogf}"
+              hdr = ogf.read_bytes()[:16]
+              cid, csz = struct.unpack_from("<II", hdr, 0)
+              ver = hdr[8]
+              assert cid == 1 and ver == 4, f"Not OGF4 header for {sid}: cid={cid} ver={ver}"
+              assert info["bone_count"] <= 64, f"Too many bones for {sid}: {info['bone_count']}"
+              print(f"OK OGF4 {sid:22s}: {ogf.stat().st_size:8d} B | bones={info['bone_count']:2d} | motions={info['motion_count']:2d} | head={info['bones']['bone_head']}")
+          dds_files = list((out / "textures").rglob("*.dds"))
+          assert len(dds_files) >= 11, f"Too few DDS textures: {len(dds_files)}"
+          for dds in dds_files:
+              assert dds.read_bytes()[:4] == b"DDS ", f"Bad DDS magic: {dds}"
+          print(f"Verified {len(dds_files)} valid DDS textures.")
+          EOF
+
+      - name: Upload Metro Mutants gamedata artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: metro-mutants-gamedata
+          path: /tmp/metro_out
+          retention-days: 14
