@@ -1,0 +1,263 @@
+-- Lost Zone: Visual Admin Map Teleport Panel (F7 -> Телепорт по локациям)
+-- Matches GAMMA ui_debug_launcher dark styling and uses authoritative server map_tp.
+
+GUI = nil
+
+local CATEGORIES = {
+	{ id = "all",    label = "Все" },
+	{ id = "south",  label = "Юг" },
+	{ id = "center", label = "Центр" },
+	{ id = "north",  label = "Север" },
+	{ id = "labs",   label = "Лаборатории" },
+}
+
+local MAPS = {
+	-- Юг
+	{ id = "k00_marsh",           name = "Болота",                cat = "south" },
+	{ id = "l01_escape",          name = "Кордон",                cat = "south" },
+	{ id = "k01_darkscape",       name = "Тёмная лощина",         cat = "south" },
+	{ id = "l02_garbage",         name = "Свалка",                cat = "south" },
+	{ id = "l03_agroprom",        name = "Агропром",              cat = "south" },
+	{ id = "l04_darkvalley",      name = "Тёмная долина",         cat = "south" },
+	{ id = "k02_trucks_cemetery", name = "Кладбище техники",      cat = "south" },
+	-- Центр
+	{ id = "l05_bar",             name = "Росток (Бар)",          cat = "center" },
+	{ id = "l06_rostok",          name = "Дикая территория",      cat = "center" },
+	{ id = "l08_yantar",          name = "Янтарь",                cat = "center" },
+	{ id = "l07_military",        name = "Армейские склады",      cat = "center" },
+	{ id = "l09_deadcity",        name = "Мёртвый город",         cat = "center" },
+	{ id = "l10_red_forest",      name = "Рыжий лес",             cat = "center" },
+	{ id = "l10_limansk",         name = "Лиманск",               cat = "center" },
+	-- Север
+	{ id = "l10_radar",           name = "Радар",                 cat = "north" },
+	{ id = "l11_pripyat",         name = "Припять",               cat = "north" },
+	{ id = "pripyat",             name = "Окраины Припяти",       cat = "north" },
+	{ id = "zaton",               name = "Затон",                 cat = "north" },
+	{ id = "jupiter",             name = "Юпитер",                cat = "north" },
+	{ id = "l11_hospital",        name = "Госпиталь",             cat = "north" },
+	{ id = "l12_stancia",         name = "ЧАЭС-1",                cat = "north" },
+	{ id = "l12_stancia_2",       name = "ЧАЭС-2",                cat = "north" },
+	{ id = "l13_generators",      name = "Генераторы",            cat = "north" },
+	-- Подземелья и лаборатории
+	{ id = "l03u_agr_underground",   name = "Подземелья Агропрома",  cat = "labs" },
+	{ id = "l04u_labx18",            name = "Лаборатория X-18",      cat = "labs" },
+	{ id = "l08u_brainlab",          name = "Лаборатория X-16",      cat = "labs" },
+	{ id = "l10u_bunker",            name = "Лаборатория X-19",      cat = "labs" },
+	{ id = "l12u_sarcofag",          name = "Саркофаг",              cat = "labs" },
+	{ id = "l12u_control_monolith",  name = "Управление Монолитом",  cat = "labs" },
+	{ id = "l13u_warlab",            name = "Варлаб",                cat = "labs" },
+	{ id = "jupiter_underground",    name = "Путепровод «Припять-1»", cat = "labs" },
+	{ id = "labx8",                  name = "Лаборатория X-8",       cat = "labs" },
+}
+
+local CLR_TITLE  = GetARGB(255, 235, 210, 145)
+local CLR_TEXT   = GetARGB(255, 220, 220, 220)
+local CLR_CURR   = GetARGB(255, 130, 235, 150)
+local CLR_MUTED  = GetARGB(255, 155, 165, 175)
+local CLR_ACTIVE = GetARGB(255, 255, 215, 110)
+
+class "UIAdminMapTeleport" (CUIScriptWnd)
+
+function UIAdminMapTeleport:__init(owner) super()
+	self.owner = owner
+	self.active_cat = "all"
+	self.cat_btns = {}
+	self.map_btns = {}
+	self.map_btn_targets = {}
+	self:InitControls()
+	self:InitCallbacks()
+	self:RefreshList()
+end
+
+function UIAdminMapTeleport:__finalize()
+end
+
+function UIAdminMapTeleport:InitControls()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self:SetAutoDelete(true)
+
+	-- Main dark frame matching ui_debug_launcher
+	self.dialog = CUIStatic()
+	self.dialog:SetWndRect(Frect():set(142, 64, 882, 704))
+	self.dialog:InitTexture("ui_inGame2_hint_wnd_main_window")
+	self.dialog:SetStretchTexture(true)
+	self:AttachChild(self.dialog)
+
+	-- Inner header bar
+	self.title = CUIStatic()
+	self.title:SetWndRect(Frect():set(20, 14, 560, 40))
+	self.title:TextControl():SetText("LOST ZONE // ТЕЛЕПОРТ ПО ЛОКАЦИЯМ (АДМИН)")
+	self.title:TextControl():SetFont(GetFontLetterica18Russian())
+	self.title:TextControl():SetTextColor(CLR_TITLE)
+	self.dialog:AttachChild(self.title)
+
+	-- Close button [X]
+	self.btn_close = CUI3tButton()
+	self.btn_close:SetWndRect(Frect():set(620, 12, 720, 38))
+	self.btn_close:InitTexture("ui_inGame2_pda_button")
+	self.btn_close:SetStretchTexture(true)
+	self.btn_close:TextControl():SetText("Закрыть")
+	self.btn_close:TextControl():SetFont(GetFontLetterica16Russian())
+	self.btn_close:TextControl():SetTextColor(CLR_TEXT)
+	self.dialog:AttachChild(self.btn_close)
+	self:Register(self.btn_close, "btn_close")
+
+	-- Category filter tabs
+	local tx = 20
+	for i, cat in ipairs(CATEGORIES) do
+		local b = CUI3tButton()
+		local bw = (cat.id == "labs") and 140 or 126
+		b:SetWndRect(Frect():set(tx, 48, tx + bw, 74))
+		b:InitTexture("ui_inGame2_pda_button")
+		b:SetStretchTexture(true)
+		b:TextControl():SetText(cat.label)
+		b:TextControl():SetFont(GetFontLetterica16Russian())
+		b:TextControl():SetTextColor(CLR_TEXT)
+		self.dialog:AttachChild(b)
+		self:Register(b, "cat_" .. cat.id)
+		self.cat_btns[cat.id] = b
+		tx = tx + bw + 8
+	end
+
+	-- 2-column grid of 34 slots (17 rows x 2 cols)
+	local col_w = 342
+	local row_h = 26
+	local gap_x = 16
+	local gap_y = 3
+	local start_x = 20
+	local start_y = 86
+	for idx = 1, 34 do
+		local col = (idx - 1) % 2
+		local row = math.floor((idx - 1) / 2)
+		local x1 = start_x + col * (col_w + gap_x)
+		local y1 = start_y + row * (row_h + gap_y)
+		local b = CUI3tButton()
+		b:SetWndRect(Frect():set(x1, y1, x1 + col_w, y1 + row_h))
+		b:InitTexture("ui_inGame2_pda_button")
+		b:SetStretchTexture(true)
+		b:TextControl():SetFont(GetFontLetterica16Russian())
+		b:TextControl():SetTextColor(CLR_TEXT)
+		b:Show(false)
+		self.dialog:AttachChild(b)
+		self:Register(b, "map_btn_" .. idx)
+		self.map_btns[idx] = b
+	end
+
+	-- Status footer
+	self.status = CUIStatic()
+	self.status:SetWndRect(Frect():set(20, 594, 720, 626))
+	self.status:TextControl():SetFont(GetFontLetterica16Russian())
+	self.status:TextControl():SetTextColor(CLR_MUTED)
+	self.dialog:AttachChild(self.status)
+end
+
+function UIAdminMapTeleport:InitCallbacks()
+	self:AddCallback("btn_close", ui_events.BUTTON_CLICKED, self.Close, self)
+	for _, cat in ipairs(CATEGORIES) do
+		local cid = cat.id
+		self:AddCallback("cat_" .. cid, ui_events.BUTTON_CLICKED, function()
+			self.active_cat = cid
+			self:RefreshList()
+		end, self)
+	end
+	for idx = 1, 34 do
+		local i = idx
+		self:AddCallback("map_btn_" .. i, ui_events.BUTTON_CLICKED, function()
+			self:OnMapClicked(i)
+		end, self)
+	end
+end
+
+function UIAdminMapTeleport:RefreshList()
+	local cur_map = (level and level.name and level.name()) or ""
+	for _, cat in ipairs(CATEGORIES) do
+		local b = self.cat_btns[cat.id]
+		if b then
+			b:TextControl():SetTextColor(self.active_cat == cat.id and CLR_ACTIVE or CLR_TEXT)
+		end
+	end
+
+	local filtered = {}
+	for _, m in ipairs(MAPS) do
+		if self.active_cat == "all" or m.cat == self.active_cat then
+			filtered[#filtered + 1] = m
+		end
+	end
+
+	for idx = 1, 34 do
+		local b = self.map_btns[idx]
+		local m = filtered[idx]
+		if m then
+			local is_cur = (m.id == cur_map)
+			local label = is_cur and (m.name .. "  [ТЕКУЩАЯ]") or (m.name .. "  (" .. m.id .. ")")
+			b:TextControl():SetText(label)
+			b:TextControl():SetTextColor(is_cur and CLR_CURR or CLR_TEXT)
+			b:Enable(not is_cur)
+			b:Show(true)
+			self.map_btn_targets[idx] = m
+		else
+			b:Show(false)
+			self.map_btn_targets[idx] = nil
+		end
+	end
+
+	self.status:TextControl():SetText("Текущая локация: " .. cur_map .. "  |  Клик по локации перенесёт персонажа через сервер.")
+	self.status:TextControl():SetTextColor(CLR_MUTED)
+end
+
+function UIAdminMapTeleport:OnMapClicked(idx)
+	local m = self.map_btn_targets[idx]
+	if not m then return end
+	if netcoop_pure_client and netcoop_pure_client() then
+		if netcoop_command then
+			netcoop_command("map_tp " .. m.id)
+		end
+		self.status:TextControl():SetText("Отправлен запрос на переход: " .. m.name .. " (" .. m.id .. ")...")
+		self.status:TextControl():SetTextColor(CLR_ACTIVE)
+	else
+		self.status:TextControl():SetText("Доступно в сетевом режиме Lost Zone (роль: админ).")
+		self.status:TextControl():SetTextColor(CLR_ACTIVE)
+	end
+end
+
+function UIAdminMapTeleport:OnKeyboard(dik, keyboard_action)
+	local res = CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
+	if res == false and keyboard_action == ui_events.WINDOW_KEY_PRESSED then
+		if dik == DIK_keys.DIK_ESCAPE then
+			self:Close()
+			return true
+		end
+	end
+	return res
+end
+
+function UIAdminMapTeleport:Close()
+	self:HideDialog()
+	self:Show(false)
+	GUI = nil
+	if self.owner and self.owner.ShowDialog then
+		self.owner:ShowDialog(true)
+		self.owner:Show(true)
+	end
+end
+
+function start(owner)
+	if netcoop_pure_client and netcoop_pure_client() and not (netcoop_role and netcoop_role() == 2) then
+		return
+	end
+	if owner then
+		if owner:IsShown() then
+			owner:HideDialog()
+			owner:Show(false)
+		end
+	else
+		hide_hud_inventory()
+	end
+	if not GUI then
+		GUI = UIAdminMapTeleport(owner)
+	end
+	if GUI and not GUI:IsShown() then
+		GUI:RefreshList()
+		GUI:ShowDialog(true)
+	end
+end

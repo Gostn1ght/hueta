@@ -159,6 +159,7 @@ bool server_actor_unlimited_ammo(const CActor* actor);
 bool script_admin_ammo_enabled(u16 actor_id);
 bool script_admin_ammo_set(u16 actor_id, bool enabled);
 bool script_admin_teleport(u16 actor_id, const Fvector& position);
+LPCSTR script_admin_change_level(u16 actor_id, LPCSTR target_level);
 bool script_admin_noclip(u16 actor_id, bool value);
 int script_role();
 LPCSTR script_account();

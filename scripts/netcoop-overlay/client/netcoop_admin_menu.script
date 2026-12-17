@@ -9,9 +9,16 @@ local function send(text)
 	if netcoop_command then netcoop_command(text) end
 end
 
+local function open_map_tp()
+	if netcoop_admin_tp and netcoop_admin_tp.start then
+		netcoop_admin_tp.start(ui_debug_launcher and ui_debug_launcher.GUI or nil)
+	end
+end
+
 local function entries()
 	local tr = game.translate_string
 	local out = {
+		{ name = "Телепорт по локациям", functor = { open_map_tp }, hide_ui = 0 },
 		{ name = tr("st_lz_admin_god"), functor = { send, "god" }, hide_ui = 0 },
 		{ name = tr("st_lz_car_noclip"), functor = { send, "noclip" }, hide_ui = 0 },
 		{ name = tr("st_lz_admin_faction_status"), functor = { send, "faction status" }, hide_ui = 0 },

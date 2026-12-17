@@ -2878,6 +2878,7 @@ void CLevel::script_register(lua_State* L)
 		def("netcoop_admin_ammo_enabled", &netcoop::script_admin_ammo_enabled),
 		def("netcoop_admin_ammo_set", &netcoop::script_admin_ammo_set),
 		def("netcoop_admin_teleport", &netcoop::script_admin_teleport),
+		def("netcoop_admin_change_level", &netcoop::script_admin_change_level),
 		def("netcoop_admin_noclip", &netcoop::script_admin_noclip),
 		def("netcoop_rp_list", &netcoop::script_rp_list),
 		def("netcoop_rp_play", &netcoop::script_rp_play),

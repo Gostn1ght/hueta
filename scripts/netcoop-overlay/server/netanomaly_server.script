@@ -347,6 +347,14 @@ function on_client_command(cid, name, entity_id, text, role)
 		return netcoop_admin_teleport(entity_id, vector():set(x,y,z))
 			and "* admin teleport accepted" or "! ADMIN teleport rejected"
 
+	elseif cmd == "map_tp" or cmd == "tp_map" then
+		local target_map = string.match(args, "^([%w_]+)$")
+		if not target_map then return "! usage: map_tp <level_name>" end
+		if not netcoop_admin_change_level then return "! map teleport unavailable" end
+		local res = netcoop_admin_change_level(entity_id, target_map)
+		if res == "ok" then return "* teleporting to " .. target_map end
+		return "! map_tp " .. target_map .. ": " .. tostring(res)
+
 	elseif cmd == "noclip" or cmd == "noyclip" then
 		local obj=server_actor(entity_id)
 		if not obj then return "! your Actor is not on the server" end

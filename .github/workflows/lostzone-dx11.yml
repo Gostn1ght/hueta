@@ -610,6 +610,20 @@ jobs:
         env:
           LZPACK_KEY_HEX: ${{ secrets.LZPACK_KEY_V1 }}
         run: python tools/lzpack/build_key_header.py
+      - name: Build standalone LostZoneUnpacker.exe
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          mkdir unpacker-package
+          cl.exe /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /Isrc\xrCore tools\lzpack\lz_unpacker_win32.cpp src\xrCore\lzpack_archive.cpp /Fe:unpacker-package\LostZoneUnpacker.exe /link /SUBSYSTEM:WINDOWS bcrypt.lib comctl32.lib shell32.lib ole32.lib shlwapi.lib comdlg32.lib user32.lib gdi32.lib
+          if errorlevel 1 exit /b 1
+      - uses: actions/upload-artifact@v4
+        if: success()
+        continue-on-error: true
+        with:
+          name: LostZone-Unpacker-exe
+          path: unpacker-package
+          retention-days: 7
       - name: Build DX11 on GitHub Actions
         shell: pwsh
         run: |
