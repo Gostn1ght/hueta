@@ -45,7 +45,7 @@ namespace fs = std::filesystem;
 namespace lzhuf
 {
 constexpr int N = 4096, F = 60, THRESHOLD = 2, N_CHAR = 256 - THRESHOLD + F;
-constexpr int T = N_CHAR * 2 - 1, R = T - 1, MAX_FREQ = 0x8000;
+constexpr int T = N_CHAR * 2 - 1, R = T - 1, MAX_FREQ = 0x4000;
 
 static const uint8_t d_len[256] = {
     3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,
