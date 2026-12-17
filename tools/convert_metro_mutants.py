@@ -29,7 +29,7 @@ SPECIES = [
     ("lz_mother_bear",      "mother.glb",                  0.55,   "mother", "pseudogigant"),
     ("lz_mother_bear_solo", "mother_solo.glb",             0.55,   None,     "pseudogigant"),
     ("lz_bear_cub",         "mother.glb",                  0.55,   "cub",    "boar"),
-    ("lz_nosalis",          "nosach_2033_concept.glb",     0.0254, None,     "snork"),
+    ("lz_nosalis",          "nosach_2033_concept.glb",     0.0254, None,     "chimera"),
     ("lz_demon",            "demon.glb",                   0.0254, None,     "chimera"),
     ("lz_librarian_metro",  "bibliotekar_novosibirsk.glb", 0.0254, None,     "fracture"),
     ("lz_watchman",         "watchman_new.glb",            0.022,  None,     "pseudodog"),
