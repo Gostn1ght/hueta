@@ -1,3 +1,69 @@
+[lz_foot_bones_lz_forest_god]
+front_left  = ValveBiped.Bip01_L_Forearm
+front_right = ValveBiped.Bip01_R_Forearm
+back_left   = ValveBiped.Bip01_L_Foot
+back_right  = ValveBiped.Bip01_R_Foot
+
+[lz_foot_bones_lz_mother_bear]
+front_left  = Mother_Front_L_Paw
+front_right = Mother_Front_R_Paw
+back_left   = Mother_Hind_L_Paw
+back_right  = Mother_Hind_R_Paw
+
+[lz_foot_bones_lz_mother_bear_solo]
+front_left  = Mother_Front_L_Paw
+front_right = Mother_Front_R_Paw
+back_left   = Mother_Hind_L_Paw
+back_right  = Mother_Hind_R_Paw
+
+[lz_foot_bones_lz_bear_cub]
+front_left  = Cub_Front_L_Paw
+front_right = Cub_Front_R_Paw
+back_left   = Cub_Hind_L_Paw
+back_right  = Cub_Hind_R_Paw
+
+[lz_foot_bones_lz_nosalis]
+front_left  = bip01_l_hand
+front_right = bip01_r_hand
+back_left   = bip01_l_foot
+back_right  = bip01_r_foot
+
+[lz_foot_bones_lz_demon]
+front_left  = bip01_l_hand
+front_right = bip01_r_hand
+back_left   = bip01_l_foot
+back_right  = bip01_r_foot
+
+[lz_foot_bones_lz_librarian_metro]
+front_left  = ValveBiped.Bip01_L_Foot
+front_right = ValveBiped.Bip01_R_Foot
+back_left   = ValveBiped.Bip01_L_Foot
+back_right  = ValveBiped.Bip01_R_Foot
+
+[lz_foot_bones_lz_watchman]
+front_left  = bip01_l_hand
+front_right = bip01_r_hand
+back_left   = bip01_l_foot
+back_right  = bip01_r_foot
+
+[lz_foot_bones_lz_humanimal]
+front_left  = ValveBiped.Bip01_L_Hand
+front_right = ValveBiped.Bip01_R_Hand
+back_left   = ValveBiped.Bip01_L_Foot
+back_right  = ValveBiped.Bip01_R_Foot
+
+[lz_foot_bones_lz_attack_dog]
+front_left  = dog_l_hand
+front_right = dog_r_hand
+back_left   = dog_l_foot
+back_right  = dog_r_foot
+
+[lz_foot_bones_lz_rat_metro]
+front_left  = hand_l
+front_right = hand_r
+back_left   = back_foot_l
+back_right  = back_foot_r
+
 [lz_metro_damage_default]
 default = 1.0, -1, 0.3
 
@@ -16,6 +82,8 @@ default = 1.0, -1, 0.3
 ;   lz_rat_metro        Ч  рот /  рыса-землерой (узкие норы)
 
 [lz_forest_god]:gigant_normal
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_forest_god
 visual                  = monsters\metro\lz_forest_god
 corpse_visual           = monsters\metro\lz_forest_god
 damage                  = lz_metro_damage_default
@@ -47,6 +115,8 @@ lz_warn_distance        = 24
 lz_chase_distance       = 55
 
 [lz_mother_bear]:gigant_normal
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_mother_bear
 visual                  = monsters\metro\lz_mother_bear
 corpse_visual           = monsters\metro\lz_mother_bear
 damage                  = lz_metro_damage_default
@@ -76,6 +146,8 @@ lz_warn_distance        = 22
 lz_chase_distance       = 28
 
 [lz_mother_bear_solo]:lz_mother_bear
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_mother_bear_solo
 visual                  = monsters\metro\lz_mother_bear_solo
 corpse_visual           = monsters\metro\lz_mother_bear_solo
 damage                  = lz_metro_damage_default
@@ -90,6 +162,8 @@ lz_has_cub              = false
 lz_chase_distance       = 48
 
 [lz_bear_cub]:boar_normal
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_bear_cub
 visual                  = monsters\metro\lz_bear_cub
 corpse_visual           = monsters\metro\lz_bear_cub
 damage                  = lz_metro_damage_default
@@ -113,6 +187,8 @@ current_level_going_speed = 2.6
 lz_metro_species        = bear_cub
 
 [lz_nosalis]:lurker_1_normal
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_nosalis
 visual                  = monsters\metro\lz_nosalis
 corpse_visual           = monsters\metro\lz_nosalis
 damage                  = lz_metro_damage_default
@@ -138,6 +214,8 @@ lz_burrow_capable       = true
 lz_chase_distance       = 50
 
 [lz_demon]:chimera_normal2
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_demon
 visual                  = monsters\metro\lz_demon
 corpse_visual           = monsters\metro\lz_demon
 damage                  = lz_metro_damage_default
@@ -165,6 +243,8 @@ lz_winged               = true
 lz_chase_distance       = 85
 
 [lz_librarian_metro]:bibliotekar_normal
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_librarian_metro
 visual                  = monsters\metro\lz_librarian_metro
 corpse_visual           = monsters\metro\lz_librarian_metro
 damage                  = lz_metro_damage_default
@@ -188,6 +268,8 @@ lz_warn_distance        = 18
 lz_chase_distance       = 45
 
 [lz_watchman]:pseudodog_normal
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_watchman
 visual                  = monsters\metro\lz_watchman
 corpse_visual           = monsters\metro\lz_watchman
 damage                  = lz_metro_damage_default
@@ -213,6 +295,8 @@ lz_pack_call_radius     = 45
 lz_chase_distance       = 55
 
 [lz_humanimal]:snork_normal
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_humanimal
 visual                  = monsters\metro\lz_humanimal
 corpse_visual           = monsters\metro\lz_humanimal
 damage                  = lz_metro_damage_default
@@ -233,6 +317,8 @@ lz_metro_species        = humanimal
 lz_chase_distance       = 42
 
 [lz_attack_dog]:dog_strong_red
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_attack_dog
 visual                  = monsters\metro\lz_attack_dog
 corpse_visual           = monsters\metro\lz_attack_dog
 damage                  = lz_metro_damage_default
@@ -253,6 +339,8 @@ lz_metro_species        = attack_dog
 lz_chase_distance       = 48
 
 [lz_rat_metro]:tushkano_normal
+LegsCount               = 4
+foot_bones              = lz_foot_bones_lz_rat_metro
 visual                  = monsters\metro\lz_rat_metro
 corpse_visual           = monsters\metro\lz_rat_metro
 damage                  = lz_metro_damage_default
