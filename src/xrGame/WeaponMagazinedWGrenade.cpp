@@ -274,12 +274,16 @@ bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
 		if (IsPending())
 			return false;
 
-		if (ParentIsActor() && Actor()->is_safemode())
+		if (ParentIsActor())
 		{
-			Actor()->set_safemode(false);
+			CActor* actor = Actor();
+			if (actor && actor->is_safemode())
+			{
+				actor->set_safemode(false);
 
-			if (iAmmoElapsed)
-				return false;
+				if (iAmmoElapsed)
+					return false;
+			}
 		}
 
 		if (flags & CMD_START)

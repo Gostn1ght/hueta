@@ -1210,8 +1210,12 @@ bool CWeaponMagazined::Action(u16 cmd, u32 flags)
 		{
 		if (flags & CMD_START)
 			{
-				if (ParentIsActor() && Actor()->is_safemode())
-					Actor()->set_safemode(false);
+				if (ParentIsActor())
+				{
+					CActor* actor = Actor();
+					if (actor && actor->is_safemode())
+						actor->set_safemode(false);
+				}
 
 				if (iAmmoElapsed < iMagazineSize || IsMisfire())
 					Reload();

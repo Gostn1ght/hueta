@@ -1448,7 +1448,8 @@ void CWeapon::OnH_B_Independent(bool just_before_destroy)
 	UpdateXForm();
 
 	if (ParentIsActor())
-		Actor()->set_safemode(false);
+		if (CActor* actor = Actor())
+			actor->set_safemode(false);
 }
 
 void CWeapon::OnH_A_Independent()
@@ -3498,8 +3499,11 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 		}
 	}
 
-	if (ParentIsActor() && smart_cast<CActor*>(H_Parent())->inventory().ActiveItem() == this && GetState() != eIdle)
-		Actor()->set_safemode(false);
+	if (ParentIsActor())
+		if (CActor* parent_actor = smart_cast<CActor*>(H_Parent()))
+			if (parent_actor->inventory().ActiveItem() == this && GetState() != eIdle)
+				if (CActor* actor = Actor())
+					actor->set_safemode(false);
 }
 
 void CWeapon::OnAnimationEnd(u32 state)

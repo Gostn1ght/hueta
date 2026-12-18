@@ -2135,13 +2135,16 @@ bool actor_safemode()
 
 void actor_set_safemode(bool status)
 {
-	if (Actor()->is_safemode() != status)
+	CActor* actor = Actor();
+	if (!actor)
+		return;
+	if (actor->is_safemode() != status)
 	{
-		CWeapon* wep = smart_cast<CWeapon*>(Actor()->inventory().ActiveItem());
+		CWeapon* wep = smart_cast<CWeapon*>(actor->inventory().ActiveItem());
 		if (wep && wep->m_bCanBeLowered)
 		{
 			wep->Action(kSAFEMODE, CMD_START);
-			Actor()->set_safemode(status);
+			actor->set_safemode(status);
 		}
 	}
 }
