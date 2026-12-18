@@ -35,7 +35,7 @@ SPECIES = [
     ("lz_watchman",         "watchman_new.glb",            0.022,  None,     "pseudodog"),
     ("lz_humanimal",        "humanimal.glb",               0.0254, None,     "snork"),
     ("lz_attack_dog",       "attack_dog.glb",              0.0254, None,     "dog"),
-    ("lz_rat_metro",        "rat.glb",                     0.0254, None,     "tushkano"),
+    ("lz_rat_metro",        "rat.glb",                     0.045,  None,     "tushkano"),
 ]
 
 # Required X-Ray AddAnim motion prefixes per monster base class -> semantic category
@@ -472,7 +472,7 @@ def export_textures_to_dds(mesh_objs, species_id, out_dir):
                 mat.xray.eshader = "models\\model"
                 mat.xray.cshader = "default"
                 mat.xray.gamemtl = "default_object"
-                mat.xray.flags_twosided = False
+                mat.xray.flags_twosided = True
 
             exported[mat.name] = dds_rel
     return exported
@@ -661,8 +661,31 @@ def convert_one(species_id, glb_path, scale, mesh_filter, base_class, out_dir):
     # Setup bone collision shapes and X-Ray bone properties
     setup_bone_shapes_and_xray_props(arm_obj, meshes)
 
-    # Collect valid actions (filter for actions that animate bones in arm_obj)
+    # Scale all Action pose-bone location FCurves by `scale` to match transform_apply(scale=True)
+    # Without this, inch-scale GLBs (0.0254) fling bones 39x away on frame 1 (invisible/exploded meshes!).
     bone_set = {b.name for b in arm_obj.data.bones}
+    root_name = next((b.name for b in arm_obj.data.bones if b.parent is None), "")
+    for act in bpy.data.actions:
+        for fc in list(act.fcurves):
+            if fc.data_path.startswith('pose.bones["'):
+                bname = fc.data_path.split('"')[1]
+                if bname not in bone_set:
+                    act.fcurves.remove(fc)
+                    continue
+                if fc.data_path.endswith(".location"):
+                    for kp in fc.keyframe_points:
+                        if bname == root_name and fc.array_index in (0, 1):
+                            # Keep mutant centered on its X-Ray AI capsule (no horizontal root drift)
+                            kp.co.y = 0.0
+                            kp.handle_left.y = 0.0
+                            kp.handle_right.y = 0.0
+                        else:
+                            kp.co.y *= scale
+                            kp.handle_left.y *= scale
+                            kp.handle_right.y *= scale
+                    fc.update()
+
+    # Collect valid actions (filter for actions that animate bones in arm_obj)
     valid_actions = []
     for act in bpy.data.actions:
         if any(
@@ -675,15 +698,26 @@ def convert_one(species_id, glb_path, scale, mesh_filter, base_class, out_dir):
         valid_actions = list(bpy.data.actions)
 
     # Map every required X-Ray motion name for this base class to a real Metro action
-    motion_map = CLASS_MOTIONS[base_class]
+    # plus all 5 engine FX hit-reaction motions (flags_fx = True)
+    FX_MOTIONS = {
+        "fx_stand_f": "die",
+        "fx_stand_b": "die",
+        "fx_stand_l": "die",
+        "fx_stand_r": "die",
+        "fx_run_f":   "die",
+    }
+    motion_map = dict(CLASS_MOTIONS[base_class])
+    for fx_name in FX_MOTIONS:
+        motion_map.pop(fx_name, None)
+
     arm_obj.xray.motions_collection.clear()
     arm_obj.xray.export_motions = True
     used_motions = {}
-    for xray_name, category in motion_map.items():
+
+    def add_motion(xray_name, category, is_fx=False):
         act = pick_action_for_category(valid_actions, category)
         if act is None:
-            continue
-        # Clone action with exact X-Ray export name so io_scene_xray exports distinct motion names
+            return
         clone = act.copy()
         clone.name = xray_name
         if hasattr(clone, "xray"):
@@ -691,12 +725,17 @@ def convert_one(species_id, glb_path, scale, mesh_filter, base_class, out_dir):
             clone.xray.speed = 1.0
             clone.xray.accrue = 2.0
             clone.xray.falloff = 2.0
-            clone.xray.flags_fx = False
-            clone.xray.flags_stopatend = category in ("die", "attack", "attack2", "lie_down", "stand_up")
+            clone.xray.flags_fx = bool(is_fx)
+            clone.xray.flags_stopatend = bool(is_fx) or category in ("die", "attack", "attack2", "lie_down", "stand_up")
         item = arm_obj.xray.motions_collection.add()
         item.name = clone.name
         item.export_name = xray_name
         used_motions[xray_name] = act.name
+
+    for xray_name, category in motion_map.items():
+        add_motion(xray_name, category, is_fx=False)
+    for fx_name, category in FX_MOTIONS.items():
+        add_motion(fx_name, category, is_fx=True)
 
     # Join multiple meshes into one if needed (keeps single clean OGF)
     if len(meshes) > 1:
