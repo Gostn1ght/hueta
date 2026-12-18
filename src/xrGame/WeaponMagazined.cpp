@@ -303,7 +303,8 @@ bool CWeaponMagazined::TryReload()
 		if (ParentIsActor())
 		{
 			int AC = GetSuitableAmmoTotal();
-			Actor()->callback(GameObject::eWeaponNoAmmoAvailable)(lua_game_object(), AC);
+			if (Actor())
+				Actor()->callback(GameObject::eWeaponNoAmmoAvailable)(lua_game_object(), AC);
 		}
 
 		if (m_set_next_ammoType_on_reload != undefined_ammo_type)
@@ -380,7 +381,8 @@ void CWeaponMagazined::OnMagazineEmpty()
 	if (ParentIsActor())
 	{
 		int AC = GetSuitableAmmoTotal();
-		Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
+		if (Actor())
+			Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
 	}
 #endif
 	if (GetState() == eIdle)
@@ -466,7 +468,8 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
 	if (ParentIsActor())
 	{
 		int AC = GetSuitableAmmoTotal();
-		Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
+		if (Actor())
+			Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
 	}
 #endif
 
@@ -1288,7 +1291,9 @@ void CWeaponMagazined::PlayAnimIdleSprint()
 
 void CWeaponMagazined::PlayAnimIdleMoving()
 {
-	bool bAccelerated = isActorAccelerated(Actor()->MovingState(), IsZoomed());
+	CActor* actor = smart_cast<CActor*>(H_Parent());
+	if (!actor) actor = Actor();
+	bool bAccelerated = actor ? isActorAccelerated(actor->MovingState(), IsZoomed()) : false;
 
 	iAmmoElapsed == 0 && HudAnimationExist("anm_idle_moving_empty")
 		? PlayHUDMotion("anm_idle_moving_empty", TRUE, NULL, GetState(), bAccelerated ? 1.f : .75f)

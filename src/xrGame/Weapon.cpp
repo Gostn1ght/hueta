@@ -1525,7 +1525,7 @@ void CWeapon::SendHiddenItem()
 
 bool CWeapon::NeedBlendAnm()
 {
-	if (GetState() == eIdle && Actor()->is_safemode())
+	if (GetState() == eIdle && Actor() && Actor()->is_safemode())
 		return true;
 
 	if (IsZoomed() && psDeviceFlags2.test(rsAimSway))
@@ -1549,7 +1549,7 @@ extern u32 hud_adj_mode;
 
 bool CWeapon::AllowBore()
 {
-	return !Actor()->is_safemode();
+	return !Actor() || !Actor()->is_safemode();
 }
 
 void CWeapon::UpdateCL()
@@ -3516,7 +3516,7 @@ u8 CWeapon::GetCurrentHudOffsetIdx()
 	CActor* pActor = smart_cast<CActor*>(H_Parent());
 	if (!pActor) return 0;
 
-	if (m_bCanBeLowered && Actor()->is_safemode())
+	if (m_bCanBeLowered && pActor->is_safemode())
 		return 4;
 	else if (!IsZoomed())
 		return 0;
