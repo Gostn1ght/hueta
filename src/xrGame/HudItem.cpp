@@ -975,7 +975,10 @@ bool CHudItem::NeedBlendAnm()
 
 void CHudItem::PlayAnimIdleMoving()
 {
-	PlayHUDMotion("anm_idle_moving", TRUE, NULL, GetState(), isActorAccelerated(Actor()->MovingState(), false) ? 1.f : .75f);
+	CActor* actor = smart_cast<CActor*>(object().H_Parent());
+	if (!actor) actor = Actor();
+	bool bAccelerated = actor ? isActorAccelerated(actor->MovingState(), false) : false;
+	PlayHUDMotion("anm_idle_moving", TRUE, NULL, GetState(), bAccelerated ? 1.f : .75f);
 }
 
 #include "weapon.h"
