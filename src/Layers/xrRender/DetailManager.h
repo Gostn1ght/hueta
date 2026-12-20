@@ -117,7 +117,10 @@ public:
 			empty = 1;
 			type = stReady;
 			sx = sz = 0;
+			hidden = true;
 			vis.clear();
+			for (u32 i = 0; i < dm_obj_in_slot; ++i)
+				G[i].id = DetailSlot::ID_Empty;
 		}
 	};
 

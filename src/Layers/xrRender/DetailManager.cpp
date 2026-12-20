@@ -81,6 +81,8 @@ CDetailManager::CDetailManager()
 	m_time_rot_2 = 0;
 	m_time_pos = 0;
 	m_global_time_old = 0;
+	m_frame_calc = 0;
+	m_frame_rendered = 0;
 
 #ifdef DETAIL_RADIUS
 	// KD: variable detail radius
@@ -221,6 +223,8 @@ void CDetailManager::Load()
 
 	// Initialize 'vis' and 'cache'
 	for (u32 i = 0; i < 3; ++i) m_visibles[i].resize(objects.size());
+	m_frame_calc = 0;
+	m_frame_rendered = 0;
 	cache_Initialize();
 
 	// Make dither matrix
@@ -259,6 +263,30 @@ void CDetailManager::Unload()
 	if (UseVS()) hw_Unload();
 	else soft_Unload();
 
+	cache_task.clear();
+#ifdef DETAIL_RADIUS
+	if (cache_pool)
+#endif
+	{
+		for (u32 i = 0; i < dm_cache_size; ++i)
+		{
+			Slot& S = cache_pool[i];
+			S.frame = 0;
+			S.empty = 1;
+			S.type = stReady;
+			S.hidden = true;
+			for (u32 k = 0; k < dm_obj_in_slot; ++k)
+			{
+				S.G[k].id = DetailSlot::ID_Empty;
+				S.G[k].r_items[0].clear();
+				S.G[k].r_items[1].clear();
+				S.G[k].r_items[2].clear();
+				S.G[k].items.clear();
+			}
+		}
+	}
+	poolSI.clear();
+
 	for (DetailIt it = objects.begin(); it != objects.end(); it++)
 	{
 		(*it)->Unload();
@@ -268,6 +296,8 @@ void CDetailManager::Unload()
 	m_visibles[0].clear();
 	m_visibles[1].clear();
 	m_visibles[2].clear();
+	m_frame_calc = 0;
+	m_frame_rendered = 0;
 	FS.r_close(dtFS);
 	dtFS = 0;
 	xr_free(dtSlots); // heap-owned wide slot array (was a VFS alias pre-v4)
@@ -294,6 +324,16 @@ void CDetailManager::UpdateVisibleM()
 	float r_ssaCHEAP = 16 * r_ssaDISCARD;
 
 	// Initialize 'vis' and 'cache'
+	// Rebuild m_visibles from scratch so a skipped Render()/details_clear() frame
+	// can never leave duplicate or stale SlotItemVec* pointers behind.
+	for (u32 x = 0; x < 3; ++x)
+	{
+		vis_list& list = m_visibles[x];
+		const u32 count = _min((u32)objects.size(), (u32)list.size());
+		for (u32 O = 0; O < count; ++O)
+			list[O].clear_not_free();
+	}
+
 	// Collect objects for rendering
 	RDEVICE.Statistic->RenderDUMP_DT_VIS.Begin();
 	for (u32 _mz = 0; _mz < dm_cache1_line; _mz++)
@@ -323,8 +363,8 @@ void CDetailManager::UpdateVisibleM()
 				//				if ( ( _i + 1 ) < dwCC );
 				//					_mm_prefetch( (char *) *MS.slots[ _i + 1 ]  , _MM_HINT_T1 );
 
-				// if slot empty - continue
-				if (S.empty)
+				// if slot empty or pending decompression - continue
+				if (S.empty || S.type == stPending)
 				{
 					continue;
 				}
@@ -353,16 +393,15 @@ void CDetailManager::UpdateVisibleM()
 						S.hidden = true;
 						continue;
 					}
-					if (dist_sq > fade_limit) continue;
 					float alpha = (dist_sq < fade_start) ? 0.f : (dist_sq - fade_start) / fade_range;
 					float alpha_i = 1.f - alpha;
-					float dist_sq_rcp = 1.f / dist_sq;
+					float dist_sq_rcp = 1.f / _max(dist_sq, EPS_S);
 
 					S.frame = RDEVICE.dwFrame + Random.randI(15, 30);
 					for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
 					{
 						SlotPart& sp = S.G[sp_id];
-						if (sp.id == DetailSlot::ID_Empty) continue;
+						if (sp.id == DetailSlot::ID_Empty || sp.id >= objects.size()) continue;
 
 						sp.r_items[0].clear_not_free();
 						sp.r_items[1].clear_not_free();
@@ -371,10 +410,15 @@ void CDetailManager::UpdateVisibleM()
 						float R = objects[sp.id]->bv_sphere.R;
 						float Rq_drcp = R * R * dist_sq_rcp; // reordered expression for 'ssa' calc
 
-						SlotItem **siIT = &(*sp.items.begin()), **siEND = &(*sp.items.end());
+						const size_t item_count = sp.items.size();
+						SlotItem** siIT = item_count ? sp.items.data() : nullptr;
+						SlotItem** siEND = siIT + item_count;
 						for (; siIT != siEND; siIT++)
 						{
-							SlotItem& Item = *(*siIT);
+							SlotItem* pItem = *siIT;
+							if (!pItem || (reinterpret_cast<size_t>(pItem) & (alignof(SlotItem) - 1)) != 0)
+								continue;
+							SlotItem& Item = *pItem;
 							float scale = psDeviceFlags2.test(rsNoScale)
 								              ? (Item.scale_calculated = Item.scale)
 								              : (Item.scale_calculated = Item.scale * alpha_i);
@@ -385,9 +429,13 @@ void CDetailManager::UpdateVisibleM()
 								continue;
 							}
 							u32 vis_id = 0;
-							if (ssa > r_ssaCHEAP) vis_id = Item.vis_ID;
+							if (ssa > r_ssaCHEAP)
+							{
+								vis_id = Item.vis_ID;
+								if (vis_id >= 3) vis_id = 0;
+							}
 
-							sp.r_items[vis_id].push_back(*siIT);
+							sp.r_items[vis_id].push_back(pItem);
 							
 							if (S.hidden)
 							{
@@ -404,7 +452,7 @@ void CDetailManager::UpdateVisibleM()
 				for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
 				{
 					SlotPart& sp = S.G[sp_id];
-					if (sp.id == DetailSlot::ID_Empty) continue;
+					if (sp.id == DetailSlot::ID_Empty || sp.id >= objects.size()) continue;
 					if (!sp.r_items[0].empty())
 					{
 						m_visibles[0][sp.id].push_back(&sp.r_items[0]);
@@ -428,6 +476,11 @@ void CDetailManager::Render()
 {
 	if (0 == dtFS) return;
 	if (!psDeviceFlags.is(rsDetails)) return;
+
+	// Hold MT across sync and render so MT_CALC/cache_Task/details_clear/Unload
+	// cannot mutate m_visibles, Slot::r_items, or poolSI while rendering reads them.
+	xrCriticalSectionGuard calculation_guard(MT);
+	if (0 == dtFS || objects.empty()) return;
 
 	// MT
 	MT_SYNC();
@@ -459,19 +512,26 @@ void __stdcall CDetailManager::MT_CALC()
 	if (!psDeviceFlags.is(rsDetails)) return;
 
 	MT.Enter();
+	if (0 == RImplementation.Details || 0 == dtFS || objects.empty())
+	{
+		MT.Leave();
+		return;
+	}
 	if (m_frame_calc != RDEVICE.dwFrame)
 		if ((m_frame_rendered + 1) == RDEVICE.dwFrame) //already rendered
 		{
 			Fvector EYE = RDEVICE.vCameraPosition_saved;
+			if (_valid(EYE))
+			{
+				int s_x = iFloor(EYE.x / dm_slot_size + .5f);
+				int s_z = iFloor(EYE.z / dm_slot_size + .5f);
 
-			int s_x = iFloor(EYE.x / dm_slot_size + .5f);
-			int s_z = iFloor(EYE.z / dm_slot_size + .5f);
+				RDEVICE.Statistic->RenderDUMP_DT_Cache.Begin();
+				cache_Update(s_x, s_z, EYE, dm_max_decompress);
+				RDEVICE.Statistic->RenderDUMP_DT_Cache.End();
 
-			RDEVICE.Statistic->RenderDUMP_DT_Cache.Begin();
-			cache_Update(s_x, s_z, EYE, dm_max_decompress);
-			RDEVICE.Statistic->RenderDUMP_DT_Cache.End();
-
-			UpdateVisibleM();
+				UpdateVisibleM();
+			}
 			m_frame_calc = RDEVICE.dwFrame;
 		}
 	MT.Leave();
@@ -479,6 +539,8 @@ void __stdcall CDetailManager::MT_CALC()
 
 void CDetailManager::details_clear()
 {
+	xrCriticalSectionGuard calculation_guard(MT);
+
 	// Disable fade, next render will be scene
 	fade_distance = 99999;
 
@@ -488,10 +550,10 @@ void CDetailManager::details_clear()
 	for (u32 x = 0; x < 3; x++)
 	{
 		vis_list& list = m_visibles[x];
+		const u32 count = _min((u32)objects.size(), (u32)list.size());
 
-		for (u32 O = 0; O < objects.size(); O++)
+		for (u32 O = 0; O < count; O++)
 		{
-			CDetail& Object = *objects[O];
 			xr_vector<SlotItemVec*>& vis = list[O];
 			if (!vis.empty())
 			{

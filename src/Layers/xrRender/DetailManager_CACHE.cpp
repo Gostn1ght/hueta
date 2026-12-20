@@ -53,6 +53,8 @@ void CDetailManager::cache_Task(int gx, int gz, Slot* D)
 	// Unpacking
 	u32 old_type = D->type;
 	D->type = stPending;
+	D->frame = 0;
+	D->hidden = true;
 	D->sx = sx;
 	D->sz = sz;
 
@@ -62,16 +64,30 @@ void CDetailManager::cache_Task(int gx, int gz, Slot* D)
 
 	for (u32 i = 0; i < dm_obj_in_slot; i++)
 	{
-		D->G[i].id = DS.r_id(i);
+		const u32 raw_id = DS.r_id(i);
+		D->G[i].id = (raw_id != DetailSlot::ID_Empty && raw_id < objects.size())
+			? raw_id
+			: DetailSlot::ID_Empty;
+		// Clear render lists before freeing poolSI items so stale freed SlotItem*
+		// pointers can never survive in r_items across slot recycling.
+		D->G[i].r_items[0].clear_not_free();
+		D->G[i].r_items[1].clear_not_free();
+		D->G[i].r_items[2].clear_not_free();
 		for (u32 clr = 0; clr < D->G[i].items.size(); clr++)
-			poolSI.destroy(D->G[i].items[clr]);
+		{
+			if (D->G[i].items[clr])
+				poolSI.destroy(D->G[i].items[clr]);
+		}
 		D->G[i].items.clear();
 	}
 
 	if (old_type != stPending)
 	{
 		VERIFY(stPending == D->type);
-		cache_task.push_back(D);
+#ifdef DETAIL_RADIUS
+		if (cache_task.size() < dm_max_cache_size)
+#endif
+			cache_task.push_back(D);
 	}
 }
 
@@ -96,6 +112,15 @@ BOOL CDetailManager::cache_Validate()
 void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view, int limit)
 {
 	bool bNeedMegaUpdate = (cache_cx != v_x) || (cache_cz != v_z);
+	// Fast re-center on teleports / high-speed noclip jumps spanning the whole grid
+	if (_abs(v_x - cache_cx) >= (int)dm_cache_line || _abs(v_z - cache_cz) >= (int)dm_cache_line)
+	{
+		cache_cx = v_x;
+		cache_cz = v_z;
+		for (u32 z = 0; z < dm_cache_line; z++)
+			for (u32 x = 0; x < dm_cache_line; x++)
+				cache_Task(x, z, cache[z][x]);
+	}
 	// *****	Cache shift
 	while (cache_cx != v_x)
 	{

@@ -77,6 +77,14 @@ void CDetailManager::cache_Decompress(Slot* S)
 	VERIFY(S);
 	Slot& D = *S;
 	D.type = stReady;
+	D.frame = 0;
+	D.hidden = true;
+	for (u32 i = 0; i < dm_obj_in_slot; i++)
+	{
+		D.G[i].r_items[0].clear_not_free();
+		D.G[i].r_items[1].clear_not_free();
+		D.G[i].r_items[2].clear_not_free();
+	}
 	if (D.empty) return;
 
 	DetailSlot& DS = QueryDB(D.sx, D.sz);
@@ -165,7 +173,9 @@ void CDetailManager::cache_Decompress(Slot* S)
 			u32 index = selected[0];
 #endif
 
-			CDetail* Dobj = objects[DS.r_id(index)];
+			const u32 obj_id = DS.r_id(index);
+			if (obj_id == DetailSlot::ID_Empty || obj_id >= objects.size()) continue;
+			CDetail* Dobj = objects[obj_id];
 
 			// Position (XZ)
 			float rx = (float(x) / float(d_size)) * dm_slot_size + D.vis.box.min.x;
@@ -212,6 +222,12 @@ void CDetailManager::cache_Decompress(Slot* S)
 			if (y < D.vis.box.min.y) continue;
 			SlotItem* ItemP = poolSI.create();
 			SlotItem& Item = *ItemP;
+			Item.scale_calculated = 0.f;
+			Item.vis_ID = 0;
+			Item.distance = 0.f;
+			Item.position.set(0.f, 0.f, 0.f);
+			Item.alpha = 0.f;
+			Item.alpha_target = 0.f;
 			Item_P.y = y;
 			Item.normal = terrain_normal; // Save terrain normal here to feed the grass shader later.
 

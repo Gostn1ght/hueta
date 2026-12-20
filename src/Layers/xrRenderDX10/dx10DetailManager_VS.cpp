@@ -270,6 +270,7 @@ void CDetailManager::hw_Render_dump(const Fvector4& consts, const Fvector4& wave
 					c_storage = (Fvector4*)pVData;
 				}
 				VERIFY(c_storage);
+				if (!c_storage) continue;
 
 				u32 dwBatch = 0;
 
@@ -278,11 +279,15 @@ void CDetailManager::hw_Render_dump(const Fvector4& consts, const Fvector4& wave
 				for (; _vI != _vE; _vI++)
 				{
 					SlotItemVec* items = *_vI;
+					if (!items) continue;
 					SlotItemVecIt _iI = items->begin();
 					SlotItemVecIt _iE = items->end();
 					for (; _iI != _iE; _iI++)
 					{
-						SlotItem& Instance = **_iI;
+						SlotItem* pItem = *_iI;
+						if (!pItem || (reinterpret_cast<size_t>(pItem) & (alignof(SlotItem) - 1)) != 0)
+							continue;
+						SlotItem& Instance = *pItem;
 						u32 base = dwBatch * 4;
 
 						if (RImplementation.PHASE_NORMAL == RImplementation.phase)
@@ -350,8 +355,10 @@ void CDetailManager::hw_Render_dump(const Fvector4& consts, const Fvector4& wave
 								c_ExData = (Fvector4*)pExtraData;
 							}
 							VERIFY(c_storage);
+							if (!c_storage) break;
 						}
 					}
+					if (!c_storage) break;
 				}
 				// flush if nessecary
 				if (dwBatch)
