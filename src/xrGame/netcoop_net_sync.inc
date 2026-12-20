@@ -634,6 +634,12 @@ void client_on_own_death()
 	s_respawn_sent = false;
 	s_death_time = real_time_ms();
 	Msg("[Lost Zone] player died, respawn in %u s", respawn_delay_ms / 1000);
+	::luabind::functor<void> on_died;
+	if (ai().script_engine().functor("netcoop_client_compat.on_actor_died", on_died))
+	{
+		try { on_died(); }
+		catch (...) { Msg("! [Lost Zone] netcoop_client_compat.on_actor_died failed"); }
+	}
 }
 
 void client_death_frame()
@@ -675,9 +681,14 @@ bool client_death_key(int key)
 {
 	if (!s_own_dead || !pure_client())
 		return false;
+	const EGameActions action = get_binded_action(key);
+	// Never trap Escape (pause/main menu) or Console while waiting for respawn,
+	// e.g. if the server stalled or the player wants to disconnect cleanly.
+	if (action == kQUIT || action == kCONSOLE || action == kSCREENSHOT)
+		return false;
 	if (real_time_ms() - s_death_time < respawn_delay_ms || s_respawn_sent)
 		return true;
-	if (get_binded_action(key) != kJUMP)
+	if (action != kJUMP)
 		return true;
 	s_respawn_sent = true;
 	s_respawn_sent_time = real_time_ms();
@@ -687,6 +698,10 @@ bool client_death_key(int key)
 
 void client_sync_reset()
 {
+    extern bool g_bDisableAllInput;
+    extern bool g_block_all_except_movement;
+    g_bDisableAllInput = false;
+    g_block_all_except_movement = false;
     corpse_drag_client_state(false);
     s_client_perf_supported=false;
     // A different location server has a different time origin. Its first

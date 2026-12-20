@@ -179,6 +179,7 @@ bool server_corpse_drag_command(xrServer* server, xrClientData* client, LPCSTR t
 void server_corpse_drag_update(xrServer* server);
 bool server_corpse_dragging(CObject* object);
 bool script_pure_client();
+void client_start_game_reset();
 
 // ---- server ------------------------------------------------------------
 void server_on_auth(xrServer* server, xrClientData* CL, NET_Packet& P);

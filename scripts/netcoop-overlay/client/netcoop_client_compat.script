@@ -32,12 +32,63 @@ local player_state_ready = false
 local player_state_spawn_ready = false
 local next_player_state = 0
 local pending_player_state = nil
+local dead_ui_cleaned = false
+local inv_keybind_timer = nil
 
--- Clear modal UI registries and cached dialog instances left behind when a
--- server crash or disconnect tears down CLevel while a dialog (e.g. F7 spawner
--- or inventory) was still open: stale _GUIs entries kept KEYS_UNLOCK=false and
--- blocked every UI action / admin hotkey after reconnecting.
+-- ui_inventory.keybind_pass() caches time_global() in an upvalue K_Timer.
+-- Across disconnect/reconnect or map transitions time_global() rewinds to ~0,
+-- making `time_global() > K_Timer + 200` stay false for minutes and locking out
+-- inventory opening completely. Replace it with a clock-rollback-safe version.
+local function install_inventory_keybind_guard()
+	if not ui_inventory or ui_inventory.__lz_keybind_guard then return end
+	ui_inventory.__lz_keybind_guard = true
+	ui_inventory.keybind_pass = function()
+		local now = time_global and time_global() or 0
+		if inv_keybind_timer and inv_keybind_timer > now then
+			inv_keybind_timer = nil
+		end
+		if (not inv_keybind_timer) or (now > inv_keybind_timer + 200) then
+			inv_keybind_timer = now
+			return true
+		end
+		return false
+	end
+end
+
+local function force_hide_dialog(dlg)
+	if not dlg then return end
+	pcall(function()
+		if dlg.HideDialog then dlg:HideDialog() end
+	end)
+	pcall(function()
+		if dlg.Show then dlg:Show(false) end
+	end)
+end
+
+-- Clear modal UI registries, cached dialog instances, and movement/input locks
+-- left behind when a player dies with a menu open (e.g. F7 admin panel) or when
+-- a server crash/disconnect tears down CLevel while a dialog or animation ran.
 local function reset_stale_ui(clear_inventory, restore_input)
+	inv_keybind_timer = nil
+	if ui_debug_launcher and type(ui_debug_launcher.reset_ui) == "function" then
+		pcall(ui_debug_launcher.reset_ui)
+	end
+	if netcoop_admin_tp and type(netcoop_admin_tp.reset_ui) == "function" then
+		pcall(netcoop_admin_tp.reset_ui)
+	end
+	if type(_G._GUIs) == "table" then
+		local active = {}
+		for k, t in pairs(_G._GUIs) do active[k] = t end
+		for _, t in pairs(active) do
+			local path = type(t) == "table" and t.path
+			local inst = type(t) == "table" and t.instance
+			local mod = path and _G[path]
+			if type(mod) == "table" then
+				local dlg = (inst and mod[inst]) or mod.GUI
+				force_hide_dialog(dlg)
+			end
+		end
+	end
 	if type(_G.DestroyAll_UI) == "function" then
 		pcall(_G.DestroyAll_UI)
 	end
@@ -56,13 +107,34 @@ local function reset_stale_ui(clear_inventory, restore_input)
 		ui_debug_launcher.GUI5 = nil
 	end
 	if netcoop_admin_tp then
+		force_hide_dialog(netcoop_admin_tp.GUI)
 		netcoop_admin_tp.GUI = nil
 	end
 	if clear_inventory and ui_inventory then
+		force_hide_dialog(ui_inventory.GUI)
 		ui_inventory.GUI = nil
 	end
-	if restore_input and level and level.enable_input then pcall(level.enable_input) end
+	if actor_menu then
+		actor_menu.last_mode = 0
+		actor_menu.dead_body_searching = false
+		actor_menu.xr_meet_dialog_closed = true
+	end
+	if pda then
+		pda.dialog_closed = true
+	end
+	if restore_input then
+		if level and level.enable_input then pcall(level.enable_input) end
+		if game and game.only_allow_movekeys then pcall(game.only_allow_movekeys, false) end
+		if liz_fdda_input_manager then liz_fdda_input_manager.is_input_disabled = false end
+		if check_anim then check_anim.anim_playing = false end
+		if lam2 and type(lam2.stop_all_actions) == "function" then pcall(lam2.stop_all_actions) end
+	end
 	if level and level.show_indicators then pcall(level.show_indicators) end
+end
+
+function on_actor_died()
+	dead_ui_cleaned = true
+	reset_stale_ui(true, true)
 end
 
 -- The locally controlled Actor: set by the engine hook after spawn, or
@@ -140,7 +212,12 @@ end
 
 -- Engine hook (Level_network_spawn.cpp) after the local Actor is assigned.
 function on_actor_spawned(obj)
-	reset_stale_ui(false, false)
+	if axr_main and type(axr_main.ensure_pure_client_level_transition) == "function" then
+		pcall(axr_main.ensure_pure_client_level_transition)
+	end
+	install_inventory_keybind_guard()
+	dead_ui_cleaned = false
+	reset_stale_ui(true, false)
 	if netcoop_campfire_hands then netcoop_campfire_hands.before_actor_replaced() end
 	controlled_actor = obj
 	player_state_ready = false
@@ -154,6 +231,10 @@ function on_actor_spawned(obj)
 	-- Recover control and bind the new body before touching optional UI.
 	-- A stale HUD widget must not abort respawn with input still disabled.
 	if level and level.enable_input then level.enable_input() end
+	if game and game.only_allow_movekeys then pcall(game.only_allow_movekeys, false) end
+	if liz_fdda_input_manager then liz_fdda_input_manager.is_input_disabled = false end
+	if check_anim then check_anim.anim_playing = false end
+	if lam2 and type(lam2.stop_all_actions) == "function" then pcall(lam2.stop_all_actions) end
 	install_actor_lifecycle()
 	use_own_actor_id(obj)
 	if netcoop_pda and netcoop_pda.reset then
@@ -185,10 +266,14 @@ function on_actor_destroyed(obj, storage)
         controlled_actor_storage = nil
 		player_state_ready, next_player_state, pending_player_state = false, 0, nil
 		player_state_spawn_ready = false
+		dead_ui_cleaned = false
 		rawset(db, "actor", nil)
 		for _, name in ipairs({"netcoop_emission_view", "netcoop_psi_view"}) do
 			local module = _G[name]
 			if module and module.reset then pcall(module.reset) end
+		end
+		if axr_main and type(axr_main.mark_pure_client_level_ended) == "function" then
+			pcall(axr_main.mark_pure_client_level_ended)
 		end
 		reset_stale_ui(true, true)
 	end
@@ -208,6 +293,15 @@ install_actor_lifecycle = function()
     end
 	binder.update = function(self, ...)
 		if self.__netcoop_destroying or not owns_body(self) then return end
+		if self.object and self.object.alive and not self.object:alive() then
+			-- Close open admin/inventory/modal dialogs immediately on death before
+			-- bind_stalker's alive() early-return skips actor_on_update callbacks.
+			if not dead_ui_cleaned then
+				on_actor_died()
+			end
+		else
+			dead_ui_cleaned = false
+		end
 		if not player_state_spawn_ready then
 			-- BHS globals and raw limb keys can still describe the previous
 			-- body. Its first update must not kill this one before restore.
@@ -1831,6 +1925,8 @@ function on_level_reconnect()
 	door_next = 0
 	next_anim_guard = 0
 	next_player_state = 0
+	dead_ui_cleaned = false
+	install_inventory_keybind_guard()
 	reset_stale_ui(true, true)
 	if is_admin() then
 		sync_admin_tools(true, 2)
@@ -1846,6 +1942,7 @@ function on_level_reconnect()
 end
 
 function on_game_start()
+	install_inventory_keybind_guard()
 	reset_stale_ui(true, true)
 	admin_callbacks_installed = false
 	if is_admin() then

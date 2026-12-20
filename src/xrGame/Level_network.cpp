@@ -158,6 +158,7 @@ void CLevel::net_Stop()
 	netcoop::client_map_positions_reset();
 	netcoop::client_items_reset();
 	netcoop::client_sync_reset();
+	netcoop::client_start_game_reset();
 
     Msg("Device.LuaGC clear");
     Device.LuaGC.clear();

@@ -297,6 +297,7 @@ end
 -- ON GAME START
 --------------------------------------------------------------------------------------------------------------------
 local pure_client_started = false
+local pure_client_needs_transition = false
 local tracked_unique_calls = {}
 local unique_calls_wrapped = false
 
@@ -356,6 +357,34 @@ local function run_reconnect_hook(mod_name, fn_name)
 	end
 end
 
+function mark_pure_client_level_ended()
+	if pure_client_started then
+		pure_client_needs_transition = true
+	end
+end
+
+function on_pure_client_level_transition()
+	if not pure_client_started then return end
+	pure_client_needs_transition = false
+	printf("[Lost Zone] axr_main.on_game_start: pure-client level transition (reusing initialized modules)")
+	reattach_pure_client_unique_calls()
+	run_reconnect_hook("custom_functor_autoinject", "on_level_reconnect")
+	run_reconnect_hook("bind_campfire", "on_level_reconnect")
+	run_reconnect_hook("netcoop_client_compat", "on_level_reconnect")
+	run_reconnect_hook("vasgen_poppy_comet", "on_game_start")
+	run_reconnect_hook("vasgen_poppy_props", "on_game_start")
+	run_reconnect_hook("vasgen_poppy_puddle", "on_game_start")
+end
+
+function ensure_pure_client_level_transition()
+	-- On reconnects where the allocator reuses the previous CLevel address,
+	-- Level_network_spawn.cpp's static `started == level` skips start_game_callback.
+	-- Trigger the per-level reconnect hooks on the new actor spawn instead.
+	if pure_client_started and pure_client_needs_transition then
+		on_pure_client_level_transition()
+	end
+end
+
 function on_game_start()
 	gamma_net_compat.install()
 	local is_pure_client = (netcoop_pure_client and netcoop_pure_client()) and true or false
@@ -367,14 +396,7 @@ function on_game_start()
 			-- all ~400 modules double-wraps global hooks (e.g. UICellContainer.InitControls
 			-- -> infinite recursion / 0xE24C4A02 stack overflow on Grimwood transition).
 			-- Re-attach active AddUniqueCall loops to the new CLevel and run per-level resets.
-			printf("[Lost Zone] axr_main.on_game_start: pure-client level transition (reusing initialized modules)")
-			reattach_pure_client_unique_calls()
-			run_reconnect_hook("custom_functor_autoinject", "on_level_reconnect")
-			run_reconnect_hook("bind_campfire", "on_level_reconnect")
-			run_reconnect_hook("netcoop_client_compat", "on_level_reconnect")
-			run_reconnect_hook("vasgen_poppy_comet", "on_game_start")
-			run_reconnect_hook("vasgen_poppy_props", "on_game_start")
-			run_reconnect_hook("vasgen_poppy_puddle", "on_game_start")
+			on_pure_client_level_transition()
 			return
 		end
 	end

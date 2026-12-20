@@ -43,10 +43,21 @@ void CUIGameSP::HideShownDialogs()
 {
 	HideActorMenu();
 	//HidePdaMenu();
-	CUIDialogWnd* mir = TopInputReceiver();
-	if (mir && mir == TalkMenu)
+	for (int guard = 0; guard < 32; ++guard)
 	{
-		mir->HideDialog();
+		CUIDialogWnd* mir = TopInputReceiver();
+		if (!mir)
+			break;
+		if (mir == TalkMenu || netcoop::pure_client())
+		{
+			mir->HideDialog();
+			if (TopInputReceiver() == mir)
+				break;
+		}
+		else
+		{
+			break;
+		}
 	}
 }
 

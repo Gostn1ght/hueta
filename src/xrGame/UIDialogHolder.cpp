@@ -275,7 +275,41 @@ void CDialogHolder::OnFrame()
 void CDialogHolder::CleanInternals()
 {
 	while (!m_input_receivers.empty())
+	{
+		CUIDialogWnd* dlg = m_input_receivers.back().m_item;
 		m_input_receivers.pop_back();
+		if (dlg)
+		{
+			dlg->Show(false);
+			if (dlg->GetHolder() == this)
+				dlg->SetHolder(NULL);
+		}
+	}
+
+	for (size_t i = 0; i < m_dialogsToRender.size(); ++i)
+	{
+		if (m_dialogsToRender[i].enabled && m_dialogsToRender[i].wnd)
+		{
+			m_dialogsToRender[i].wnd->Show(false);
+			if (CUIDialogWnd* dlg = smart_cast<CUIDialogWnd*>(m_dialogsToRender[i].wnd))
+			{
+				if (dlg->GetHolder() == this)
+					dlg->SetHolder(NULL);
+			}
+		}
+	}
+	for (size_t i = 0; i < m_dialogsToRender_new.size(); ++i)
+	{
+		if (m_dialogsToRender_new[i].enabled && m_dialogsToRender_new[i].wnd)
+		{
+			m_dialogsToRender_new[i].wnd->Show(false);
+			if (CUIDialogWnd* dlg = smart_cast<CUIDialogWnd*>(m_dialogsToRender_new[i].wnd))
+			{
+				if (dlg->GetHolder() == this)
+					dlg->SetHolder(NULL);
+			}
+		}
+	}
 
 	m_dialogsToRender.clear();
 	m_dialogsToRender_new.clear();

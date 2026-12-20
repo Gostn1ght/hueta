@@ -13,18 +13,28 @@
 #include "../xrEngine/xr_object.h"
 #include "../xrEngine/IGame_Persistent.h"
 #include "UIGameCustom.h"
+#include "netcoop.h"
 
 // Netcoop client: creating the ALife simulator normally calls the game start
 // callback (_g.start_game_callback -> on_game_start of every GAMMA script,
 // which registers item animations, HUD, input and PDA callbacks). A client has
 // no simulator; call it once per level before the first object from the
 // server spawns, when the game (and its time) is already configured.
+static CLevel* s_netcoop_started_level = NULL;
+
+namespace netcoop
+{
+void client_start_game_reset()
+{
+	s_netcoop_started_level = NULL;
+}
+}
+
 static void netcoop_client_start_game(CLevel* level)
 {
-	static CLevel* started = NULL;
-	if (started == level || !strstr(Core.Params, "-netcoop") || level->Server || ai().get_alife() || !level->game)
+	if (s_netcoop_started_level == level || !strstr(Core.Params, "-netcoop") || level->Server || ai().get_alife() || !level->game)
 		return;
-	started = level;
+	s_netcoop_started_level = level;
 	::luabind::functor<void> start_game;
 	LPCSTR callback = pSettings->r_string("alife", "start_game_callback");
 	if (ai().script_engine().functor(callback, start_game))

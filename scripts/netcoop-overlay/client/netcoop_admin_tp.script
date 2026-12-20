@@ -238,13 +238,29 @@ function UIAdminMapTeleport:OnKeyboard(dik, keyboard_action)
 	return res
 end
 
+function reset_ui()
+	if GUI then
+		pcall(function() GUI:HideDialog() end)
+		pcall(function() GUI:Show(false) end)
+		GUI = nil
+	end
+	if Unregister_UI then
+		pcall(Unregister_UI, "UIAdminMapTeleport")
+	end
+end
+
 function UIAdminMapTeleport:Close()
-	self:HideDialog()
-	self:Show(false)
+	pcall(function() self:HideDialog() end)
+	pcall(function() self:Show(false) end)
 	GUI = nil
-	if self.owner and self.owner.ShowDialog then
-		self.owner:ShowDialog(true)
-		self.owner:Show(true)
+	if Unregister_UI then
+		pcall(Unregister_UI, "UIAdminMapTeleport")
+	end
+	if self.owner and self.owner.ShowDialog and (not (db and db.actor) or db.actor:alive()) then
+		pcall(function()
+			self.owner:ShowDialog(true)
+			self.owner:Show(true)
+		end)
 	end
 end
 
@@ -254,8 +270,8 @@ function start(owner)
 	end
 	if owner then
 		if owner:IsShown() then
-			owner:HideDialog()
-			owner:Show(false)
+			pcall(function() owner:HideDialog() end)
+			pcall(function() owner:Show(false) end)
 		end
 	else
 		hide_hud_inventory()
@@ -266,5 +282,8 @@ function start(owner)
 	if GUI and not GUI:IsShown() then
 		GUI:RefreshList()
 		GUI:ShowDialog(true)
+		if Register_UI then
+			pcall(Register_UI, "UIAdminMapTeleport", "netcoop_admin_tp")
+		end
 	end
 end

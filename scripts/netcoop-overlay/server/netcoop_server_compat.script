@@ -152,6 +152,34 @@ function install()
 		end
 	end
 
+	-- Dedicated server has no single local g_actor (g_actor can be NULL on maps
+	-- without an online anchor or right after a player dies, while Lua scripts
+	-- such as visual_memory_manager bind db.actor and call IsMoveState()).
+	-- C++ level.actor_moving_state() dereferences g_actor->MovingState() directly
+	-- and crashes the server (0xC0000005 at ActorMovingState+0x7). Never invoke
+	-- the raw C++ g_actor getter on a dedicated server.
+	local function guard_actor_moving_state()
+		if type(level) == "table" and level.actor_moving_state and not level.__netcoop_safe_moving_state then
+			pcall(function()
+				level.actor_moving_state = function() return 0 end
+				level.__netcoop_safe_moving_state = true
+			end)
+		end
+		local orig_is_move_state = rawget(_G, "IsMoveState")
+		if type(orig_is_move_state) == "function" and not _G.__netcoop_safe_is_move_state then
+			_G.__netcoop_safe_is_move_state = true
+			_G.IsMoveState = function(state, compare_state)
+				if compare_state == nil then
+					return false
+				end
+				return orig_is_move_state(state, compare_state)
+			end
+		end
+	end
+	if not (netcoop_pure_client and netcoop_pure_client()) then
+		guard_actor_moving_state()
+	end
+
 	-- A player's survival (hunger, thirst, sleep, psy, stamina, injuries,
 	-- hit effects) runs on that player's client. On the server these
 	-- callbacks ran for whichever player db.actor was bound to, with one
@@ -1699,6 +1727,24 @@ local function install_world_glowsticks()
 end
 
 function on_game_start()
+	if not (netcoop_pure_client and netcoop_pure_client()) then
+		if type(level) == "table" and level.actor_moving_state and not level.__netcoop_safe_moving_state then
+			pcall(function()
+				level.actor_moving_state = function() return 0 end
+				level.__netcoop_safe_moving_state = true
+			end)
+		end
+		local orig_is_move_state = rawget(_G, "IsMoveState")
+		if type(orig_is_move_state) == "function" and not _G.__netcoop_safe_is_move_state then
+			_G.__netcoop_safe_is_move_state = true
+			_G.IsMoveState = function(state, compare_state)
+				if compare_state == nil then
+					return false
+				end
+				return orig_is_move_state(state, compare_state)
+			end
+		end
+	end
 	install_world_glowsticks()
 	if netcoop_mechanic_policy then netcoop_mechanic_policy.install() end
 	install_squad_witnesses()
