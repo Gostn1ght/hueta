@@ -489,10 +489,14 @@ def orient_and_ground(arm_obj, meshes, scale):
     apply_xform(loc=False, rot=True, scl=True)
 
     # Check facing direction; rotate 180 deg around Z if facing -Y
+    # Note: glTF imports armatures with rotation_mode == 'QUATERNION', so edit matrix_world directly!
     dy, head_n, pelv_n = compute_facing_y(arm_obj, meshes)
     print(f"  Initial facing dy ({head_n} - {pelv_n}) = {dy:+.4f}")
     if dy < 0.0:
-        arm_obj.rotation_euler.z += math.pi
+        arm_obj.rotation_mode = "XYZ"
+        for m in meshes:
+            m.rotation_mode = "XYZ"
+        arm_obj.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ arm_obj.matrix_world
         bpy.context.view_layer.update()
         apply_xform(loc=False, rot=True, scl=False)
         dy2, _, _ = compute_facing_y(arm_obj, meshes)
