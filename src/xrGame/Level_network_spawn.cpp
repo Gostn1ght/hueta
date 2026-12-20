@@ -144,6 +144,24 @@ void CLevel::g_sv_Spawn(CSE_Abstract* E)
 	else psNET_Flags.set(NETFLAG_MINIMIZEUPDATES,FALSE);
 
 	// Client spawn
+	// Never construct and net_Destroy() a half-initialized duplicate object when an
+	// entity with the same ID is already present (triggers 0xC0000374 heap corruption
+	// in CAI_Stalker::net_Destroy -> luabind::detail::unref after rapid offline/online
+	// transitions such as noclip flight).
+	if (CObject* existing = Objects.net_Find(E->ID))
+	{
+		if (existing->getDestroy())
+		{
+			Objects.net_Unregister(existing);
+		}
+		else
+		{
+			Msg("! [Lost Zone] duplicate spawn ignored: id=%u incoming='%s' existing='%s'",
+			    E->ID, *E->s_name, existing->cName().c_str());
+			return;
+		}
+	}
+
 	//	T.Start		();
 	CObject* O = Objects.Create(*E->s_name);
 	// Msg				("--spawn--CREATE: %f ms",1000.f*T.GetAsync());

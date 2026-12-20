@@ -328,7 +328,7 @@ void CObjectList::net_Register(CObject* O)
 void CObjectList::net_Unregister(CObject* O)
 {
 	//R_ASSERT (O->ID() < 0xffff);
-	if (O->ID() < 0xffff) //demo_spectator can have 0xffff
+	if (O->ID() < 0xffff && map_NETID[O->ID()] == O) //demo_spectator can have 0xffff; never clobber a replacement with the same ID
 		map_NETID[O->ID()] = NULL;
 	/*
 	 xr_map<u32,CObject*>::iterator it = map_NETID.find(O->ID());
