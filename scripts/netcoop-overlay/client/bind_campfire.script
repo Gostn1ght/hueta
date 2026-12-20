@@ -1,0 +1,371 @@
+--[[
+
+	Modified by Tronex
+	2020/3/26
+	Lost Zone client overlay:
+	- Real 2.5 m interaction radius (dist_cf = 6.25 sqr; stock 2 sqr was 1.41 m 3D and missed barrel/hearth campfires).
+	- Clock-rollback safe timer across level switches / reconnects.
+	- Live object validation so stale entries never abort iteration.
+	- Do not let decorative barrels/grills/non-usable props under crosshair cancel campfire prompt.
+
+--]]
+
+local k_rain = 0
+local dist_cf = 6.25 --[meters^2] 2.5 m radius to interact with campfire (server reach is 3.5 m)
+campfires_all = {}
+
+local function get_live_campfire_pos(id, binder)
+	if not (binder and binder.campfire and binder.object) then return nil end
+	local live = level and level.object_by_id and level.object_by_id(id)
+	if not live then
+		campfires_all[id] = nil
+		return nil
+	end
+	local ok, pos = pcall(live.position, live)
+	if not ok or not pos then
+		campfires_all[id] = nil
+		return nil
+	end
+	binder.object = live
+	return pos
+end
+
+function get_nearby_campfire(dist, result)
+	if not db.actor then return false end
+	local limit = (dist or 2) + 4
+	local pos = db.actor:position()
+	local best_d, best_binder = limit + 1, nil
+	for id, binder in pairs(campfires_all) do
+		local cpos = get_live_campfire_pos(id, binder)
+		if cpos then
+			local d = pos:distance_to_sqr(cpos)
+			if d <= limit and d < best_d then
+				best_d = d
+				best_binder = binder
+			end
+		end
+	end
+	if best_binder then
+		if result == true then
+			return best_binder.campfire
+		elseif result == false then
+			return best_binder.object
+		else
+			return true
+		end
+	end
+	return false
+end
+
+function check_no_nearby_campfire()
+	local nearby = get_nearby_campfire(2.5)
+	return (not nearby)
+end
+
+function turn_off_campfires_by_smart_name(smart_name, use_rand)
+	local smart_campfires = db.campfire_table_by_smart_names[smart_name]
+	if smart_campfires ~= nil and not is_empty(smart_campfires) then
+		for k, v in pairs(smart_campfires) do
+			if (math.random(100) < 20) then
+				if (v.campfire and v.campfire:is_on()) then
+					v.campfire:turn_off()
+				end
+			end
+		end
+	end
+end
+
+function rain_pass()
+	local rain = level.rain_factor()
+	if (rain ~= nil) and (rain > 0 and rain < 0.5) then
+		return true
+	elseif (rain > 0.5) then
+		return (math.random(1, 2) == 1)
+	else
+		return true
+	end
+end
+
+function use_campfire(actor, zone, p) -- called from game_tutorials.xml
+	if not db.actor then return end
+	local pos = db.actor:position()
+	local best_d, best_binder = dist_cf + 1, nil
+	for id, binder in pairs(campfires_all) do
+		local cpos = get_live_campfire_pos(id, binder)
+		if cpos then
+			local d = pos:distance_to_sqr(cpos)
+			if d <= dist_cf and d < best_d then
+				best_d = d
+				best_binder = binder
+			end
+		end
+	end
+	if not best_binder then return end
+	if best_binder.campfire:is_on() then
+		campfire_go_off(best_binder.campfire)
+	else
+		local obj_item = db.actor:object("matches") or db.actor:object("box_matches")
+		if obj_item then
+			actor_on_item_use(obj_item, nil, best_binder.campfire)
+		else
+			actor_menu.set_msg(1, game.translate_string("st_ui_campfire_prereq"), 3)
+		end
+	end
+end
+
+function campfire_go_on(obj, cf)
+	local fire = cf or get_nearby_campfire(2.5, true)
+	if not fire then
+		return
+	end
+
+	if fire:is_on() then
+		return
+	end
+
+	if rain_pass() then
+		if (k_rain < 1) then
+			k_rain = k_rain + 1
+			actor_menu.set_msg(1, game.translate_string("st_camp_help"), 3)
+		end
+		actor_effects.play_item_fx("matches_script")
+		xr_sound.set_sound_play(AC_ID, "inv_matches")
+		fire:turn_on()
+	else
+		actor_effects.play_item_fx("matches_script")
+		actor_menu.set_msg(1, game.translate_string("st_fail"), 3)
+	end
+
+	utils_item.discharge(obj)
+end
+
+function campfire_go_off(cf)
+	local fire = cf or get_nearby_campfire(2.5, true)
+	if fire and fire:is_on() then
+		actor_effects.play_item_fx("matches_script")
+		fire:turn_off()
+	end
+end
+
+--------------------------------------------------------------------------------
+-- Callbacks
+--------------------------------------------------------------------------------
+local tutorial_ran = 0
+
+function actor_on_item_use(obj, _, cf)
+	local sec = obj:section()
+	if (sec == "matches") or (sec == "box_matches") then
+		campfire_go_on(obj, cf)
+	end
+end
+
+local function save_state(m_data)
+	empty_table(m_data.campfire_states)
+	for smart, t in pairs(db.campfire_table_by_smart_names) do
+		for id, binder in pairs(t) do
+			if (binder and binder.campfire) then
+				if (binder.campfire:is_on()) then
+					if not (m_data.campfire_states) then
+						m_data.campfire_states = {}
+					end
+					m_data.campfire_states[id] = true
+				end
+			end
+		end
+	end
+end
+
+local function on_before_save_input(flags, typ, text)
+	if (alife_storage_manager.get_state().enable_campfire_mode)
+	and (level_weathers.valid_levels[level.name()])
+	and check_no_nearby_campfire()
+	then
+		local str = strformat(game.translate_string("st_ui_no_save_campfire"), text)
+		actor_menu.set_msg(1, str, 4)
+		exec_console_cmd("main_menu off")
+		flags.ret = true
+	end
+end
+
+local function is_priority_target(obj)
+	if not obj then return false end
+	if obj.get_campfire and obj:get_campfire() then return false end
+	if IsStalker and IsStalker(obj) then return true end
+	if IsMonster and IsMonster(obj) then return true end
+	if IsInvbox and IsInvbox(obj) then return true end
+	if obj.is_inventory_item and obj:is_inventory_item() then return true end
+	local cls = obj.clsid and obj:clsid()
+	if cls and clsid and (cls == clsid.inventory_box or cls == clsid.inventory_box_s) then
+		return true
+	end
+	return false
+end
+
+trigger = 0
+delay = 225
+grok_delay = 0
+
+local function stop_campfire_tutorial()
+	if tutorial_ran > 0 then
+		tutorial_ran = 0
+		if game.has_active_tutorial() then
+			game.stop_tutorial()
+		end
+	end
+end
+
+function on_level_reconnect()
+	trigger = 0
+	grok_delay = 0
+	tutorial_ran = 0
+	for id, entry in pairs(campfires_all) do
+		if entry and entry.netcoop then
+			campfires_all[id] = nil
+		end
+	end
+end
+
+local function actor_on_net_destroy()
+	stop_campfire_tutorial()
+	on_level_reconnect()
+end
+
+local function actor_on_update()
+	if not db.actor then
+		return
+	end
+
+	local tg = time_global()
+	if not grok_delay or grok_delay > tg + delay * 4 then
+		trigger = 0
+		grok_delay = tg
+	end
+
+	if trigger == 0 then
+		grok_delay = tg + delay
+		trigger = 1
+	end
+
+	if trigger == 1 and tg >= grok_delay then
+		trigger = 0
+
+		local pos = db.actor:position()
+
+		-- Find nearest live campfire within interaction range
+		local best_id, best_binder, best_d = nil, nil, dist_cf + 1
+		for id, binder in pairs(campfires_all) do
+			local cpos = get_live_campfire_pos(id, binder)
+			if cpos then
+				local d = pos:distance_to_sqr(cpos)
+				if d <= dist_cf and d < best_d then
+					best_d = d
+					best_id = id
+					best_binder = binder
+				end
+			end
+		end
+
+		if not best_binder then
+			stop_campfire_tutorial()
+			return
+		end
+
+		-- Only yield to an actually interactable object (item, stash, NPC, mutant) closer than 1.8 m
+		local target = level.get_target_obj()
+		if target and is_priority_target(target) then
+			local ok_t, tpos = pcall(target.position, target)
+			if ok_t and tpos and pos:distance_to_sqr(tpos) <= 3.24 and pos:distance_to_sqr(tpos) < best_d then
+				stop_campfire_tutorial()
+				return
+			end
+		end
+
+		if not game.has_active_tutorial() then
+			tutorial_ran = best_id
+			if best_binder.campfire:is_on() then
+				game.start_tutorial("tutorial_campfire_extinguish")
+			else
+				game.start_tutorial("tutorial_campfire_ignite")
+			end
+		end
+	end
+end
+
+function on_game_start()
+	local function on_game_load()
+		if alife_storage_manager.get_state().enable_campfire_mode then
+			RegisterScriptCallback("on_before_save_input", on_before_save_input)
+		end
+	end
+	RegisterScriptCallback("on_game_load", on_game_load)
+	RegisterScriptCallback("actor_on_item_use", actor_on_item_use)
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("actor_on_net_destroy", actor_on_net_destroy)
+end
+
+--------------------------------------------------------------------------------
+-- Class "campfire_binder"
+--------------------------------------------------------------------------------
+function bind(obj)
+	obj:bind_object(campfire_binder(obj))
+end
+
+class "campfire_binder" (object_binder)
+
+function campfire_binder:__init(obj) super(obj)
+	self.campfire = obj:get_campfire()
+	if (USE_MARSHAL) then
+		RegisterScriptCallback("save_state", save_state)
+	end
+end
+
+function campfire_binder:reload(section)
+	object_binder.reload(self, section)
+end
+
+function campfire_binder:reinit()
+	object_binder.reinit(self)
+end
+
+function campfire_binder:net_spawn(se_abstract)
+	if not object_binder.net_spawn(self, se_abstract) then
+		return false
+	end
+	campfires_all[self.object:id()] = self
+
+	local id = self.object:id()
+	local m_data = alife_storage_manager.get_state()
+	if (m_data and m_data.campfire_states and m_data.campfire_states[id]) then
+		m_data.campfire_states[id] = nil
+	else
+		if (self.campfire and self.campfire:is_on()) then
+			self.campfire:turn_off()
+		end
+	end
+
+	local smart_name = string.gsub(self.object:name(), "_campfire_%d*", "")
+	if SIMBOARD.smarts_by_names[smart_name] then
+		if db.campfire_table_by_smart_names[smart_name] == nil then
+			db.campfire_table_by_smart_names[smart_name] = {}
+		end
+		db.campfire_table_by_smart_names[smart_name][id] = self
+	end
+
+	return true
+end
+
+function campfire_binder:net_destroy(se_abstract)
+	local id = self.object:id()
+	campfires_all[id] = nil
+	local smart_name = string.gsub(self.object:name(), "_campfire_%d*", "")
+	if SIMBOARD.smarts_by_names[smart_name] then
+		if (db.campfire_table_by_smart_names[smart_name]) then
+			db.campfire_table_by_smart_names[smart_name][id] = nil
+		end
+	end
+	object_binder.net_destroy(self)
+end
+
+function campfire_binder:update(delta)
+	object_binder.update(self, delta)
+end

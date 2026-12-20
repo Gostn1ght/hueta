@@ -341,6 +341,7 @@ void script_photo_zoom(float zoom);
 extern float g_netcoop_photo_zoom;
 void script_voice_radio_set(u16 actor, int freq, bool on);
 void client_campfire_spawned(CZoneCampfire* campfire);
+LPCSTR script_client_campfires();
 // Anomalies off on the server (netcoop_zones.inc): a client that comes later
 // gets them; an anomaly it spawns later takes that state.
 void zones_reset();

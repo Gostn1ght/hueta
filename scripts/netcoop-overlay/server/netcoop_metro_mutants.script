@@ -15,8 +15,16 @@ end
 
 local function online_players()
 	if netcoop_players and type(netcoop_players) == "function" then
-		local list = netcoop_players()
-		if type(list) == "table" then return list end
+		local raw = netcoop_players()
+		if type(raw) == "table" then return raw end
+		if type(raw) == "string" and level and level.object_by_id then
+			local out = {}
+			for tok in string.gmatch(raw, "%d+") do
+				local p = level.object_by_id(tonumber(tok))
+				if p then out[#out + 1] = p end
+			end
+			return out
+		end
 	end
 	if db and db.actor and db.actor:alive() then
 		return { db.actor }
@@ -154,8 +162,8 @@ function update()
 	if not st then return end
 
 	for id, entry in pairs(db.storage) do
-		local obj = entry and entry.object
-		if obj and obj.alive and obj:alive() then
+		local obj = level and level.object_by_id and level.object_by_id(id)
+		if obj and IsMonster and IsMonster(obj) and obj:alive() then
 			local sp = get_species(obj)
 			if sp == "mother_bear" then
 				update_mother_bear(obj, st)

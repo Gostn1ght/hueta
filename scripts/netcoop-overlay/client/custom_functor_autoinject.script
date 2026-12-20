@@ -407,12 +407,39 @@ end
 -- Adding
 local first_update_pending = true
 local functor_queue = {}
+local registered_functors = {}
+local registered_functor_order = {}
+local registered_overrides = {}
 
 local function add_to_queue(type, ...)
 	functor_queue[#functor_queue + 1] = {
 		type = type,
 		data = {...}
 	}
+end
+
+local function hydrate_gui(gui)
+	if not gui or gui.__cfa_hydrated then return end
+	gui.__cfa_hydrated = true
+	for i = 1, #registered_functor_order do
+		local name = registered_functor_order[i]
+		local rec = registered_functors[name]
+		if rec then
+			local ok, err = pcall(gui.add_custom_functor, gui, unpack(rec))
+			if not ok then
+				printf("! [custom_functor_autoinject] replay add_custom_functor(%s) failed: %s", tostring(name), tostring(err))
+			end
+		end
+	end
+	for slot = 1, 10 do
+		local rec = registered_overrides[slot]
+		if rec then
+			local ok, err = pcall(gui.override_functor, gui, unpack(rec))
+			if not ok then
+				printf("! [custom_functor_autoinject] replay override_functor(%s) failed: %s", tostring(slot), tostring(err))
+			end
+		end
+	end
 end
 
 local function process_queue()
@@ -422,6 +449,8 @@ local function process_queue()
 	end
 
 	printf("Custom functors, processing queue")
+
+	hydrate_gui(ui_inventory.GUI)
 
 	for i, v in ipairs(functor_queue) do
 		printf("Custom functors, type %s", v.type)
@@ -444,7 +473,13 @@ end
 
 local function actor_on_net_destroy()
 	-- Pure clients keep this module loaded across disconnects while ui_inventory.GUI
-	-- is torn down to nil; re-arm queueing so reconnect on_game_start never crashes.
+	-- is torn down to nil; re-arm queueing while preserving registered functors so
+	-- the fresh UIInventory on the next level gets all custom right-click actions.
+	first_update_pending = true
+	functor_queue = {}
+end
+
+function on_level_reconnect()
 	first_update_pending = true
 	functor_queue = {}
 end
@@ -457,17 +492,24 @@ function add_functor(name, cond_name, func_name, cond_action, func_action, overr
 	if not name then return end
 
 	local cond_action = cond_action or cond_name
+	if not registered_functors[name] then
+		registered_functor_order[#registered_functor_order + 1] = name
+	end
+	registered_functors[name] = {name, cond_name, func_name, cond_action, func_action, override_bags}
+
 	if not gui_ready() then
 		first_update_pending = true
 		add_to_queue("add_custom_functor", name, cond_name, func_name, cond_action, func_action, override_bags)
 		return
 	end
 
+	hydrate_gui(ui_inventory.GUI)
 	ui_inventory.GUI:add_custom_functor(name, cond_name, func_name, cond_action, func_action, override_bags)
 end
 
 function remove_functor(name)
 	if not name then return end
+	registered_functors[name] = nil
 
 	if not gui_ready() then
 		first_update_pending = true
@@ -485,12 +527,15 @@ function override_functor(slot, cond_name, func_name, cond_action, func_action, 
 	end
 
 	local cond_action = cond_action or cond_name
+	registered_overrides[slot] = {slot, cond_name, func_name, cond_action, func_action, override_bags}
+
 	if not gui_ready() then
 		first_update_pending = true
 		add_to_queue("override_functor", slot, cond_name, func_name, cond_action, func_action, override_bags)
 		return
 	end
 
+	hydrate_gui(ui_inventory.GUI)
 	ui_inventory.GUI:override_functor(slot, cond_name, func_name, cond_action, func_action, override_bags)
 end
 
@@ -499,6 +544,7 @@ function remove_override(slot)
 		printf("functor slot is not valid min 1, max 10, your slot: %s", slot)
 		return
 	end
+	registered_overrides[slot] = nil
 
 	if not gui_ready() then
 		first_update_pending = true

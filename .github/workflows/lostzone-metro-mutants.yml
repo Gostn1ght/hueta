@@ -37,23 +37,26 @@ jobs:
           cp -r /tmp/blender-xray/io_scene_xray "$ADDON_DIR"
           ls -la "$ADDON_DIR"
 
-      - name: Download Metro Mutants source GLBs from private release
+      - name: Download Metro Mutants source GLBs and Forest God FBXs from private release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/metro_src
+          mkdir -p /tmp/metro_src /tmp/god_forest_fbx
           gh release download metro-mutants-src --repo "${{ github.repository }}" --pattern "metro_mutants_glb.zip" --dir /tmp
           unzip -q /tmp/metro_mutants_glb.zip -d /tmp/metro_src
-          ls -lh /tmp/metro_src
+          gh release download metro-mutants-src --repo "${{ github.repository }}" --pattern "god_forest_fbx.zip" --dir /tmp
+          unzip -q /tmp/god_forest_fbx.zip -d /tmp/god_forest_fbx
+          ls -lh /tmp/metro_src /tmp/god_forest_fbx
 
-      - name: Convert all 10 GLBs to 11 X-Ray OGF4 models + DDS textures
+      - name: Convert all 10 GLBs + Forest God FBXs to 11 X-Ray OGF4 models + DDS textures
         run: |
           mkdir -p /tmp/metro_out
           /tmp/blender/blender --background --python tools/convert_metro_mutants.py -- \
             --input-dir /tmp/metro_src \
+            --fbx-dir /tmp/god_forest_fbx \
             --output-dir /tmp/metro_out
 
-      - name: Verify exported OGF and DDS files
+      - name: Verify exported OGF4 facing (+Z), centering, grounding, motions and DDS files
         run: |
           python3 - <<'EOF'
           import json, pathlib, struct
@@ -61,20 +64,102 @@ jobs:
           manifest = json.loads((out / "metro_mutants_manifest.json").read_text(encoding="utf-8"))
           assert not manifest["errors"], f"Errors: {manifest['errors']}"
           assert len(manifest["converted"]) == 11, f"Expected 11 species, got {len(manifest['converted'])}"
+
+          def ogf_bbox_and_bones(data):
+              pos = 0
+              bbox = None
+              bone_names = []
+              verts_by_bone = {}
+              def iter_chunks(buf, s, e):
+                  p = s
+                  while p + 8 <= e:
+                      cid, csz = struct.unpack_from("<II", buf, p)
+                      yield cid & 0x7fffffff, p + 8, csz
+                      p += 8 + csz
+              for cid, off, sz in iter_chunks(data, 0, len(data)):
+                  if cid == 1:  # OGF_HEADER (ver u8 + type u8 + shader u16 + bbox 6f)
+                      bbox = struct.unpack_from("<6f", data, off + 4)
+                  elif cid == 13:  # OGF_S_BONE_NAMES
+                      cnt = struct.unpack_from("<I", data, off)[0]
+                      q = off + 4
+                      for _ in range(cnt):
+                          z1 = data.index(b"\x00", q)
+                          bn = data[q:z1].decode("ascii", "ignore")
+                          z2 = data.index(b"\x00", z1 + 1)
+                          q = z2 + 1 + 60  # OBB (9 floats rot + 3 pos + 3 halfsize)
+                          bone_names.append(bn)
+                  elif cid == 9:  # OGF_CHILDREN
+                      for _, coff, csz in iter_chunks(data, off, off + sz):
+                          for scid, soff, ssz in iter_chunks(data, coff, coff + csz):
+                              if scid == 3:  # OGF_VERTICES
+                                  fmt, vcnt = struct.unpack_from("<II", data, soff)
+                                  p = soff + 8
+                                  if fmt == 0x12071980:  # 1-link (60B)
+                                      for _ in range(vcnt):
+                                          x, y, z = struct.unpack_from("<3f", data, p)
+                                          b = struct.unpack_from("<I", data, p + 56)[0]
+                                          verts_by_bone.setdefault(b, []).append((x, y, z))
+                                          p += 60
+                                  elif fmt == 0x240e3300 or fmt == 2:  # 2-link (64B)
+                                      for _ in range(vcnt):
+                                          b0, b1 = struct.unpack_from("<HH", data, p)
+                                          x, y, z = struct.unpack_from("<3f", data, p + 4)
+                                          verts_by_bone.setdefault(b0, []).append((x, y, z))
+                                          p += 64
+                                  elif fmt == 3:  # 3-link (72B)
+                                      for _ in range(vcnt):
+                                          b0 = struct.unpack_from("<H", data, p)[0]
+                                          x, y, z = struct.unpack_from("<3f", data, p + 6)
+                                          verts_by_bone.setdefault(b0, []).append((x, y, z))
+                                          p += 72
+                                  elif fmt == 4:  # 4-link (80B)
+                                      for _ in range(vcnt):
+                                          b0 = struct.unpack_from("<H", data, p)[0]
+                                          x, y, z = struct.unpack_from("<3f", data, p + 8)
+                                          verts_by_bone.setdefault(b0, []).append((x, y, z))
+                                          p += 80
+              return bbox, bone_names, verts_by_bone
+
           for sid, info in sorted(manifest["converted"].items()):
               ogf = out / "meshes" / "monsters" / "metro" / f"{sid}.ogf"
               assert ogf.exists() and ogf.stat().st_size > 1024, f"Bad OGF: {ogf}"
-              hdr = ogf.read_bytes()[:16]
-              cid, csz = struct.unpack_from("<II", hdr, 0)
-              ver = hdr[8]
+              data = ogf.read_bytes()
+              cid, csz = struct.unpack_from("<II", data, 0)
+              ver = data[8]
               assert cid == 1 and ver == 4, f"Not OGF4 header for {sid}: cid={cid} ver={ver}"
-              assert info["bone_count"] <= 64, f"Too many bones for {sid}: {info['bone_count']}"
-              print(f"OK OGF4 {sid:22s}: {ogf.stat().st_size:8d} B | bones={info['bone_count']:2d} | motions={info['motion_count']:2d} | head={info['bones']['bone_head']}")
+              assert info["bone_count"] <= 60, f"Too many bones for {sid}: {info['bone_count']}"
+              assert info["bbox"]["facing_dy"] > 0.0, f"Not facing +Y in Blender for {sid}"
+              bbox, bnames, vbb = ogf_bbox_and_bones(data)
+              assert bbox is not None, f"Missing OGF bbox for {sid}"
+              minx, miny, minz, maxx, maxy, maxz = bbox
+              cx = 0.5 * (minx + maxx)
+              cz = 0.5 * (minz + maxz)
+              assert abs(cx) < 0.25, f"{sid} off-center X: cx={cx:.3f}"
+              assert abs(cz) < 0.35, f"{sid} off-center Z: cz={cz:.3f}"
+              assert -0.15 <= miny <= 0.15, f"{sid} not grounded Y: miny={miny:.3f}"
+              # Verify actual X-Ray +Z facing in exported binary OGF vertices!
+              b_head = info["bones"]["bone_head"]
+              b_root = info["bones"]["root"]
+              hz = pz = None
+              for idx, bn in enumerate(bnames):
+                  pts = vbb.get(idx)
+                  if not pts:
+                      continue
+                  avg_z = sum(p[2] for p in pts) / len(pts)
+                  if bn == b_head:
+                      hz = avg_z
+                  if bn == b_root:
+                      pz = avg_z
+              if hz is not None and pz is not None and abs(hz - pz) > 0.05:
+                  assert hz > pz, f"{sid} BACKWARDS in OGF4! head_z={hz:.3f} <= root_z={pz:.3f}"
+              fbx_cnt = sum(1 for v in info["motion_sources"].values() if v.startswith("metro_fbx:"))
+              print(f"OK OGF4 {sid:22s}: {len(data):8d} B | bones={info['bone_count']:2d} | motions={info['motion_count']:2d} (fbx={fbx_cnt:2d}) | bbox_y=[{miny:+.2f},{maxy:+.2f}] cx={cx:+.2f} head_z-root_z={((hz-pz) if (hz is not None and pz is not None) else 0.0):+.2f}")
+
           dds_files = list((out / "textures").rglob("*.dds"))
           assert len(dds_files) >= 11, f"Too few DDS textures: {len(dds_files)}"
           for dds in dds_files:
               assert dds.read_bytes()[:4] == b"DDS ", f"Bad DDS magic: {dds}"
-          print(f"Verified {len(dds_files)} valid DDS textures.")
+          print(f"Verified {len(dds_files)} valid DDS textures and all 11 forward-facing OGF4 mutants.")
           EOF
 
       - name: Upload Metro Mutants gamedata artifact

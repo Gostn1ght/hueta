@@ -701,28 +701,56 @@ end
 -- them), so matches and "use" found no fire here. The fires within 30 m are
 -- listed every 2 s; lighting and putting out go to the server
 -- (netcoop_campfire.inc), which every client follows.
-local CAMPFIRE_RANGE, CAMPFIRE_EVERY = 30, 2000
+local CAMPFIRE_RANGE, CAMPFIRE_EVERY = 35, 500
 local campfire_next = 0
+local function register_client_campfire(list, obj)
+	if not (obj and obj.id and obj.get_campfire) then return end
+	local id = obj:id()
+	local existing = list[id]
+	if existing and existing.campfire then
+		existing.object = obj
+		return
+	end
+	local campfire = obj:get_campfire()
+	if campfire then
+		list[id] = { object = obj, campfire = campfire, netcoop = true }
+	end
+end
+
 local function campfires_near_update()
 	local list = bind_campfire and bind_campfire.campfires_all
-	if not (list and db.actor) or time_global() < campfire_next then return false end
-	campfire_next = time_global() + CAMPFIRE_EVERY
+	if not (list and db.actor) then return false end
+	local now = time_global()
+	if campfire_next > now + CAMPFIRE_EVERY * 4 then campfire_next = 0 end
+	if now < campfire_next then return false end
+	campfire_next = now + CAMPFIRE_EVERY
 	local pos = db.actor:position()
 	for id, entry in pairs(list) do
 		if entry.netcoop then
 			local cur = level.object_by_id(id)
 			local ok_pos, epos = false, nil
-			if cur and entry.object then ok_pos, epos = pcall(entry.object.position, entry.object) end
+			if cur then ok_pos, epos = pcall(cur.position, cur) end
 			if not cur or not ok_pos or not epos or epos:distance_to(pos) > CAMPFIRE_RANGE then
 				list[id] = nil
+			else
+				entry.object = cur
+			end
+		end
+	end
+	if netcoop_client_campfires then
+		local ids = netcoop_client_campfires() or ""
+		for tok in string.gmatch(ids, "%d+") do
+			local obj = level.object_by_id(tonumber(tok))
+			if obj then
+				local ok_p, cpos = pcall(obj.position, obj)
+				if ok_p and cpos and cpos:distance_to(pos) <= CAMPFIRE_RANGE then
+					register_client_campfire(list, obj)
+				end
 			end
 		end
 	end
 	level.iterate_nearest(pos, CAMPFIRE_RANGE, function(obj)
-		local campfire = obj and obj.get_campfire and obj:get_campfire()
-		if campfire and not list[obj:id()] then
-			list[obj:id()] = { object = obj, campfire = campfire, netcoop = true }
-		end
+		register_client_campfire(list, obj)
 	end)
 	return false
 end
@@ -754,7 +782,7 @@ local function install_campfire_hands()
 			return netcoop_campfire_hands.play(section, function()
 				local object = level.object_by_id(fire_id)
 				local item = item_id and level.object_by_id(item_id)
-				if not object or not db.actor or object:position():distance_to(db.actor:position()) > 3 then return end
+				if not object or not db.actor or object:position():distance_to(db.actor:position()) > 3.5 then return end
 				if ignition and (not item or item:section() ~= item_section or not item:parent() or item:parent():id() ~= db.actor:id()) then return end
 				local current = object:get_campfire()
 				if not current then return end
@@ -788,7 +816,10 @@ local function is_door(obj)
 end
 
 local function door_key(dik)
-	if not db.actor or time_global() < door_next or not netcoop_command then return end
+	if not db.actor or not netcoop_command then return end
+	local now = time_global()
+	if door_next > now + DOOR_EVERY * 4 then door_next = 0 end
+	if now < door_next then return end
 	local ok, use = pcall(bind_to_dik, key_bindings.kUSE)
 	if not ok or dik ~= use or level.get_target_dist() > DOOR_REACH then return end
 	local target = level.get_target_obj()
@@ -1775,6 +1806,7 @@ local unique_calls_installed = false
 local next_anim_guard = 0
 local function anim_guard_update()
 	local now = time_global()
+	if next_anim_guard > now + 4000 then next_anim_guard = 0 end
 	if now < next_anim_guard then return false end
 	next_anim_guard = now + 1000
 	if check_anim and check_anim.anim_playing and lam2 and type(lam2.is_running) == "function" then
@@ -1792,6 +1824,25 @@ end
 
 local function restore_hud_draw()
 	if get_console then pcall(function() get_console():execute("hud_draw on") end) end
+end
+
+function on_level_reconnect()
+	campfire_next = 0
+	door_next = 0
+	next_anim_guard = 0
+	next_player_state = 0
+	reset_stale_ui(true, true)
+	if is_admin() then
+		sync_admin_tools(true, 2)
+	end
+	pcall(function()
+		local state = alife_storage_manager.get_state()
+		if state and not state.new_game_relations then
+			state.new_game_relations = true
+		end
+	end)
+	init_event_managers()
+	campfires_near_update()
 end
 
 function on_game_start()

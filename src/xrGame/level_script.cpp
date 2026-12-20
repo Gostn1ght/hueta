@@ -2846,6 +2846,7 @@ void CLevel::script_register(lua_State* L)
 		def("netcoop_world_save", &netcoop::world_store_save_now),
 		def("netcoop_actor_login", &netcoop::script_actor_login),
 		def("netcoop_players", &netcoop::script_players),
+		def("netcoop_client_campfires", &netcoop::script_client_campfires),
         def("netcoop_actor_ready", &netcoop::script_actor_ready),
 		def("netcoop_vehicle_prompt", &netcoop::script_vehicle_prompt),
 		def("netcoop_vehicle_status", &netcoop::script_vehicle_status),

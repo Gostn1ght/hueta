@@ -296,8 +296,88 @@ end
 --------------------------------------------------------------------------------------------------------------------
 -- ON GAME START
 --------------------------------------------------------------------------------------------------------------------
+local pure_client_started = false
+local tracked_unique_calls = {}
+local unique_calls_wrapped = false
+
+local function attach_tracked_unique_call(functor_a)
+	if not (level and level.add_call and type(functor_a) == "function") then return end
+	local function wrapper()
+		if not tracked_unique_calls[functor_a] then
+			return true
+		end
+		local ok, done = pcall(functor_a)
+		if not ok then
+			printf("! [Lost Zone] AddUniqueCall handler failed: %s", tostring(done))
+			return false
+		end
+		if done then
+			tracked_unique_calls[functor_a] = nil
+			return true
+		end
+		return false
+	end
+	level.add_call(wrapper, function() end)
+end
+
+local function install_pure_client_unique_call_tracker()
+	if unique_calls_wrapped then return end
+	unique_calls_wrapped = true
+	_G.AddUniqueCall = function(functor_a)
+		if type(functor_a) ~= "function" then return end
+		if tracked_unique_calls[functor_a] then return end
+		tracked_unique_calls[functor_a] = true
+		attach_tracked_unique_call(functor_a)
+	end
+	_G.RemoveUniqueCall = function(functor_a)
+		tracked_unique_calls[functor_a] = nil
+	end
+end
+
+local function reattach_pure_client_unique_calls()
+	local list = {}
+	for fn, active in pairs(tracked_unique_calls) do
+		if active and type(fn) == "function" then
+			list[#list + 1] = fn
+		end
+	end
+	for i = 1, #list do
+		attach_tracked_unique_call(list[i])
+	end
+end
+
+local function run_reconnect_hook(mod_name, fn_name)
+	local mod = _G[mod_name]
+	local fn = type(mod) == "table" and mod[fn_name]
+	if type(fn) ~= "function" then return end
+	local ok, err = pcall(fn)
+	if not ok then
+		printf("! [Lost Zone] %s.%s() failed on reconnect: %s", tostring(mod_name), tostring(fn_name), tostring(err))
+	end
+end
+
 function on_game_start()
 	gamma_net_compat.install()
+	local is_pure_client = (netcoop_pure_client and netcoop_pure_client()) and true or false
+	if is_pure_client then
+		install_pure_client_unique_call_tracker()
+		if pure_client_started then
+			-- Pure clients keep the Lua VM alive across map switches and reconnects.
+			-- GAMMA scripts assume on_game_start() runs once per VM lifetime; re-running
+			-- all ~400 modules double-wraps global hooks (e.g. UICellContainer.InitControls
+			-- -> infinite recursion / 0xE24C4A02 stack overflow on Grimwood transition).
+			-- Re-attach active AddUniqueCall loops to the new CLevel and run per-level resets.
+			printf("[Lost Zone] axr_main.on_game_start: pure-client level transition (reusing initialized modules)")
+			reattach_pure_client_unique_calls()
+			run_reconnect_hook("custom_functor_autoinject", "on_level_reconnect")
+			run_reconnect_hook("bind_campfire", "on_level_reconnect")
+			run_reconnect_hook("netcoop_client_compat", "on_level_reconnect")
+			run_reconnect_hook("vasgen_poppy_comet", "on_game_start")
+			run_reconnect_hook("vasgen_poppy_props", "on_game_start")
+			run_reconnect_hook("vasgen_poppy_puddle", "on_game_start")
+			return
+		end
+	end
 	local ignore = { 
 		["_G.script"] = true,
 		["class_registrator.script"] = true,
@@ -337,6 +417,9 @@ function on_game_start()
 		if not ok then
 			printf("! [Lost Zone] %s.on_game_start() failed: %s", tostring(t[i]), tostring(err))
 		end
+	end
+	if is_pure_client then
+		pure_client_started = true
 	end
 end
 

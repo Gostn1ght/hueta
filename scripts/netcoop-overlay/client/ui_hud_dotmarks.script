@@ -4600,6 +4600,18 @@ function scan_nearby_entities(scan_radius)
 	local pos = db.actor and db.actor:center()
 	if not pos then return end
 	level.iterate_nearest(pos, scan_radius, scan_nearby_object)
+	if netcoop_pure_client and netcoop_pure_client() and bind_campfire and bind_campfire.campfires_all then
+		local r2 = (scan_radius or 10) * (scan_radius or 10)
+		for id, entry in pairs(bind_campfire.campfires_all) do
+			local obj = level.object_by_id(id)
+			if obj then
+				local ok_p, cpos = pcall(obj.position, obj)
+				if ok_p and cpos and pos:distance_to_sqr(cpos) <= r2 then
+					scan_nearby_object(obj)
+				end
+			end
+		end
+	end
 end
 
 --- @param position vector3

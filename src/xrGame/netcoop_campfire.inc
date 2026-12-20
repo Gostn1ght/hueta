@@ -13,6 +13,7 @@ static const float campfire_reach = 3.5f;
 static xr_map<u16, bool> s_campfires; // server: id -> burning
 static xr_map<u32, bool> s_campfire_synced; // server: ClientID -> got the full list
 static xr_map<u16, bool> s_campfire_pending; // client: state for a campfire not spawned yet
+static xr_map<u16, bool> s_client_campfires; // client: every live spawned CZoneCampfire id
 // Fuel (doc 43 L28): a fire a player lit burns this long in game time, then
 // goes out by itself; only these fires are looked at (no distant fire tick).
 // A fire an NPC lit burns 2-3 game hours too (owner 2026-10-13: no fire burns
@@ -28,6 +29,7 @@ void campfires_reset()
 	s_campfires.clear();
 	s_campfire_synced.clear();
 	s_campfire_pending.clear();
+	s_client_campfires.clear();
 	s_campfire_fuel_end.clear();
 	s_campfire_fuel_next = 0;
 }
@@ -191,9 +193,30 @@ void client_on_campfire(NET_Packet& P)
 
 void client_campfire_spawned(CZoneCampfire* campfire)
 {
+	if (!campfire) return;
+	s_client_campfires[campfire->ID()] = true;
 	auto pending = s_campfire_pending.find(campfire->ID());
 	if (pending == s_campfire_pending.end()) return;
 	const bool on = pending->second;
 	s_campfire_pending.erase(pending);
 	campfire->netcoop_apply(on);
+}
+
+LPCSTR script_client_campfires()
+{
+	static std::string list;
+	list.clear();
+	if (!pure_client() || !g_pGameLevel) return list.c_str();
+	for (auto it = s_client_campfires.begin(); it != s_client_campfires.end();)
+	{
+		CZoneCampfire* fire = smart_cast<CZoneCampfire*>(Level().Objects.net_Find(it->first));
+		if (!fire || fire->getDestroy())
+		{
+			it = s_client_campfires.erase(it);
+			continue;
+		}
+		list += make_string("%u ", unsigned(it->first));
+		++it;
+	}
+	return list.c_str();
 }
