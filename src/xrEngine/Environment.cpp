@@ -17,6 +17,7 @@
 //#include "resourcemanager.h"
 
 #include "IGame_Level.h"
+#include "IGame_Persistent.h"
 
 //#include "D3DUtils.h"
 #include "../xrcore/xrCore.h"
