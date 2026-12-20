@@ -50,14 +50,18 @@ void CKinematics::CalculateBones(BOOL bForceExact)
 			float dist_k = dist / perceived_dist;
 			float ssa = _max(Device.CalcSSADynamic(sphere.P, sphere.R), 0.0001f);
 			float ssa_k = IK_CALC_SSA / ssa;
-			update_rate_k = _min(6.f, _max(1.f, ssa_k));
 
 			// Visibility check, perform always
 			bool visibleCheck = (perceived_dist < IK_ALWAYS_CALC_DIST) || ::Render->ViewBase.testSphere_dirty(sphere.P, sphere.R);
 			if (!visibleCheck)
 			{
 				bForceExact = FALSE;
-				update_rate_k = _max(2.f, update_rate_k);
+				const float offscreen_cap = perceived_dist > 40.f ? 30.f : 10.f;
+				update_rate_k = _min(offscreen_cap, _max(2.f, ssa_k));
+			}
+			else
+			{
+				update_rate_k = _min(6.f, _max(1.f, ssa_k));
 			}
 
 			// screen space area check, perform when cvar is enabled and can be optimized
@@ -230,17 +234,23 @@ void CKinematics::Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 mask_channel, bool ig
 	pos.set(bi.mTransform);
 }
 
-void CKinematics::Bone_Calculate(CBoneData* bd, Fmatrix* parent)
+void CKinematics::Bone_Calculate_Internal(CBoneData* bd, Fmatrix* parent)
 {
 	if (!bd) return;
-	xrCriticalSectionGuard g(UCalc_Mutex2);
 	u16 SelfID = bd->GetSelfID();
 	if (SelfID >= LL_BoneCount()) return;
 	CBoneInstance& BONE_INST = LL_GetBoneInstance(SelfID);
 	CLBone(bd, BONE_INST, parent, u8(-1));
-	// Calculate children
+	// Calculate children without re-entering UCalc_Mutex2 on every single bone
 	for (xr_vector<CBoneData*>::iterator C = bd->children.begin(); C != bd->children.end(); C++)
-		if (*C) Bone_Calculate(*C, &BONE_INST.mTransform);
+		if (*C) Bone_Calculate_Internal(*C, &BONE_INST.mTransform);
+}
+
+void CKinematics::Bone_Calculate(CBoneData* bd, Fmatrix* parent)
+{
+	if (!bd) return;
+	xrCriticalSectionGuard g(UCalc_Mutex2);
+	Bone_Calculate_Internal(bd, parent);
 }
 
 void CKinematics::BoneChain_Calculate(const CBoneData* bd, CBoneInstance& bi, u8 mask_channel, bool ignore_callbacks)

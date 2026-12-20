@@ -254,7 +254,7 @@ class HostController
         DeleteFileW((folder_+L"\\idle_exit_"+std::to_wstring(m.plan.port)+L".txt").c_str());
         STARTUPINFOW si{sizeof(si)};si.dwFlags=STARTF_USESHOWWINDOW;si.wShowWindow=SW_HIDE;
         PROCESS_INFORMATION p{};
-        if(!CreateProcessW(exe_.c_str(),args.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW|BELOW_NORMAL_PRIORITY_CLASS,nullptr,root_.c_str(),&si,&p)) {
+        if(!CreateProcessW(exe_.c_str(),args.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW|NORMAL_PRIORITY_CLASS,nullptr,root_.c_str(),&si,&p)) {
             m.blocked=true;transition(m,"failed","CreateProcess Win32="+std::to_string(GetLastError()));return;
         }
         CloseHandle(p.hThread);m.process=p.hProcess;m.pid=p.dwProcessId;m.loading=true;m.expected=false;m.launched=GetTickCount64();

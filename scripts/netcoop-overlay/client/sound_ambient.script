@@ -281,7 +281,11 @@ local function actor_on_first_update()
 	update_settings()
 end
 
+local next_ambient_update = 0
 local function actor_on_update()
+	local now = time_global()
+	if now < next_ambient_update then return end
+	next_ambient_update = now + 200
 	local rain_factor = level.rain_factor()
 	local rain_volume = level.get_rain_volume()
 	local inside = GetEvent("current_safe_cover")

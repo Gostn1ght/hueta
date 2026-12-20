@@ -27,6 +27,21 @@ int main(){
  assert(!clip({0,std::numeric_limits<float>::quiet_NaN(),0},{0,-1,0},out,floor));
  // Source already below a face isn't teleported to an arbitrary overhead roof.
  assert(!clip({0,-2,0},{0,-3,0},out,floor));
+ // Walking horizontally across a convex hill/curb must never snap X/Z backwards.
+ auto convex_hill=[](Point a,Point b,Hit& hit){
+  // A bump exists between x=1 and x=3 up to y=0.25, while ground at x=4 is y=-0.05.
+  if(a.x<=3.f && b.x>=1.f){hit.position={1.5f,.20f,0};hit.fraction=.3f;hit.normal_y=.95f;return true;}
+  return false;
+ };
+ assert(!clip({0,0,0},{4.f,-.05f,0},out,convex_hill)&&out.x==4.f&&out.y==-.05f);
+ // Walking downhill under an overhead roof/bridge at y=2.0 must not snap onto the roof.
+ auto roof=[](Point a,Point b,Hit& hit){
+  if(a.y>=2.f && b.y<2.f){hit.position={b.x,2.f,b.z};hit.fraction=.5f;hit.normal_y=1.f;return true;}
+  return false;
+ };
+ assert(!clip({0,2.5f,0},{3.f,.5f,0},out,roof)&&out.x==3.f&&out.y==.5f);
+ // Penetrating a floor while moving horizontally lifts only Y without rolling back X/Z.
+ assert(clip({0,.2f,0},{4.f,-.1f,2.f},out,floor)&&out.x==4.f&&out.z==2.f&&out.y==.01f);
 }
 '''
 if os.environ.get('GITHUB_ACTIONS')!='true':raise SystemExit('Native checks run only in GitHub Actions')

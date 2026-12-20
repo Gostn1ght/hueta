@@ -15,6 +15,9 @@
 #include "SkeletonCustom.h"
 #include "../../xrEngine/fmesh.h"
 #include "../../xrCPU_Pipe/xrCPU_Pipe.h"
+#ifdef USE_DX11
+#include "xrRender_console.h"
+#endif
 
 shared_str s_bones_array_const;
 shared_str s_bones_array_prev_const;
@@ -57,7 +60,8 @@ void CSkeletonX::_Render(ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCount)
 	Fmatrix p_WV, p_WVP;
 
 #ifdef USE_DX11 //
-	if (RImplementation.o.ssfx_motionvectors)
+	const bool use_motion_vectors = RImplementation.o.ssfx_motionvectors && (ps_ssfx_taa.x > 0.f || ps_ssfx_motionblur.y > 0.f);
+	if (use_motion_vectors)
 	{
 		Parent->UpdateMotionHistory(Device.dwFrame, RCache.xforms.m_w);
 
@@ -106,7 +110,11 @@ void CSkeletonX::_Render(ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCount)
 		{
 			// Transfer matrices ( current and previous )
 			R_constant* array = RCache.get_c(s_bones_array_const);
+#ifdef USE_DX11
+			R_constant* array_prev = use_motion_vectors ? RCache.get_c(s_bones_array_prev_const) : nullptr;
+#else
 			R_constant* array_prev = RCache.get_c(s_bones_array_prev_const);
+#endif
 
 			u32 count = RMS_bonecount;
 			for (u32 mid = 0; mid < count; mid++)
@@ -118,7 +126,7 @@ void CSkeletonX::_Render(ref_geom& hGeom, u32 vCount, u32 iOffset, u32 pCount)
 				RCache.set_ca(&*array, id + 2, M._13, M._23, M._33, M._43);
 
 #ifdef USE_DX11
-				if (RImplementation.o.ssfx_motionvectors && array_prev)
+				if (use_motion_vectors && array_prev)
 				{
 					// Save previous transform
 					Fmatrix& Mprev = Parent->LL_GetBoneInstance(u16(mid)).mRenderTransform_prev;

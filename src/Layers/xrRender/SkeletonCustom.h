@@ -99,6 +99,7 @@ public:
 	BOOL						dbg_single_use_marker;
 #endif
 	void Bone_Calculate(CBoneData* bd, Fmatrix* parent);
+	void Bone_Calculate_Internal(CBoneData* bd, Fmatrix* parent);
 	void CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0));
 
 	void BoneChain_Calculate(const CBoneData* bd, CBoneInstance& bi, u8 channel_mask, bool ignore_callbacks);

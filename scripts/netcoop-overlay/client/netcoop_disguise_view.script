@@ -1,11 +1,14 @@
 -- Present the authority's suspicion in the original disguise HUD widget.
-local actor_id, active, value, displayed, next_draw = nil,false,0,1,0
+local actor_id, active, value, displayed, next_draw, shown = nil,false,0,1,0,false
 local function hide()
+ if not shown then return end
+ shown=false
  local hud=get_hud and get_hud()
  if hud and hud:GetCustomStatic("bar_disguise") then hud:RemoveCustomStatic("bar_disguise") end
 end
 function reset()
  actor_id,active,value,displayed,next_draw=nil,false,0,1,0
+ shown=true
  hide()
 end
 function receive(data)
@@ -28,6 +31,7 @@ function update()
  if not hud then return end
  local bar=hud:GetCustomStatic("bar_disguise")
  if not bar then hud:AddCustomStatic("bar_disguise",true);bar=hud:GetCustomStatic("bar_disguise") end
+ shown=bar~=nil
  local wnd=bar and bar:wnd()
  if not wnd then return end
  wnd:SetAutoDelete(true)

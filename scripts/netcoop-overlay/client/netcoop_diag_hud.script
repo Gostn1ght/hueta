@@ -41,7 +41,7 @@ local function install_error_hook()
 	hooked_printf = true
 	local orig_printf = _G.printf
 	_G.printf = function(fmt, ...)
-		if type(fmt) == "string" then
+		if type(fmt) == "string" and (enabled or string.byte(fmt, 1) == 33) then
 			local ok, formatted = pcall(string.format, fmt, ...)
 			if ok then record_error(formatted) else record_error(fmt) end
 		end

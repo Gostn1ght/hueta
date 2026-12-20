@@ -618,7 +618,7 @@ void CRender::Render()
 		HW.pContext->ClearDepthStencilView(HW.pBaseZB, D3D_CLEAR_DEPTH, 1.0f, 0);
 	}*/
 
-	if (RImplementation.o.ssfx_motionvectors)
+	if (RImplementation.o.ssfx_motionvectors && (ps_ssfx_taa.x > 0.f || ps_ssfx_motionblur.y > 0.f))
 	{
 		Target->u_setrt(Device.dwWidth, Device.dwHeight, 0, 0, Target->rt_ssfx_motion_vectors->pRT, 0);
 
@@ -845,8 +845,8 @@ void CRender::Render()
 		{
 			static bool sss_rendered, sss_extended_rendered;
 
-			// SSS Shadows
-			if (ps_ssfx_sss_quality.z > 0)
+			// SSS Shadows (skip full-screen sun raymarch at night / indoors when bSUN is false)
+			if (bSUN && ps_ssfx_sss_quality.z > 0)
 			{
 				Target->phase_ssfx_sss();
 				sss_rendered = true;

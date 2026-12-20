@@ -399,7 +399,7 @@ BOOL CCustomZone::net_Spawn(CSE_Abstract* DC)
 
 	bool render_ver_allowed = !br1 || (br1 && m_zone_flags.test(eIdleLightR1));
 
-	if (m_zone_flags.test(eIdleLight) && render_ver_allowed)
+	if (!g_dedicated_server && m_zone_flags.test(eIdleLight) && render_ver_allowed)
 	{
 		m_pIdleLight = ::Render->light_create();
 		m_pIdleLight->set_shadow(!!m_zone_flags.test(eIdleLightShadow));
@@ -416,7 +416,7 @@ BOOL CCustomZone::net_Spawn(CSE_Abstract* DC)
 	else
 		m_pIdleLight = NULL;
 
-	if (m_zone_flags.test(eBlowoutLight))
+	if (!g_dedicated_server && m_zone_flags.test(eBlowoutLight))
 	{
 		m_pLight = ::Render->light_create();
 		m_pLight->set_shadow(true);
@@ -426,7 +426,8 @@ BOOL CCustomZone::net_Spawn(CSE_Abstract* DC)
 
 	setEnabled(TRUE);
 
-	PlayIdleParticles();
+	if (!g_dedicated_server)
+		PlayIdleParticles();
 
 	m_iPreviousStateTime = m_iStateTime = 0;
 

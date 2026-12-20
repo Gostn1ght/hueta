@@ -197,7 +197,7 @@ void IGame_Level::OnFrame()
 	g_hud->OnFrame();
 
 	// Ambience
-	if (Sounds_Random.size() && (Device.dwTimeGlobal > Sounds_Random_dwNextTime))
+	if (!g_dedicated_server && Sounds_Random.size() && (Device.dwTimeGlobal > Sounds_Random_dwNextTime))
 	{
 		Sounds_Random_dwNextTime = Device.dwTimeGlobal + ::Random.randI(10000, 20000);
 		Fvector pos;

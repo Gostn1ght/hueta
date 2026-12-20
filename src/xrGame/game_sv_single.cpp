@@ -538,7 +538,7 @@ bool netcoop_combat_pinned(u16 id)
 	if (pin < 0.f)
 	{
 		LPCSTR option = strstr(Core.Params, "-netcoop_combat_pin=");
-		pin = option ? _max(0.f, float(atof(option + xr_strlen("-netcoop_combat_pin=")))) : 600.f;
+		pin = option ? _max(0.f, float(atof(option + xr_strlen("-netcoop_combat_pin=")))) : 300.f;
 	}
 	CCustomMonster* monster = smart_cast<CCustomMonster*>(Level().Objects.net_Find(id));
 	if (!monster || !monster->g_Alive())

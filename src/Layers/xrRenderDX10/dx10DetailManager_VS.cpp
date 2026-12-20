@@ -285,7 +285,8 @@ void CDetailManager::hw_Render_dump(const Fvector4& consts, const Fvector4& wave
 						SlotItem& Instance = **_iI;
 						u32 base = dwBatch * 4;
 
-						Instance.alpha += GoToValue(Instance.alpha, Instance.alpha_target);
+						if (RImplementation.PHASE_NORMAL == RImplementation.phase)
+							Instance.alpha += GoToValue(Instance.alpha, Instance.alpha_target);
 
 						float scale = Instance.scale_calculated;
 
@@ -341,6 +342,12 @@ void CDetailManager::hw_Render_dump(const Fvector4& consts, const Fvector4& wave
 								                          hw_BatchSize * sizeof(Fvector4) * 4,
 								                          &pVData, 0, 0);
 								c_storage = (Fvector4*)pVData;
+							}
+							if (c_ExData)
+							{
+								void* pExtraData;
+								RCache.get_ConstantDirect(strExData, hw_BatchSize * sizeof(Fvector4), &pExtraData, 0, 0);
+								c_ExData = (Fvector4*)pExtraData;
 							}
 							VERIFY(c_storage);
 						}

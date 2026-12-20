@@ -255,7 +255,7 @@ void CRenderTarget::phase_ssfx_ssr()
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
 	// COPY SSR RESULT ( ACC ) ////////////////////////////////////////////
-	HW.pContext->CopyResource(rt_ssfx_ssr->pTexture->surface_get(), rt_ssfx->pTexture->surface_get());
+	HW.pContext->CopyResource(rt_ssfx_ssr->pSurface, rt_ssfx->pSurface);
 
 	// Disable/Enable Blur if the value is <= 0
 	//if (ps_ssfx_ssr.y > 0 || ps_ssfx_ssr.x > 1.0)
@@ -411,7 +411,7 @@ void CRenderTarget::phase_ssfx_volumetric_blur()
 	RCache.set_Geometry(g_combine);
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-	HW.pContext->CopyResource(rt_Generic_2->pTexture->surface_get(), rt_ssfx_accum->pTexture->surface_get());
+	HW.pContext->CopyResource(rt_Generic_2->pSurface, rt_ssfx_accum->pSurface);
 };
 
 void CRenderTarget::phase_ssfx_water_blur()
@@ -474,7 +474,7 @@ void CRenderTarget::phase_ssfx_water_blur()
 	}
 	else
 	{
-		HW.pContext->CopyResource(rt_ssfx_temp2->pTexture->surface_get(), rt_ssfx_temp->pTexture->surface_get());
+		HW.pContext->CopyResource(rt_ssfx_temp2->pSurface, rt_ssfx_temp->pSurface);
 
 		u_setrt(rt_ssfx_temp, 0, 0, NULL);
 		RCache.set_CullMode(CULL_NONE);
@@ -624,7 +624,7 @@ void CRenderTarget::phase_ssfx_sss()
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
 
-	HW.pContext->CopyResource(rt_ssfx_sss->pTexture->surface_get(), rt_ssfx_temp2->pTexture->surface_get());
+	HW.pContext->CopyResource(rt_ssfx_sss->pSurface, rt_ssfx_temp2->pSurface);
 
 };
 
@@ -780,6 +780,7 @@ void CRenderTarget::phase_ssfx_sss_ext(light_Package& LP)
 			CheckPackage = false;
 		}
 
+		bool any_ext_light = false;
 		for (int slot = 0; slot < 8; slot++)
 		{
 			if (LightSlot[slot])
@@ -832,16 +833,32 @@ void CRenderTarget::phase_ssfx_sss_ext(light_Package& LP)
 
 					// ( Reminder ) The value is inverted ( 1.0 = Fadeout ~ 0.0 = Full Visible )
 					Lights_Array[slot].set(L_pos.x, L_pos.y, L_pos.z, std::max(MaxAtte, Atte));
-
+					any_ext_light = true;
 				}
 			}
 		}
+
+		// Skip all 3 full-res raymarch passes + 2 full-res copies when no shadowed lights are active.
+		static bool sss_ext_dirty = true;
+		if (!any_ext_light)
+		{
+			if (sss_ext_dirty)
+			{
+				sss_ext_dirty = false;
+				FLOAT ClearOne[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+				if (rt_ssfx_sss_tmp && rt_ssfx_sss_tmp->pRT) HW.pContext->ClearRenderTargetView(rt_ssfx_sss_tmp->pRT, ClearOne);
+				if (rt_ssfx_sss_ext && rt_ssfx_sss_ext->pRT) HW.pContext->ClearRenderTargetView(rt_ssfx_sss_ext->pRT, ClearOne);
+				if (rt_ssfx_sss_ext2 && rt_ssfx_sss_ext2->pRT) HW.pContext->ClearRenderTargetView(rt_ssfx_sss_ext2->pRT, ClearOne);
+			}
+			return;
+		}
+		sss_ext_dirty = true;
 	}
 
 	RCache.set_Geometry(g_combine);
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-	HW.pContext->CopyResource(rt_ssfx_sss_ext->pTexture->surface_get(), rt_ssfx_sss_tmp->pTexture->surface_get());
+	HW.pContext->CopyResource(rt_ssfx_sss_ext->pSurface, rt_ssfx_sss_tmp->pSurface);
 
 	// SSS Ext 2 -------------------------------------------------------
 
@@ -869,7 +886,7 @@ void CRenderTarget::phase_ssfx_sss_ext(light_Package& LP)
 	RCache.set_Geometry(g_combine);
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-	HW.pContext->CopyResource(rt_ssfx_sss_ext2->pTexture->surface_get(), rt_ssfx_sss_tmp->pTexture->surface_get());
+	HW.pContext->CopyResource(rt_ssfx_sss_ext2->pSurface, rt_ssfx_sss_tmp->pSurface);
 
 	// Combine ---------------------------------------------------------
 
@@ -959,7 +976,7 @@ void CRenderTarget::phase_ssfx_fog_scattering()
 
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-	HW.pContext->CopyResource(rt_Generic_0->pTexture->surface_get(), dest_rt->pTexture->surface_get());
+	HW.pContext->CopyResource(rt_Generic_0->pSurface, dest_rt->pSurface);
 
 }
 
@@ -998,7 +1015,7 @@ void CRenderTarget::phase_ssfx_motion_blur()
 	RCache.set_Geometry(g_combine);
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-	HW.pContext->CopyResource(rt_Generic_0->pTexture->surface_get(), dest_rt->pTexture->surface_get());
+	HW.pContext->CopyResource(rt_Generic_0->pSurface, dest_rt->pSurface);
 }
 
 #endif

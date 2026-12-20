@@ -4526,6 +4526,10 @@ function scan_nearby_object(obj, id)
 	obj = obj or get_game_object(id)
 	if not obj then return end
 	local name = obj:name()
+	local now = time_global()
+	scanned_ignored = scanned_ignored or {}
+	local ign = scanned_ignored[id]
+	if ign and ign.name == name and ign.until_t and now < ign.until_t then return end
 	local _
 	if scanned[id] then
 		-- Skip previously-scanned IDs if their name matches, otherwise clear the table entry assuming it's a reused ID
@@ -4553,6 +4557,8 @@ function scan_nearby_object(obj, id)
 		_ = debuglogs and dl("Scanning unmarked object %s | clsid %s | [%s]", name_id, cls, sec)
 		local args  = get_args_for_valid_objects(id)
 		if not args then
+			local misses = (ign and ign.name == name) and (ign.misses + 1) or 1
+			scanned_ignored[id] = { name = name, misses = misses, until_t = misses >= 2 and (now + 5000) or 0 }
 			return
 		end
 
@@ -4567,14 +4573,23 @@ function scan_nearby_object(obj, id)
 		SendScriptCallback("dotmarks_on_before_marker_init", args)
 		if not args.ret_value then
 			dl("Marker init for %s cancelled by callback, aborting", name_id)
+			local misses = (ign and ign.name == name) and (ign.misses + 1) or 1
+			scanned_ignored[id] = { name = name, misses = misses, until_t = misses >= 2 and (now + 5000) or 0 }
 			return
 		end
 		args.ret_value = nil
 		setup_marker_for_object(id, args)
 		-- Classification may run before inventory metadata or an addon table
-		-- has arrived on a network client. Only cache successful markers;
-		-- otherwise that startup miss permanently hid every existing object.
-		if hmm:GetMarker(m_id) then scanned[id] = name end
+		-- has arrived on a network client. Cache positive markers permanently,
+		-- allow one immediate retry on startup miss, and then TTL-backoff 5 s
+		-- so non-interactive props are not re-classified every scan cycle.
+		if hmm:GetMarker(m_id) then
+			scanned[id] = name
+			scanned_ignored[id] = nil
+		else
+			local misses = (ign and ign.name == name) and (ign.misses + 1) or 1
+			scanned_ignored[id] = { name = name, misses = misses, until_t = misses >= 2 and (now + 5000) or 0 }
+		end
 	end
 end
 

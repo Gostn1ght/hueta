@@ -1180,6 +1180,12 @@ void CLevel::OnFrame()
 		else
 			script_gc();
 	}
+	else if (ai().script_engine().lua())
+	{
+		// Keep LuaJIT GC incremental on the main thread when parallel GC is
+		// disabled on dedicated servers so GC never pauses frames for 50-150 ms.
+		lua_gc(ai().script_engine().lua(), LUA_GCSTEP, 40);
+	}
 	if (pStatGraphR)
 	{
 		static float fRPC_Mult = 10.0f;

@@ -285,8 +285,8 @@ void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* e)
 		}
 #endif
 #ifdef	USE_IK
-		if (etStalker == m_eType || etActor == m_eType || (m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData() &&
-			m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData()->section_exist("ik")))
+		if (!g_dedicated_server && (etStalker == m_eType || etActor == m_eType || (m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData() &&
+			m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData()->section_exist("ik"))))
 			CreateIKController();
 #endif
 		VERIFY(pSettings);

@@ -166,8 +166,6 @@ void CDetailManager::cache_Decompress(Slot* S)
 #endif
 
 			CDetail* Dobj = objects[DS.r_id(index)];
-			SlotItem* ItemP = poolSI.create();
-			SlotItem& Item = *ItemP;
 
 			// Position (XZ)
 			float rx = (float(x) / float(d_size)) * dm_slot_size + D.vis.box.min.x;
@@ -185,6 +183,7 @@ void CDetailManager::cache_Decompress(Slot* S)
 			Fvector dir;
 			dir.set(0, -1, 0);
 			Fvector3 terrain_normal;
+			terrain_normal.set(0, 1, 0);
 
 			float r_u, r_v, r_range;
 			for (u32 tid = 0; tid < triCount; tid++)
@@ -211,6 +210,8 @@ void CDetailManager::cache_Decompress(Slot* S)
 			if (DotP > -(1.0f - r_scale.randF(ps_ssfx_terrain_grass_slope * 0.8f, ps_ssfx_terrain_grass_slope))) continue;
 
 			if (y < D.vis.box.min.y) continue;
+			SlotItem* ItemP = poolSI.create();
+			SlotItem& Item = *ItemP;
 			Item_P.y = y;
 			Item.normal = terrain_normal; // Save terrain normal here to feed the grass shader later.
 

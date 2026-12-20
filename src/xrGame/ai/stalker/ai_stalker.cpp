@@ -1247,7 +1247,8 @@ void CAI_Stalker::UpdateCL()
                     m_netcoop_anim_mode = NET_Last.anim_mode;
                     for (int i = 0; i < 3; ++i) m_netcoop_anim[i] = NET_Last.anim[i];
                     const u16 slot = NET_Last.active_slot;
-                    if (slot == NO_ACTIVE_SLOT || (slot <= inventory().LastSlot() && inventory().ItemFromSlot(slot)))
+                    if ((slot == NO_ACTIVE_SLOT || (slot <= inventory().LastSlot() && inventory().ItemFromSlot(slot))) &&
+                        inventory().GetActiveSlot() != slot)
                         inventory().SetActiveSlot(slot);
                     if (CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem()))
                         {
@@ -1364,6 +1365,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 			// On a pure netcoop client this NPC is a server-driven puppet: no AI here.
 			if (g_Alive() && !(Remote() && netcoop::pure_client()))
 			{
+				netcoop::ProfileScope netcoop_profile(netcoop::prof_ai);
 				animation().play_delayed_callbacks();
 
 				::luabind::functor<bool> funct;

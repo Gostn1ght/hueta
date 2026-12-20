@@ -42,9 +42,18 @@ void CDetailManager::hw_Load()
 
 void CDetailManager::hw_Load_Geom()
 {
-	// Analyze batch-size
+	// Analyze batch-size (DX11 shaders support 240-tuft batches, capped to 16-bit IB safety)
+#if defined(USE_DX11)
+	u32 max_verts = 1;
+	for (u32 o = 0; o < objects.size(); o++)
+		if (objects[o] && objects[o]->number_vertices > max_verts)
+			max_verts = objects[o]->number_vertices;
+	hw_BatchSize = _min((u32)240, (u32)65000 / max_verts);
+	clamp(hw_BatchSize, (u32)1, (u32)240);
+#else
 	hw_BatchSize = (u32(HW.Caps.geometry.dwRegisters) - c_hdr) / c_size;
 	clamp(hw_BatchSize, (u32)0, (u32)64);
+#endif
 	Msg("* [DETAILS] VertexConsts(%d), Batch(%d)", u32(HW.Caps.geometry.dwRegisters), hw_BatchSize);
 
 	// Pre-process objects

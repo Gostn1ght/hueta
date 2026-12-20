@@ -203,11 +203,14 @@ function load_settings()
 	return settings
 end
 
+local speedTmp = vector()
 function speedSaver()
+	local dt = device().time_delta
+	if dt <= 0 then return end
 	local pos = db.actor:position()
-	local speed = vector():set(pos):sub(savedSpeedPos):mul(1 / device().time_delta)
+	speedTmp:set(pos):sub(savedSpeedPos):mul(1 / dt)
 	savedSpeedPos = pos
-	savedSpeed = speed
+	savedSpeed:set(speedTmp)
 end
 
 local gizmosInitialized = false
@@ -439,16 +442,17 @@ function checkClimbPrecondition()
 end
 
 local tg = 0
+local checkActorPosTmp = vector()
 function checkLedgeGrabbing()
 	if climbActive then return end
 	if not settings.enable then return reset() end
+	-- Throttle BEFORE allocating vectors or running 15-30 ODE/CDB raycasts
+	local t = time_global()
+	local step = max(settings.throttleCheck or 0, 120)
+	if t - tg < step then
+		return
+	end
 	if not checkClimbPrecondition() then return reset() end
-	local actorPos = vector():set(
-		device().cam_pos.x,
-		db.actor:position().y,
-		device().cam_pos.z
-	)
-	local actorDir = device().cam_dir
 	local realActorPos = db.actor:position()
 	local realActorDir = db.actor:direction()
 
@@ -461,13 +465,14 @@ function checkLedgeGrabbing()
 
 	savedActorPos = realActorPos
 	savedActorDir = realActorDir
+	tg = max(t, tg + step)
 
-	-- Throttle
-	local t = time_global()
-	if t - tg < settings.throttleCheck then
-		return
-	end
-	tg = max(t, tg + settings.throttleCheck)
+	local actorPos = checkActorPosTmp:set(
+		device().cam_pos.x,
+		realActorPos.y,
+		device().cam_pos.z
+	)
+	local actorDir = device().cam_dir
 
 	-- Check if player has possibility to initiate climb
 	local collisionPos

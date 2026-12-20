@@ -637,6 +637,32 @@ void CPhysicsShellHolder::netcoop_physics_import(NET_Packet& P)
 	if (!m_netcoop_physics.empty())
 	{
 		if (s32(snapshot.stamp - m_netcoop_physics.back().stamp) <= 0) return;
+		// Periodic sleeping-prop heartbeats that match the already-settled pose
+		// do not need to wake ODE, rebuild bones, or thrash the spatial tree.
+		if (m_netcoop_flight_frame == 0xFFFFFFFFu && PPhysicsShell() && PPhysicsShell() == m_netcoop_replica_shell &&
+			snapshot.states.size() == m_netcoop_physics.back().states.size())
+		{
+			bool unchanged = true;
+			for (size_t i = 0; i < snapshot.states.size(); ++i)
+			{
+				const auto& a = m_netcoop_physics.back().states[i];
+				const auto& b = snapshot.states[i];
+				const float qdot = _abs(a.quaternion.x * b.quaternion.x + a.quaternion.y * b.quaternion.y +
+					a.quaternion.z * b.quaternion.z + a.quaternion.w * b.quaternion.w);
+				if (!a.position.similar(b.position, 1e-4f) || qdot < 0.99999f)
+				{
+					unchanged = false;
+					break;
+				}
+			}
+			if (unchanged)
+			{
+				netcoop::snapshot_sample(snapshot.stamp);
+				m_netcoop_physics.back().stamp = snapshot.stamp;
+				m_netcoop_flight_stamp = snapshot.stamp;
+				return;
+			}
+		}
 		// A sleeping body is sent once and then every 10 s (stage 6); after
 		// such a gap the old samples would stretch the interpolation delay.
 		if (snapshot.states.size() != m_netcoop_physics.back().states.size() ||
@@ -644,6 +670,7 @@ void CPhysicsShellHolder::netcoop_physics_import(NET_Packet& P)
 			s32(snapshot.stamp - m_netcoop_physics.back().stamp) > 500)
 			m_netcoop_physics.clear();
 	}
+	if (m_netcoop_flight_frame == 0xFFFFFFFFu) m_netcoop_flight_frame = 0;
 	netcoop::snapshot_sample(snapshot.stamp);
 	m_netcoop_physics.push_back(std::move(snapshot));
 	while (m_netcoop_physics.size() > 24) m_netcoop_physics.pop_front();
@@ -772,7 +799,8 @@ void CPhysicsShellHolder::netcoop_physics_update()
 	}
 	CPhysicsShell* shell = PPhysicsShell();
 	if (!shell || PHGetSyncItemsNumber() != m_netcoop_physics.back().states.size()) return;
-	if (shell != m_netcoop_replica_shell)
+	const bool new_replica_shell = (shell != m_netcoop_replica_shell);
+	if (new_replica_shell)
 	{
 		// Bridge from the visible local pose to the first authoritative pose.
 		// Without this sample the first death/drop packet snaps every bone.
@@ -807,7 +835,6 @@ void CPhysicsShellHolder::netcoop_physics_update()
 		}
 		m_netcoop_replica_shell = shell;
 	}
-	shell->Enable(); // fixed replica bodies remain solid to the local player
 	const bool gravity_projectile = smart_cast<CMissile*>(this) != nullptr || smart_cast<CPhysicsSkeletonObject*>(this) != nullptr;
 	const bool ballistic = gravity_projectile || smart_cast<CCustomRocket*>(this);
 	const u32 interval = m_netcoop_physics.size() > 1 ?
@@ -819,6 +846,17 @@ void CPhysicsShellHolder::netcoop_physics_update()
 	const NetcoopPhysicsSnapshot& last = m_netcoop_physics.size() > 1 ? m_netcoop_physics[1] : first;
 	const s32 span = s32(last.stamp - first.stamp);
 	const float factor = span > 0 ? _max(0.f, _min(1.f, float(s32(time - first.stamp)) / span)) : 0.f;
+	const bool settled_now = !ballistic && (m_netcoop_physics.size() == 1 || factor >= 1.f);
+	if (settled_now && !new_replica_shell && m_netcoop_flight_frame == 0xFFFFFFFFu && m_netcoop_flight_stamp == last.stamp)
+	{
+		if (m_netcoop_physics_processing)
+		{
+			processing_deactivate();
+			m_netcoop_physics_processing = false;
+		}
+		return;
+	}
+	shell->Enable(); // fixed replica bodies remain solid to the local player
 	const float gravity = gravity_projectile ? physics_world()->Gravity() : 0.f;
 	const s32 late=s32(time-last.stamp);
 	const u32 horizon=_min(250u,_max(150u,interval*2));
@@ -888,6 +926,21 @@ void CPhysicsShellHolder::netcoop_physics_update()
 			K->CalculateBones(TRUE);
 		}
 	spatial_move();
+	if (settled_now)
+	{
+		// Stationary prop/corpse/item reached its final authoritative pose:
+		// keep the fixed collider active but stop per-frame bone/spatial churn
+		// until the server sends a changed pose.
+		if (m_netcoop_physics.size() > 1)
+			m_netcoop_physics.erase(m_netcoop_physics.begin(), m_netcoop_physics.end() - 1);
+		m_netcoop_flight_frame = 0xFFFFFFFFu;
+		m_netcoop_flight_stamp = last.stamp;
+		if (m_netcoop_physics_processing)
+		{
+			processing_deactivate();
+			m_netcoop_physics_processing = false;
+		}
+	}
 }
 
 float CPhysicsShellHolder::EffectiveGravity()

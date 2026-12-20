@@ -624,12 +624,15 @@ void CEnvironment::OnFrame()
 		t_id = (current_weight < 0.5f) ? Current[0]->tb_id : Current[1]->tb_id;
 	}
 
-	eff_LensFlare->OnFrame(l_id);
-	eff_Thunderbolt->OnFrame(t_id, CurrentEnv->bolt_period, CurrentEnv->bolt_duration);
-	eff_Rain->OnFrame();
+	if (!g_dedicated_server)
+	{
+		eff_LensFlare->OnFrame(l_id);
+		eff_Thunderbolt->OnFrame(t_id, CurrentEnv->bolt_period, CurrentEnv->bolt_duration);
+		eff_Rain->OnFrame();
 
-	// ******************** Environment params (setting)
-	m_pRender->OnFrame(*this);
+		// ******************** Environment params (setting)
+		m_pRender->OnFrame(*this);
+	}
 }
 
 void CEnvironment::calculate_config_sun_dir()

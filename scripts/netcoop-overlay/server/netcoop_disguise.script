@@ -163,13 +163,15 @@ local function calculate(actor, own, desired)
   entry.desired=desired
   callbacks.save_state(record) -- expose the original memory table before per-NPC identity guards
   local online=db.OnlineStalkers or {}
+  local actor_pos=actor:position()
+  local memories=record.disguise_npcs_memory
   for _,id in pairs(online) do
    local npc=type(id)=="number" and level.object_by_id(id)
    if npc and npc:alive() and npc:clsid()==clsid.script_stalker and callbacks.npc_on_update then
-    local memories=record.disguise_npcs_memory
     local memory=memories and memories[id]
-    if memory and ((memory.npc_name and memory.npc_name~=npc:name()) or (memory.level and memory.level~=level.name())) then memories[id]=nil end
     local check=entry.checks and entry.checks[id]
+    if memory or check or npc:position():distance_to(actor_pos)<=130 then
+    if memory and ((memory.npc_name and memory.npc_name~=npc:name()) or (memory.level and memory.level~=level.name())) then memories[id]=nil end
     local before_spike
     if check then
      if os.time()>check.until_time or check.name~=npc:name() or check.level~=level.name() then entry.checks[id]=nil
@@ -189,6 +191,7 @@ local function calculate(actor, own, desired)
       local position=actor:position()
       memory.observed={x=position.x,y=position.y,z=position.z};memory.observed_at=os.time()
      end
+    end
     end
    end
   end

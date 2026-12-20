@@ -173,6 +173,7 @@ void CEffect_Rain::OnFrame()
 #ifdef DEDICATED_SERVER
     return;
 #endif
+	if (g_dedicated_server) return;
 
 	// Parse states
 	float rain_density = g_pGamePersistent->Environment().CurrentEnv->rain_density;

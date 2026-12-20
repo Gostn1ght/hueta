@@ -302,7 +302,7 @@ void destroyEngine()
 static void apply_lost_zone_graphics()
 {
 	if (g_dedicated_server) return;
-	const int version = 2;
+	const int version = 3;
 	string_path marker;
 	FS.update_path(marker, "$app_data_root$", "lz_graphics_preset.txt");
 	int applied = 0;

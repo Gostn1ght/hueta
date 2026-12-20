@@ -529,7 +529,7 @@ void CRenderDevice::on_idle()
 	STOP_PROFILE;
 
 #ifdef ECO_RENDER // ECO_RENDER START
-	if (Device.Paused() || IsMainMenuActive() || ps_framelimiter)
+	if (!g_dedicated_server && (Device.Paused() || IsMainMenuActive() || ps_framelimiter))
 	{
 		PROF_EVENT("Eco Render");
 
@@ -543,10 +543,9 @@ void CRenderDevice::on_idle()
 		else
 			rr = refresh_rate;
 
-		// The menu and the pause (owner 2026-10-17: the menu loaded the PC too
-		// much): at most 60 frames, and the wait sleeps instead of spinning a
-		// whole CPU core at the monitor's refresh rate. In game the limiter
-		// keeps its exact busy wait.
+		// Sleep until 2 ms before the frame deadline (timeBeginPeriod(1) is
+		// active) so r__framelimit does not busy-spin an entire CPU core and
+		// starve local servers or worker threads, then finish precisely.
 		const bool idle_screen = Device.Paused() || IsMainMenuActive();
 		if (idle_screen && rr < 1.f / 60.f)
 			rr = 1.f / 60.f;
@@ -554,7 +553,7 @@ void CRenderDevice::on_idle()
 		while (time_span.count() < rr)
 		{
 			const float left = rr - time_span.count();
-			if (idle_screen && left > 0.003f)
+			if (left > 0.003f)
 				Sleep(DWORD((left - 0.002f) * 1000.f));
 			tcurrentf = std::chrono::high_resolution_clock::now();
 			time_span = std::chrono::duration_cast<std::chrono::duration<float>>(tcurrentf - tlastf);
@@ -594,34 +593,6 @@ void CRenderDevice::on_idle()
 	Statistic->RenderTOTAL.accum = Statistic->RenderTOTAL_Real.accum;
 #endif // #ifndef DEDICATED_SERVER
 
-	// The dedicated server's frame pause was in IGame_Level::OnRender, which
-	// it no longer runs (no D3D level render, 2026-10-06): an empty location
-	// server spun a whole core with 1 ms frames (2026-10-07). A frame shorter
-	// than -netcoop_frame_ms (5 ms: the old pause, so snapshot timing stays as
-	// it was) sleeps the rest; a longer one does not sleep at all (it used to
-	// sleep 5 ms every frame). A load-bot process (-netcoop_bots, headless
-	// players) ran its menu ~1000 times a second and took the CPU of the PC
-	// that also runs the server under test: 10 ms frames there.
-	if (g_dedicated_server || bots_process)
-	{
-		static int frame_ms = -1;
-		if (frame_ms < 0)
-		{
-			const int normal = 10;
-			LPCSTR option = strstr(Core.Params, "-netcoop_frame_ms=");
-			frame_ms = option ? atoi(option + xr_strlen("-netcoop_frame_ms=")) : normal;
-			if (frame_ms < 0 || frame_ms > 100) frame_ms = normal;
-		}
-		static u64 frame_begin = 0;
-		const u64 now = CPU::QPC();
-		if (frame_begin && frame_ms > 0)
-		{
-			const u64 spent = (now - frame_begin) * 1000 / CPU::qpc_freq;
-			if (spent < u64(frame_ms))
-				Sleep(DWORD(u64(frame_ms) - spent));
-		}
-		frame_begin = CPU::QPC();
-	}
 	Device.isRendering = false;
 
 	// *** Suspend threads
@@ -642,6 +613,29 @@ void CRenderDevice::on_idle()
 		seqFrameMT.Process(rp_Frame);
 	}
 
+	// Dedicated server / headless bot frame pacing runs AFTER joining mt_Thread
+	// so main-thread sleep never adds latency ahead of Server->Update/physics.
+	if (g_dedicated_server || bots_process)
+	{
+		static int frame_ms = -1;
+		if (frame_ms < 0)
+		{
+			const int normal = 10;
+			LPCSTR option = strstr(Core.Params, "-netcoop_frame_ms=");
+			frame_ms = option ? atoi(option + xr_strlen("-netcoop_frame_ms=")) : normal;
+			if (frame_ms < 0 || frame_ms > 100) frame_ms = normal;
+		}
+		static u64 frame_begin = 0;
+		const u64 now = CPU::QPC();
+		if (frame_begin && frame_ms > 0)
+		{
+			const u64 spent = (now - frame_begin) * 1000 / CPU::qpc_freq;
+			if (spent < u64(frame_ms))
+				Sleep(DWORD(u64(frame_ms) - spent));
+		}
+		frame_begin = CPU::QPC();
+	}
+
 	if (psLua_ParallelGC_debug && psLua_ParallelGC && Device.LuaGCDebug)
 	{
 		Device.LuaGCDebug();
@@ -654,9 +648,9 @@ void CRenderDevice::on_idle()
     if (FrameTime < DSUpdateDelta)
         Sleep(DSUpdateDelta - FrameTime);
 #endif
-	// In the background a loaded game gives the CPU back; loading does not
-	// wait for the focus (doc 151 stage 1).
-	if (!b_is_Active && g_appLoaded && !g_loading_events.size())
+	// In the background a loaded client gives the CPU back; dedicated servers
+	// run hidden (!b_is_Active) and already pace themselves above.
+	if (!b_is_Active && !g_dedicated_server && g_appLoaded && !g_loading_events.size())
 		Sleep(1);
 
 	// Lost Zone (doc 151): every frame over a second in the first ten minutes
