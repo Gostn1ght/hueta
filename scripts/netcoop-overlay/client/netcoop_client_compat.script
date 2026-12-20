@@ -33,6 +33,38 @@ local player_state_spawn_ready = false
 local next_player_state = 0
 local pending_player_state = nil
 
+-- Clear modal UI registries and cached dialog instances left behind when a
+-- server crash or disconnect tears down CLevel while a dialog (e.g. F7 spawner
+-- or inventory) was still open: stale _GUIs entries kept KEYS_UNLOCK=false and
+-- blocked every UI action / admin hotkey after reconnecting.
+local function reset_stale_ui(clear_inventory, restore_input)
+	if type(_G.DestroyAll_UI) == "function" then
+		pcall(_G.DestroyAll_UI)
+	end
+	if type(_G._GUIs) == "table" then
+		for k in pairs(_G._GUIs) do _G._GUIs[k] = nil end
+	end
+	if type(_G._GUIsInstances) == "table" then
+		for k in pairs(_G._GUIsInstances) do _G._GUIsInstances[k] = nil end
+	end
+	_G.KEYS_UNLOCK = true
+	if ui_debug_launcher then
+		ui_debug_launcher.GUI = nil
+		ui_debug_launcher.GUI2 = nil
+		ui_debug_launcher.GUI3 = nil
+		ui_debug_launcher.GUI4 = nil
+		ui_debug_launcher.GUI5 = nil
+	end
+	if netcoop_admin_tp then
+		netcoop_admin_tp.GUI = nil
+	end
+	if clear_inventory and ui_inventory then
+		ui_inventory.GUI = nil
+	end
+	if restore_input and level and level.enable_input then pcall(level.enable_input) end
+	if level and level.show_indicators then pcall(level.show_indicators) end
+end
+
 -- The locally controlled Actor: set by the engine hook after spawn, or
 -- recovered from the view entity when this script loaded too late for it.
 local function local_actor()
@@ -108,6 +140,7 @@ end
 
 -- Engine hook (Level_network_spawn.cpp) after the local Actor is assigned.
 function on_actor_spawned(obj)
+	reset_stale_ui(false, false)
 	if netcoop_campfire_hands then netcoop_campfire_hands.before_actor_replaced() end
 	controlled_actor = obj
 	player_state_ready = false
@@ -157,6 +190,7 @@ function on_actor_destroyed(obj, storage)
 			local module = _G[name]
 			if module and module.reset then pcall(module.reset) end
 		end
+		reset_stale_ui(true, true)
 	end
 end
 
@@ -1737,27 +1771,43 @@ function loading_screen_done()
 	end)
 end
 
+local unique_calls_installed = false
+local next_anim_guard = 0
+local function anim_guard_update()
+	local now = time_global()
+	if now < next_anim_guard then return false end
+	next_anim_guard = now + 1000
+	if check_anim and check_anim.anim_playing and lam2 and type(lam2.is_running) == "function" then
+		local ok, running = pcall(lam2.is_running)
+		if ok and not running then
+			check_anim.anim_playing = false
+		end
+	end
+	return false
+end
+
+local function on_actor_update_report()
+	report_player_state()
+end
+
+local function restore_hud_draw()
+	if get_console then pcall(function() get_console():execute("hud_draw on") end) end
+end
+
 function on_game_start()
+	reset_stale_ui(true, true)
 	admin_callbacks_installed = false
+	if is_admin() then
+		sync_admin_tools(true, 2)
+	end
 	install_actor_lifecycle()
 	netcoop_pdanet_client.install_notification_sound()
 	install_weather_follow()
-	if AddUniqueCall then AddUniqueCall(campfires_near_update) end
-	-- Prevent stuck FDDA check_anim.anim_playing from permanently blocking kDETECTOR.
-	if AddUniqueCall then
-		local next_anim_guard = 0
-		AddUniqueCall(function()
-			local now = time_global()
-			if now < next_anim_guard then return false end
-			next_anim_guard = now + 1000
-			if check_anim and check_anim.anim_playing and lam2 and type(lam2.is_running) == "function" then
-				local ok, running = pcall(lam2.is_running)
-				if ok and not running then
-					check_anim.anim_playing = false
-				end
-			end
-			return false
-		end)
+	if AddUniqueCall and not unique_calls_installed then
+		unique_calls_installed = true
+		AddUniqueCall(campfires_near_update)
+		-- Prevent stuck FDDA check_anim.anim_playing from permanently blocking kDETECTOR.
+		AddUniqueCall(anim_guard_update)
 	end
 	install_campfire_hands()
 	RegisterScriptCallback("actor_on_net_destroy", netcoop_campfire_hands.reset)
@@ -1777,13 +1827,11 @@ function on_game_start()
 	quiet_busy_hands()
 	install_server_trade()
 	disable_sleep_need()
-	RegisterScriptCallback("actor_on_update", function() report_player_state() end)
+	RegisterScriptCallback("actor_on_update", on_actor_update_report)
 	-- After every module's on_game_start (item_device registers its handlers there).
 	RegisterScriptCallback("actor_on_first_update", install_server_item_actions)
 	RegisterScriptCallback("actor_on_first_update", loading_screen_done)
-	RegisterScriptCallback("actor_on_first_update", function()
-		if get_console then pcall(function() get_console():execute("hud_draw on") end) end
-	end)
+	RegisterScriptCallback("actor_on_first_update", restore_hud_draw)
 	RegisterScriptCallback("actor_on_item_take", on_item_take)
 	init_event_managers()
 	netcoop_emission_view.install()

@@ -221,21 +221,15 @@ void dxEnvironmentRender::OnFrame(CEnvironment& env)
 
 	if (::Render->get_generation() == IRender_interface::GENERATION_R2)
 	{
-		//. very very ugly hack
-		if (HW.Caps.raster_major >= 3 && HW.Caps.geometry.bVTF)
-		{
-			// tonemapping in VS
-			mixRen.sky_r_textures.push_back(mk_pair(u32(D3DVERTEXTEXTURESAMPLER0), tonemap)); //. hack
-			mixRen.sky_r_textures_env.push_back(mk_pair(u32(D3DVERTEXTEXTURESAMPLER0), tonemap)); //. hack
-			mixRen.clouds_r_textures.push_back(mk_pair(u32(D3DVERTEXTEXTURESAMPLER0), tonemap)); //. hack
-		}
-		else
-		{
-			// tonemapping in PS
-			mixRen.sky_r_textures.push_back(mk_pair(2, tonemap)); //. hack
-			mixRen.sky_r_textures_env.push_back(mk_pair(2, tonemap)); //. hack
-			mixRen.clouds_r_textures.push_back(mk_pair(2, tonemap)); //. hack
-		}
+		//. very very ugly hack (guard size == 2 so static/paused weather never appends tonemap every frame)
+		const u32 tonemap_stage = (HW.Caps.raster_major >= 3 && HW.Caps.geometry.bVTF)
+			? u32(D3DVERTEXTEXTURESAMPLER0) : u32(2);
+		if (mixRen.sky_r_textures.size() == 2)
+			mixRen.sky_r_textures.push_back(mk_pair(tonemap_stage, tonemap)); //. hack
+		if (mixRen.sky_r_textures_env.size() == 2)
+			mixRen.sky_r_textures_env.push_back(mk_pair(tonemap_stage, tonemap)); //. hack
+		if (mixRen.clouds_r_textures.size() == 2)
+			mixRen.clouds_r_textures.push_back(mk_pair(tonemap_stage, tonemap)); //. hack
 	}
 
 	//. Setup skybox textures, somewhat ugly

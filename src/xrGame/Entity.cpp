@@ -254,10 +254,14 @@ void CEntity::KillEntity(u16 whoID, BOOL bypass_actor_check /*AVO: added for act
 	//IMPORTANT: if you wish to kill actor you need to call db.actor:kill(level:object_by_id(whoID), true) in actor_before_death callback, to ensure all objects are properly destroyed
 	// this will bypass below if block and go to normal KillEntity routine.
 #ifdef ACTOR_BEFORE_DEATH_CALLBACK
-	if ((this->ID() == Actor()->ID()) && (bypass_actor_check != TRUE))
+	// Dedicated servers have no single-player Actor (g_actor is null), and a
+	// disconnecting player's Actor can already be gone: vehicle crashes and
+	// player deaths dereferenced null here (0xC0000005, 000119 server dumps).
+	CActor* before_death_actor = g_dedicated_server ? nullptr : Actor();
+	if (before_death_actor && (this->ID() == before_death_actor->ID()) && (bypass_actor_check != TRUE))
 	{
-		Actor()->use_HolderEx(NULL, false);
-		Actor()->callback(GameObject::eActorBeforeDeath)(whoID);
+		before_death_actor->use_HolderEx(NULL, false);
+		before_death_actor->callback(GameObject::eActorBeforeDeath)(whoID);
 		return;
 	}
 #endif

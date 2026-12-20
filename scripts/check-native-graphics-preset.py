@@ -51,10 +51,10 @@ void Msg(const char*,int){}
 void reset(){FS=FileSystem{};console.commands.clear();marked=false;saved.clear();g_dedicated_server=false;}
 ''' + method + r'''
 int main(){
- reset();apply_lost_zone_graphics();assert(marked&&saved=="3"&&FS.preset_reads==1&&FS.closes==1);
+ reset();apply_lost_zone_graphics();assert(marked&&saved=="4"&&FS.preset_reads==1&&FS.closes==1);
  assert(console.commands.size()==3&&console.commands.back()=="cfg_save");
  apply_lost_zone_graphics();assert(FS.preset_reads==1&&console.commands.size()==3);
- reset();marked=true;saved="2";apply_lost_zone_graphics();assert(saved=="3"&&FS.closes==2&&FS.writes==1);
+ reset();marked=true;saved="3";apply_lost_zone_graphics();assert(saved=="4"&&FS.closes==2&&FS.writes==1);
  reset();marked=true;saved="9";apply_lost_zone_graphics();assert(saved=="9"&&!FS.preset_reads&&console.commands.empty());
  reset();FS.available=false;apply_lost_zone_graphics();assert(!marked&&!FS.writes&&console.commands.empty());
  reset();FS.writable=false;apply_lost_zone_graphics();assert(!marked&&console.commands.size()==3);apply_lost_zone_graphics();assert(console.commands.size()==6);

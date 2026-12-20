@@ -42,6 +42,14 @@ int main(){
  assert(!clip({0,2.5f,0},{3.f,.5f,0},out,roof)&&out.x==3.f&&out.y==.5f);
  // Penetrating a floor while moving horizontally lifts only Y without rolling back X/Z.
  assert(clip({0,.2f,0},{4.f,-.1f,2.f},out,floor)&&out.x==4.f&&out.z==2.f&&out.y==.01f);
+  // 000119 regression: ODE capsule resting 1.2 cm inside ground (floor 6.515)
+  // must not be lifted every frame (violent vertical jitter / fall effector).
+  auto ground=[](Point a,Point b,Hit&hit){const float F=6.515f;if(a.y<F||b.y>=F)return false;const float t=(a.y-F)/(a.y-b.y);hit.position={a.x+(b.x-a.x)*t,F,a.z+(b.z-a.z)*t};hit.fraction=t;hit.normal_y=1;return true;};
+  assert(!clip({0,6.521f,0},{0,6.513f,0},out,ground)&&out.y==6.513f);
+  // Walking gently downhill with normal contact depth keeps X/Z and Y untouched.
+  assert(!clip({0,6.515f,0},{.08f,6.504f,0},out,ground)&&out.x==.08f&&out.y==6.504f);
+  // Walking while really sinking through the floor lifts Y only, never X/Z back.
+  assert(clip({0,6.52f,0},{.08f,6.40f,.05f},out,ground)&&out.x==.08f&&out.z==.05f&&out.y>6.52f&&out.y<6.53f);
 }
 '''
 if os.environ.get('GITHUB_ACTIONS')!='true':raise SystemExit('Native checks run only in GitHub Actions')

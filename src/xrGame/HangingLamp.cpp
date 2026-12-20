@@ -162,7 +162,8 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
 	lanim = LALib.FindItem(def_lanim);
 
 	CPHSkeleton::Spawn(e);
-	if (smart_cast<IKinematicsAnimated*>(Visual()))
+	const bool has_animated_visual = (smart_cast<IKinematicsAnimated*>(Visual()) != nullptr);
+	if (has_animated_visual)
 	{
 		smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle("idle");
 		NeedUpdate = true;
@@ -178,13 +179,16 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
 		if (!Visual()) Msg("! WARNING: lamp, obj name [%s],flag physics set, but has no visual", *cName());
 		NeedUpdate = true;
 	}
+	if (READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "default_light_off", false))
+		m_bState = 0;
 	//.	if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPhysic)&&Visual()&&!guid_physic_bone)	fHealth=0.f;
 	if (Alive() && m_bState)
 		TurnOn();
 	else
 	{
 		processing_activate(); // temporal enable
-		TurnOff(); // -> and here is disable :)
+		m_bState = 1; // ensure TurnOff() clears light_render/glow/ambient cleanly
+		TurnOff(); // -> and here is disable (unless animated visual keeps UpdateCL alive)
 	}
 
 	setVisible((BOOL)!!Visual());
@@ -210,7 +214,7 @@ void CHangingLamp::CopySpawnInit()
 {
 	CPHSkeleton::CopySpawnInit();
 	IKinematics* K = smart_cast<IKinematics*>(Visual());
-	if (!K->LL_GetBoneVisible(light_bone))
+	if (K && light_bone != BI_NONE && !K->LL_GetBoneVisible(light_bone))
 		TurnOff();
 }
 
@@ -252,9 +256,16 @@ void CHangingLamp::UpdateCL()
 	if (m_pPhysicsShell)
 		m_pPhysicsShell->InterpolateGlobalTransform(&XFORM());
 
+	bool bones_calculated = false;
+	if (Alive() && !g_dedicated_server && Visual() && smart_cast<IKinematicsAnimated*>(Visual()))
+	{
+		PKinematics(Visual())->CalculateBones();
+		bones_calculated = true;
+	}
+
 	if (Alive() && light_render->get_active())
 	{
-		if (Visual()) PKinematics(Visual())->CalculateBones();
+		if (!bones_calculated && Visual()) PKinematics(Visual())->CalculateBones();
 
 		if (NeedUpdate)
 		{
@@ -392,10 +403,12 @@ void CHangingLamp::TurnOn()
 	if (Visual())
 	{
 		IKinematics* K = smart_cast<IKinematics*>(Visual());
-		K->LL_SetBoneVisible(light_bone, TRUE, TRUE);
+		if (light_bone != BI_NONE)
+			K->LL_SetBoneVisible(light_bone, TRUE, TRUE);
 		K->CalculateBones_Invalidate();
 		K->CalculateBones(TRUE);
-		K->LL_SetBoneVisible(light_bone, TRUE, TRUE); //hack		
+		if (light_bone != BI_NONE)
+			K->LL_SetBoneVisible(light_bone, TRUE, TRUE); //hack		
 	}
 
 	// update T&R from light (main) bone
@@ -450,12 +463,16 @@ void CHangingLamp::TurnOff()
 	{
 		IKinematics* K = smart_cast<IKinematics*>(Visual());
 		VERIFY(K);
-		K->LL_SetBoneVisible(light_bone, FALSE, TRUE);
-		VERIFY2(K->LL_GetBonesVisible() != 0,
-		        make_string("can not Turn Off lamp: %s, visual %s - because all bones become invisible", cNameVisual().
-			        c_str(), cName().c_str() ));
+		if (light_bone != BI_NONE)
+		{
+			K->LL_SetBoneVisible(light_bone, FALSE, TRUE);
+			VERIFY2(K->LL_GetBonesVisible() != 0,
+			        make_string("can not Turn Off lamp: %s, visual %s - because all bones become invisible", cNameVisual().
+				        c_str(), cName().c_str() ));
+		}
 	}
-	processing_deactivate();
+	if (g_dedicated_server || !Visual() || !smart_cast<IKinematicsAnimated*>(Visual()))
+		processing_deactivate();
 	m_bState = 0;
 }
 
@@ -476,7 +493,7 @@ void CHangingLamp::Hit(SHit* pHDS)
 	if (m_pPhysicsShell && m_pPhysicsShell->isEnabled())
 		m_pPhysicsShell->applyHit(pHDS->p_in_bone_space, pHDS->dir, pHDS->impulse, pHDS->boneID, pHDS->hit_type);
 
-	if (pHDS->boneID == light_bone)fHealth = 0.f;
+	if (light_bone != BI_NONE && pHDS->boneID == light_bone)fHealth = 0.f;
 	else fHealth -= pHDS->damage() * 100.f;
 
 	if (bWasAlive && (!Alive())) TurnOff();
