@@ -1512,8 +1512,8 @@ function actor_on_update()
 			if v<=0 then preview.health[k]=0 end
 			if preview.health[k]<preview.bonus[k] then preview.bonus[k]=health[k] end
 		end
-		if now-medkits.lastregen>medkits.timedhealth then
-			medkits.lastregen=now
+		if time_global()-medkits.lastregen>medkits.timedhealth then
+			medkits.lastregen=time_global()
 			for k,v in pairs(timedhp) do
 				if v>0 then 
 					timedhp[k]=timedhp[k]-1
@@ -1527,7 +1527,7 @@ function actor_on_update()
 		end
 		if regen>0 and init then
 			
-			if now-timeregen>regen then
+			if time_global()-timeregen>regen then
 				if health.head~=maxhp.head 				then health.head=health.head+1 end
 				if health.torso~=maxhp.torso 			then health.torso=health.torso+1 end
 				if health.rightarm~=maxhp.rightarm 		then health.rightarm=health.rightarm+1 end
@@ -1535,7 +1535,7 @@ function actor_on_update()
 				if health.rightleg~=maxhp.rightleg		then health.rightleg=health.rightleg+1 end
 				if health.leftleg~=maxhp.leftleg 		then health.leftleg=health.leftleg+1 end
 				SaveHealthStatus()
-				timeregen=now
+				timeregen=time_global()
 			end
 		end
 		if not init then
