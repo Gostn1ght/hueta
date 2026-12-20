@@ -48,6 +48,12 @@ void CALifeSimulatorBase::register_object(CSE_ALifeDynamicObject* object, bool a
 #endif
 
 		II->children.push_back(item->base()->ID);
+		if (item->base()->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+		{
+			item->base()->m_parent_world_id = II->m_world_id;
+			if (std::find(II->m_children_world_ids.begin(), II->m_children_world_ids.end(), item->base()->m_world_id) == II->m_children_world_ids.end())
+				II->m_children_world_ids.push_back(item->base()->m_world_id);
+		}
 		II->attach(item, true, false);
 	}
 
@@ -61,8 +67,13 @@ void CALifeSimulatorBase::unregister_object(CSE_ALifeDynamicObject* object, bool
 
 	CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(object);
 	if (item && item->attached())
-		graph().detach(*objects().object(item->base()->ID_Parent), item,
-		               objects().object(item->base()->ID_Parent)->m_tGraphID, alife_query);
+	{
+		CSE_ALifeDynamicObject* parent = objects().object(item->base()->ID_Parent);
+		auto& p_wids = parent->m_children_world_ids;
+		p_wids.erase(std::remove(p_wids.begin(), p_wids.end(), item->base()->m_world_id), p_wids.end());
+		item->base()->m_parent_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+		graph().detach(*parent, item, parent->m_tGraphID, alife_query);
+	}
 
 	objects().remove(object->ID);
 	story_objects().remove(object->m_story_id);

@@ -48,6 +48,38 @@ CSE_ALifeDynamicObject* alife_object(const CALifeSimulator* self, ALife::_OBJECT
 	return (self->objects().object(object_id, true));
 }
 
+CSE_ALifeDynamicObject* alife_object_by_world_id(const CALifeSimulator* self, LPCSTR wid_str)
+{
+	VERIFY(self);
+	ALife::WorldEntityId wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (!lostzone::world_id::parse_world_id(wid_str, wid))
+		return (0);
+	return (self->objects().object_by_world_id(wid, true));
+}
+
+xr_string alife_next_world_id(const CALifeSimulator* self)
+{
+	VERIFY(self);
+	char buf[24];
+	lostzone::world_id::format_world_id(self->objects().world_id_counter().next_id(), buf, sizeof(buf));
+	return xr_string(buf);
+}
+
+xr_string alife_migrated_world_id(const CALifeSimulator* self, u16 legacy_id)
+{
+	VERIFY(self);
+	const ALife::WorldEntityId wid = self->objects().legacy_remap().resolve_readonly(legacy_id);
+	char buf[24];
+	lostzone::world_id::format_world_id(wid, buf, sizeof(buf));
+	return xr_string(buf);
+}
+
+bool alife_loading_legacy_save(const CALifeSimulator* self)
+{
+	VERIFY(self);
+	return self->objects().loaded_legacy_v6();
+}
+
 bool valid_object_id(const CALifeSimulator* self, ALife::_OBJECT_ID object_id)
 {
 	VERIFY(self);
@@ -631,6 +663,10 @@ void CALifeSimulator::script_register(lua_State* L)
 		.def("level_name", &get_level_name)
 		.def("object", (CSE_ALifeDynamicObject *(*)(const CALifeSimulator*, ALife::_OBJECT_ID))(alife_object))
 		.def("object", (CSE_ALifeDynamicObject *(*)(const CALifeSimulator*, ALife::_OBJECT_ID, bool))(alife_object))
+		.def("object_by_world_id", &alife_object_by_world_id)
+		.def("next_world_id", &alife_next_world_id)
+		.def("migrated_world_id", &alife_migrated_world_id)
+		.def("loading_legacy_save", &alife_loading_legacy_save)
 		.def("story_object", (CSE_ALifeDynamicObject *(*)(const CALifeSimulator*, ALife::_STORY_ID))(alife_story_object))
 		.def("set_switch_online", (void (CALifeSimulator::*)(ALife::_OBJECT_ID, bool))(&CALifeSimulator::set_switch_online))
 		.def("set_switch_offline", (void (CALifeSimulator::*)(ALife::_OBJECT_ID, bool))(&CALifeSimulator::set_switch_offline))

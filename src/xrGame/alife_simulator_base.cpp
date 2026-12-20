@@ -110,6 +110,12 @@ CSE_Abstract* CALifeSimulatorBase::spawn_item(LPCSTR section, const Fvector& pos
 	abstract->ID = server().PerformIDgen(0xffff);
 	abstract->ID_Parent = parent_id;
 	abstract->ID_Phantom = 0xffff;
+	abstract->m_world_id = objects().allocate_world_id(false);
+	if (parent_id != 0xffff)
+	{
+		if (CSE_ALifeDynamicObject* p = objects().object(parent_id, true))
+			abstract->m_parent_world_id = p->m_world_id;
+	}
 	abstract->o_Position = position;
 	abstract->m_wVersion = SPAWN_VERSION;
 
@@ -166,6 +172,7 @@ CSE_Abstract* CALifeSimulatorBase::create(CSE_ALifeGroupAbstract* tpALifeGroupAb
 	k->s_name = S;
 	k->m_tSpawnID = j->m_tSpawnID;
 	k->ID = server().PerformIDgen(0xffff);
+	k->m_world_id = objects().allocate_world_id(false);
 	k->m_bDirectControl = false;
 	k->m_bALifeControl = true;
 
@@ -207,9 +214,15 @@ void CALifeSimulatorBase::create(CSE_ALifeDynamicObject*& i, CSE_ALifeDynamicObj
 
 	i->m_tSpawnID = tSpawnID;
 	if (!graph().actor() && smart_cast<CSE_ALifeCreatureActor*>(i))
+	{
 		i->ID = 0;
+		i->m_world_id = objects().allocate_world_id(true);
+	}
 	else
+	{
 		i->ID = server().PerformIDgen(0xffff);
+		i->m_world_id = objects().allocate_world_id(false);
+	}
 
 	register_object(i, true);
 	i->m_bALifeControl = true;
@@ -222,12 +235,15 @@ void CALifeSimulatorBase::create(CSE_ALifeDynamicObject*& i, CSE_ALifeDynamicObj
 	if (group)
 	{
 		group->m_tpMembers.resize(group->m_wCount);
+		group->m_member_world_ids.clear();
+		group->m_member_world_ids.reserve(group->m_wCount);
 		OBJECT_IT I = group->m_tpMembers.begin();
 		OBJECT_IT E = group->m_tpMembers.end();
 		for (; I != E; ++I)
 		{
 			CSE_Abstract* object = create(group, j);
 			*I = object->ID;
+			group->m_member_world_ids.push_back(object->m_world_id);
 		}
 	}
 	else
@@ -253,6 +269,9 @@ void CALifeSimulatorBase::create(CSE_ALifeObject* object)
 	//	Msg							("Creating object from client spawn [%d][%d][%s][%s]",dynamic_object->ID,dynamic_object->ID_Parent,dynamic_object->name(),dynamic_object->name_replace());
 #endif
 
+	if (dynamic_object->m_world_id == lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+		dynamic_object->m_world_id = objects().allocate_world_id(dynamic_object->ID == 0);
+
 	if (0xffff != dynamic_object->ID_Parent)
 	{
 		u16 id = dynamic_object->ID_Parent;
@@ -261,9 +280,12 @@ void CALifeSimulatorBase::create(CSE_ALifeObject* object)
 		dynamic_object->m_tGraphID = parent->m_tGraphID;
 		dynamic_object->o_Position = parent->o_Position;
 		dynamic_object->m_tNodeID = parent->m_tNodeID;
+		dynamic_object->m_parent_world_id = parent->m_world_id;
 		dynamic_object->ID_Parent = 0xffff;
 		register_object(dynamic_object, true);
 		dynamic_object->ID_Parent = id;
+		if (std::find(parent->m_children_world_ids.begin(), parent->m_children_world_ids.end(), dynamic_object->m_world_id) == parent->m_children_world_ids.end())
+			parent->m_children_world_ids.push_back(dynamic_object->m_world_id);
 	}
 	else
 		register_object(dynamic_object, true);

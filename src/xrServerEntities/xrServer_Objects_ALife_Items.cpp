@@ -999,6 +999,7 @@ BOOL CSE_ALifeItemArtefact::Net_Relevant()
 CSE_ALifeItemPDA::CSE_ALifeItemPDA(LPCSTR caSection) : CSE_ALifeItem(caSection)
 {
 	m_original_owner = 0xffff;
+	m_original_owner_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	m_specific_character = NULL;
 	m_info_portion = NULL;
 }

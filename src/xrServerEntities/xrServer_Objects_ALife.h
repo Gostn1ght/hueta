@@ -174,6 +174,7 @@ SERVER_ENTITY_DECLARE_END
 
 SERVER_ENTITY_DECLARE_BEGIN0(CSE_ALifeGroupAbstract)
 	ALife::OBJECT_VECTOR m_tpMembers;
+	ALife::WORLD_ID_VECTOR m_member_world_ids;
 	bool m_bCreateSpawnPositions;
 	u16 m_wCount;
 	ALife::_TIME_ID m_tNextBirthTime;

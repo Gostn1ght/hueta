@@ -2,6 +2,7 @@
 
 #include "encyclopedia_article_defs.h"
 #include "GameTaskDefs.h"
+#include "alife_space.h"
 #include "script_export_space.h"
 #include <luabind/functor.hpp>
 
@@ -46,6 +47,7 @@ public:
 	shared_str m_map_hint;
 	shared_str m_map_location;
 	u16 m_map_object_id;
+	ALife::WorldEntityId m_map_object_world_id;
 	// Netcoop location cluster: the map whose server gave the task. Its
 	// targets are objects of that server's world; other servers keep the
 	// task as it is instead of evaluating it against their own objects.

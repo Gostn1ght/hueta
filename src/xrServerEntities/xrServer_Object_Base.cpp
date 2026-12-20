@@ -87,6 +87,12 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
 	ID = 0xffff;
 	ID_Parent = 0xffff;
 	ID_Phantom = 0xffff;
+	m_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	m_parent_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	m_phantom_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	m_origin_world_id = 0;
+	m_origin_world_entity_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	m_net_generation = 0;
 	owner = 0;
 	m_gameType.SetDefaults();
 	//.	s_gameid					= 0;

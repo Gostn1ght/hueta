@@ -87,6 +87,7 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 		spawns().save(stream);
 		objects().save(stream);
 		registry().save(stream);
+		registry().save_world_ids(stream, objects());
 
 		source_count = stream.tell();
 		void* source_data = stream.pointer();
@@ -97,6 +98,28 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 
 	string_path temp;
 	FS.update_path(temp, "$game_saves$", m_save_name);
+	// Never overwrite a legacy v6 save without preserving an untouched backup copy first.
+	if (FS.exist(temp))
+	{
+		IReader* existing = FS.r_open(temp);
+		bool is_legacy_v6 = false;
+		if (existing)
+		{
+			if (existing->length() >= 8 && existing->r_u32() == u32(-1) && existing->r_u32() == ALIFE_VERSION_LEGACY)
+				is_legacy_v6 = true;
+			FS.r_close(existing);
+		}
+		if (is_legacy_v6)
+		{
+			string_path backup_path;
+			strconcat(sizeof(backup_path), backup_path, temp, ".v6.bak");
+			if (!FS.exist(backup_path))
+			{
+				FS.file_copy(temp, backup_path);
+				Msg("* [Lost Zone][wid] preserved untouched legacy v6 backup at '%s'", backup_path);
+			}
+		}
+	}
 	IWriter* writer = FS.w_open(temp);
 	writer->w_u32(u32(-1));
 	writer->w_u32(ALIFE_VERSION);
@@ -140,7 +163,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 	time_manager().load(source);
 	spawns().load(source, file_name);
 	graph().on_load();
-	objects().load(source);
+	objects().load(source, header().version());
 
 	VERIFY(can_register_objects());
 	can_register_objects(false);
@@ -156,6 +179,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 	}
 
 	registry().load(source);
+	registry().load_world_ids(source, header().version(), objects().loaded_legacy_v6() ? &objects().legacy_remap() : nullptr);
 
 	can_register_objects(true);
 

@@ -124,6 +124,7 @@ SERVER_ENTITY_DECLARE_BEGIN(CSE_ALifeCustomZone, CSE_ALifeSpaceRestrictor)
 	//.	f32								m_maxPower;
 	ALife::EHitType m_tHitType;
 	u32 m_owner_id;
+	ALife::WorldEntityId m_owner_world_id;
 	u32 m_enabled_time;
 	u32 m_disabled_time;
 	u32 m_start_time_shift;
@@ -181,6 +182,7 @@ SERVER_ENTITY_DECLARE_BEGIN(CSE_ALifeCreatureAbstract, CSE_ALifeDynamicObjectVis
 private:
 	float fHealth;
 	ALife::_OBJECT_ID m_killer_id;
+	ALife::WorldEntityId m_killer_world_id;
 public:
 	u8 s_team;
 	u8 s_squad;
@@ -198,6 +200,8 @@ public:
 
 	xr_vector<ALife::_OBJECT_ID> m_dynamic_out_restrictions;
 	xr_vector<ALife::_OBJECT_ID> m_dynamic_in_restrictions;
+	ALife::WORLD_ID_VECTOR m_dynamic_out_restriction_world_ids;
+	ALife::WORLD_ID_VECTOR m_dynamic_in_restriction_world_ids;
 
 	u32 m_ef_creature_type;
 	u32 m_ef_weapon_type;
@@ -216,6 +220,8 @@ public:
 
 	IC float get_health() const { return fHealth; }
 	IC ALife::_OBJECT_ID get_killer_id() const { return m_killer_id; }
+	IC ALife::WorldEntityId get_killer_world_id() const { return m_killer_world_id; }
+	IC void set_killer_world_id(ALife::WorldEntityId wid) { m_killer_world_id = wid; }
 
 	void set_health(float const health_value);
 	void set_killer_id(ALife::_OBJECT_ID const killer_id);
@@ -250,6 +256,7 @@ SERVER_ENTITY_DECLARE_BEGIN3(CSE_ALifeMonsterAbstract, CSE_ALifeCreatureAbstract
 	svector<float, ALife::eHitTypeMax> m_fpImmunityFactors;
 
 	ALife::_OBJECT_ID m_smart_terrain_id;
+	ALife::WorldEntityId m_smart_terrain_world_id;
 
 	//---------------------------------------------------------
 	// bool if monster under smart terrain and currently executes task
@@ -262,6 +269,7 @@ SERVER_ENTITY_DECLARE_BEGIN3(CSE_ALifeMonsterAbstract, CSE_ALifeCreatureAbstract
 	ALife::_TIME_ID m_stay_after_death_time_interval;
 public:
 	ALife::_OBJECT_ID m_group_id;
+	ALife::WorldEntityId m_group_world_id;
 
 public:
 	CSE_ALifeMonsterAbstract(LPCSTR caSection);
@@ -339,6 +347,7 @@ SERVER_ENTITY_DECLARE_BEGIN3(CSE_ALifeCreatureActor, CSE_ALifeCreatureAbstract, 
 	///////////////////////////////////////////
 	u16 m_u16NumItems;
 	u16 m_holderID;
+	ALife::WorldEntityId m_holder_world_id;
 	//	DEF_DEQUE		(PH_STATES, SPHNetState); 
 	SPHNetState m_AliveState;
 	//	PH_STATES						m_DeadStates;
@@ -438,6 +447,7 @@ SERVER_ENTITY_DECLARE_END
 
 SERVER_ENTITY_DECLARE_BEGIN2(CSE_ALifeMonsterBase, CSE_ALifeMonsterAbstract, CSE_PHSkeleton)
 	u16 m_spec_object_id;
+	ALife::WorldEntityId m_spec_object_world_id;
 	// Netcoop: the motion a server monster plays, shown by client puppets.
 	u32 m_netcoop_motion = u32(-1);
 	float m_netcoop_motion_speed = 1.f;
@@ -558,6 +568,7 @@ public:
 public:
 	typedef CSE_ALifeMonsterAbstract MEMBER;
 	typedef associative_vector<ALife::_OBJECT_ID, MEMBER*> MEMBERS;
+	ALife::WORLD_ID_VECTOR m_member_world_ids;
 
 private:
 	MEMBERS m_members;

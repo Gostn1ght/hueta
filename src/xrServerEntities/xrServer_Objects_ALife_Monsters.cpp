@@ -706,6 +706,7 @@ void CSE_ALifeTrader::FillProps				(LPCSTR _pref, PropItemVec& items)
 CSE_ALifeCustomZone::CSE_ALifeCustomZone(LPCSTR caSection) : CSE_ALifeSpaceRestrictor(caSection)
 {
 	m_owner_id = u32(-1);
+	m_owner_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	//	m_maxPower					= pSettings->r_float(caSection,"min_start_power");
 	if (pSettings->line_exist(caSection, "hit_type"))
 		m_tHitType = ALife::g_tfString2HitType(pSettings->r_string(caSection, "hit_type"));
@@ -1031,6 +1032,7 @@ CSE_ALifeCreatureAbstract::CSE_ALifeCreatureAbstract(LPCSTR caSection) : CSE_ALi
 	m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, caSection, "ef_weapon_type", u32(-1));
 	m_ef_detector_type = READ_IF_EXISTS(pSettings, r_u32, caSection, "ef_detector_type", u32(-1));
 	m_killer_id = ALife::_OBJECT_ID(-1);
+	m_killer_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	m_game_death_time = 0;
 }
 
@@ -1212,6 +1214,7 @@ CSE_ALifeMonsterAbstract::CSE_ALifeMonsterAbstract(LPCSTR caSection) : CSE_ALife
                                                                        CSE_ALifeSchedulable(caSection)
 {
 	m_group_id = 0xffff;
+	m_group_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 
 
 	m_tNextGraphID = m_tGraphID;
@@ -1265,6 +1268,7 @@ CSE_ALifeMonsterAbstract::CSE_ALifeMonsterAbstract(LPCSTR caSection) : CSE_ALife
 
 	m_brain = 0;
 	m_smart_terrain_id = 0xffff;
+	m_smart_terrain_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	m_task_reached = false;
 
 	m_rank = (pSettings->line_exist(caSection, "rank")) ? pSettings->r_s32(caSection, "rank") : 0;
@@ -1440,6 +1444,7 @@ CSE_ALifeCreatureActor::CSE_ALifeCreatureActor(LPCSTR caSection) : CSE_ALifeCrea
 	accel.set(0.f, 0.f, 0.f);
 	velocity.set(0.f, 0.f, 0.f);
 	m_holderID = u16(-1);
+	m_holder_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	mstate = 0;
 }
 
@@ -2031,6 +2036,7 @@ CSE_ALifeMonsterBase::CSE_ALifeMonsterBase(LPCSTR caSection) : CSE_ALifeMonsterA
 {
 	set_visual(pSettings->r_string(caSection, "visual"));
 	m_spec_object_id = 0xffff;
+	m_spec_object_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 }
 
 CSE_ALifeMonsterBase::~CSE_ALifeMonsterBase()
