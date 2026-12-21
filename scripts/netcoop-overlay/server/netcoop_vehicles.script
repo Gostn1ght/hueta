@@ -15,15 +15,44 @@ local function trunks()
 	return state.netcoop_car_trunks
 end
 
+local function entity_key(se_or_obj)
+	if not se_or_obj then return nil end
+	if world_entity_key then
+		local k = world_entity_key(se_or_obj)
+		if k ~= nil then return k end
+	end
+	if type(se_or_obj.id) == "function" then return se_or_obj:id() end
+	return se_or_obj.id
+end
+
+local function lookup_trunk_key(list, car_se, car_id)
+	local ck = entity_key(car_se) or car_id
+	local box_key = (ck and list[ck]) or (car_id and list[car_id]) or nil
+	if box_key and ck and ck ~= car_id and list[car_id] ~= nil and list[ck] == nil then
+		list[ck] = box_key
+		list[car_id] = nil
+	end
+	if type(box_key) == "number" and wid_migrate_ref then
+		local migrated = wid_migrate_ref(box_key)
+		if migrated and migrated ~= box_key then
+			box_key = migrated
+			if ck then list[ck] = box_key end
+		end
+	end
+	return ck, box_key
+end
+
 -- The engine (vehicle_op_trunk): the box id of the car's trunk, made on
 -- first use; 0 when there is none.
 function trunk_box(car_id)
 	car_id = tonumber(car_id)
 	local car = car_id and level.object_by_id(car_id)
 	if not car then return 0 end
+	local sim = alife()
+	local car_se = alife_object(car_id)
 	local list = trunks()
-	local box_id = list[car_id]
-	local se = box_id and alife_object(box_id)
+	local car_key, box_key = lookup_trunk_key(list, car_se, car_id)
+	local se = box_key and alife_object(box_key)
 	if not (se and IsInvbox(nil, se:clsid())) then
 		local pos = car:position()
 		se = alife_create(TRUNK_SECTION, vector():set(pos.x, pos.y - 50, pos.z), car:level_vertex_id(), car:game_vertex_id())
@@ -31,20 +60,31 @@ function trunk_box(car_id)
 			printf("! [Lost Zone][vehicle] cannot make a trunk for %s", tostring(car_id))
 			return 0
 		end
-		list[car_id] = se.id
-		printf("[Lost Zone][vehicle] trunk %s for car %s (%s)", se.id, car_id, car:section())
+		box_key = entity_key(se) or se.id
+		list[car_key] = box_key
+		printf("[Lost Zone][vehicle] trunk %s (wid=%s) for car %s (wid=%s, %s)", se.id, tostring(box_key), car_id, tostring(car_key), car:section())
 	else
 		local pos = car:position()
 		if pos and se.position and se.position:distance_to_xz(pos) > 30 then
 			local dst = vector():set(pos.x, pos.y - 50, pos.z)
-			if alife().teleport_object then
-				pcall(alife().teleport_object, alife(), se.id, car:game_vertex_id(), car:level_vertex_id(), dst)
+			local bk = entity_key(se)
+			if type(bk) == "string" and sim.teleport_object then
+				pcall(sim.teleport_object, sim, bk, car:game_vertex_id(), car:level_vertex_id(), dst)
+			elseif sim.teleport_object then
+				pcall(sim.teleport_object, sim, se.id, car:game_vertex_id(), car:level_vertex_id(), dst)
 			end
 		end
 	end
 	-- Always online, wherever the car drives.
-	alife():set_switch_online(se.id, true)
-	alife():set_switch_offline(se.id, false)
+	local bk = entity_key(se)
+	if type(bk) == "string" then
+		sim:set_switch_online(bk, true)
+		sim:set_switch_offline(bk, false)
+	else
+		sim:set_switch_online(se.id, true)
+		sim:set_switch_offline(se.id, false)
+	end
+	if se.id >= 65535 then return 0 end
 	if netcoop_box_anchor then netcoop_box_anchor(se.id, car_id) end
 	return se.id
 end
@@ -74,13 +114,25 @@ local function trunk_items(box)
 end
 
 -- The engine: the car as text for the target server; "" when it cannot go.
+local function world_tag_u32(name)
+	local h = 2166136261
+	for i = 1, #(name or "") do
+		h = (h * 16777619 + string.byte(name, i)) % 4294967295
+	end
+	return h == 0 and 1 or h
+end
+
 function capture(car_id)
 	car_id = tonumber(car_id)
 	local se = car_id and alife_object(car_id)
 	if not (se and netcoop_transit and netcoop_transit.serialize) then return "" end
-	local record = { v = 1, section = se:section_name(), trunk = {} }
-	local box_id = trunks()[car_id]
-	local box = box_id and level.object_by_id(box_id)
+	local origin_world = (se.origin_world_id and se:origin_world_id() ~= 0 and se:origin_world_id()) or world_tag_u32(level and level.name and level.name() or "")
+	local origin_wid = (se.origin_world_entity_id and se:origin_world_entity_id() ~= "" and se:origin_world_entity_id()) or (se.world_id and se:world_id()) or ""
+	local record = { v = 1, section = se:section_name(), origin_world = origin_world, origin_wid = origin_wid, trunk = {} }
+	local list = trunks()
+	local _, box_key = lookup_trunk_key(list, se, car_id)
+	local se_box = box_key and alife_object(box_key)
+	local box = se_box and se_box.id < 65535 and level.object_by_id(se_box.id)
 	if box then
 		local ok, items = pcall(trunk_items, box)
 		if not ok then
@@ -97,9 +149,11 @@ end
 -- leave this map.
 function release(car_id)
 	car_id = tonumber(car_id)
+	local se = car_id and alife_object(car_id)
 	local list = trunks()
-	local box_id = car_id and list[car_id]
-	local box = box_id and level.object_by_id(box_id)
+	local car_key, box_key = lookup_trunk_key(list, se, car_id)
+	local se_box = box_key and alife_object(box_key)
+	local box = se_box and se_box.id < 65535 and level.object_by_id(se_box.id)
 	if box then
 		local ids = {}
 		box:iterate_inventory_box(function(_, item) ids[#ids + 1] = item:id() end, box)
@@ -108,12 +162,11 @@ function release(car_id)
 			if se_item then alife_release(se_item) end
 		end
 	end
-	if box_id then
-		list[car_id] = nil
-		local se_box = alife_object(box_id)
+	if box_key then
+		if car_key then list[car_key] = nil end
+		if car_id then list[car_id] = nil end
 		if se_box then alife_release(se_box) end
 	end
-	local se = car_id and alife_object(car_id)
 	if se then alife_release(se) end
 end
 
@@ -127,14 +180,25 @@ function restore(text, x, y, z, game_vertex)
 		printf("! [Lost Zone][vehicle] no ground for a %s at %s %s %s", record.section, tostring(x), tostring(y), tostring(z))
 		return 0
 	end
-	local se = alife():create(record.section, pos, lvid, game_vertex)
+	local sim = alife()
+	local se = sim:create(record.section, pos, lvid, game_vertex)
 	if not se then return 0 end
+	if se.set_origin_world and type(record.origin_world) == "number" and record.origin_world > 0 and type(record.origin_wid) == "string" and record.origin_wid ~= "" then
+		se:set_origin_world(record.origin_world, record.origin_wid)
+	end
 	if type(record.trunk) == "table" and #record.trunk > 0 then
 		local box = alife_create(TRUNK_SECTION, vector():set(x, y - 50, z), lvid, game_vertex)
 		if box then
-			trunks()[se.id] = box.id
-			alife():set_switch_online(box.id, true)
-			alife():set_switch_offline(box.id, false)
+			local ck = entity_key(se) or se.id
+			local bk = entity_key(box) or box.id
+			trunks()[ck] = bk
+			if type(bk) == "string" then
+				sim:set_switch_online(bk, true)
+				sim:set_switch_offline(bk, false)
+			else
+				sim:set_switch_online(box.id, true)
+				sim:set_switch_offline(box.id, false)
+			end
 			for _, saved in ipairs(record.trunk) do
 				if type(saved) == "table" and saved.section and ini_sys:section_exist(saved.section) then
 					local item = alife_create_item(saved.section, box)
@@ -154,11 +218,13 @@ end
 
 -- A car that is gone takes its trunk along.
 local function server_entity_on_unregister(se_obj)
+	if not se_obj then return end
 	local list = trunks()
-	local box_id = se_obj and list[se_obj.id]
-	if not box_id then return end
-	list[se_obj.id] = nil
-	local box = alife_object(box_id)
+	local ck, box_key = lookup_trunk_key(list, se_obj, se_obj.id)
+	if not box_key then return end
+	if ck then list[ck] = nil end
+	if se_obj.id and se_obj.id < 65535 then list[se_obj.id] = nil end
+	local box = alife_object(box_key)
 	if box then alife_release(box) end
 end
 
@@ -172,15 +238,20 @@ local OLD_CARS = { veh_niva = true, veh_uaz_01 = true, veh_uaz_02 = true, veh_ua
 local function cut_old_cars()
 	local sim = alife()
 	if not sim then return false end
-	local removed = 0
-	for id = 1, 65534 do
-		local se = sim:object(id)
-		if se and OLD_CARS[se:section_name()] then
-			alife_release(se)
-			removed = removed + 1
+	local to_remove = {}
+	if sim.iterate_objects then
+		sim:iterate_objects(function(se)
+			if se and OLD_CARS[se:section_name()] then to_remove[#to_remove + 1] = se end
+			return false
+		end)
+	else
+		for id = 1, 65534 do
+			local se = sim:object(id)
+			if se and OLD_CARS[se:section_name()] then to_remove[#to_remove + 1] = se end
 		end
 	end
-	if removed > 0 then printf("[Lost Zone][vehicle] %s old GAMMA car(s) removed from the world", removed) end
+	for _, se in ipairs(to_remove) do alife_release(se) end
+	if #to_remove > 0 then printf("[Lost Zone][vehicle] %s old GAMMA car(s) removed from the world", #to_remove) end
 	return true
 end
 

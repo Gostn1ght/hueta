@@ -119,6 +119,7 @@ extern CUISequencer* g_tutorial2;
 
 void CLevel::net_Stop()
 {
+	clear_all_slot_identities();
 	netcoop::script_watchdog_level_end();
 	Msg("- Disconnect");
 
@@ -300,7 +301,32 @@ void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
 		Server->OnMessageSync(P, Game().local_svdpnid);
 	}
 	else
+	{
+		// Protocol v3: wrap remote client M_EVENT with the target's active slot generation
+		// so delayed events for a destroyed/offlined object can never apply to a new object
+		// reusing the same u16 NetEntityId slot.
+		if (strstr(Core.Params, "-netcoop") && P.B.count >= 10 && P.B.count + 6 <= sizeof(P.B.data))
+		{
+			u16 msg_type = 0;
+			CopyMemory(&msg_type, P.B.data, sizeof(msg_type));
+			if (msg_type == M_EVENT)
+			{
+				u16 dest_id = lostzone::world_id::INVALID_NET_ENTITY_ID;
+				CopyMemory(&dest_id, P.B.data + 8, sizeof(dest_id));
+				const u32 expected_gen = (dest_id == lostzone::world_id::INVALID_NET_ENTITY_ID)
+					? 0u
+					: slot_generation(dest_id);
+				NET_Packet fenced;
+				fenced.w_begin(M_NETCOOP_EVENT_FENCED);
+				fenced.w_u32(expected_gen);
+				fenced.w(P.B.data, P.B.count);
+				IPureClient::Send(fenced, dwFlags, dwTimeout);
+				goto after_send;
+			}
+		}
 		IPureClient::Send(P, dwFlags, dwTimeout);
+	}
+after_send:
 
 	if (g_pGameLevel && Level().game && GameID() != eGameIDSingle && !g_SV_Disable_Auth_Check)
 	{

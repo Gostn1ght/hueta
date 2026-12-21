@@ -23,7 +23,7 @@ protected:
 	float m_offline_distance;
 
 private:
-	OBJECT_VECTOR m_saved_chidren;
+	ALife::WORLD_ID_VECTOR m_saved_children_wids;
 
 protected:
 	bool synchronize_location(CSE_ALifeDynamicObject* object);

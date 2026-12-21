@@ -20,9 +20,9 @@ void CALifeSmartTerrainRegistry::add(CSE_ALifeDynamicObject* object)
 	if (!zone)
 		return;
 
-	OBJECTS::const_iterator I = objects().find(object->ID);
+	OBJECTS::const_iterator I = objects().find(object->m_world_id);
 	VERIFY(I == objects().end());
-	m_objects.insert(std::make_pair(object->ID, zone));
+	m_objects.insert(std::make_pair(object->m_world_id, zone));
 }
 
 void CALifeSmartTerrainRegistry::remove(CSE_ALifeDynamicObject* object)
@@ -31,7 +31,7 @@ void CALifeSmartTerrainRegistry::remove(CSE_ALifeDynamicObject* object)
 	if (!zone)
 		return;
 
-	OBJECTS::iterator I = m_objects.find(object->ID);
+	OBJECTS::iterator I = m_objects.find(object->m_world_id);
 	VERIFY(I != m_objects.end());
 	m_objects.erase(I);
 }

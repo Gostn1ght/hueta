@@ -48,6 +48,34 @@ CSE_ALifeDynamicObject* alife_object(const CALifeSimulator* self, ALife::_OBJECT
 	return (self->objects().object(object_id, true));
 }
 
+CSE_ALifeDynamicObject* alife_object_by_world_id(const CALifeSimulator* self, LPCSTR wid_str)
+{
+	VERIFY(self);
+	ALife::WorldEntityId wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (!lostzone::world_id::parse_world_id(wid_str, wid))
+		return (0);
+	return (self->objects().object_by_world_id(wid, true));
+}
+
+LPCSTR alife_next_world_id(const CALifeSimulator* self)
+{
+	VERIFY(self);
+	return lostzone::world_id::format_world_id_cstr(self->objects().world_id_counter().next_id());
+}
+
+LPCSTR alife_migrated_world_id(const CALifeSimulator* self, u16 legacy_id)
+{
+	VERIFY(self);
+	const ALife::WorldEntityId wid = self->objects().legacy_remap().resolve_readonly(legacy_id);
+	return lostzone::world_id::format_world_id_cstr(wid);
+}
+
+bool alife_loading_legacy_save(const CALifeSimulator* self)
+{
+	VERIFY(self);
+	return self->objects().loaded_legacy_v6();
+}
+
 bool valid_object_id(const CALifeSimulator* self, ALife::_OBJECT_ID object_id)
 {
 	VERIFY(self);
@@ -129,22 +157,42 @@ void kill_entity1(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster)
 
 void add_in_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
 {
-	alife->add_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeIn);
+	if (!monster) return;
+	const CALifeSimulator* calife = alife;
+	if (CSE_ALifeDynamicObject* r = calife->objects().object_by_net_id(id, true))
+		alife->add_restriction_world_id(monster->m_world_id, r->m_world_id, RestrictionSpace::eRestrictorTypeIn);
+	else
+		alife->add_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeIn);
 }
 
 void add_out_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
 {
-	alife->add_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeOut);
+	if (!monster) return;
+	const CALifeSimulator* calife = alife;
+	if (CSE_ALifeDynamicObject* r = calife->objects().object_by_net_id(id, true))
+		alife->add_restriction_world_id(monster->m_world_id, r->m_world_id, RestrictionSpace::eRestrictorTypeOut);
+	else
+		alife->add_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeOut);
 }
 
 void remove_in_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
 {
-	alife->remove_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeIn);
+	if (!monster) return;
+	const CALifeSimulator* calife = alife;
+	if (CSE_ALifeDynamicObject* r = calife->objects().object_by_net_id(id, true))
+		alife->remove_restriction_world_id(monster->m_world_id, r->m_world_id, RestrictionSpace::eRestrictorTypeIn);
+	else
+		alife->remove_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeIn);
 }
 
 void remove_out_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
 {
-	alife->remove_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeOut);
+	if (!monster) return;
+	const CALifeSimulator* calife = alife;
+	if (CSE_ALifeDynamicObject* r = calife->objects().object_by_net_id(id, true))
+		alife->remove_restriction_world_id(monster->m_world_id, r->m_world_id, RestrictionSpace::eRestrictorTypeOut);
+	else
+		alife->remove_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeOut);
 }
 
 u32 get_level_id(CALifeSimulator* self)
@@ -193,7 +241,6 @@ CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self, LPCSTR section
 
 	CSE_Abstract* item = self->spawn_item(section, position, level_vertex_id, game_vertex_id, id_parent, false);
 	item->Spawn_Write(packet,FALSE);
-	self->server().FreeID(item->ID, 0);
 	F_entity_Destroy(item);
 
 	ClientID clientID;
@@ -203,6 +250,30 @@ CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self, LPCSTR section
 	packet.r_begin(dummy);
 	VERIFY(dummy == M_SPAWN);
 	return (self->server().Process_spawn(packet, clientID));
+}
+
+CSE_Abstract* CALifeSimulator__spawn_item_parent_wid(CALifeSimulator* self, LPCSTR section, const Fvector& position,
+                                                     u32 level_vertex_id, GameGraph::_GRAPH_ID game_vertex_id,
+                                                     LPCSTR parent_wid_str)
+{
+	ALife::WorldEntityId parent_wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (!parent_wid_str || !*parent_wid_str)
+		return self->spawn_item_parent_world_id(section, position, level_vertex_id, game_vertex_id, parent_wid);
+	if (!lostzone::world_id::parse_world_id(parent_wid_str, parent_wid))
+	{
+		Msg("! invalid parent world_id [%s] specified", parent_wid_str);
+		return (0);
+	}
+	CSE_ALifeDynamicObject* parent = ai().alife().objects().object_by_world_id(parent_wid, true);
+	if (!parent)
+	{
+		Msg("! parent world_id [%s] not found", parent_wid_str);
+		return (0);
+	}
+	if (!parent->m_bOnline || parent->ID == lostzone::world_id::INVALID_NET_ENTITY_ID)
+		return self->spawn_item_parent_world_id(section, position, level_vertex_id, game_vertex_id, parent_wid);
+
+	return CALifeSimulator__spawn_item2(self, section, position, level_vertex_id, game_vertex_id, parent->ID);
 }
 
 //Alundaio: Allows to call alife():register(se_obj) manually afterward so that packet editing can be done safely when spawning object with a parent
@@ -268,7 +339,6 @@ CSE_Abstract* CALifeSimulator__spawn_ammo(CALifeSimulator* self, LPCSTR section,
 	ammo->a_elapsed = (u16)ammo_to_spawn;
 
 	item->Spawn_Write(packet,FALSE);
-	self->server().FreeID(item->ID, 0);
 	F_entity_Destroy(item);
 
 	ClientID clientID;
@@ -382,6 +452,36 @@ void teleport_object(CALifeSimulator* alife, ALife::_OBJECT_ID id, GameGraph::_G
 	alife->teleport_object(id, game_vertex_id, level_vertex_id, position);
 }
 
+void teleport_object_wid(CALifeSimulator* alife, LPCSTR wid_str, GameGraph::_GRAPH_ID game_vertex_id,
+                         u32 level_vertex_id, const Fvector& position)
+{
+	ALife::WorldEntityId wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (!lostzone::world_id::parse_world_id(wid_str, wid))
+		return;
+	alife->teleport_object_world_id(wid, game_vertex_id, level_vertex_id, position);
+}
+
+void set_switch_online_wid(CALifeSimulator* alife, LPCSTR wid_str, bool value)
+{
+	ALife::WorldEntityId wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (lostzone::world_id::parse_world_id(wid_str, wid))
+		alife->set_switch_online_world_id(wid, value);
+}
+
+void set_switch_offline_wid(CALifeSimulator* alife, LPCSTR wid_str, bool value)
+{
+	ALife::WorldEntityId wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (lostzone::world_id::parse_world_id(wid_str, wid))
+		alife->set_switch_offline_world_id(wid, value);
+}
+
+void set_interactive_wid(CALifeSimulator* alife, LPCSTR wid_str, bool value)
+{
+	ALife::WorldEntityId wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (lostzone::world_id::parse_world_id(wid_str, wid))
+		alife->set_interactive_world_id(wid, value);
+}
+
 // Lost Zone (doc 43 L08): an offline item lying in the world goes into an
 // offline creature's inventory with the same ID - ALife's own offline attach,
 // as offline trading does. Online objects are refused: they move through
@@ -394,7 +494,26 @@ bool netcoop_take_offline(CALifeSimulator* alife, ALife::_OBJECT_ID who, ALife::
 	if (!owner || !object || owner == object || owner->m_bOnline || object->m_bOnline)
 		return false;
 	CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(object);
-	if (!item || object->ID_Parent != 0xffff || !smart_cast<CSE_ALifeTraderAbstract*>(owner))
+	if (!item || item->attached() || !smart_cast<CSE_ALifeTraderAbstract*>(owner))
+		return false;
+	alife->graph().attach(*owner, item, object->m_tGraphID, true, true);
+	return true;
+}
+
+bool netcoop_take_offline_wid(CALifeSimulator* alife, LPCSTR who_wid_str, LPCSTR what_wid_str)
+{
+	ALife::WorldEntityId who_wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	ALife::WorldEntityId what_wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (!lostzone::world_id::parse_world_id(who_wid_str, who_wid) ||
+	    !lostzone::world_id::parse_world_id(what_wid_str, what_wid))
+		return false;
+	const CALifeObjectRegistry& registry = static_cast<const CALifeSimulator*>(alife)->objects();
+	CSE_ALifeDynamicObject* owner = registry.object_by_world_id(who_wid, true);
+	CSE_ALifeDynamicObject* object = registry.object_by_world_id(what_wid, true);
+	if (!owner || !object || owner == object || owner->m_bOnline || object->m_bOnline)
+		return false;
+	CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(object);
+	if (!item || item->attached() || !smart_cast<CSE_ALifeTraderAbstract*>(owner))
 		return false;
 	alife->graph().attach(*owner, item, object->m_tGraphID, true, true);
 	return true;
@@ -419,7 +538,8 @@ CSE_Abstract* reprocess_spawn(CALifeSimulator* self, CSE_Abstract* object)
 	packet.w_stringZ(object->s_name);
 
 	object->Spawn_Write(packet, FALSE);
-	self->server().FreeID(object->ID, 0);
+	if (object->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+		self->server().FreeID(object->ID, 0);
 	F_entity_Destroy(object);
 
 	ClientID clientID;
@@ -487,8 +607,12 @@ void CALifeSimulator__iterate_objects(const CALifeSimulator* self, const luabind
 void CALifeSimulator__iterate_objects_without_actor(const CALifeSimulator* self, const luabind::functor<bool>& functor)
 {
 	const CALifeObjectRegistry& objects = self->objects();
+	const CSE_ALifeCreatureActor* actor = self->graph().actor();
 	for (const auto& se_obj : objects.objects()) {
-		if (se_obj.first != 0 && functor(se_obj.second)) break;
+		if (se_obj.second == actor || se_obj.second->ID == 0 ||
+		    se_obj.first == lostzone::world_id::STORY_ACTOR_WORLD_ENTITY_ID)
+			continue;
+		if (functor(se_obj.second)) break;
 	}
 }
 
@@ -531,7 +655,7 @@ struct alife_object_without_actor_iterator {
 	CSE_ALifeDynamicObject* next() {
 		if (!container || it == container->end())
 			return nullptr;
-		if (it->first == 0) {
+		if (it->first == lostzone::world_id::STORY_ACTOR_WORLD_ENTITY_ID || it->second->ID == 0) {
 			++it;
 			return next();
 		}
@@ -561,27 +685,55 @@ ALife::_OBJECT_ID alife_max_id(const CALifeSimulator* self)
 	return self->objects().max_id;
 }
 
-ALife::_OBJECT_ID alife_object_count(const CALifeSimulator* self)
+u32 alife_object_count(const CALifeSimulator* self)
 {
-    return self->objects().objects().size();
+	return static_cast<u32>(self->objects().objects().size());
 }
 
+// Legacy net-ID listing (online objects only; offline objects hold no NetEntityId).
 ::luabind::object alife_object_ids(const CALifeSimulator* self, const bool keytable = false, const bool withActor = false)
 {
 	VERIFY(self);
 
 	::luabind::object result = ::luabind::newtable(ai().script_engine().lua());
 	const CALifeObjectRegistry& objects = self->objects();
+	const CSE_ALifeCreatureActor* actor = self->graph().actor();
 	int i = 1;
-	for (const auto& [id, obj] : objects.objects())
+	for (const auto& [wid, obj] : objects.objects())
 	{
-		if (!withActor && id == 0)
-		{
+		if (!obj || obj->ID == lostzone::world_id::INVALID_NET_ENTITY_ID)
 			continue;
-		}
-		const int index = keytable ? id : i;
-		result[index] = keytable ? true : id;
+		if (!withActor && (obj == actor || obj->ID == 0 || wid == lostzone::world_id::STORY_ACTOR_WORLD_ENTITY_ID))
+			continue;
+		const int index = keytable ? static_cast<int>(obj->ID) : i;
+		result[index] = keytable ? ::luabind::object(ai().script_engine().lua(), true)
+		                         : ::luabind::object(ai().script_engine().lua(), obj->ID);
 		i++;
+	}
+	return result;
+}
+
+// Lossless decimal-string WorldEntityId listing covering ALL A-Life objects (online + offline).
+::luabind::object alife_object_world_ids(const CALifeSimulator* self, const bool keytable = false, const bool withActor = false)
+{
+	VERIFY(self);
+
+	lua_State* L = ai().script_engine().lua();
+	::luabind::object result = ::luabind::newtable(L);
+	const CALifeObjectRegistry& objects = self->objects();
+	const CSE_ALifeCreatureActor* actor = self->graph().actor();
+	int i = 1;
+	char buf[24];
+	for (const auto& [wid, obj] : objects.objects())
+	{
+		if (!obj) continue;
+		if (!withActor && (obj == actor || obj->ID == 0 || wid == lostzone::world_id::STORY_ACTOR_WORLD_ENTITY_ID))
+			continue;
+		lostzone::world_id::format_world_id(wid, buf, sizeof(buf));
+		if (keytable)
+			result[static_cast<LPCSTR>(buf)] = true;
+		else
+			result[i++] = static_cast<LPCSTR>(buf);
 	}
 	return result;
 }
@@ -589,19 +741,27 @@ ALife::_OBJECT_ID alife_object_count(const CALifeSimulator* self)
 ::luabind::object alife_objects(const CALifeSimulator *self, const bool keytable = false, const bool withActor = false)
 {
 	VERIFY(self);
-	
-	::luabind::object result = ::luabind::newtable(ai().script_engine().lua());
+
+	lua_State* L = ai().script_engine().lua();
+	::luabind::object result = ::luabind::newtable(L);
 	const CALifeObjectRegistry& objects = self->objects();
+	const CSE_ALifeCreatureActor* actor = self->graph().actor();
 	int i = 1;
-	for (const auto& [id, obj] : objects.objects())
+	char buf[24];
+	for (const auto& [wid, obj] : objects.objects())
 	{
-		if (!withActor && id == 0)
-		{
+		if (!obj) continue;
+		if (!withActor && (obj == actor || obj->ID == 0 || wid == lostzone::world_id::STORY_ACTOR_WORLD_ENTITY_ID))
 			continue;
+		if (keytable)
+		{
+			lostzone::world_id::format_world_id(wid, buf, sizeof(buf));
+			result[static_cast<LPCSTR>(buf)] = obj;
 		}
-		const int index = keytable ? id : i;
-		result[index] = obj;
-		i++;
+		else
+		{
+			result[i++] = obj;
+		}
 	}
 	return result;
 }
@@ -610,6 +770,44 @@ xr_vector<u16>& get_children(const CALifeSimulator *self, CSE_Abstract *object)
 {
 	VERIFY(self);
 	return object->children;
+}
+
+::luabind::object get_children_world_ids(const CALifeSimulator* self, CSE_Abstract* object)
+{
+	VERIFY(self);
+	lua_State* L = ai().script_engine().lua();
+	::luabind::object result = ::luabind::newtable(L);
+	if (!object) return result;
+	int idx = 1;
+	char buf[24];
+	for (ALife::WorldEntityId child_wid : object->m_children_world_ids)
+	{
+		lostzone::world_id::format_world_id(child_wid, buf, sizeof(buf));
+		result[idx++] = static_cast<LPCSTR>(buf);
+	}
+	return result;
+}
+
+::luabind::object alife_net_slot_stats(const CALifeSimulator* self)
+{
+	VERIFY(self);
+	lua_State* L = ai().script_engine().lua();
+	::luabind::object result = ::luabind::newtable(L);
+	const auto st = self->server().net_pool_stats();
+	result["occupied"] = st.occupied;
+	result["peak_occupied"] = st.peak_occupied;
+	result["quarantined"] = st.quarantined;
+	result["free_slots"] = st.free_slots;
+	result["online_world_bindings"] = st.online_world_bindings;
+	result["slot_limit"] = st.slot_limit;
+	result["exhaustions"] = static_cast<u32>(st.exhaustions);
+	result["stale_events_dropped"] = static_cast<u32>(st.stale_event_rejects);
+	result["stale_event_rejects"] = static_cast<u32>(st.stale_event_rejects);
+	result["alife_total"] = static_cast<u32>(self->objects().objects().size());
+	char buf[24];
+	lostzone::world_id::format_world_id(self->objects().world_id_counter().next_id(), buf, sizeof(buf));
+	result["next_world_id"] = static_cast<LPCSTR>(buf);
+	return result;
 }
 
 #pragma optimize("s",on)
@@ -631,10 +829,19 @@ void CALifeSimulator::script_register(lua_State* L)
 		.def("level_name", &get_level_name)
 		.def("object", (CSE_ALifeDynamicObject *(*)(const CALifeSimulator*, ALife::_OBJECT_ID))(alife_object))
 		.def("object", (CSE_ALifeDynamicObject *(*)(const CALifeSimulator*, ALife::_OBJECT_ID, bool))(alife_object))
+		.def("object", &alife_object_by_world_id)
+		.def("object_by_world_id", &alife_object_by_world_id)
+		.def("next_world_id", &alife_next_world_id)
+		.def("migrated_world_id", &alife_migrated_world_id)
+		.def("loading_legacy_save", &alife_loading_legacy_save)
+		.def("net_slot_stats", &alife_net_slot_stats)
 		.def("story_object", (CSE_ALifeDynamicObject *(*)(const CALifeSimulator*, ALife::_STORY_ID))(alife_story_object))
 		.def("set_switch_online", (void (CALifeSimulator::*)(ALife::_OBJECT_ID, bool))(&CALifeSimulator::set_switch_online))
+		.def("set_switch_online", &set_switch_online_wid)
 		.def("set_switch_offline", (void (CALifeSimulator::*)(ALife::_OBJECT_ID, bool))(&CALifeSimulator::set_switch_offline))
+		.def("set_switch_offline", &set_switch_offline_wid)
 		.def("set_interactive", (void (CALifeSimulator::*)(ALife::_OBJECT_ID, bool))(&CALifeSimulator::set_interactive))
+		.def("set_interactive", &set_interactive_wid)
 		.def("kill_entity", &CALifeSimulator::kill_entity)
 		.def("kill_entity", &kill_entity0)
 		.def("kill_entity", &kill_entity1)
@@ -647,6 +854,7 @@ void CALifeSimulator::script_register(lua_State* L)
 		.def("create", &CALifeSimulator__spawn_item2)
 		.def("create", &CALifeSimulator__spawn_item)
 		.def("create", &CALifeSimulator__spawn_item3)
+		.def("create_with_parent_world_id", &CALifeSimulator__spawn_item_parent_wid)
 		.def("create_ammo", &CALifeSimulator__spawn_ammo)
 		.def("release", &CALifeSimulator__release)
 		.def("spawn_id", &CALifeSimulator__spawn_id)
@@ -660,7 +868,9 @@ void CALifeSimulator::script_register(lua_State* L)
 		//Alundaio: renamed to set_switch_distance from switch_distance
 		//Alundaio: extend alife simulator exports
 		.def("teleport_object", &teleport_object)
+		.def("teleport_object", &teleport_object_wid)
 		.def("netcoop_take_offline", &netcoop_take_offline)
+		.def("netcoop_take_offline", &netcoop_take_offline_wid)
 		.def("iterate_info", &IterateInfo)
 		.def("clone_weapon", &try_to_clone_object)
 		.def("register", &reprocess_spawn)
@@ -668,11 +878,13 @@ void CALifeSimulator::script_register(lua_State* L)
 		.def("set_process_time", &set_process_time)
 		.def("force_update", &force_update)
 		.def("get_children", &get_children, return_stl_iterator)
+		.def("get_children_world_ids", &get_children_world_ids)
 		//Alundaio: END
 
 		// demonized: iterate alife objects
         .def("object_count", &alife_object_count)
 		.def("object_ids", &alife_object_ids)
+		.def("object_world_ids", &alife_object_world_ids)
 		.def("objects", &alife_objects)
 		.def("iterate_objects", &CALifeSimulator__iterate_objects)
 		.def("iterate_level_objects_of_clsid", &CALifeSimulator__iterate_level_objects_of_clsid)

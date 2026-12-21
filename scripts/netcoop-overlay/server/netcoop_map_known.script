@@ -44,20 +44,33 @@ local function smart_names(here)
 	return out
 end
 
+local function stable_spot_id(se, key)
+	if se and se.id and se.id < 65535 then return se.id end
+	local h = 1
+	local s = tostring(key or (se and se:name()) or "")
+	for i = 1, #s do h = (h * 33 + string.byte(s, i)) % 60000 end
+	return h + 1000
+end
+
 local function build()
 	fixed = {}
 	local here, sim = level.name(), alife()
 	local changers = {}
-	for id = 1, 65534 do
-		local se = sim:object(id)
+	local function consider_changer(se)
 		local class = se and se:clsid()
 		if class and (class == clsid.level_changer_s or class == clsid.level_changer) and level_of(se) == here then
 			local data = utils_stpk.get_level_changer_data(se)
 			local dest = data and data.dest_level_name
 			if dest and dest ~= "" and dest ~= here then
-				changers[#changers + 1] = { key = "c:" .. se:name(), id = id, pos = se.position, kind = "c", name = dest }
+				local key = "c:" .. se:name()
+				changers[#changers + 1] = { key = key, id = stable_spot_id(se, key), pos = se.position, kind = "c", name = dest }
 			end
 		end
+	end
+	if sim.iterate_objects then
+		sim:iterate_objects(function(se) consider_changer(se); return false end)
+	else
+		for id = 1, 65534 do consider_changer(sim:object(id)) end
 	end
 	-- the arrow points from the middle of the map's changers towards this one
 	local mid = vector():set(0, 0, 0)
@@ -74,7 +87,8 @@ local function build()
 		local smart = v.smrt
 		local key = smart and names[smart:name()]
 		if key and level_of(smart) == here then
-			fixed[#fixed + 1] = { key = "p:" .. smart:name(), id = smart.id, pos = smart.position, kind = "p", name = key, spot = "blue_location" }
+			local pkey = "p:" .. smart:name()
+			fixed[#fixed + 1] = { key = pkey, id = stable_spot_id(smart, pkey), pos = smart.position, kind = "p", name = key, spot = "blue_location" }
 		end
 	end
 end

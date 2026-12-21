@@ -15,6 +15,8 @@
 
 #include "xrMessages.h"
 #include "xrServer_Objects_ALife_All.h"
+#include "alife_simulator.h"
+#include "alife_object_registry.h"
 #include "level.h"
 #include "game_cl_base.h"
 #include "ai_space.h"
@@ -97,6 +99,19 @@ xrServer::xrServer() : IPureServer(Device.GetTimerGlobal(), g_dedicated_server)
 	m_netcoop_main_thread = GetCurrentThreadId();
 	m_last_updates_size = 0;
 	m_last_update_time = 0;
+
+	u32 slot_limit = lostzone::world_id::MAX_NET_ENTITY_SLOTS;
+	if (LPCSTR opt = strstr(Core.Params, "-netcoop_max_net_ids="))
+	{
+		const int parsed = atoi(opt + xr_strlen("-netcoop_max_net_ids="));
+		if (parsed >= 64 && parsed <= int(lostzone::world_id::MAX_NET_ENTITY_SLOTS))
+		{
+			slot_limit = static_cast<u32>(parsed);
+			Msg("[Lost Zone][net-pool] custom slot limit enabled: %u (default %u)",
+			    slot_limit, lostzone::world_id::MAX_NET_ENTITY_SLOTS);
+		}
+	}
+	m_net_id_pool.reset(slot_limit);
 }
 
 xrServer::~xrServer()
@@ -216,6 +231,10 @@ void xrServer::client_Destroy(IClient* C)
 		{
 			game->CleanDelayedEventFor(pOwner->ID);
 		}
+		if (game)
+		{
+			game->CleanDelayedEventFor(alife_client->ID);
+		}
 
 		//.		if (!alife_client->flags.bVerified)
 		xrClientData* xr_client = static_cast<xrClientData*>(alife_client);
@@ -286,6 +305,8 @@ void xrServer::Update()
 	{
 		netcoop::ProfileScope profile(netcoop::prof_replication);
 		SendUpdatesToAll();
+		// Advance post-replication-flush quarantine so slots whose GE_DESTROY has flushed can recycle safely.
+		m_net_id_pool.on_replication_flush(Device.TimerAsync());
 	}
 	{
 		netcoop::ProfileScope profile(netcoop::prof_items);
@@ -1004,6 +1025,45 @@ u32 xrServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadc
 #endif
 		}
 		break;
+	case M_NETCOOP_EVENT_FENCED:
+		{
+			if (P.r_elapsed() < sizeof(u32) + sizeof(u16) + sizeof(u32) + sizeof(u16) + sizeof(u16))
+				break;
+			const u32 expected_gen = P.r_u32();
+			const u32 inner_len = P.r_elapsed();
+			if (inner_len > sizeof(P.B.data))
+				break;
+			NET_Packet inner;
+			inner.B.count = inner_len;
+			P.r(inner.B.data, inner_len);
+			u16 inner_msg = 0;
+			inner.r_begin(inner_msg);
+			if (inner_msg != M_EVENT)
+				break;
+			const u32 saved_pos = inner.r_tell();
+			inner.r_u32(); // timestamp
+			const u16 ev_type = inner.r_u16();
+			const u16 ev_dest = inner.r_u16();
+			inner.r_seek(saved_pos);
+			if (!m_net_id_pool.verify_event_generation(ev_dest, expected_gen))
+			{
+				static u32 s_last_fence_log = 0;
+				const u32 now = Device.dwTimeGlobal;
+				if (now - s_last_fence_log >= 1000u)
+				{
+					s_last_fence_log = now;
+					Msg("! [Lost Zone][fence] dropped stale M_EVENT type=%u dst=%u expected_gen=%u live_gen=%u (total_rejected=%llu)",
+					    ev_type, ev_dest, expected_gen, m_net_id_pool.generation_of(ev_dest),
+					    static_cast<unsigned long long>(m_net_id_pool.stats().stale_event_rejects));
+				}
+				break;
+			}
+			Process_event(inner, sender);
+#ifdef DEBUG
+			VERIFY(verify_entities());
+#endif
+		}
+		break;
 	case M_EVENT_PACK:
 		{
 			NET_Packet tmpP;
@@ -1338,6 +1398,30 @@ CSE_Abstract* xrServer::entity_Create(LPCSTR name)
 	return F_entity_Create(name);
 }
 
+void xrServer::SendSlotGenerationTo(ClientID target, CSE_Abstract* E)
+{
+	if (!E || E->ID == lostzone::world_id::INVALID_NET_ENTITY_ID)
+		return;
+	NET_Packet GP;
+	GP.w_begin(M_NETCOOP_SLOT_GEN);
+	GP.w_u16(E->ID);
+	GP.w_u32(E->m_net_generation);
+	GP.w_u64(E->m_world_id);
+	SendTo(target, GP, net_flags(TRUE, TRUE));
+}
+
+void xrServer::SendSlotGenerationBroadcast(ClientID exclude, CSE_Abstract* E)
+{
+	if (!E || E->ID == lostzone::world_id::INVALID_NET_ENTITY_ID)
+		return;
+	NET_Packet GP;
+	GP.w_begin(M_NETCOOP_SLOT_GEN);
+	GP.w_u16(E->ID);
+	GP.w_u32(E->m_net_generation);
+	GP.w_u64(E->m_world_id);
+	SendBroadcast(exclude, GP, net_flags(TRUE, TRUE));
+}
+
 void xrServer::entity_Destroy(CSE_Abstract*& P)
 {
 #ifdef DEBUG
@@ -1345,8 +1429,22 @@ if( dbg_net_Draw_Flags.test( dbg_destroy ) )
 		Msg	("xrServer::entity_Destroy : [%d][%s][%s]",P->ID,P->name(),P->name_replace());
 #endif
 	R_ASSERT(P);
-	entities.erase(P->ID);
-	m_tID_Generator.vfFreeID(P->ID, Device.TimerAsync());
+	const u16 old_net_id = P->ID;
+	if (old_net_id != lostzone::world_id::INVALID_NET_ENTITY_ID)
+	{
+		if (game)
+			game->CleanDelayedEventFor(old_net_id);
+		entities.erase(old_net_id);
+		if (ai().get_alife())
+		{
+			if (CSE_ALifeDynamicObject* dyn = smart_cast<CSE_ALifeDynamicObject*>(P))
+				const_cast<CALifeObjectRegistry&>(ai().alife().objects()).unbind_online_net_id(old_net_id, dyn);
+		}
+		m_net_id_pool.release(old_net_id, Device.TimerAsync());
+	}
+	P->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+	P->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
+	P->m_net_generation = 0;
 
 	if (P->owner && P->owner->owner == P)
 		P->owner->owner = NULL;

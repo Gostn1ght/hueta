@@ -202,19 +202,23 @@ bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
 	graph().actor()->o_torso.pitch = graph().actor()->o_Angle.x;
 	graph().actor()->o_torso.roll = 0.f;
 
-	if (graph().actor()->m_holderID != 0xffff)
+	if (graph().actor()->m_holder_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID || graph().actor()->m_holderID != 0xffff)
 	{
-		holder = objects().object(graph().actor()->m_holderID);
+		holder = (graph().actor()->m_holder_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+			? objects().object_by_world_id(graph().actor()->m_holder_world_id, true)
+			: objects().object_by_net_id(graph().actor()->m_holderID, true);
+		if (holder)
+		{
+			holder_safe_graph_vertex_id = holder->m_tGraphID;
+			holder_safe_level_vertex_id = holder->m_tNodeID;
+			holder_safe_position = holder->o_Position;
+			holder_safe_angles = holder->o_Angle;
 
-		holder_safe_graph_vertex_id = holder->m_tGraphID;
-		holder_safe_level_vertex_id = holder->m_tNodeID;
-		holder_safe_position = holder->o_Position;
-		holder_safe_angles = holder->o_Angle;
-
-		holder->m_tGraphID = graph().actor()->m_tGraphID;
-		holder->m_tNodeID = graph().actor()->m_tNodeID;
-		holder->o_Position = graph().actor()->o_Position;
-		holder->o_Angle = graph().actor()->o_Angle;
+			holder->m_tGraphID = graph().actor()->m_tGraphID;
+			holder->m_tNodeID = graph().actor()->m_tNodeID;
+			holder->o_Position = graph().actor()->o_Position;
+			holder->o_Angle = graph().actor()->o_Angle;
+		}
 	}
 
 	string256 autoave_name;
@@ -232,9 +236,8 @@ bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
 	graph().actor()->o_Angle = safe_angles;
 	graph().actor()->o_torso = safe_torso;
 
-	if (graph().actor()->m_holderID != 0xffff)
+	if (holder)
 	{
-		VERIFY(holder);
 		holder->m_tGraphID = holder_safe_graph_vertex_id;
 		holder->m_tNodeID = holder_safe_level_vertex_id;
 		holder->o_Position = holder_safe_position;
@@ -256,7 +259,7 @@ void CALifeUpdateManager::new_game(LPCSTR save_name)
 	reload(m_section);
 	spawns().load(save_name);
 	graph().on_load();
-	server().PerformIDgen(0x0000);
+	// Stage B: Story Actor claims NetEntityId 0 on add_online/Process_spawn, not prematurely here.
 	time_manager().init(m_section);
 	VERIFY(can_register_objects());
 
@@ -334,23 +337,44 @@ bool CALifeUpdateManager::load_game(LPCSTR game_name, bool no_assert)
 
 void CALifeUpdateManager::set_switch_online(ALife::_OBJECT_ID id, bool value)
 {
-	CSE_ALifeDynamicObject* object = objects().object(id);
-	VERIFY(object);
-	object->can_switch_online(value);
+	CSE_ALifeDynamicObject* object = objects().object(id, true);
+	if (object)
+		object->can_switch_online(value);
 }
 
 void CALifeUpdateManager::set_switch_offline(ALife::_OBJECT_ID id, bool value)
 {
-	CSE_ALifeDynamicObject* object = objects().object(id);
-	VERIFY(object);
-	object->can_switch_offline(value);
+	CSE_ALifeDynamicObject* object = objects().object(id, true);
+	if (object)
+		object->can_switch_offline(value);
 }
 
 void CALifeUpdateManager::set_interactive(ALife::_OBJECT_ID id, bool value)
 {
-	CSE_ALifeDynamicObject* object = objects().object(id);
-	VERIFY(object);
-	object->interactive(value);
+	CSE_ALifeDynamicObject* object = objects().object(id, true);
+	if (object)
+		object->interactive(value);
+}
+
+void CALifeUpdateManager::set_switch_online_world_id(ALife::WorldEntityId world_id, bool value)
+{
+	CSE_ALifeDynamicObject* object = objects().object_by_world_id(world_id, true);
+	if (object)
+		object->can_switch_online(value);
+}
+
+void CALifeUpdateManager::set_switch_offline_world_id(ALife::WorldEntityId world_id, bool value)
+{
+	CSE_ALifeDynamicObject* object = objects().object_by_world_id(world_id, true);
+	if (object)
+		object->can_switch_offline(value);
+}
+
+void CALifeUpdateManager::set_interactive_world_id(ALife::WorldEntityId world_id, bool value)
+{
+	CSE_ALifeDynamicObject* object = objects().object_by_world_id(world_id, true);
+	if (object)
+		object->interactive(value);
 }
 
 void CALifeUpdateManager::jump_to_level(LPCSTR level_name) const
@@ -408,13 +432,25 @@ void CALifeUpdateManager::teleport_object(ALife::_OBJECT_ID id, GameGraph::_GRAP
 		Msg("! cannot teleport entity with id %d", id);
 		return;
 	}
+	teleport_object_world_id(object->m_world_id, game_vertex_id, level_vertex_id, position);
+}
+
+void CALifeUpdateManager::teleport_object_world_id(ALife::WorldEntityId world_id, GameGraph::_GRAPH_ID game_vertex_id,
+                                                   u32 level_vertex_id, const Fvector& position)
+{
+	CSE_ALifeDynamicObject* object = objects().object_by_world_id(world_id, true);
+	if (!object)
+	{
+		Msg("! cannot teleport entity with wid %llu", static_cast<unsigned long long>(world_id));
+		return;
+	}
 
 #ifdef DEBUG
 	if (psAI_Flags.test(aiALife)) {
-		Msg									("[LSS] teleporting object [%s][%s][%d] from level [%s], position [%f][%f][%f] to level [%s], position [%f][%f][%f]",
+		Msg									("[LSS] teleporting object [%s][%s][wid=%llu] from level [%s], position [%f][%f][%f] to level [%s], position [%f][%f][%f]",
 			object->name_replace(),
 			*object->s_name,
-			object->ID,
+			static_cast<unsigned long long>(object->m_world_id),
 			*(ai().game_graph().header().level(ai().game_graph().vertex(object->m_tGraphID)->level_id()).name()),
 			VPUSH(ai().game_graph().vertex(object->m_tGraphID)->level_point()),
 			*(ai().game_graph().header().level(ai().game_graph().vertex(game_vertex_id)->level_id()).name()),
@@ -431,6 +467,115 @@ void CALifeUpdateManager::teleport_object(ALife::_OBJECT_ID id, GameGraph::_GRAP
 	CSE_ALifeMonsterAbstract* monster_abstract = smart_cast<CSE_ALifeMonsterAbstract*>(object);
 	if (monster_abstract)
 		monster_abstract->m_tNextGraphID = object->m_tGraphID;
+}
+
+void CALifeUpdateManager::add_restriction_world_id(ALife::WorldEntityId world_id, ALife::WorldEntityId restriction_wid,
+                                                   const RestrictionSpace::ERestrictorTypes& restriction_type)
+{
+	CSE_ALifeDynamicObject* object = objects().object_by_world_id(world_id, true);
+	CSE_ALifeDynamicObject* object_restrictor = objects().object_by_world_id(restriction_wid, true);
+	if (!object || !object_restrictor)
+		return;
+	CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(object);
+	CSE_ALifeSpaceRestrictor* restrictor = smart_cast<CSE_ALifeSpaceRestrictor*>(object_restrictor);
+	if (!creature || !restrictor)
+		return;
+
+	switch (restriction_type)
+	{
+	case RestrictionSpace::eRestrictorTypeOut:
+		if (std::find(creature->m_dynamic_out_restriction_world_ids.begin(),
+		              creature->m_dynamic_out_restriction_world_ids.end(), restriction_wid) ==
+		    creature->m_dynamic_out_restriction_world_ids.end())
+			creature->m_dynamic_out_restriction_world_ids.push_back(restriction_wid);
+		if (object_restrictor->ID != lostzone::world_id::INVALID_NET_ENTITY_ID &&
+		    std::find(creature->m_dynamic_out_restrictions.begin(),
+		              creature->m_dynamic_out_restrictions.end(), object_restrictor->ID) ==
+		    creature->m_dynamic_out_restrictions.end())
+			creature->m_dynamic_out_restrictions.push_back(object_restrictor->ID);
+		break;
+	case RestrictionSpace::eRestrictorTypeIn:
+		if (std::find(creature->m_dynamic_in_restriction_world_ids.begin(),
+		              creature->m_dynamic_in_restriction_world_ids.end(), restriction_wid) ==
+		    creature->m_dynamic_in_restriction_world_ids.end())
+			creature->m_dynamic_in_restriction_world_ids.push_back(restriction_wid);
+		if (object_restrictor->ID != lostzone::world_id::INVALID_NET_ENTITY_ID &&
+		    std::find(creature->m_dynamic_in_restrictions.begin(),
+		              creature->m_dynamic_in_restrictions.end(), object_restrictor->ID) ==
+		    creature->m_dynamic_in_restrictions.end())
+			creature->m_dynamic_in_restrictions.push_back(object_restrictor->ID);
+		break;
+	default:
+		Msg("! Invalid restriction type!");
+		break;
+	}
+}
+
+void CALifeUpdateManager::remove_restriction_world_id(ALife::WorldEntityId world_id,
+                                                      ALife::WorldEntityId restriction_wid,
+                                                      const RestrictionSpace::ERestrictorTypes& restriction_type)
+{
+	CSE_ALifeDynamicObject* object = objects().object_by_world_id(world_id, true);
+	if (!object)
+		return;
+	CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(object);
+	if (!creature)
+		return;
+	CSE_ALifeDynamicObject* object_restrictor = objects().object_by_world_id(restriction_wid, true);
+	const u16 restrictor_net_id = object_restrictor ? object_restrictor->ID : lostzone::world_id::INVALID_NET_ENTITY_ID;
+
+	switch (restriction_type)
+	{
+	case RestrictionSpace::eRestrictorTypeOut:
+		creature->m_dynamic_out_restriction_world_ids.erase(
+			std::remove(creature->m_dynamic_out_restriction_world_ids.begin(),
+			            creature->m_dynamic_out_restriction_world_ids.end(), restriction_wid),
+			creature->m_dynamic_out_restriction_world_ids.end());
+		if (restrictor_net_id != lostzone::world_id::INVALID_NET_ENTITY_ID)
+			creature->m_dynamic_out_restrictions.erase(
+				std::remove(creature->m_dynamic_out_restrictions.begin(),
+				            creature->m_dynamic_out_restrictions.end(), restrictor_net_id),
+				creature->m_dynamic_out_restrictions.end());
+		break;
+	case RestrictionSpace::eRestrictorTypeIn:
+		creature->m_dynamic_in_restriction_world_ids.erase(
+			std::remove(creature->m_dynamic_in_restriction_world_ids.begin(),
+			            creature->m_dynamic_in_restriction_world_ids.end(), restriction_wid),
+			creature->m_dynamic_in_restriction_world_ids.end());
+		if (restrictor_net_id != lostzone::world_id::INVALID_NET_ENTITY_ID)
+			creature->m_dynamic_in_restrictions.erase(
+				std::remove(creature->m_dynamic_in_restrictions.begin(),
+				            creature->m_dynamic_in_restrictions.end(), restrictor_net_id),
+				creature->m_dynamic_in_restrictions.end());
+		break;
+	default:
+		Msg("! Invalid restriction type!");
+		break;
+	}
+}
+
+void CALifeUpdateManager::remove_all_restrictions_world_id(ALife::WorldEntityId world_id,
+                                                           const RestrictionSpace::ERestrictorTypes& restriction_type)
+{
+	CSE_ALifeDynamicObject* object = objects().object_by_world_id(world_id, true);
+	if (!object)
+		return;
+	CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(object);
+	if (!creature)
+		return;
+
+	switch (restriction_type)
+	{
+	case RestrictionSpace::eRestrictorTypeOut:
+		creature->m_dynamic_out_restrictions.clear();
+		creature->m_dynamic_out_restriction_world_ids.clear();
+		break;
+	case RestrictionSpace::eRestrictorTypeIn:
+		creature->m_dynamic_in_restrictions.clear();
+		creature->m_dynamic_in_restriction_world_ids.clear();
+		break;
+	default: NODEFAULT;
+	}
 }
 
 void CALifeUpdateManager::add_restriction(ALife::_OBJECT_ID id, ALife::_OBJECT_ID restriction_id,
@@ -484,6 +629,11 @@ void CALifeUpdateManager::add_restriction(ALife::_OBJECT_ID id, ALife::_OBJECT_I
 #endif
 
 			creature->m_dynamic_out_restrictions.push_back(restriction_id);
+			if (object_restrictor->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID &&
+			    std::find(creature->m_dynamic_out_restriction_world_ids.begin(),
+			              creature->m_dynamic_out_restriction_world_ids.end(), object_restrictor->m_world_id) ==
+			    creature->m_dynamic_out_restriction_world_ids.end())
+				creature->m_dynamic_out_restriction_world_ids.push_back(object_restrictor->m_world_id);
 
 			break;
 		}
@@ -499,6 +649,11 @@ void CALifeUpdateManager::add_restriction(ALife::_OBJECT_ID id, ALife::_OBJECT_I
 #endif
 
 			creature->m_dynamic_in_restrictions.push_back(restriction_id);
+			if (object_restrictor->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID &&
+			    std::find(creature->m_dynamic_in_restriction_world_ids.begin(),
+			              creature->m_dynamic_in_restriction_world_ids.end(), object_restrictor->m_world_id) ==
+			    creature->m_dynamic_in_restriction_world_ids.end())
+				creature->m_dynamic_in_restriction_world_ids.push_back(object_restrictor->m_world_id);
 
 			break;
 		}
@@ -618,11 +773,13 @@ void CALifeUpdateManager::remove_all_restrictions(ALife::_OBJECT_ID id,
 	case RestrictionSpace::eRestrictorTypeOut:
 		{
 			creature->m_dynamic_out_restrictions.clear();
+			creature->m_dynamic_out_restriction_world_ids.clear();
 			break;
 		}
 	case RestrictionSpace::eRestrictorTypeIn:
 		{
 			creature->m_dynamic_in_restrictions.clear();
+			creature->m_dynamic_in_restriction_world_ids.clear();
 			break;
 		}
 	default: NODEFAULT;

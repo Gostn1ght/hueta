@@ -248,6 +248,8 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
           python scripts/check-native-idle-exit.py
           if errorlevel 1 exit /b %errorlevel%
+          python scripts/check-native-world-entity-id.py
+          if errorlevel 1 exit /b %errorlevel%
   entry-windows:
     runs-on: windows-2022
     timeout-minutes: 5
@@ -298,6 +300,8 @@ jobs:
         run: python scripts/check-netcoop-dialog-update.py
       - name: Exercise snapshot slot recovery
         run: python scripts/check-netcoop-world-store.py
+      - name: Exercise native WorldEntityId/NetEntityId contract on Linux
+        run: python scripts/check-native-world-entity-id.py
       - name: Exercise corpse cleanup without deleting inventory
         run: python scripts/check-netcoop-corpse-inventory.py
       - name: Exercise persistent ground items and armed grenade fuses

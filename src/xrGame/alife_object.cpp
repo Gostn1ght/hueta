@@ -97,7 +97,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
 					}
 
 
-					CSE_Abstract* E = alife().spawn_item(itmSection, o_Position, m_tNodeID, m_tGraphID, ID);
+					CSE_Abstract* E = alife().spawn_item_parent_world_id(itmSection, o_Position, m_tNodeID, m_tGraphID, m_world_id);
 					CSE_ALifeItemWeapon* W = smart_cast<CSE_ALifeItemWeapon*>(E);
 					if (W)
 					{
@@ -124,7 +124,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
 							{
 								for (u32 i = 1; i <= spawn_count; ++i)
 								{
-									alife().spawn_item(ammoSec, o_Position, m_tNodeID, m_tGraphID, ID);
+									alife().spawn_item_parent_world_id(ammoSec, o_Position, m_tNodeID, m_tGraphID, m_world_id);
 								}
 							}
 						}
@@ -180,7 +180,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
 				{
 					if (randF(1.f) < p)
 					{
-						CSE_Abstract* E = alife().spawn_item(N, o_Position, m_tNodeID, m_tGraphID, ID);
+						CSE_Abstract* E = alife().spawn_item_parent_world_id(N, o_Position, m_tNodeID, m_tGraphID, m_world_id);
 						//подсоединить аддоны к оружию, если включены соответствующие флажки
 						CSE_ALifeItemWeapon* W = smart_cast<CSE_ALifeItemWeapon*>(E);
 						if (W)

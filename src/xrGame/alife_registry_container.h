@@ -28,6 +28,9 @@ using CRelationRegistry = CALifeAbstractRegistry<u16, RELATION_DATA>;
 using CGameNewsRegistry = CALifeAbstractRegistry<u16, GAME_NEWS_VECTOR>;
 using CSpecificCharacterRegistry = CALifeAbstractRegistry<shared_str, int>;
 
+class CALifeObjectRegistry;
+namespace lostzone { namespace world_id { class LegacyIdRemap; } }
+
 class CALifeRegistryContainer
 {
 public:
@@ -39,6 +42,13 @@ public:
     CGameTaskRegistry          m_game_tasks;
     CActorStatisticRegistry    m_actor_statistics;
 
+    // Permanent WorldEntityId mappings persisted in REGISTRY_WID_CHUNK_DATA (v7).
+    xr_map<u16, ALife::WorldEntityId> m_info_owner_wids;
+    xr_map<u16, ALife::WorldEntityId> m_relation_owner_wids;
+    xr_map<u16, ALife::WorldEntityId> m_news_owner_wids;
+    xr_map<u16, ALife::WorldEntityId> m_task_owner_wids;
+    xr_map<u16, ALife::WorldEntityId> m_stat_owner_wids;
+
     template <typename T>
     T& get();
 
@@ -47,6 +57,8 @@ public:
 
     void load(IReader& file_stream);
     void save(IWriter& memory_stream);
+    void save_world_ids(IWriter& memory_stream, const CALifeObjectRegistry& objects);
+    void load_world_ids(IReader& file_stream, u32 save_version, lostzone::world_id::LegacyIdRemap* legacy_remap);
 };
 
 #include "alife_registry_container_inline.h"

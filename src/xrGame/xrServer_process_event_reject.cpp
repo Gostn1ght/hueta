@@ -73,6 +73,12 @@ bool xrServer::Process_event_reject(NET_Packet& P, const ClientID sender, const 
 
 	//R_ASSERT3(C.end()!=c,e_entity->name_replace(),e_parent->name_replace());
 	e_entity->ID_Parent = 0xffff;
+	e_entity->m_parent_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (e_entity->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+	{
+		auto& wids = e_parent->m_children_world_ids;
+		wids.erase(std::remove(wids.begin(), wids.end(), e_entity->m_world_id), wids.end());
+	}
 	C.erase(c);
 
 	// Signal to everyone (including sender)

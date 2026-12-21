@@ -1,0 +1,127 @@
+--[[
+Изменения script_version:
+        4 - сохранение поля job_online
+        5 - сохранение поля was_in_smart_terrain
+]]
+
+class "se_monster" (cse_alife_monster_base)
+--------------------
+function se_monster:__init (section) super (section)
+	local k = world_entity_key and world_entity_key(self)
+	if k then db.offline_objects[k] = empty_table(db.offline_objects[k]) end
+end
+--------------------
+function se_monster:can_switch_offline()
+	if (se_group_key and se_group_key(self) ~= nil) or self.group_id ~= 65535 then
+		return true
+	end
+	return cse_alife_monster_base.can_switch_offline(self)
+end
+--------------------
+function se_monster:can_switch_online()
+    return cse_alife_monster_base.can_switch_online(self)
+    -- if self.group_id ~= 65535 then
+        -- return true
+    -- end
+	-- return false
+end
+function se_monster:switch_online()
+	--utils_data.debug_write(strformat("se_monster:switch_online %s",self:name()))
+    cse_alife_monster_base.switch_online(self)
+end
+function se_monster:switch_offline()
+	cse_alife_monster_base.switch_offline(self)
+end
+-----------------------
+function se_monster:STATE_Write(packet)
+	cse_alife_monster_base.STATE_Write (self, packet)
+	local k = world_entity_key and world_entity_key(self) or self.id
+	local off = (k and db.offline_objects[k]) or (self.id < 65535 and db.offline_objects[self.id]) or nil
+	packet:w_stringZ(tostring(off and off.level_vertex_id))
+	packet:w_stringZ(tostring(off and off.active_section))
+end
+--------------------
+function se_monster:STATE_Read(packet, size)
+	cse_alife_monster_base.STATE_Read (self, packet, size)
+	if self.script_version > 10 then
+		self._wid_loaded_lvid = tonumber(packet:r_stringZ())
+		local v = packet:r_stringZ()
+		self._wid_loaded_active_section = v ~= "nil" and v ~= "" and v or nil
+	end
+end
+--------------------
+function se_monster:on_before_register()
+end
+--------------------
+function se_monster:on_register()
+	--utils_data.debug_write("\nse_monster:on_register "..self:name().." START")
+	cse_alife_monster_base.on_register( self )
+	SendScriptCallback("server_entity_on_register",self,"se_monster")
+
+	local k = world_entity_key and world_entity_key(self) or self.id
+	if k then
+		if db.offline_objects[k] == nil then
+			db.offline_objects[k] = {}
+		end
+		if self._wid_loaded_lvid ~= nil then
+			db.offline_objects[k].level_vertex_id = self._wid_loaded_lvid
+			self._wid_loaded_lvid = nil
+		end
+		if self._wid_loaded_active_section ~= nil then
+			db.offline_objects[k].active_section = self._wid_loaded_active_section
+			self._wid_loaded_active_section = nil
+		end
+	end
+--      db.offline_objects[self.id].level_vertex_id = self.m_level_vertex_id
+
+	--' Отключаем старый метод выбора смарттеррейнов.
+	self:brain():can_choose_alife_tasks(false)
+
+	--' Выбор смарта
+	local spawn_ini = self:spawn_ini()
+	local smartn = spawn_ini and spawn_ini:r_string_ex("logic","smart_terrain")
+	local smart = smartn and SIMBOARD:get_smart_by_name(smartn)
+	
+	if (smart) then 
+		smart:register_npc(self) 
+	end
+	
+	--utils_data.debug_write("se_monster:on_register "..self:name().." END")
+end
+--------------------
+function se_monster:on_unregister()
+	local strn_key = (se_smart_terrain_key and se_smart_terrain_key(self)) or (self:smart_terrain_id() ~= 65535 and self:smart_terrain_id()) or nil
+	if strn_key then
+		local smart = alife_object(strn_key)
+		if smart ~= nil then
+			smart:unregister_npc(self)
+		end
+	end
+	local k = world_entity_key and world_entity_key(self)
+	if k then db.offline_objects[k] = nil end
+	if self.id < 65535 then db.offline_objects[self.id] = nil end
+	SendScriptCallback("server_entity_on_unregister",self,"se_monster")
+	cse_alife_monster_base.on_unregister(self)
+end
+--------------------
+function se_monster:on_death(killer)
+	--utils_data.debug_write(strformat("se_monster:on_death %s killer=%s",self:name(),killer and killer:name()))
+	cse_alife_monster_base.on_death(self, killer)
+	
+	smart_terrain.on_death(self)
+
+	local gkey = (se_group_key and se_group_key(self)) or (self.group_id and self.group_id < 65535 and self.group_id) or nil
+	local squad = gkey and alife_object(gkey)
+	if (squad) then
+		squad:on_npc_death(self,killer)
+	end
+	
+	if (level.map_has_object_spot(self.id,"red_location") == 1) then
+		level.map_remove_object_spot(self.id, "red_location")
+	end
+end
+--------------------
+function se_monster:update()
+	if not self.first_update then self.first_update = true end
+    cse_alife_monster_base.update(self)
+end

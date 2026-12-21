@@ -453,6 +453,7 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
         if (type == GE_DESTROY)
         {
             Game().OnDestroy(GO);
+            clear_slot_identity(dest);
         }
         GO->OnEvent(P, type);
     }
@@ -483,6 +484,7 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
         if (ok)
         {
             Game().OnDestroy(GD);
+            clear_slot_identity(id);
             GD->OnEvent(P, GE_DESTROY);
         }
     }
@@ -739,14 +741,16 @@ void CLevel::ProcessGameEvents()
 #ifdef SPAWN_ANTIFREEZE
 			if (spawn_antifreeze && g_bootComplete)
 			{
-				// Postpone M_EVENT for postponed spawns
-				//if (M_EVENT == ID && PostponedSpawn(dest))
-				//{
-				//	game_events->insert(P);
-				//	Msg("[ProcessGameEvents] postponed M_EVENT, object in prefetch queue: obj_id %d", dest);
-				//	it = game_events->queue.erase(it); // remove current event
-				//	continue;
-				//}
+				// Postpone M_EVENT for postponed spawns so events never race ahead of prefetched M_SPAWN.
+				if (M_EVENT == ID && PostponedSpawn(dest))
+				{
+					{
+						xrSRWLockGuard g(prefetch_lock);
+						game_events->insert(P);
+					}
+					++it;
+					continue;
+				}
 
 				// add to prefetch_events queue for postponed spawn
 				if (M_SPAWN == ID)

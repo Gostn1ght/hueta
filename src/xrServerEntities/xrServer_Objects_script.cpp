@@ -29,6 +29,55 @@ CScriptIniFile* get_spawn_ini(CSE_Abstract* abstract)
 	return ((CScriptIniFile*)&abstract->spawn_ini());
 }
 
+// Lossless canonical decimal string exports for 64-bit WorldEntityId.
+// Never pass u64 through Lua number (double) where integers > 2^53 lose precision.
+LPCSTR get_world_id_str(const CSE_Abstract* abstract)
+{
+	if (!abstract) return "";
+	return lostzone::world_id::format_world_id_cstr(abstract->m_world_id);
+}
+
+LPCSTR get_parent_world_id_str(const CSE_Abstract* abstract)
+{
+	if (!abstract) return "";
+	return lostzone::world_id::format_world_id_cstr(abstract->m_parent_world_id);
+}
+
+u16 get_net_id(const CSE_Abstract* abstract)
+{
+	return abstract ? abstract->ID : lostzone::world_id::INVALID_NET_ENTITY_ID;
+}
+
+u32 get_net_generation(const CSE_Abstract* abstract)
+{
+	return abstract ? abstract->m_net_generation : 0u;
+}
+
+u32 get_origin_world_id(const CSE_Abstract* abstract)
+{
+	return abstract ? abstract->m_origin_world_id : 0u;
+}
+
+LPCSTR get_origin_world_entity_id_str(const CSE_Abstract* abstract)
+{
+	if (!abstract) return "";
+	return lostzone::world_id::format_world_id_cstr(abstract->m_origin_world_entity_id);
+}
+
+bool set_origin_world(CSE_Abstract* abstract, u32 origin_world_id, LPCSTR origin_wid_str)
+{
+	if (!abstract) return false;
+	ALife::WorldEntityId wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (origin_wid_str && *origin_wid_str)
+	{
+		if (!lostzone::world_id::parse_world_id(origin_wid_str, wid))
+			return false;
+	}
+	abstract->m_origin_world_id = origin_world_id;
+	abstract->m_origin_world_entity_id = wid;
+	return true;
+}
+
 template <typename T>
 struct CWrapperBase : public T, public ::luabind::wrap_base
 {
@@ -117,6 +166,13 @@ void CSE_Abstract::script_register(lua_State* L)
 		.def("name", &get_name)
 		.def("clsid", &BaseType::script_clsid)
 		.def("spawn_ini", &get_spawn_ini)
+		.def("world_id", &get_world_id_str)
+		.def("parent_world_id", &get_parent_world_id_str)
+		.def("net_id", &get_net_id)
+		.def("net_generation", &get_net_generation)
+		.def("origin_world_id", &get_origin_world_id)
+		.def("origin_world_entity_id", &get_origin_world_entity_id_str)
+		.def("set_origin_world", &set_origin_world)
 		.def("STATE_Read", &BaseType::STATE_Read, &WrapType::STATE_Read_static)
 		.def("STATE_Write", &BaseType::STATE_Write, &WrapType::STATE_Write_static)
 		.def("UPDATE_Read", &BaseType::UPDATE_Read, &WrapType::UPDATE_Read_static)

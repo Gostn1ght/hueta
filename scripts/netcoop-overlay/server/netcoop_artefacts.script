@@ -139,16 +139,43 @@ local function level_of(se)
 	return ok and id or nil
 end
 
+local function se_key(se)
+	if not se then return nil end
+	if world_entity_key then
+		local k = world_entity_key(se)
+		if k ~= nil then return k end
+	end
+	return se.id
+end
+
+local function has_no_parent(se)
+	if not se then return false end
+	if se.parent_world_id then
+		local pw = se:parent_world_id()
+		if type(pw) == "string" and pw ~= "" then return false end
+	end
+	return se.parent_id == NO_PARENT
+end
+
 -- How good a member is at finding artefacts (0: he cannot hunt).
 function hunter_skill(member)
 	if not (member and member:alive()) then return 0 end
 	local rank = ranks and ranks.get_se_obj_rank_name and ranks.get_se_obj_rank_name(member)
 	local skill = HUNT_RANK[rank or ""] or 1.0
 	local detector = HUNT_NO_DETECTOR
-	for id in alife():get_children(member) do
-		local item = alife_object(id)
-		local d = item and HUNT_DETECTOR[item:section_name()]
-		if d and d > detector then detector = d end
+	local sim = alife()
+	if sim.get_children_world_ids then
+		for _, wid in ipairs(sim:get_children_world_ids(member) or {}) do
+			local item = alife_object(wid)
+			local d = item and HUNT_DETECTOR[item:section_name()]
+			if d and d > detector then detector = d end
+		end
+	else
+		for id in sim:get_children(member) do
+			local item = alife_object(id)
+			local d = item and HUNT_DETECTOR[item:section_name()]
+			if d and d > detector then detector = d end
+		end
 	end
 	return skill * detector
 end
@@ -171,7 +198,8 @@ local function hunting_squads(level_id)
 					and not (get_object_story_id and get_object_story_id(squad_id)) then
 					local best, best_skill = nil, 0
 					for member in squad:squad_members() do
-						local se = alife_object(member.id)
+						local mk = (member.world_id and member:world_id() ~= "" and member:world_id()) or member.id
+						local se = member.object or alife_object(mk)
 						local skill = se and se.online ~= true and hunter_skill(se) or 0
 						if skill > best_skill then best, best_skill = se, skill end
 					end
@@ -188,6 +216,12 @@ local function artefact_danger(section)
 	return math.max(0.35, math.min(1, 1 - (cost or 0) / 50000))
 end
 
+local function af_roll_key(af)
+	local k = se_key(af)
+	if type(k) == "number" then return k end
+	return hash(tostring(k or ""))
+end
+
 function hunt_look(hour)
 	local sim = alife()
 	local here = sim and level_of(sim:actor())
@@ -199,13 +233,13 @@ function hunt_look(hour)
 	end
 	local lying = {}
 	sim:iterate_objects(function(se)
-		if se.parent_id == NO_PARENT and se.online ~= true and IsArtefact(nil, se:clsid()) and level_of(se) == here
+		if has_no_parent(se) and se.online ~= true and IsArtefact(nil, se:clsid()) and level_of(se) == here
 			and not (ini_sys and ini_sys:r_bool_ex(se:section_name(), "quest_item", false)) then
 			lying[#lying + 1] = se
 		end
 		return false
 	end)
-	table.sort(lying, function(a, b) return a.id < b.id end)
+	table.sort(lying, function(a, b) return tostring(se_key(a)) < tostring(se_key(b)) end)
 	local seed = netcoop_loot_policy.world_seed()
 	local taken = 0
 	for _, af in ipairs(lying) do
@@ -217,12 +251,20 @@ function hunt_look(hour)
 			end
 		end
 		if best then
-			local roll = netcoop_loot_policy.random((seed + af.id * 7919 + hour * 104729) % 2147483647)()
-			if roll < HUNT.base * best_skill * artefact_danger(af:section_name())
-				and sim:netcoop_take_offline(best.hunter.id, af.id) then
+			local roll = netcoop_loot_policy.random((seed + af_roll_key(af) * 7919 + hour * 104729) % 2147483647)()
+			local hk, ak = se_key(best.hunter), se_key(af)
+			local ok_take = false
+			if roll < HUNT.base * best_skill * artefact_danger(af:section_name()) then
+				if type(hk) == "string" and type(ak) == "string" then
+					ok_take = sim:netcoop_take_offline(hk, ak)
+				else
+					ok_take = sim:netcoop_take_offline(best.hunter.id, af.id)
+				end
+			end
+			if ok_take then
 				taken = taken + 1
 				printf("[Lost Zone][artefacts] %s found %s (id %s) offline near %s", best.hunter:name(),
-					af:section_name(), tostring(af.id), best.smart:name())
+					af:section_name(), tostring(ak), best.smart:name())
 			end
 		end
 	end
@@ -248,10 +290,10 @@ end
 function forget_taken(zone)
 	local gone = {}
 	for id in pairs(zone.artefact_ways_by_id or {}) do
-		local se = alife_object(tonumber(id))
-		if not se or se.parent_id ~= NO_PARENT then gone[#gone + 1] = tonumber(id) end
+		local se = alife_object(id) or (tonumber(id) and alife_object(tonumber(id)))
+		if not se or not has_no_parent(se) then gone[#gone + 1] = id end
 	end
-	for _, id in ipairs(gone) do pcall(zone.on_artefact_take, zone, { id = id }) end
+	for _, id in ipairs(gone) do pcall(zone.on_artefact_take, zone, { id = tonumber(id) or id }) end
 	return #gone
 end
 

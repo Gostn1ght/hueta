@@ -142,6 +142,8 @@ enum
 	M_NETCOOP_VOICE, // voice frames: client -> server (talker), server -> client (listeners); netcoop_voice.inc
 	M_NETCOOP_ITEM_UPGRADE, // server -> client: u16 item, stringZ upgrade (installed by the server)
 	M_NETCOOP_VEHICLE, // vehicles (netcoop_vehicles.inc): u8 op, then the op's fields
+	M_NETCOOP_SLOT_GEN, // server -> client (protocol v3): u16 net_id, u32 generation, u64 world_id
+	M_NETCOOP_EVENT_FENCED, // client -> server (protocol v3): u32 expected_generation + raw M_EVENT packet
 	MSG_FORCEDWORD = u32(-1)
 };
 static_assert(M_CL_INPUT == 9 && M_CL_UPDATE == 10 && M_CL_INPUT_ACK == 53,

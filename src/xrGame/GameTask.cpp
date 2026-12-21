@@ -24,6 +24,7 @@
 CGameTask::CGameTask()
 {
 	m_map_object_id = 0;
+	m_map_object_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	m_TimeToComplete = 0;
 	m_priority = 0;
 	m_ReceiveTime = 0;

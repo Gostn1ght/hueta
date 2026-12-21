@@ -10,13 +10,18 @@
 #define XRAY_ALIFE_SPACE
 //#include "../xrcore/_std_extensions.h"
 
+#include "world_entity_id.h"
+
 // ALife objects, events and tasks
-#define ALIFE_VERSION				0x0006
+#define ALIFE_VERSION_LEGACY		0x0006
+#define ALIFE_VERSION				0x0007
 #define ALIFE_CHUNK_DATA			0x0000
 #define SPAWN_CHUNK_DATA			0x0001
 #define OBJECT_CHUNK_DATA			0x0002
 #define GAME_TIME_CHUNK_DATA		0x0005
 #define REGISTRY_CHUNK_DATA			0x0009
+#define WORLD_ID_CHUNK_DATA			0x000A
+#define REGISTRY_WID_CHUNK_DATA		0x000B
 #define SECTION_HEADER				"location_"
 #define SAVE_EXTENSION				".scop"
 #define SPAWN_NAME					"game.spawn"
@@ -36,7 +41,9 @@ class CGameGraph;
 namespace ALife
 {
 	typedef u64 _CLASS_ID; // Class ID
-	typedef u16 _OBJECT_ID; // Object ID
+	typedef u16 _OBJECT_ID; // Legacy / online NetEntityId (u16)
+	typedef lostzone::world_id::WorldEntityId WorldEntityId; // Permanent 64-bit world entity ID
+	typedef lostzone::world_id::NetEntityId NetEntityId; // Temporary online network slot ID (u16)
 	typedef u64 _TIME_ID; // Time  ID
 	typedef u32 _EVENT_ID; // Event ID
 	typedef u32 _TASK_ID; // Event ID
@@ -201,11 +208,12 @@ namespace ALife
 	}
 	DEFINE_VECTOR(int, INT_VECTOR, INT_IT);
 	DEFINE_VECTOR(_OBJECT_ID, OBJECT_VECTOR, OBJECT_IT);
+	DEFINE_VECTOR(WorldEntityId, WORLD_ID_VECTOR, WORLD_ID_IT);
 	DEFINE_VECTOR(CSE_ALifeInventoryItem*, ITEM_P_VECTOR, ITEM_P_IT);
 	DEFINE_VECTOR(CSE_ALifeItemWeapon*, WEAPON_P_VECTOR, WEAPON_P_IT);
 	DEFINE_VECTOR(CSE_ALifeSchedulable*, SCHEDULE_P_VECTOR, SCHEDULE_P_IT);
 
-	DEFINE_MAP(_OBJECT_ID, CSE_ALifeDynamicObject*, D_OBJECT_P_MAP, D_OBJECT_P_PAIR_IT);
+	DEFINE_MAP(WorldEntityId, CSE_ALifeDynamicObject*, D_OBJECT_P_MAP, D_OBJECT_P_PAIR_IT);
 	DEFINE_MAP(_STORY_ID, CSE_ALifeDynamicObject*, STORY_P_MAP, STORY_P_PAIR_IT);
 };
 

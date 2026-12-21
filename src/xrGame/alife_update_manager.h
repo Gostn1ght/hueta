@@ -58,14 +58,25 @@ public:
 	void set_switch_online(ALife::_OBJECT_ID id, bool value);
 	void set_switch_offline(ALife::_OBJECT_ID id, bool value);
 	void set_interactive(ALife::_OBJECT_ID id, bool value);
+	void set_switch_online_world_id(ALife::WorldEntityId world_id, bool value);
+	void set_switch_offline_world_id(ALife::WorldEntityId world_id, bool value);
+	void set_interactive_world_id(ALife::WorldEntityId world_id, bool value);
 	void jump_to_level(LPCSTR level_name) const;
 	void teleport_object(ALife::_OBJECT_ID id, GameGraph::_GRAPH_ID game_vertex_id, u32 level_vertex_id,
 	                     const Fvector& position);
+	void teleport_object_world_id(ALife::WorldEntityId world_id, GameGraph::_GRAPH_ID game_vertex_id,
+	                              u32 level_vertex_id, const Fvector& position);
 	void add_restriction(ALife::_OBJECT_ID id, ALife::_OBJECT_ID restriction_id,
 	                     const RestrictionSpace::ERestrictorTypes& restriction_type);
 	void remove_restriction(ALife::_OBJECT_ID id, ALife::_OBJECT_ID restriction_id,
 	                        const RestrictionSpace::ERestrictorTypes& restriction_type);
 	void remove_all_restrictions(ALife::_OBJECT_ID id, const RestrictionSpace::ERestrictorTypes& restriction_type);
+	void add_restriction_world_id(ALife::WorldEntityId world_id, ALife::WorldEntityId restriction_wid,
+	                              const RestrictionSpace::ERestrictorTypes& restriction_type);
+	void remove_restriction_world_id(ALife::WorldEntityId world_id, ALife::WorldEntityId restriction_wid,
+	                                 const RestrictionSpace::ERestrictorTypes& restriction_type);
+	void remove_all_restrictions_world_id(ALife::WorldEntityId world_id,
+	                                      const RestrictionSpace::ERestrictorTypes& restriction_type);
 };
 
 #include "alife_update_manager_inline.h"

@@ -13,7 +13,7 @@ IC const CALifeSmartTerrainRegistry::OBJECTS& CALifeSmartTerrainRegistry::object
 	return (m_objects);
 }
 
-IC CSE_ALifeSmartZone* CALifeSmartTerrainRegistry::object(const ALife::_OBJECT_ID& id) const
+IC CSE_ALifeSmartZone* CALifeSmartTerrainRegistry::object(ALife::WorldEntityId id) const
 {
 	OBJECTS::const_iterator I = objects().find(id);
 	VERIFY(I != objects().end());

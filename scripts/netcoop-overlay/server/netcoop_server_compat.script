@@ -180,6 +180,185 @@ function install()
 		guard_actor_moving_state()
 	end
 
+	-- Lost Zone 64-bit WorldEntityId Lua bridge:
+	-- Offline A-Life objects hold no NetEntityId (se.id == 65535) and are keyed
+	-- by canonical decimal-string WorldEntityId (se:world_id()), never Lua number.
+	if rawget(_G, "world_entity_key") == nil then
+		_G.world_entity_key = function(obj)
+			if not obj then return nil end
+			if type(obj) == "string" then
+				return (obj ~= "" and obj ~= "nil") and obj or nil
+			end
+			if type(obj) == "number" then
+				return (obj >= 0 and obj < 65535) and obj or nil
+			end
+			if type(obj.world_id) == "function" then
+				local wid = obj:world_id()
+				if type(wid) == "string" and wid ~= "" then
+					return wid
+				end
+			end
+			if type(obj.id) == "function" then
+				local nid = obj:id()
+				return (nid and nid < 65535) and nid or nil
+			end
+			local nid = obj.id
+			return (type(nid) == "number" and nid < 65535) and nid or nil
+		end
+	end
+	if rawget(_G, "se_smart_terrain_key") == nil then
+		_G.se_smart_terrain_key = function(se_obj)
+			if not se_obj then return nil end
+			if type(se_obj.smart_terrain_world_id) == "function" then
+				local wid = se_obj:smart_terrain_world_id()
+				if type(wid) == "string" and wid ~= "" then return wid end
+			end
+			local sid = se_obj.m_smart_terrain_id
+			if type(sid) == "string" and sid ~= "" and sid ~= "nil" then return sid end
+			if type(sid) == "number" and sid < 65535 then return sid end
+			return nil
+		end
+	end
+	if rawget(_G, "se_group_key") == nil then
+		_G.se_group_key = function(se_obj)
+			if not se_obj then return nil end
+			if type(se_obj.group_world_id) == "function" then
+				local wid = se_obj:group_world_id()
+				if type(wid) == "string" and wid ~= "" then return wid end
+			end
+			local gid = se_obj.group_id
+			if type(gid) == "string" and gid ~= "" and gid ~= "nil" then return gid end
+			if type(gid) == "number" and gid < 65535 then return gid end
+			return nil
+		end
+	end
+	if rawget(_G, "wid_migrate_ref") == nil then
+		_G.wid_migrate_ref = function(val)
+			if val == nil or val == "" or val == "nil" or val == 65535 or val == "65535" then
+				return nil
+			end
+			local sim = alife and alife()
+			if sim and sim.loading_legacy_save and sim:loading_legacy_save() and sim.migrated_world_id then
+				local num = tonumber(val)
+				if num and num >= 0 and num < 65535 then
+					local wid = sim:migrated_world_id(num)
+					if type(wid) == "string" and wid ~= "" then
+						return wid
+					end
+					return nil
+				end
+			end
+			if type(val) == "string" then
+				return val
+			end
+			if type(val) == "number" and val >= 0 and val < 65535 then
+				local se = sim and sim:object(val)
+				return se and world_entity_key(se) or val
+			end
+			return nil
+		end
+	end
+	if not _G.__netcoop_wid_globals then
+		_G.__netcoop_wid_globals = true
+		_G.alife_object = function(id)
+			local sim = alife and alife()
+			if not sim or id == nil then return nil end
+			if type(id) == "string" then
+				if id == "" or id == "nil" then return nil end
+				if sim.object_by_world_id then
+					return sim:object_by_world_id(id)
+				end
+				return nil
+			end
+			if type(id) == "number" then
+				if id < 0 or id >= 65535 then return nil end
+				return sim:object(id)
+			end
+			return nil
+		end
+		local orig_alife_create = rawget(_G, "alife_create")
+		if type(orig_alife_create) == "function" then
+			_G.alife_create = function(sec, pos, lid, gid, id, state)
+				local sim = alife and alife()
+				if type(id) == "string" and sim and sim.create_with_parent_world_id and type(pos) == "userdata" then
+					return sim:create_with_parent_world_id(sec, pos, lid, gid, id)
+				end
+				if type(pos) == "userdata" and type(lid) == "boolean" and lid == true then
+					local owner = pos
+					if owner and type(owner.id) ~= "function" and owner.id == 65535 and owner.world_id and sim and sim.create_with_parent_world_id then
+						local pwid = owner:world_id()
+						if pwid and pwid ~= "" then
+							return sim:create_with_parent_world_id(sec, owner.position, owner.m_level_vertex_id, owner.m_game_vertex_id, pwid)
+						end
+					end
+				end
+				return orig_alife_create(sec, pos, lid, gid, id, state)
+			end
+		end
+		_G.alife_first_update = function()
+			local sim = alife and alife()
+			if sim and sim.object_count then
+				_G._ALIFE_CNT = sim:object_count()
+			end
+		end
+		_G.get_story_se_object = function(story_id)
+			local obj_id = story_objects and story_objects.object_id_by_story_id and story_objects.object_id_by_story_id[story_id]
+			return obj_id and alife_object(obj_id) or nil
+		end
+		_G.get_story_object = function(story_id)
+			local obj_id = story_objects and story_objects.object_id_by_story_id and story_objects.object_id_by_story_id[story_id]
+			if not obj_id then return nil end
+			if type(obj_id) == "number" then
+				return level and level.object_by_id and level.object_by_id(obj_id) or nil
+			end
+			local se = alife_object(obj_id)
+			if se and se.id and se.id < 65535 then
+				return level and level.object_by_id and level.object_by_id(se.id) or nil
+			end
+			return nil
+		end
+		_G.get_object_story_id = function(obj_id)
+			if not (obj_id and story_objects and story_objects.story_id_by_object_id) then return nil end
+			local sid = story_objects.story_id_by_object_id[obj_id]
+			if sid then return sid end
+			if type(obj_id) == "number" and obj_id < 65535 then
+				local se = alife_object(obj_id)
+				local wid = se and world_entity_key(se)
+				if wid then return story_objects.story_id_by_object_id[wid] end
+			elseif type(obj_id) == "userdata" then
+				local wid = world_entity_key(obj_id)
+				if wid then return story_objects.story_id_by_object_id[wid] end
+			end
+			return nil
+		end
+		_G.se_save_var = function(id, name, varname, val)
+			local m_data = alife_storage_manager and alife_storage_manager.get_state()
+			if not (m_data and m_data.se_object) then return end
+			local se_obj = alife_object(id)
+			local key = (se_obj and world_entity_key(se_obj)) or (type(id) == "string" and id ~= "" and id) or (type(id) == "number" and id < 65535 and id) or nil
+			if not key then return end
+			if not m_data.se_object[key] then
+				if val == nil then return end
+				if not se_obj then return end
+				m_data.se_object[key] = { name = se_obj:name() }
+			end
+			m_data.se_object[key][varname] = val
+		end
+		_G.se_load_var = function(id, name, varname)
+			local m_data = alife_storage_manager and alife_storage_manager.get_state()
+			if not (m_data and m_data.se_object) then return nil end
+			if id ~= nil and m_data.se_object[id] then
+				return m_data.se_object[id][varname]
+			end
+			local se_obj = alife_object(id)
+			local key = se_obj and world_entity_key(se_obj)
+			if key and m_data.se_object[key] then
+				return m_data.se_object[key][varname]
+			end
+			return nil
+		end
+	end
+
 	-- A player's survival (hunger, thirst, sleep, psy, stamina, injuries,
 	-- hit effects) runs on that player's client. On the server these
 	-- callbacks ran for whichever player db.actor was bound to, with one
@@ -2409,9 +2588,18 @@ local function world_stash_ids()
 	stash_boxes = {}
 	local sim = alife()
 	if not sim then return stash_boxes end
-	for id = 1, 65534 do
-		local se = sim:object(id)
-		if se and se:clsid() == clsid.inventory_box then stash_boxes[#stash_boxes + 1] = id end
+	if sim.iterate_objects then
+		sim:iterate_objects(function(se)
+			if se and se:clsid() == clsid.inventory_box then
+				stash_boxes[#stash_boxes + 1] = world_entity_key and world_entity_key(se) or se.id
+			end
+			return false
+		end)
+	else
+		for id = 1, 65534 do
+			local se = sim:object(id)
+			if se and se:clsid() == clsid.inventory_box then stash_boxes[#stash_boxes + 1] = id end
+		end
 	end
 	return stash_boxes
 end
@@ -2534,7 +2722,12 @@ function stash_visits_update()
 	if time_global() < next_stash_look then return end
 	next_stash_look = time_global() + STASH_VISIT.check_ms
 	for _, id in ipairs(world_stash_ids()) do
-		local box = level.object_by_id(id) -- online boxes only: near players, never watched
+		local nid = id
+		if type(id) == "string" then
+			local se = alife_object and alife_object(id)
+			nid = se and se.id and se.id < 65535 and se.id or nil
+		end
+		local box = nid and level.object_by_id(nid) -- online boxes only: near players, never watched
 		if box then pcall(stash_visit, box, math.random) end
 	end
 end

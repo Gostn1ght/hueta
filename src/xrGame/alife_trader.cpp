@@ -28,11 +28,10 @@ u32 CSE_ALifeTrader::dwfGetItemCost(CSE_ALifeInventoryItem* tpALifeInventoryItem
 	u32 l_dwPurchasedCount = 0;
 #pragma todo("Dima to Dima : optimize this cycle by keeping additional data structure with bought items")
 	{
-		ALife::OBJECT_IT i = children.begin();
-		ALife::OBJECT_IT e = children.end();
-		for (; i != e; ++i)
-			if (!xr_strcmp(ai().alife().objects().object(*i)->s_name, l_tpALifeItemArtefact->s_name))
-				++l_dwPurchasedCount;
+		for (ALife::WorldEntityId child_wid : m_children_world_ids)
+			if (CSE_ALifeDynamicObject* child = ai().alife().objects().object_by_world_id(child_wid, true))
+				if (!xr_strcmp(child->s_name, l_tpALifeItemArtefact->s_name))
+					++l_dwPurchasedCount;
 	}
 	return (tpALifeInventoryItem->m_dwCost);
 }
@@ -42,7 +41,7 @@ void CSE_ALifeTrader::add_online(const bool& update_registries)
 	CSE_ALifeTraderAbstract::add_online(update_registries);
 }
 
-void CSE_ALifeTrader::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
+void CSE_ALifeTrader::add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries)
 {
 	CSE_ALifeTraderAbstract::add_offline(saved_children, update_registries);
 }

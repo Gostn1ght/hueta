@@ -100,12 +100,19 @@ void CSE_ALifeOnlineOfflineGroup::on_location_change() const
 }
 
 
-void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
+void CSE_ALifeOnlineOfflineGroup::register_member_wid(ALife::WorldEntityId member_wid)
 {
-	VERIFY(m_members.find(member_id) == m_members.end());
-	CSE_ALifeDynamicObject* object = ai().alife().objects().object(member_id);
+	if (member_wid == lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+		return;
+	if (m_members.find(member_wid) != m_members.end())
+		return;
+	CSE_ALifeDynamicObject* object = ai().alife().objects().object_by_world_id(member_wid, true);
+	if (!object)
+		return;
 	CSE_ALifeMonsterAbstract* monster = smart_cast<CSE_ALifeMonsterAbstract*>(object);
 	VERIFY(monster);
+	if (!monster)
+		return;
 	VERIFY(monster->g_Alive());
 
 	bool empty = m_members.empty();
@@ -114,7 +121,7 @@ void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
 		if (m_bOnline)
 		{
 			object->switch_online();
-			VERIFY(object->ID_Parent == 0xffff);
+			VERIFY(object->m_parent_world_id == lostzone::world_id::INVALID_WORLD_ENTITY_ID);
 			alife().graph().level().remove(object);
 		}
 		else
@@ -129,12 +136,13 @@ void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
 		{
 			switch_online();
 		}
-		VERIFY(object->ID_Parent == 0xffff);
+		VERIFY(object->m_parent_world_id == lostzone::world_id::INVALID_WORLD_ENTITY_ID);
 		alife().graph().level().remove(object);
 	}
-	VERIFY((monster->m_group_id == 0xffff) || (monster->m_group_id == ID));
+	VERIFY((monster->m_group_world_id == lostzone::world_id::INVALID_WORLD_ENTITY_ID) || (monster->m_group_world_id == m_world_id));
+	monster->m_group_world_id = m_world_id;
 	monster->m_group_id = ID;
-	m_members.insert(std::make_pair(member_id, monster));
+	m_members.insert(std::make_pair(member_wid, monster));
 
 	if (!empty)
 		return;
@@ -148,14 +156,23 @@ void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
 	alife().graph().update(this);
 }
 
-void CSE_ALifeOnlineOfflineGroup::unregister_member(ALife::_OBJECT_ID member_id)
+void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
+{
+	CSE_ALifeDynamicObject* object = ai().alife().objects().object_by_net_id(member_id, true);
+	if (!object)
+		return;
+	register_member_wid(object->m_world_id);
+}
+
+void CSE_ALifeOnlineOfflineGroup::unregister_member_wid(ALife::WorldEntityId member_wid)
 {
 	CALifeGraphRegistry& graph = alife().graph();
-	//	CALifeLevelRegistry			&level = graph.level();
 
-	MEMBERS::iterator I = m_members.find(member_id);
-	VERIFY(I != m_members.end());
-	VERIFY((*I).second->m_group_id == ID);
+	MEMBERS::iterator I = m_members.find(member_wid);
+	if (I == m_members.end())
+		return;
+	VERIFY((*I).second->m_group_world_id == m_world_id);
+	(*I).second->m_group_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	(*I).second->m_group_id = 0xffff;
 
 	graph.update((*I).second);
@@ -168,17 +185,48 @@ void CSE_ALifeOnlineOfflineGroup::unregister_member(ALife::_OBJECT_ID member_id)
 	}
 }
 
-CSE_ALifeOnlineOfflineGroup::MEMBER* CSE_ALifeOnlineOfflineGroup::member(ALife::_OBJECT_ID member_id, bool no_assert)
+void CSE_ALifeOnlineOfflineGroup::unregister_member(ALife::_OBJECT_ID member_id)
 {
-	MEMBERS::iterator I = m_members.find(member_id);
+	CSE_ALifeDynamicObject* object = ai().alife().objects().object_by_net_id(member_id, true);
+	if (object)
+	{
+		unregister_member_wid(object->m_world_id);
+		return;
+	}
+	for (auto it = m_members.begin(); it != m_members.end(); ++it)
+	{
+		if (it->second && it->second->ID == member_id)
+		{
+			unregister_member_wid(it->first);
+			return;
+		}
+	}
+}
+
+CSE_ALifeOnlineOfflineGroup::MEMBER* CSE_ALifeOnlineOfflineGroup::member_wid(ALife::WorldEntityId member_wid, bool no_assert)
+{
+	MEMBERS::iterator I = m_members.find(member_wid);
 	if (I == m_members.end())
 	{
 		if (!no_assert)
-			Msg("! There is no member with id %d in the OnlineOfflineGroup id %d", member_id, ID);
+			Msg("! There is no member with wid %llu in the OnlineOfflineGroup wid %llu",
+			    static_cast<unsigned long long>(member_wid), static_cast<unsigned long long>(m_world_id));
 		VERIFY(no_assert);
 		return (0);
 	}
 	return ((*I).second);
+}
+
+CSE_ALifeOnlineOfflineGroup::MEMBER* CSE_ALifeOnlineOfflineGroup::member(ALife::_OBJECT_ID member_id, bool no_assert)
+{
+	CSE_ALifeDynamicObject* object = ai().alife().objects().object_by_net_id(member_id, true);
+	if (object)
+		return member_wid(object->m_world_id, no_assert);
+	if (!no_assert)
+		Msg("! There is no online member with net id %d in the OnlineOfflineGroup wid %llu",
+		    member_id, static_cast<unsigned long long>(m_world_id));
+	VERIFY(no_assert);
+	return (0);
 }
 
 bool CSE_ALifeOnlineOfflineGroup::synchronize_location()
@@ -263,7 +311,7 @@ void CSE_ALifeOnlineOfflineGroup::try_switch_offline()
 
 		if (netcoop_nearest_actor_distance((*I).second->o_Position) <= alife().offline_distance())
 			return;
-		if (netcoop_combat_pinned((*I).second->ID))
+		if ((*I).second->ID != lostzone::world_id::INVALID_NET_ENTITY_ID && netcoop_combat_pinned((*I).second->ID))
 			return;
 	}
 
@@ -326,7 +374,8 @@ bool CSE_ALifeOnlineOfflineGroup::redundant() const
 
 void CSE_ALifeOnlineOfflineGroup::notify_on_member_death(MEMBER* member)
 {
-	unregister_member(member->ID);
+	if (member)
+		unregister_member_wid(member->m_world_id);
 }
 
 void CSE_ALifeOnlineOfflineGroup::on_before_register()
@@ -337,32 +386,29 @@ void CSE_ALifeOnlineOfflineGroup::on_before_register()
 
 void CSE_ALifeOnlineOfflineGroup::on_after_game_load()
 {
-	if (m_members.empty())
+	if (m_member_world_ids.empty())
 		return;
 
-	ALife::_OBJECT_ID* temp = (ALife::_OBJECT_ID*)_alloca(m_members.size() * sizeof(ALife::_OBJECT_ID));
-	ALife::_OBJECT_ID *i = temp, *e = temp + m_members.size();
-
-	{
-		MEMBERS::const_iterator I = m_members.begin();
-		MEMBERS::const_iterator E = m_members.end();
-		for (; I != E; ++I, ++i)
-		{
-			VERIFY(!(*I).second);
-			*i = (*I).first;
-		}
-	}
-
+	ALife::WORLD_ID_VECTOR temp;
+	temp.swap(m_member_world_ids);
 	m_members.clear();
+	m_legacy_member_ids.clear();
 
-	for (i = temp; i != e; ++i)
-		register_member(*i);
+	for (ALife::WorldEntityId wid : temp)
+		register_member_wid(wid);
+}
+
+ALife::WorldEntityId CSE_ALifeOnlineOfflineGroup::commander_world_id() const
+{
+	if (!m_members.empty())
+		return (*m_members.begin()).first;
+	return lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 }
 
 ALife::_OBJECT_ID CSE_ALifeOnlineOfflineGroup::commander_id()
 {
-	if (!m_members.empty())
-		return (*m_members.begin()).first;
+	if (!m_members.empty() && (*m_members.begin()).second)
+		return (*m_members.begin()).second->ID;
 	return 0xffff;
 }
 

@@ -76,9 +76,12 @@ void game_sv_Single::OnCreate(u16 id_who)
 
 	alife_object->m_bOnline = true;
 
-	if (alife_object->ID_Parent != 0xffff)
+	if (alife_object->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID || alife_object->ID_Parent != 0xffff)
 	{
-		CSE_ALifeDynamicObject* parent = ai().alife().objects().object(alife_object->ID_Parent, true);
+		CSE_ALifeDynamicObject* parent =
+			(alife_object->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+				? ai().alife().objects().object_by_world_id(alife_object->m_parent_world_id, true)
+				: ai().alife().objects().object_by_net_id(alife_object->ID_Parent, true);
 		if (parent)
 		{
 			CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(parent);
@@ -115,9 +118,9 @@ BOOL game_sv_Single::OnTouch(u16 eid_who, u16 eid_what, BOOL bForced)
 		if (
 			l_tpALifeInventoryItem &&
 			l_tpDynamicObject &&
-			ai().alife().graph().level().object(l_tpALifeInventoryItem->base()->ID, true) &&
-			ai().alife().objects().object(e_who->ID, true) &&
-			ai().alife().objects().object(e_what->ID, true)
+			ai().alife().graph().level().object(l_tpALifeInventoryItem->base()->m_world_id, true) &&
+			ai().alife().objects().object_by_world_id(e_who->m_world_id, true) &&
+			ai().alife().objects().object_by_world_id(e_what->m_world_id, true)
 		)
 			alife().graph().attach(*e_who, l_tpALifeInventoryItem, l_tpDynamicObject->m_tGraphID, false, false);
 #ifdef DEBUG
@@ -148,14 +151,14 @@ void game_sv_Single::OnDetach(u16 eid_who, u16 eid_what)
 			return;
 
 		if (
-			ai().alife().objects().object(e_who->ID, true) &&
-			!ai().alife().graph().level().object(l_tpALifeInventoryItem->base()->ID, true) &&
-			ai().alife().objects().object(e_what->ID, true)
+			ai().alife().objects().object_by_world_id(e_who->m_world_id, true) &&
+			!ai().alife().graph().level().object(l_tpALifeInventoryItem->base()->m_world_id, true) &&
+			ai().alife().objects().object_by_world_id(e_what->m_world_id, true)
 		)
 			alife().graph().detach(*e_who, l_tpALifeInventoryItem, l_tpDynamicObject->m_tGraphID, false, false);
 		else
 		{
-			if (!ai().alife().objects().object(e_what->ID, true))
+			if (!ai().alife().objects().object_by_world_id(e_what->m_world_id, true))
 			{
 				u16 id = l_tpALifeInventoryItem->base()->ID_Parent;
 				l_tpALifeInventoryItem->base()->ID_Parent = 0xffff;

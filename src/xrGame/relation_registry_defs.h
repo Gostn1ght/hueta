@@ -6,6 +6,7 @@
 #pragma once
 
 #include "object_interfaces.h"
+#include "alife_space.h"
 
 
 //структура, описывающая отношение одного персонажа к другому или к группировке
@@ -21,6 +22,7 @@ private:
 };
 
 DEFINE_MAP(u16, SRelation, PERSONAL_RELATION_MAP, PERSONAL_RELATION_MAP_IT);
+DEFINE_MAP(ALife::WorldEntityId, SRelation, PERSONAL_WORLD_RELATION_MAP, PERSONAL_WORLD_RELATION_MAP_IT);
 DEFINE_MAP(CHARACTER_COMMUNITY_INDEX, SRelation, COMMUNITY_RELATION_MAP, COMMUNITY_RELATION_MAP_IT);
 
 
@@ -34,6 +36,7 @@ struct RELATION_DATA : public IPureSerializeObject<IReader, IWriter>
 
 	//личные отношения
 	PERSONAL_RELATION_MAP personal;
+	PERSONAL_WORLD_RELATION_MAP personal_wid;
 	//отношения с группировками
 	COMMUNITY_RELATION_MAP communities;
 };

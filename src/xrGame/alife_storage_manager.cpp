@@ -87,6 +87,7 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 		spawns().save(stream);
 		objects().save(stream);
 		registry().save(stream);
+		registry().save_world_ids(stream, objects());
 
 		source_count = stream.tell();
 		void* source_data = stream.pointer();
@@ -97,6 +98,28 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 
 	string_path temp;
 	FS.update_path(temp, "$game_saves$", m_save_name);
+	// Never overwrite a legacy v6 save without preserving an untouched backup copy first.
+	if (FS.exist(temp))
+	{
+		IReader* existing = FS.r_open(temp);
+		bool is_legacy_v6 = false;
+		if (existing)
+		{
+			if (existing->length() >= 8 && existing->r_u32() == u32(-1) && existing->r_u32() == ALIFE_VERSION_LEGACY)
+				is_legacy_v6 = true;
+			FS.r_close(existing);
+		}
+		if (is_legacy_v6)
+		{
+			string_path backup_path;
+			strconcat(sizeof(backup_path), backup_path, temp, ".v6.bak");
+			if (!FS.exist(backup_path))
+			{
+				FS.file_copy(temp, backup_path);
+				Msg("* [Lost Zone][wid] preserved untouched legacy v6 backup at '%s'", backup_path);
+			}
+		}
+	}
 	IWriter* writer = FS.w_open(temp);
 	writer->w_u32(u32(-1));
 	writer->w_u32(ALIFE_VERSION);
@@ -140,22 +163,29 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 	time_manager().load(source);
 	spawns().load(source, file_name);
 	graph().on_load();
-	objects().load(source);
+	objects().load(source, header().version());
+
+#ifdef ENGINE_LUA_ALIFE_STORAGE_MANAGER_CALLBACKS
+	{
+		::luabind::functor<void> after_objs;
+		if (ai().script_engine().functor("alife_storage_manager.CALifeStorageManager_after_objects_load", after_objs))
+			after_objs();
+	}
+#endif
 
 	VERIFY(can_register_objects());
 	can_register_objects(false);
 	CALifeObjectRegistry::OBJECT_REGISTRY::iterator B = objects().objects().begin();
 	CALifeObjectRegistry::OBJECT_REGISTRY::iterator E = objects().objects().end();
 	CALifeObjectRegistry::OBJECT_REGISTRY::iterator I;
+	// Stage B: Offline A-Life objects do NOT reserve NetEntityId (u16) slots on load.
 	for (I = B; I != E; ++I)
 	{
-		ALife::_OBJECT_ID id = (*I).second->ID;
-		(*I).second->ID = server().PerformIDgen(id);
-		VERIFY(id == (*I).second->ID);
 		register_object((*I).second, false);
 	}
 
 	registry().load(source);
+	registry().load_world_ids(source, header().version(), objects().loaded_legacy_v6() ? &objects().legacy_remap() : nullptr);
 
 	can_register_objects(true);
 

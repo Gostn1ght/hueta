@@ -202,6 +202,7 @@ SERVER_ENTITY_DECLARE_BEGIN0(CSE_PHSkeleton)
 	Flags8 _flags;
 	SPHBonesData saved_bones;
 	u16 source_id; //for break only
+	ALife::WorldEntityId m_source_world_id;
 	virtual void load(NET_Packet& tNetPacket);
 	virtual bool need_save() const { return (!_flags.test(flNotSave)); }
 	virtual void set_sorce_id(u16 si) { source_id = si; }

@@ -84,11 +84,21 @@ end
 function free_vehicle_point(pos, lvid)
 	local cars = {}
 	local sim = alife()
-	for id = 1, 65534 do
-		local o = level.object_by_id(id)
-		local se = not o and sim:object(id)
-		if o and is_vehicle_section(o:section()) then cars[#cars + 1] = o:position()
-		elseif se and is_vehicle_section(se:section_name()) then cars[#cars + 1] = se.position end -- offline ones too
+	if sim and sim.iterate_objects then
+		sim:iterate_objects(function(se)
+			if se and is_vehicle_section(se:section_name()) then
+				local o = se.online and se.id < 65535 and level.object_by_id(se.id)
+				cars[#cars + 1] = o and o:position() or se.position
+			end
+			return false
+		end)
+	else
+		for id = 1, 65534 do
+			local o = level.object_by_id(id)
+			local se = not o and sim:object(id)
+			if o and is_vehicle_section(o:section()) then cars[#cars + 1] = o:position()
+			elseif se and is_vehicle_section(se:section_name()) then cars[#cars + 1] = se.position end -- offline ones too
+		end
 	end
 	local function taken(p)
 		for _, c in ipairs(cars) do if c:distance_to(p) < 6 then return true end end

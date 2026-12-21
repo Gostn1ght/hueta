@@ -78,9 +78,15 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
 		// Perform migration if needed
 		if (c_parent != c_entity) PerformMigration(e_entity, c_entity, c_parent);
 
-		// Rebuild parentness
+		// Rebuild parentness (online u16 projection + permanent 64-bit WorldEntityId links)
 		e_entity->ID_Parent = id_parent;
 		e_parent->children.push_back(id_entity);
+		if (e_entity->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+		{
+			e_entity->m_parent_world_id = e_parent->m_world_id;
+			if (std::find(e_parent->m_children_world_ids.begin(), e_parent->m_children_world_ids.end(), e_entity->m_world_id) == e_parent->m_children_world_ids.end())
+				e_parent->m_children_world_ids.push_back(e_entity->m_world_id);
+		}
 
 		if (bForced)
 		{

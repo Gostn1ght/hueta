@@ -98,6 +98,7 @@ class_<CScriptGameObject> script_register_game_object1(class_<CScriptGameObject>
 		.def("direction", &CScriptGameObject::Direction)
 		.def("clsid", SAFE_WRAP(&CScriptGameObject::clsid))
 		.def("id", &CScriptGameObject::ID)
+		.def("world_id", &CScriptGameObject::world_id)
 		.def("story_id", &CScriptGameObject::story_id)
 		.def("section", SAFE_WRAP(&CScriptGameObject::Section))
 		.def("name", SAFE_WRAP(&CScriptGameObject::Name))

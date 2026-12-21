@@ -32,6 +32,29 @@ void clear_smart_terrain(CSE_ALifeMonsterAbstract* monster)
 {
 	THROW(monster);
 	monster->m_smart_terrain_id = 0xffff;
+	monster->m_smart_terrain_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+}
+
+LPCSTR smart_terrain_world_id(const CSE_ALifeMonsterAbstract* monster)
+{
+	if (!monster) return "";
+	return lostzone::world_id::format_world_id_cstr(monster->m_smart_terrain_world_id);
+}
+
+void set_smart_terrain_world_id(CSE_ALifeMonsterAbstract* monster, LPCSTR wid_str)
+{
+	if (!monster) return;
+	ALife::WorldEntityId wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (!wid_str || !wid_str[0])
+		monster->m_smart_terrain_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	else if (lostzone::world_id::parse_world_id(wid_str, wid))
+		monster->m_smart_terrain_world_id = wid;
+}
+
+LPCSTR group_world_id(const CSE_ALifeMonsterAbstract* monster)
+{
+	if (!monster) return "";
+	return lostzone::world_id::format_world_id_cstr(monster->m_group_world_id);
 }
 
 void smart_terrain_task_activate(CSE_ALifeMonsterAbstract* monster)
@@ -91,6 +114,9 @@ void CSE_ALifeMonsterAbstract::script_register(lua_State* L)
 			CSE_ALifeSchedulable
 		)
 		.def("smart_terrain_id", &smart_terrain_id)
+		.def("smart_terrain_world_id", &smart_terrain_world_id)
+		.def("set_smart_terrain_world_id", &set_smart_terrain_world_id)
+		.def("group_world_id", &group_world_id)
 		.def_readonly("group_id", &CSE_ALifeMonsterAbstract::m_group_id)
 		.def_readwrite("m_smart_terrain_id", &CSE_ALifeMonsterAbstract::m_smart_terrain_id)
 		.def("clear_smart_terrain", &clear_smart_terrain)

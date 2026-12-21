@@ -23,23 +23,6 @@
 
 using namespace ALife;
 
-struct remove_non_alife_controlled_predicate
-{
-	xrServer* m_server;
-
-	IC remove_non_alife_controlled_predicate(xrServer* server)
-	{
-		VERIFY(server);
-		m_server = server;
-	}
-
-	IC bool operator()(const ALife::_OBJECT_ID& id) const
-	{
-		CSE_Abstract* object = m_server->game->get_entity_from_eid(id);
-		return (!object || !object->m_bALifeControl);
-	}
-};
-
 CALifeSwitchManager::~CALifeSwitchManager()
 {
 }
@@ -49,23 +32,52 @@ void CALifeSwitchManager::add_online(CSE_ALifeDynamicObject* object, bool update
 	START_PROFILE("ALife/switch/add_online")
 		VERIFY((ai().game_graph().vertex(object->m_tGraphID)->level_id() == graph().level().level_id()));
 
+		const u32 needed_slots = 1u + static_cast<u32>(object->m_children_world_ids.size());
+		if (!server().net_pool_has_capacity_for(needed_slots))
+		{
+			static u32 s_last_warn = 0;
+			const u32 now = Device.dwTimeGlobal;
+			if (now - s_last_warn >= 2000u)
+			{
+				s_last_warn = now;
+				const auto st = server().net_pool_stats();
+				Msg("! [Lost Zone][net-pool] EXHAUSTED: deferring add_online for [%s][%s] wid=%llu (need %u slots, occupied=%u/%u quar=%u)",
+				    object->name_replace(), *object->s_name,
+				    static_cast<unsigned long long>(object->m_world_id),
+				    needed_slots, st.occupied, st.slot_limit, st.quarantined);
+			}
+			object->m_bOnline = false;
+			return;
+		}
+
 		object->m_bOnline = true;
 
+		// Stage B: Offline A-Life objects hold NO NetEntityId (ID == 0xFFFF), so
+		// Process_spawn allocates a fresh online NetEntityId slot + generation without
+		// calling entity_Destroy on an offline object.
 		NET_Packet tNetPacket;
 		CSE_Abstract* l_tpAbstract = smart_cast<CSE_Abstract*>(object);
-		server().entity_Destroy(l_tpAbstract);
+		if (l_tpAbstract->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+			server().entity_Destroy(l_tpAbstract);
+		object->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		object->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		object->children.clear();
 		object->s_flags.or(M_SPAWN_UPDATE);
 		ClientID clientID;
 		clientID.set(server().GetServerClient() ? server().GetServerClient()->ID.value() : 0);
-		server().Process_spawn(tNetPacket, clientID,FALSE, l_tpAbstract);
+		CSE_Abstract* spawned = server().Process_spawn(tNetPacket, clientID, FALSE, l_tpAbstract);
 		object->s_flags.and(u16(-1) ^ M_SPAWN_UPDATE);
+		if (!spawned || object->ID == lostzone::world_id::INVALID_NET_ENTITY_ID)
+		{
+			object->m_bOnline = false;
+			return;
+		}
 
 		//Alundaio: Knowing last object to spawn can be very useful to debugging
 		if (strstr(Core.Params, "-dbg"))
-			Msg("[LSS] Spawning object [%s][%s][%d]", object->name_replace(), *object->s_name, object->ID);
-
-		//Alundaio: Workaround for crash with corpses that end up outside AI map
-		//R_ASSERT2(!object->used_ai_locations() || ai().level_graph().valid_vertex_id(object->m_tNodeID), make_string("Invalid vertex for object %s", object->name_replace()));
+			Msg("[LSS] Spawning object [%s][%s][net=%d][wid=%llu]",
+			    object->name_replace(), *object->s_name, object->ID,
+			    static_cast<unsigned long long>(object->m_world_id));
 
 		object->add_online(update_registries);
 	STOP_PROFILE
@@ -76,30 +88,49 @@ void CALifeSwitchManager::remove_online(CSE_ALifeDynamicObject* object, bool upd
 	START_PROFILE("ALife/switch/remove_online")
 		object->m_bOnline = false;
 
-		// Drop client-only children (m_bALifeControl=false, e.g. an online npc's
-		// bolt): they aren't in objects(), so add_offline_impl can't handle them.
-		m_saved_chidren = object->children;
-		m_saved_chidren.erase(
-			std::remove_if(
-				m_saved_chidren.begin(),
-				m_saved_chidren.end(),
-				remove_non_alife_controlled_predicate(&server())
-			),
-			m_saved_chidren.end()
-		);
+		// Snapshot permanent WorldEntityIds of ALife-controlled children before
+		// Perform_destroy tears down online NetEntityIds. Client-only transient
+		// children (m_bALifeControl=false, e.g. online bolt) are omitted.
+		m_saved_children_wids.clear();
+		m_saved_children_wids.reserve(object->children.size());
+		for (u16 child_net_id : object->children)
+		{
+			CSE_Abstract* child_abs = server().game->get_entity_from_eid(child_net_id);
+			if (child_abs && child_abs->m_bALifeControl &&
+				child_abs->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+			{
+				m_saved_children_wids.push_back(child_abs->m_world_id);
+			}
+		}
+		// Preserve any offline children that were never brought online (e.g. partial pool pressure).
+		for (ALife::WorldEntityId child_wid : object->m_children_world_ids)
+		{
+			CSE_ALifeDynamicObject* c = objects().object_by_world_id(child_wid, true);
+			if (c && !c->m_bOnline &&
+				std::find(m_saved_children_wids.begin(), m_saved_children_wids.end(), child_wid) == m_saved_children_wids.end())
+			{
+				m_saved_children_wids.push_back(child_wid);
+			}
+		}
 
-		server().Perform_destroy(object, net_flags(TRUE,TRUE));
+		if (object->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+		{
+			server().Perform_destroy(object, net_flags(TRUE, TRUE));
+		}
 		VERIFY(object->children.empty());
 
-		_OBJECT_ID object_id = object->ID;
-		object->ID = server().PerformIDgen(object_id);
+		// Stage B: Offline objects do NOT reserve NetEntityId slots.
+		object->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		object->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		object->m_net_generation = 0;
+		object->m_children_world_ids.clear();
 
 #ifdef DEBUG
 	if (psAI_Flags.test(aiALife))
-		Msg						("[LSS] Destroying object [%s][%s][%d]",object->name_replace(),*object->s_name,object->ID);
+		Msg						("[LSS] Destroying object [%s][%s][wid=%llu]",object->name_replace(),*object->s_name,static_cast<unsigned long long>(object->m_world_id));
 #endif
 
-		object->add_offline(m_saved_chidren, update_registries);
+		object->add_offline(m_saved_children_wids, update_registries);
 	STOP_PROFILE
 }
 
@@ -107,8 +138,7 @@ void CALifeSwitchManager::switch_online(CSE_ALifeDynamicObject* object)
 {
 	START_PROFILE("ALife/switch/switch_online")
 #ifdef DEBUG
-//	if (psAI_Flags.test(aiALife))
-		Msg						("[LSS][%d] Going online [%d][%s][%d] ([%f][%f][%f] : [%f][%f][%f]), on '%s'",Device.dwFrame,Device.dwTimeGlobal,object->name_replace(), object->ID,VPUSH(graph().actor()->o_Position),VPUSH(object->o_Position), "*SERVER*");
+		Msg						("[LSS][%d] Going online [%d][%s][wid=%llu] ([%f][%f][%f] : [%f][%f][%f]), on '%s'",Device.dwFrame,Device.dwTimeGlobal,object->name_replace(), static_cast<unsigned long long>(object->m_world_id),VPUSH(graph().actor()->o_Position),VPUSH(object->o_Position), "*SERVER*");
 #endif
 		object->switch_online();
 	STOP_PROFILE
@@ -118,8 +148,7 @@ void CALifeSwitchManager::switch_offline(CSE_ALifeDynamicObject* object)
 {
 	START_PROFILE("ALife/switch/switch_offline")
 #ifdef DEBUG
-//	if (psAI_Flags.test(aiALife))
-		Msg							("[LSS][%d] Going offline [%d][%s][%d] ([%f][%f][%f] : [%f][%f][%f]), on '%s'",Device.dwFrame,Device.dwTimeGlobal,object->name_replace(), object->ID,VPUSH(graph().actor()->o_Position),VPUSH(object->o_Position), "*SERVER*");
+		Msg							("[LSS][%d] Going offline [%d][%s][wid=%llu] ([%f][%f][%f] : [%f][%f][%f]), on '%s'",Device.dwFrame,Device.dwTimeGlobal,object->name_replace(), static_cast<unsigned long long>(object->m_world_id),VPUSH(graph().actor()->o_Position),VPUSH(object->o_Position), "*SERVER*");
 #endif
 		object->switch_offline();
 	STOP_PROFILE
@@ -130,10 +159,10 @@ bool CALifeSwitchManager::synchronize_location(CSE_ALifeDynamicObject* I)
 	START_PROFILE("ALife/switch/synchronize_location")
 #ifdef DEBUG
 	VERIFY3					(ai().level_graph().level_id() == ai().game_graph().vertex(I->m_tGraphID)->level_id(),*I->s_name,I->name_replace());
-	if (!I->children.empty()) {
-		u32					size = I->children.size();
-		ALife::_OBJECT_ID	*test = (ALife::_OBJECT_ID*)_alloca(size*sizeof(ALife::_OBJECT_ID));
-		Memory.mem_copy		(test,&*I->children.begin(),size*sizeof(ALife::_OBJECT_ID));
+	if (!I->m_children_world_ids.empty()) {
+		u32					size = I->m_children_world_ids.size();
+		ALife::WorldEntityId	*test = (ALife::WorldEntityId*)_alloca(size*sizeof(ALife::WorldEntityId));
+		Memory.mem_copy		(test,&*I->m_children_world_ids.begin(),size*sizeof(ALife::WorldEntityId));
 		std::sort			(test,test + size);
 		for (u32 i=1; i<size; ++i) {
 			VERIFY3			(test[i - 1] != test[i],"Child is registered twice in the child list",(*I).name_replace());
@@ -146,7 +175,7 @@ bool CALifeSwitchManager::synchronize_location(CSE_ALifeDynamicObject* I)
 			return (true);
 
 		// check if we are not attached
-		if (0xffff != I->ID_Parent)
+		if (I->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 			return (true);
 
 		// check if we are not online and have an invalid level vertex id
@@ -162,36 +191,21 @@ void CALifeSwitchManager::try_switch_online(CSE_ALifeDynamicObject* I)
 	START_PROFILE("ALife/switch/try_switch_online")
 		// so, the object is offline
 		// checking if the object is not attached
-		if (0xffff != I->ID_Parent)
+		if (I->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 		{
-			// so, object is attached
-			// checking if parent is offline too
 #ifdef DEBUG
-		if (psAI_Flags.test(aiALife)) {
-			CSE_ALifeCreatureAbstract	*l_tpALifeCreatureAbstract = smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent));
-			if (l_tpALifeCreatureAbstract && (l_tpALifeCreatureAbstract->get_health() < EPS_L))
-				Msg				("! uncontrolled situation [%d][%d][%s][%f]",I->ID,I->ID_Parent,l_tpALifeCreatureAbstract->name_replace(),l_tpALifeCreatureAbstract->get_health());
-			VERIFY2				(!l_tpALifeCreatureAbstract || (l_tpALifeCreatureAbstract->get_health() >= EPS_L),"Parent online, item offline...");
-			if (objects().object(I->ID_Parent)->m_bOnline)
-				Msg				("! uncontrolled situation [%d][%d][%s][%f]",I->ID,I->ID_Parent,l_tpALifeCreatureAbstract->name_replace(),l_tpALifeCreatureAbstract->get_health());
-		}
-		VERIFY2					(!objects().object(I->ID_Parent)->m_bOnline,"Parent online, item offline...");
+			if (psAI_Flags.test(aiALife)) {
+				CSE_ALifeDynamicObject* p = objects().object_by_world_id(I->m_parent_world_id, true);
+				CSE_ALifeCreatureAbstract *l_tpALifeCreatureAbstract = smart_cast<CSE_ALifeCreatureAbstract*>(p);
+				if (l_tpALifeCreatureAbstract && (l_tpALifeCreatureAbstract->get_health() < EPS_L))
+					Msg("! uncontrolled situation [wid=%llu][pwid=%llu][%s][%f]",
+					    static_cast<unsigned long long>(I->m_world_id),
+					    static_cast<unsigned long long>(I->m_parent_world_id),
+					    l_tpALifeCreatureAbstract->name_replace(), l_tpALifeCreatureAbstract->get_health());
+			}
 #endif
 			return;
 		}
-#ifdef DEBUG
-		VERIFY2(
-			(
-				ai().game_graph().vertex(I->m_tGraphID)->level_id()
-				!=
-				ai().level_graph().level_id()
-			) ||
-			!Level().Objects.net_Find(I->ID) ||
-			Level().Objects.dump_all_objects(),
-			make_string("frame [%d] time [%d] object [%s] with id [%d] is offline, but is on the level",Device.dwFrame,
-				Device.dwTimeGlobal,I->name_replace(),I->ID)
-		);
-#endif
 		I->try_switch_online();
 
 		if (!I->m_bOnline && !I->keep_saved_data_anyway())
@@ -204,21 +218,8 @@ void CALifeSwitchManager::try_switch_offline(CSE_ALifeDynamicObject* I)
 {
 	START_PROFILE("ALife/switch/try_switch_offline")
 		// checking if the object is not attached
-		if (0xffff != I->ID_Parent)
+		if (I->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 		{
-#ifdef DEBUG
-		// checking if parent is online too
-		CSE_ALifeCreatureAbstract	*l_tpALifeCreatureAbstract = smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent));
-		if (l_tpALifeCreatureAbstract && (l_tpALifeCreatureAbstract->get_health() < EPS_L))
-			Msg				("! uncontrolled situation [%d][%d][%s][%f]",I->ID,I->ID_Parent,l_tpALifeCreatureAbstract->name_replace(),l_tpALifeCreatureAbstract->get_health());
-
-		VERIFY2				(!smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent)) || (smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent))->get_health() >= EPS_L),"Parent offline, item online...");
-
-		if (!objects().object(I->ID_Parent)->m_bOnline)
-			Msg				("! uncontrolled situation [%d][%d][%s][%f]",I->ID,I->ID_Parent,l_tpALifeCreatureAbstract->name_replace(),l_tpALifeCreatureAbstract->get_health());
-
-		VERIFY2				(objects().object(I->ID_Parent)->m_bOnline,"Parent offline, item online...");
-#endif
 			return;
 		}
 

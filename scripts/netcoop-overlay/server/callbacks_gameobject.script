@@ -815,10 +815,15 @@ end
 
 _G.server_objects_registry = {}
 function server_object_on_register(obj)
-	server_objects_registry[obj.id] = obj
+	if not obj then return end
+	local k = world_entity_key and world_entity_key(obj) or obj.id
+	if k then server_objects_registry[k] = obj end
 end
 function server_object_on_unregister(obj)
-	server_objects_registry[obj.id] = nil
+	if not obj then return end
+	local k = world_entity_key and world_entity_key(obj) or obj.id
+	if k then server_objects_registry[k] = nil end
+	if obj.id and obj.id < 65535 then server_objects_registry[obj.id] = nil end
 end
 
 -- If this is called, Lua called an exported LuaBind method that will result in engine getting a fatal error, leading to semibroken Lua state, ie. "Busy Hands" 

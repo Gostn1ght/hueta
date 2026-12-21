@@ -28,7 +28,7 @@ void CSE_ALifeMonsterAbstract::add_online(const bool& update_registries)
 	brain().on_switch_online();
 }
 
-void CSE_ALifeMonsterAbstract::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children,
+void CSE_ALifeMonsterAbstract::add_offline(const xr_vector<ALife::WorldEntityId>& saved_children,
                                            const bool& update_registries)
 {
 	inherited1::add_offline(saved_children, update_registries);
@@ -44,10 +44,11 @@ void CSE_ALifeMonsterAbstract::on_register()
 void CSE_ALifeMonsterAbstract::on_unregister()
 {
 	inherited1::on_unregister();
-	RELATION_REGISTRY().ClearRelations(ID);
+	if (ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+		RELATION_REGISTRY().ClearRelations(ID);
 	brain().on_unregister();
-	if (m_group_id != 0xffff)
-		ai().alife().groups().object(m_group_id).unregister_member(ID);
+	if (m_group_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+		ai().alife().groups().object(m_group_world_id).unregister_member_wid(m_world_id);
 }
 
 
@@ -193,7 +194,7 @@ CSE_ALifeDynamicObject* CSE_ALifeMonsterAbstract::tpfGetBestDetector()
 		if (!l_tpALifeGroupAbstract->m_wCount)
 			return (0);
 		else
-			return (ai().alife().objects().object(l_tpALifeGroupAbstract->m_tpMembers[0]));
+			return (ai().alife().objects().object_by_world_id(l_tpALifeGroupAbstract->m_member_world_ids[0], true));
 	}
 }
 

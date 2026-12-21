@@ -72,9 +72,15 @@ public:
 	u16 m_script_version;
 	u16 RespawnTime;
 
-	u16 ID; // internal ID
-	u16 ID_Parent; // internal ParentID, 0xffff means no parent
-	u16 ID_Phantom; // internal PhantomID, 0xffff means no phantom
+	u16 ID; // Online NetEntityId (u16); 0xffff when offline
+	u16 ID_Parent; // Online parent NetEntityId, 0xffff means no parent
+	u16 ID_Phantom; // Online phantom NetEntityId, 0xffff means no phantom
+	ALife::WorldEntityId m_world_id; // Permanent 64-bit world instance ID (0 = invalid/transient)
+	ALife::WorldEntityId m_parent_world_id; // Permanent 64-bit parent world ID (0 = no parent)
+	ALife::WorldEntityId m_phantom_world_id; // Permanent 64-bit phantom world ID (0 = no phantom)
+	u64 m_origin_world_id; // Cross-world transfer source world ID (0 = born in this world)
+	ALife::WorldEntityId m_origin_world_entity_id; // Cross-world transfer source entity ID
+	u32 m_net_generation; // Active NetEntityId slot generation when online (0 = offline)
 	xrClientData* owner;
 
 	// spawn data
@@ -84,6 +90,7 @@ public:
 	u8 s_RP;
 	Flags16 s_flags; // state flags
 	xr_vector<u16> children;
+	xr_vector<ALife::WorldEntityId> m_children_world_ids;
 
 	// update data
 	Fvector o_Position;

@@ -14,7 +14,7 @@ void CStateMonsterSmartTerrainTaskGraphWalkAbstract::initialize()
 	CSE_ALifeMonsterAbstract* monster = smart_cast<CSE_ALifeMonsterAbstract*>(
 		ai().alife().objects().object(object->ID()));
 	VERIFY(monster);
-	VERIFY(monster->m_smart_terrain_id != 0xffff);
+	VERIFY(monster->m_smart_terrain_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID);
 
 	// get task
 	m_task = monster->brain().smart_terrain().task(monster);
@@ -29,7 +29,7 @@ bool CStateMonsterSmartTerrainTaskGraphWalkAbstract::check_start_conditions()
 		ai().alife().objects().object(object->ID()));
 	VERIFY(monster);
 
-	if (monster->m_smart_terrain_id == 0xffff) return false;
+	if (monster->m_smart_terrain_world_id == lostzone::world_id::INVALID_WORLD_ENTITY_ID) return false;
 
 	m_task = monster->brain().smart_terrain().task(monster);
 	VERIFY3(m_task, "Smart terrain selected, but task was not set for monster ", *object->cName());

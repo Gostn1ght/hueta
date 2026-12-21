@@ -41,7 +41,8 @@ bool CSavedGameWrapper::valid_saved_game(IReader& stream)
 	if (stream.r_u32() != u32(-1))
 		return (false);
 
-	if (stream.r_u32() < ALIFE_VERSION)
+	const u32 version = stream.r_u32();
+	if (version < ALIFE_VERSION_LEGACY || version > ALIFE_VERSION)
 		return (false);
 
 	return (true);
@@ -95,7 +96,7 @@ CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
 		u32 count = reader.r_u32();
 		VERIFY(count > 0);
 		CSE_ALifeDynamicObject* object = CALifeObjectRegistry::get_object(reader);
-		VERIFY(object->ID == 0);
+		VERIFY(object->ID == 0 || object->ID == lostzone::world_id::INVALID_NET_ENTITY_ID);
 		CSE_ALifeCreatureActor* actor = smart_cast<CSE_ALifeCreatureActor*>(object);
 		VERIFY(actor);
 

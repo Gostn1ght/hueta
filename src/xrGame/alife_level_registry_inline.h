@@ -30,7 +30,7 @@ IC void CALifeLevelRegistry::add(CSE_ALifeDynamicObject* object)
 		Msg				("[LSS] adding object [%s][%d] to current level",object->name_replace(),object->ID);
 	}
 #endif
-	inherited::add(object->ID, object);
+	inherited::add(object->m_world_id, object);
 }
 
 IC void CALifeLevelRegistry::remove(CSE_ALifeDynamicObject* object, bool no_assert)
@@ -40,7 +40,7 @@ IC void CALifeLevelRegistry::remove(CSE_ALifeDynamicObject* object, bool no_asse
 		Msg				("[LSS] removing object [%s][%d] from current level",object->name_replace(),object->ID);
 	}
 #endif
-	inherited::remove(object->ID, no_assert);
+	inherited::remove(object->m_world_id, no_assert);
 }
 
 template <typename _update_predicate>
@@ -58,7 +58,7 @@ IC void CALifeLevelRegistry::update(const _update_predicate& predicate, bool con
 #endif
 }
 
-IC CSE_ALifeDynamicObject* CALifeLevelRegistry::object(const ALife::_OBJECT_ID& id, bool no_assert) const
+IC CSE_ALifeDynamicObject* CALifeLevelRegistry::object(ALife::WorldEntityId id, bool no_assert) const
 {
 	_REGISTRY::const_iterator I = objects().find(id);
 	if (I == objects().end())

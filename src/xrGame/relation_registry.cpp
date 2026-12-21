@@ -34,6 +34,7 @@ SRelation::~SRelation()
 void RELATION_DATA::clear()
 {
 	personal.clear();
+	personal_wid.clear();
 	communities.clear();
 }
 

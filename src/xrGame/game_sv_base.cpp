@@ -728,6 +728,14 @@ void game_sv_GameState::OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, Clie
 		{
 			u16 id_dest = tNetPacket.r_u16();
 			u16 id_src = tNetPacket.r_u16();
+			CSE_Abstract* e_dest = get_entity_from_eid(id_dest);
+			if (!e_dest)
+			{
+				// Never apply or broadcast a delayed hit for a destroyed/reused slot.
+				if (m_server)
+					m_server->verify_event_generation(id_dest, 0u);
+				break;
+			}
 			CSE_Abstract* e_src = get_entity_from_eid(id_src);
 
 			if (!e_src) // && !IsGameTypeSingle() added by andy because of Phantom does not have server entity
@@ -871,6 +879,19 @@ public:
 				u16 id_entity_for = ge->P.r_u16();
 				if (id_entity_for == id_entity_victim)
 					ret_val = true;
+				ge->P.r_seek(tmp_pos);
+			}
+			break;
+		case GAME_EVENT_ON_HIT:
+			{
+				u32 tmp_pos = ge->P.r_tell();
+				if (ge->P.r_elapsed() >= sizeof(u16) * 2)
+				{
+					u16 id_dest = ge->P.r_u16();
+					u16 id_src = ge->P.r_u16();
+					if (id_dest == id_entity_victim || id_src == id_entity_victim)
+						ret_val = true;
+				}
 				ge->P.r_seek(tmp_pos);
 			}
 			break;

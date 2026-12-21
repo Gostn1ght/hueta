@@ -173,9 +173,21 @@ void server_on_auth(xrServer* server, xrClientData* CL, NET_Packet& P)
 	if (CL->netcoop_role != role_none || pending_auth_of(CL->ID))
 		return; // already authenticated or being checked on this connection
 
-	if (P.r_elapsed() < 1)
+	if (P.r_elapsed() < 7)
 	{
-		reject(server, CL, "Malformed login request");
+		reject(server, CL, "Protocol version mismatch: server requires v3 (WorldEntityId), update client");
+		return;
+	}
+	const u32 proto_magic = P.r_u32();
+	const u16 client_proto = P.r_u16();
+	if (proto_magic != lostzone::world_id::NET_AUTH_PROTO_MAGIC ||
+		client_proto != lostzone::world_id::NET_PROTOCOL_VERSION_WORLD_ID)
+	{
+		string128 msg;
+		xr_sprintf(msg, "Protocol version mismatch: client v%u, server requires v%u (WorldEntityId)",
+		           proto_magic == lostzone::world_id::NET_AUTH_PROTO_MAGIC ? unsigned(client_proto) : 2u,
+		           unsigned(lostzone::world_id::NET_PROTOCOL_VERSION_WORLD_ID));
+		reject(server, CL, msg);
 		return;
 	}
 	const u8 mode = P.r_u8();

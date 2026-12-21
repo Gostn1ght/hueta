@@ -22,7 +22,7 @@ void CALifeScheduleRegistry::add(CSE_ALifeDynamicObject* object)
 	if (!schedulable->need_update(object))
 		return;
 
-	inherited::add(object->ID, schedulable);
+	inherited::add(object->m_world_id, schedulable);
 }
 
 void CALifeScheduleRegistry::remove(CSE_ALifeDynamicObject* object, bool no_assert)
@@ -31,5 +31,5 @@ void CALifeScheduleRegistry::remove(CSE_ALifeDynamicObject* object, bool no_asse
 	if (!schedulable)
 		return;
 
-	inherited::remove(object->ID, no_assert || !schedulable->need_update(object));
+	inherited::remove(object->m_world_id, no_assert || !schedulable->need_update(object));
 }

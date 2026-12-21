@@ -38,17 +38,30 @@ void CALifeSimulatorBase::register_object(CSE_ALifeDynamicObject* object, bool a
 	CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(object);
 	if (item && item->attached())
 	{
-		CSE_ALifeDynamicObject* II = objects().object(item->base()->ID_Parent);
-
-#ifdef DEBUG
-		if (std::find(II->children.begin(),II->children.end(),item->base()->ID) != II->children.end()) {
-			Msg							("[LSS] Specified item [%s][%d] is already attached to the specified object [%s][%d]",item->base()->name_replace(),item->base()->ID,II->name_replace(),II->ID);
-			FATAL						("[LSS] Cannot recover from the previous error!");
+		CSE_ALifeDynamicObject* II = (item->base()->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+			? objects().object_by_world_id(item->base()->m_parent_world_id, true)
+			: objects().object_by_net_id(item->base()->ID_Parent, true);
+		if (II)
+		{
+			if (item->base()->ID != lostzone::world_id::INVALID_NET_ENTITY_ID &&
+				II->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+			{
+				if (std::find(II->children.begin(), II->children.end(), item->base()->ID) == II->children.end())
+					II->children.push_back(item->base()->ID);
+			}
+			if (item->base()->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+			{
+				item->base()->m_parent_world_id = II->m_world_id;
+				if (std::find(II->m_children_world_ids.begin(), II->m_children_world_ids.end(), item->base()->m_world_id) == II->m_children_world_ids.end())
+					II->m_children_world_ids.push_back(item->base()->m_world_id);
+			}
+			II->attach(item, true, false);
 		}
-#endif
-
-		II->children.push_back(item->base()->ID);
-		II->attach(item, true, false);
+		else
+		{
+			item->base()->m_parent_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+			item->base()->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		}
 	}
 
 	if (can_register_objects())
@@ -61,10 +74,20 @@ void CALifeSimulatorBase::unregister_object(CSE_ALifeDynamicObject* object, bool
 
 	CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(object);
 	if (item && item->attached())
-		graph().detach(*objects().object(item->base()->ID_Parent), item,
-		               objects().object(item->base()->ID_Parent)->m_tGraphID, alife_query);
+	{
+		CSE_ALifeDynamicObject* parent = (item->base()->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+			? objects().object_by_world_id(item->base()->m_parent_world_id, true)
+			: objects().object_by_net_id(item->base()->ID_Parent, true);
+		if (parent)
+		{
+			auto& p_wids = parent->m_children_world_ids;
+			p_wids.erase(std::remove(p_wids.begin(), p_wids.end(), item->base()->m_world_id), p_wids.end());
+			graph().detach(*parent, item, parent->m_tGraphID, alife_query);
+		}
+		item->base()->m_parent_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	}
 
-	objects().remove(object->ID);
+	objects().remove(object->m_world_id, true);
 	story_objects().remove(object->m_story_id);
 	smart_terrains().remove(object);
 	groups().remove(object);
@@ -74,9 +97,8 @@ void CALifeSimulatorBase::unregister_object(CSE_ALifeDynamicObject* object, bool
 		graph().remove(object, object->m_tGraphID);
 		scheduled().remove(object);
 	}
-	else if (object->ID_Parent == 0xffff)
+	else if (object->m_parent_world_id == lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 	{
-		//			if (object->used_ai_locations())
 		graph().level().remove(object, !object->used_ai_locations());
 	}
 }
@@ -93,8 +115,8 @@ void CALifeSimulatorBase::on_death(CSE_Abstract* killed, CSE_Abstract* killer)
 	if (!member)
 		return;
 
-	if (member->m_group_id == 0xffff)
+	if (member->m_group_world_id == lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 		return;
 
-	groups().object(member->m_group_id).notify_on_member_death(member);
+	groups().object(member->m_group_world_id).notify_on_member_death(member);
 }

@@ -223,6 +223,7 @@ void CSE_SpawnGroup::FillProps				(LPCSTR pref, PropItemVec& values)
 CSE_PHSkeleton::CSE_PHSkeleton(LPCSTR caSection)
 {
 	source_id = u16(-1);
+	m_source_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	_flags.zero();
 }
 

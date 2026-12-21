@@ -79,7 +79,7 @@ public:
 
 	IC bool attached() const
 	{
-		return (base()->ID_Parent < 0xffff);
+		return (base()->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID || base()->ID_Parent < 0xffff);
 	}
 
 	virtual bool bfUseful();
@@ -252,6 +252,7 @@ SERVER_ENTITY_DECLARE_END
 
 SERVER_ENTITY_DECLARE_BEGIN(CSE_ALifeItemPDA, CSE_ALifeItem)
 	u16 m_original_owner;
+	ALife::WorldEntityId m_original_owner_world_id;
 	shared_str m_specific_character;
 	shared_str m_info_portion;
 

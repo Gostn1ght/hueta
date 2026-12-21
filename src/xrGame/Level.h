@@ -329,8 +329,36 @@ protected:
 	//CFogOfWarMngr* m_pFogOfWarMngr;
 	CMapManager* m_map_manager = nullptr;
 	CGameTaskManager* m_game_task_manager = nullptr;
+	xr_hash_map<u16, u32> m_slot_generations;
+	xr_hash_map<u16, ALife::WorldEntityId> m_slot_world_ids;
 
 public:
+	IC void set_slot_identity(u16 net_id, u32 generation, ALife::WorldEntityId world_id)
+	{
+		if (net_id == lostzone::world_id::INVALID_NET_ENTITY_ID) return;
+		m_slot_generations[net_id] = generation;
+		m_slot_world_ids[net_id] = world_id;
+	}
+	IC void clear_slot_identity(u16 net_id)
+	{
+		m_slot_generations.erase(net_id);
+		m_slot_world_ids.erase(net_id);
+	}
+	IC void clear_all_slot_identities()
+	{
+		m_slot_generations.clear();
+		m_slot_world_ids.clear();
+	}
+	IC u32 slot_generation(u16 net_id) const
+	{
+		auto it = m_slot_generations.find(net_id);
+		return it != m_slot_generations.end() ? it->second : 0u;
+	}
+	IC ALife::WorldEntityId slot_world_id(u16 net_id) const
+	{
+		auto it = m_slot_world_ids.find(net_id);
+		return it != m_slot_world_ids.end() ? it->second : lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	}
 	CMapManager& MapManager() const { return *m_map_manager; }
 	CGameTaskManager& GameTaskManager() const { return *m_game_task_manager; }
 	CGameTaskManager* GameTaskManagerPtr() const { return m_game_task_manager; }

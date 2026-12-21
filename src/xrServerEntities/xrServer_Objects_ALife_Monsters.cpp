@@ -706,6 +706,7 @@ void CSE_ALifeTrader::FillProps				(LPCSTR _pref, PropItemVec& items)
 CSE_ALifeCustomZone::CSE_ALifeCustomZone(LPCSTR caSection) : CSE_ALifeSpaceRestrictor(caSection)
 {
 	m_owner_id = u32(-1);
+	m_owner_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	//	m_maxPower					= pSettings->r_float(caSection,"min_start_power");
 	if (pSettings->line_exist(caSection, "hit_type"))
 		m_tHitType = ALife::g_tfString2HitType(pSettings->r_string(caSection, "hit_type"));
@@ -1031,6 +1032,7 @@ CSE_ALifeCreatureAbstract::CSE_ALifeCreatureAbstract(LPCSTR caSection) : CSE_ALi
 	m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, caSection, "ef_weapon_type", u32(-1));
 	m_ef_detector_type = READ_IF_EXISTS(pSettings, r_u32, caSection, "ef_detector_type", u32(-1));
 	m_killer_id = ALife::_OBJECT_ID(-1);
+	m_killer_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	m_game_death_time = 0;
 }
 
@@ -1212,6 +1214,7 @@ CSE_ALifeMonsterAbstract::CSE_ALifeMonsterAbstract(LPCSTR caSection) : CSE_ALife
                                                                        CSE_ALifeSchedulable(caSection)
 {
 	m_group_id = 0xffff;
+	m_group_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 
 
 	m_tNextGraphID = m_tGraphID;
@@ -1265,6 +1268,7 @@ CSE_ALifeMonsterAbstract::CSE_ALifeMonsterAbstract(LPCSTR caSection) : CSE_ALife
 
 	m_brain = 0;
 	m_smart_terrain_id = 0xffff;
+	m_smart_terrain_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	m_task_reached = false;
 
 	m_rank = (pSettings->line_exist(caSection, "rank")) ? pSettings->r_s32(caSection, "rank") : 0;
@@ -1405,20 +1409,18 @@ bool CSE_ALifeMonsterAbstract::need_update(CSE_ALifeDynamicObject* object)
 #ifdef XRGAME_EXPORTS
 void CSE_ALifeMonsterAbstract::kill()
 {
-	if (m_group_id != 0xffff)
-		ai().alife().groups().object(m_group_id).unregister_member(ID);
+	if (m_group_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+		ai().alife().groups().object(m_group_world_id).unregister_member_wid(m_world_id);
 	set_health(0.f);
 }
 
 bool CSE_ALifeMonsterAbstract::has_detector()
 {
-	OBJECT_IT I = this->children.begin();
-	OBJECT_IT E = this->children.end();
-	for (; I != E; ++I)
+	for (ALife::WorldEntityId child_wid : m_children_world_ids)
 	{
-		CSE_ALifeItemDetector* detector = smart_cast<CSE_ALifeItemDetector*>(ai().alife().objects().object(*I));
+		CSE_ALifeItemDetector* detector = smart_cast<CSE_ALifeItemDetector*>(ai().alife().objects().object_by_world_id(child_wid, true));
 		if (detector) return true;
-	};
+	}
 	return false;
 }
 
@@ -1440,6 +1442,7 @@ CSE_ALifeCreatureActor::CSE_ALifeCreatureActor(LPCSTR caSection) : CSE_ALifeCrea
 	accel.set(0.f, 0.f, 0.f);
 	velocity.set(0.f, 0.f, 0.f);
 	m_holderID = u16(-1);
+	m_holder_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 	mstate = 0;
 }
 
@@ -2031,6 +2034,7 @@ CSE_ALifeMonsterBase::CSE_ALifeMonsterBase(LPCSTR caSection) : CSE_ALifeMonsterA
 {
 	set_visual(pSettings->r_string(caSection, "visual"));
 	m_spec_object_id = 0xffff;
+	m_spec_object_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 }
 
 CSE_ALifeMonsterBase::~CSE_ALifeMonsterBase()
@@ -2351,7 +2355,7 @@ CSE_ALifeOnlineOfflineGroup::~CSE_ALifeOnlineOfflineGroup()
 {
 #ifdef XRGAME_EXPORTS
 	while (!m_members.empty())
-		unregister_member((*m_members.begin()).first);
+		unregister_member_wid((*m_members.begin()).first);
 	xr_delete(m_brain);
 #endif
 }
@@ -2370,12 +2374,17 @@ void CSE_ALifeOnlineOfflineGroup::STATE_Write(NET_Packet& tNetPacket)
 	inherited1::STATE_Write(tNetPacket);
 
 #if 1
-	tNetPacket.w_u32(m_members.size());
+	// Keep wire/packet layout compatible (u32 count + u16 net IDs); authoritative
+	// 64-bit member links are saved in WORLD_ID_CHUNK_DATA (WID_FLAG_ONLINE_OFFLINE_MEMBERS).
+	tNetPacket.w_u32(static_cast<u32>(m_members.size()));
 
 	MEMBERS::iterator I = m_members.begin();
 	MEMBERS::iterator E = m_members.end();
 	for (; I != E; ++I)
-		save_data((*I).first, tNetPacket);
+	{
+		const u16 net_id = (*I).second ? (*I).second->ID : lostzone::world_id::INVALID_NET_ENTITY_ID;
+		save_data(net_id, tNetPacket);
+	}
 #endif
 }
 
@@ -2384,13 +2393,14 @@ void CSE_ALifeOnlineOfflineGroup::STATE_Read(NET_Packet& tNetPacket, u16 size)
 	inherited1::STATE_Read(tNetPacket, size);
 
 #if 1
+	m_legacy_member_ids.clear();
 	u32 container_size = tNetPacket.r_u32();
+	m_legacy_member_ids.reserve(container_size);
 	for (u32 i = 0; i < container_size; ++i)
 	{
-		MEMBERS::value_type pair;
-		load_data(pair.first, tNetPacket);
-		pair.second = 0;
-		m_members.insert(pair);
+		ALife::_OBJECT_ID legacy_id = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		load_data(legacy_id, tNetPacket);
+		m_legacy_member_ids.push_back(legacy_id);
 	}
 #endif
 }

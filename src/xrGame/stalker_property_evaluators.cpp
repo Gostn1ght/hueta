@@ -373,7 +373,7 @@ _value_type CStalkerPropertyEvaluatorSmartTerrainTask::evaluate()
 
 	VERIFY(stalker);
 	stalker->brain().select_task();
-	return (stalker->m_smart_terrain_id != 0xffff);
+	return (stalker->m_smart_terrain_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID);
 }
 
 

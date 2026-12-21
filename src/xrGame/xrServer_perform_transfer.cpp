@@ -21,6 +21,11 @@ void xrServer::Perform_transfer(NET_Packet& PR, NET_Packet& PT, CSE_Abstract* wh
 	xr_vector<u16>::iterator c = std::find(C.begin(), C.end(), what->ID);
 	R_ASSERT(C.end()!=c);
 	C.erase(c);
+	if (what->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+	{
+		auto& fw = from->m_children_world_ids;
+		fw.erase(std::remove(fw.begin(), fw.end(), what->m_world_id), fw.end());
+	}
 	PR.w_begin(M_EVENT);
 	PR.w_u32(time);
 	PR.w_u16(GE_OWNERSHIP_REJECT);
@@ -30,6 +35,12 @@ void xrServer::Perform_transfer(NET_Packet& PR, NET_Packet& PT, CSE_Abstract* wh
 	// 3. Attach "TO"
 	what->ID_Parent = to->ID;
 	to->children.push_back(what->ID);
+	if (what->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+	{
+		what->m_parent_world_id = to->m_world_id;
+		if (std::find(to->m_children_world_ids.begin(), to->m_children_world_ids.end(), what->m_world_id) == to->m_children_world_ids.end())
+			to->m_children_world_ids.push_back(what->m_world_id);
+	}
 	PT.w_begin(M_EVENT);
 	PT.w_u32(time + 1);
 	PT.w_u16(GE_OWNERSHIP_TAKE);

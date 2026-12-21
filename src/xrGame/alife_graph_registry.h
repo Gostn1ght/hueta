@@ -17,10 +17,10 @@ class CALifeGraphRegistry
 {
 public:
 	typedef CSafeMapIterator<
-		ALife::_OBJECT_ID,
+		ALife::WorldEntityId,
 		CSE_ALifeDynamicObject,
 		std::less<
-			ALife::_OBJECT_ID
+			ALife::WorldEntityId
 		>,
 		false
 	> OBJECT_REGISTRY;

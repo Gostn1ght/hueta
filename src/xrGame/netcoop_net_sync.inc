@@ -891,14 +891,24 @@ static void metric_world_counts()
 		else if (smart_cast<CPhysicObject*>(object)) ++props;
 	}
 	u32 alife_total = 0, alife_online = 0;
+	u64 next_wid = 0;
 	if (ai().get_alife())
+	{
+		next_wid = ai().alife().objects().world_id_counter().next_id();
 		for (const auto& entry : ai().alife().objects().objects())
 		{
 			++alife_total;
 			if (entry.second && entry.second->m_bOnline) ++alife_online;
 		}
+	}
+	const auto pool = Level().Server ? Level().Server->net_pool_stats() : lostzone::world_id::NetPoolStats{};
 	Msg("[Lost Zone][world] online: %u objects, %u stalkers, %u mutants, %u players, %u items on the ground, %u props"
-		" | ALife %u objects, %u online", total, stalkers, mutants, players, ground, props, alife_total, alife_online);
+		" | ALife %u objects, %u online | net_slots %u/%u peak %u quar %u exh %llu stale_ev %llu next_wid %llu",
+		total, stalkers, mutants, players, ground, props, alife_total, alife_online,
+		pool.occupied, pool.slot_limit, pool.peak_occupied, pool.quarantined,
+		static_cast<unsigned long long>(pool.exhaustions),
+		static_cast<unsigned long long>(pool.stale_event_rejects),
+		static_cast<unsigned long long>(next_wid));
 }
 
 void metrics_update()
