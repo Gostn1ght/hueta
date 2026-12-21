@@ -162,7 +162,8 @@ void kill_entity1(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster)
 void add_in_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
 {
 	if (!monster) return;
-	if (CSE_ALifeDynamicObject* r = alife->objects().object_by_net_id(id, true))
+	const CALifeSimulator* calife = alife;
+	if (CSE_ALifeDynamicObject* r = calife->objects().object_by_net_id(id, true))
 		alife->add_restriction_world_id(monster->m_world_id, r->m_world_id, RestrictionSpace::eRestrictorTypeIn);
 	else
 		alife->add_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeIn);
@@ -171,7 +172,8 @@ void add_in_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monste
 void add_out_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
 {
 	if (!monster) return;
-	if (CSE_ALifeDynamicObject* r = alife->objects().object_by_net_id(id, true))
+	const CALifeSimulator* calife = alife;
+	if (CSE_ALifeDynamicObject* r = calife->objects().object_by_net_id(id, true))
 		alife->add_restriction_world_id(monster->m_world_id, r->m_world_id, RestrictionSpace::eRestrictorTypeOut);
 	else
 		alife->add_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeOut);
@@ -180,7 +182,8 @@ void add_out_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monst
 void remove_in_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
 {
 	if (!monster) return;
-	if (CSE_ALifeDynamicObject* r = alife->objects().object_by_net_id(id, true))
+	const CALifeSimulator* calife = alife;
+	if (CSE_ALifeDynamicObject* r = calife->objects().object_by_net_id(id, true))
 		alife->remove_restriction_world_id(monster->m_world_id, r->m_world_id, RestrictionSpace::eRestrictorTypeIn);
 	else
 		alife->remove_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeIn);
@@ -189,7 +192,8 @@ void remove_in_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* mon
 void remove_out_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
 {
 	if (!monster) return;
-	if (CSE_ALifeDynamicObject* r = alife->objects().object_by_net_id(id, true))
+	const CALifeSimulator* calife = alife;
+	if (CSE_ALifeDynamicObject* r = calife->objects().object_by_net_id(id, true))
 		alife->remove_restriction_world_id(monster->m_world_id, r->m_world_id, RestrictionSpace::eRestrictorTypeOut);
 	else
 		alife->remove_restriction(monster->ID, id, RestrictionSpace::eRestrictorTypeOut);
@@ -797,9 +801,12 @@ xr_vector<u16>& get_children(const CALifeSimulator *self, CSE_Abstract *object)
 	result["occupied"] = st.occupied;
 	result["peak_occupied"] = st.peak_occupied;
 	result["quarantined"] = st.quarantined;
+	result["free_slots"] = st.free_slots;
+	result["online_world_bindings"] = st.online_world_bindings;
 	result["slot_limit"] = st.slot_limit;
 	result["exhaustions"] = static_cast<u32>(st.exhaustions);
-	result["stale_events_dropped"] = static_cast<u32>(st.stale_events_dropped);
+	result["stale_events_dropped"] = static_cast<u32>(st.stale_event_rejects);
+	result["stale_event_rejects"] = static_cast<u32>(st.stale_event_rejects);
 	result["alife_total"] = static_cast<u32>(self->objects().objects().size());
 	char buf[24];
 	lostzone::world_id::format_world_id(self->objects().world_id_counter().next_id(), buf, sizeof(buf));
