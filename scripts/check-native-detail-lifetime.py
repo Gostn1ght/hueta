@@ -32,9 +32,18 @@ template<class T>void xr_delete(T*& p){delete p;p=nullptr;}
 template<class T>void xr_free(T*& p){free(p);p=nullptr;}
 struct Object{void Unload(){assert(!active);}};
 struct{void r_close(void*& p){assert(!active);p=nullptr;}}FS;
+using u32 = unsigned;
+struct DetailSlot{static constexpr u32 ID_Empty=0x3fu;};
+enum SlotType{stReady=0,stPending=1};
+struct SlotPart{u32 id=0;std::vector<int>r_items[3];std::vector<int>items;};
+static constexpr u32 dm_obj_in_slot=4;
+struct Slot{u32 frame=1;u32 empty=0;SlotType type=stPending;bool hidden=false;SlotPart G[dm_obj_in_slot];};
 struct CDetailManager{
  xrCriticalSection MT;std::vector<Object*>objects;using DetailIt=std::vector<Object*>::iterator;
  std::vector<int>m_visibles[3];void*dtFS=reinterpret_cast<void*>(1);unsigned*dtSlots=nullptr;
+ std::vector<Slot*>cache_task;std::vector<int>poolSI;
+ u32 dm_cache_size=2;Slot cache_pool[2];
+ u32 m_frame_calc=7;u32 m_frame_rendered=6;
  bool UseVS(){return false;}void hw_Unload(){assert(false);}void soft_Unload(){assert(!active);++unloads;}
  void MT_CALC(){}void CancelPendingTasks();void Unload();
 };
