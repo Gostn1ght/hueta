@@ -14,7 +14,7 @@
 #include "profiler.h"
 
 class CALifeScheduleRegistry : public CSafeMapIterator<
-		ALife::_OBJECT_ID, CSE_ALifeSchedulable, std::less<ALife::_OBJECT_ID>, false>
+		ALife::WorldEntityId, CSE_ALifeSchedulable, std::less<ALife::WorldEntityId>, false>
 {
 private:
 	struct CUpdatePredicate
@@ -51,7 +51,7 @@ private:
 	};
 
 protected:
-	typedef CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeSchedulable, std::less<ALife::_OBJECT_ID>, false> inherited;
+	typedef CSafeMapIterator<ALife::WorldEntityId, CSE_ALifeSchedulable, std::less<ALife::WorldEntityId>, false> inherited;
 
 protected:
 	u32 m_objects_per_update;
@@ -62,7 +62,7 @@ public:
 	void add(CSE_ALifeDynamicObject* object);
 	void remove(CSE_ALifeDynamicObject* object, bool no_assert = false);
 	IC void update();
-	IC CSE_ALifeSchedulable* object(const ALife::_OBJECT_ID& id, bool no_assert = false) const;
+	IC CSE_ALifeSchedulable* object(ALife::WorldEntityId id, bool no_assert = false) const;
 	IC const u32& objects_per_update() const;
 	IC void objects_per_update(const u32& objects_per_update);
 };

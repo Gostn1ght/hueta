@@ -790,21 +790,36 @@ function set_random_stash(no_spot, hint, bonus_items, id, dbg)
 	return
 end
 
+local function box_key(box_or_se)
+	if not box_or_se then return nil end
+	if world_entity_key then
+		local k = world_entity_key(box_or_se)
+		if k ~= nil then return k end
+	end
+	if type(box_or_se.id) == "function" then return box_or_se:id() end
+	return box_or_se.id
+end
+
 function try_spawn_treasure(box)
 	local id = box:id()
+	local key = box_key(box)
+	if not (caches[key] or caches[id]) then
+		return
+	end
+	local val = caches[key]
+	if val == nil then
+		val = caches[id]
+		if key and key ~= id then caches[key] = val; caches[id] = nil end
+	else
+		id = box:id()
+	end
 
-	--printf("try_spawn_treasure [%s]",caches[id])
-
-	if not (caches[id]) then
+	if not (type(val) == "string") then
 		return
 	end
 
-	if not (type(caches[id]) == "string") then
-		return
-	end
-
-	local spawned_item = str_explode(caches[id],",")
-	caches[id] = true
+	local spawned_item = str_explode(val,",")
+	caches[key or id] = true
 
 	local section,flag,ammos,ct,ammo_type,ammo_section
 
@@ -931,16 +946,16 @@ local function on_game_load()
 
 	local sim = alife()
 	local gg = game_graph()
-	for i=1, 65534 do
-		local se_obj = sim:object(i)
+	local function consider_box(se_obj)
 		if (se_obj) then
 			if (IsInvbox(nil,se_obj:clsid())) then
 				local name = se_obj:name()
 				if (not caches_blacklist[name]) then
-					caches[se_obj.id] = false
+					local k = box_key(se_obj) or se_obj.id
+					caches[k] = false
 					caches_count = caches_count + 1
 					
-					if enable_debug then
+					if enable_debug and se_obj.id < 65535 then
 						local lvl = sim:level_name(gg:vertex(se_obj.m_game_vertex_id):level_id())
 						local str = string.find(name,"level_prefix_inventory_box") and (lvl .. "_") or ""
 						local spot = caches_rare[str .. name] and "treasure_searched" or "treasure"
@@ -950,6 +965,11 @@ local function on_game_load()
 			end
 		end
 	end
+	if sim.iterate_objects then
+		sim:iterate_objects(function(se_obj) consider_box(se_obj); return false end)
+	else
+		for i=1, 65534 do consider_box(sim:object(i)) end
+	end
 
 	for i=1, math.floor(caches_count/100) do
 		--create_random_stash(true,"stash")
@@ -958,7 +978,9 @@ end
 
 local function actor_on_item_take_from_box(box,itm)
 	local id = box:id()
-	if (caches[id] == true) then
+	local key = box_key(box)
+	if (caches[key] == true or caches[id] == true) then
+		if key then caches[key] = false end
 		caches[id] = false
 		--hide_hud_inventory()
 		
@@ -970,9 +992,11 @@ local function actor_on_item_take_from_box(box,itm)
 		news_manager.send_treasure(1)
 		
 		local sim = alife()
-		local se_stash = sim:object(id)
-		local lvl = sim:level_name(game_graph():vertex(se_stash.m_game_vertex_id):level_id())
-		item_radio.clear_stash(lvl, id)
+		local se_stash = alife_object(key or id)
+		if se_stash then
+			local lvl = sim:level_name(game_graph():vertex(se_stash.m_game_vertex_id):level_id())
+			item_radio.clear_stash(lvl, id)
+		end
 	end
 end
 

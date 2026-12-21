@@ -295,7 +295,8 @@ static void world_store_cleanup_loaded()
 	}
 	for (CSE_ALifeDynamicObject* actor : players)
 	{
-		Msg("[NetAnomaly][world] released player Actor %u from the saved world (%u items)", actor->ID, u32(actor->children.size()));
+		Msg("[NetAnomaly][world] released player Actor net=%u wid=%llu from the saved world (%u items)",
+		    actor->ID, static_cast<unsigned long long>(actor->m_world_id), u32(actor->m_children_world_ids.size()));
 		sim->release(actor, true);
 	}
 }

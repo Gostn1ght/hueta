@@ -377,6 +377,15 @@ void CLevel::ClientReceive()
 		case M_NETCOOP_VEHICLE:
 			netcoop::client_on_vehicle(*P);
 			break;
+		case M_NETCOOP_SLOT_GEN:
+			if (P->r_elapsed() >= sizeof(u16) + sizeof(u32) + sizeof(u64))
+			{
+				const u16 net_id = P->r_u16();
+				const u32 gen = P->r_u32();
+				const u64 wid = P->r_u64();
+				set_slot_identity(net_id, gen, wid);
+			}
+			break;
 		case M_NETCOOP_ITEM_STATE:
 			netcoop::client_on_item_state(*P);
 			break;

@@ -165,16 +165,22 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 	graph().on_load();
 	objects().load(source, header().version());
 
+#ifdef ENGINE_LUA_ALIFE_STORAGE_MANAGER_CALLBACKS
+	{
+		::luabind::functor<void> after_objs;
+		if (ai().script_engine().functor("alife_storage_manager.CALifeStorageManager_after_objects_load", after_objs))
+			after_objs();
+	}
+#endif
+
 	VERIFY(can_register_objects());
 	can_register_objects(false);
 	CALifeObjectRegistry::OBJECT_REGISTRY::iterator B = objects().objects().begin();
 	CALifeObjectRegistry::OBJECT_REGISTRY::iterator E = objects().objects().end();
 	CALifeObjectRegistry::OBJECT_REGISTRY::iterator I;
+	// Stage B: Offline A-Life objects do NOT reserve NetEntityId (u16) slots on load.
 	for (I = B; I != E; ++I)
 	{
-		ALife::_OBJECT_ID id = (*I).second->ID;
-		(*I).second->ID = server().PerformIDgen(id);
-		VERIFY(id == (*I).second->ID);
 		register_object((*I).second, false);
 	}
 

@@ -101,34 +101,49 @@ void CALifeSimulatorBase::reload(LPCSTR section)
 CSE_Abstract* CALifeSimulatorBase::spawn_item(LPCSTR section, const Fvector& position, u32 level_vertex_id,
                                               GameGraph::_GRAPH_ID game_vertex_id, u16 parent_id, bool registration)
 {
+	ALife::WorldEntityId parent_wid = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+	if (parent_id != 0xffff)
+	{
+		if (CSE_ALifeDynamicObject* p = objects().object_by_net_id(parent_id, true))
+			parent_wid = p->m_world_id;
+	}
+	CSE_Abstract* abstract = spawn_item_parent_world_id(section, position, level_vertex_id, game_vertex_id, parent_wid, registration);
+	if (abstract && !registration && parent_id != 0xffff)
+		abstract->ID_Parent = parent_id;
+	return abstract;
+}
+
+CSE_Abstract* CALifeSimulatorBase::spawn_item_parent_world_id(LPCSTR section, const Fvector& position,
+                                                              u32 level_vertex_id, GameGraph::_GRAPH_ID game_vertex_id,
+                                                              ALife::WorldEntityId parent_world_id, bool registration)
+{
 	CSE_Abstract* abstract = F_entity_Create(section);
 	R_ASSERT3(abstract, "Cannot find item with section", section);
 
 	abstract->s_name = section;
 	//.	abstract->s_gameid			= u8(GAME_SINGLE);
 	abstract->s_RP = 0xff;
-	abstract->ID = server().PerformIDgen(0xffff);
-	abstract->ID_Parent = parent_id;
+	// Stage B: Offline A-Life spawns do NOT claim NetEntityId slots until add_online/Process_spawn.
+	abstract->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+	abstract->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
 	abstract->ID_Phantom = 0xffff;
 	abstract->m_world_id = objects().allocate_world_id(false);
-	if (parent_id != 0xffff)
+	abstract->m_parent_world_id = parent_world_id;
+	if (parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 	{
-		if (CSE_ALifeDynamicObject* p = objects().object(parent_id, true))
-			abstract->m_parent_world_id = p->m_world_id;
+		if (CSE_ALifeDynamicObject* p = objects().object_by_world_id(parent_world_id, true))
+		{
+			if (p->m_bOnline && p->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+				abstract->ID_Parent = p->ID;
+		}
 	}
 	abstract->o_Position = position;
 	abstract->m_wVersion = SPAWN_VERSION;
 
 	string256 s_name_replace;
-	xr_strcpy(s_name_replace, *abstract->s_name);
-	if (abstract->ID < 1000)
-		xr_strcat(s_name_replace, "0");
-	if (abstract->ID < 100)
-		xr_strcat(s_name_replace, "0");
-	if (abstract->ID < 10)
-		xr_strcat(s_name_replace, "0");
-	string16 S1;
-	xr_strcat(s_name_replace, itoa(abstract->ID, S1, 10));
+	char wid_buf[24];
+	lostzone::world_id::format_world_id(abstract->m_world_id, wid_buf, sizeof(wid_buf));
+	xr_sprintf(s_name_replace, "%s_%s", *abstract->s_name, wid_buf);
 	abstract->set_name_replace(s_name_replace);
 
 	CSE_ALifeDynamicObject* dynamic_object = smart_cast<CSE_ALifeDynamicObject*>(abstract);
@@ -171,21 +186,16 @@ CSE_Abstract* CALifeSimulatorBase::create(CSE_ALifeGroupAbstract* tpALifeGroupAb
 	k->UPDATE_Read(tNetPacket);
 	k->s_name = S;
 	k->m_tSpawnID = j->m_tSpawnID;
-	k->ID = server().PerformIDgen(0xffff);
+	k->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+	k->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
 	k->m_world_id = objects().allocate_world_id(false);
 	k->m_bDirectControl = false;
 	k->m_bALifeControl = true;
 
 	string256 s_name_replace;
-	xr_strcpy(s_name_replace, *k->s_name);
-	if (k->ID < 1000)
-		xr_strcat(s_name_replace, "0");
-	if (k->ID < 100)
-		xr_strcat(s_name_replace, "0");
-	if (k->ID < 10)
-		xr_strcat(s_name_replace, "0");
-	string16 S1;
-	xr_strcat(s_name_replace, itoa(k->ID, S1, 10));
+	char wid_buf[24];
+	lostzone::world_id::format_world_id(k->m_world_id, wid_buf, sizeof(wid_buf));
+	xr_sprintf(s_name_replace, "%s_%s", *k->s_name, wid_buf);
 	k->set_name_replace(s_name_replace);
 
 	register_object(k, true);
@@ -213,14 +223,14 @@ void CALifeSimulatorBase::create(CSE_ALifeDynamicObject*& i, CSE_ALifeDynamicObj
 	R_ASSERT3(!(i->used_ai_locations()) || (i->m_tNodeID != u32(-1)), "Invalid vertex for object ", i->name_replace());
 
 	i->m_tSpawnID = tSpawnID;
+	i->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+	i->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
 	if (!graph().actor() && smart_cast<CSE_ALifeCreatureActor*>(i))
 	{
-		i->ID = 0;
 		i->m_world_id = objects().allocate_world_id(true);
 	}
 	else
 	{
-		i->ID = server().PerformIDgen(0xffff);
 		i->m_world_id = objects().allocate_world_id(false);
 	}
 
@@ -275,20 +285,29 @@ void CALifeSimulatorBase::create(CSE_ALifeObject* object)
 	if (0xffff != dynamic_object->ID_Parent)
 	{
 		u16 id = dynamic_object->ID_Parent;
-		CSE_ALifeDynamicObject* parent = objects().object(id);
+		CSE_ALifeDynamicObject* parent = objects().object_by_net_id(id, true);
 		VERIFY(parent);
-		dynamic_object->m_tGraphID = parent->m_tGraphID;
-		dynamic_object->o_Position = parent->o_Position;
-		dynamic_object->m_tNodeID = parent->m_tNodeID;
-		dynamic_object->m_parent_world_id = parent->m_world_id;
-		dynamic_object->ID_Parent = 0xffff;
-		register_object(dynamic_object, true);
-		dynamic_object->ID_Parent = id;
-		if (std::find(parent->m_children_world_ids.begin(), parent->m_children_world_ids.end(), dynamic_object->m_world_id) == parent->m_children_world_ids.end())
-			parent->m_children_world_ids.push_back(dynamic_object->m_world_id);
+		if (parent)
+		{
+			dynamic_object->m_tGraphID = parent->m_tGraphID;
+			dynamic_object->o_Position = parent->o_Position;
+			dynamic_object->m_tNodeID = parent->m_tNodeID;
+			const ALife::WorldEntityId pwid = parent->m_world_id;
+			dynamic_object->m_parent_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+			dynamic_object->ID_Parent = 0xffff;
+			register_object(dynamic_object, true);
+			dynamic_object->ID_Parent = id;
+			dynamic_object->m_parent_world_id = pwid;
+			if (std::find(parent->m_children_world_ids.begin(), parent->m_children_world_ids.end(), dynamic_object->m_world_id) == parent->m_children_world_ids.end())
+				parent->m_children_world_ids.push_back(dynamic_object->m_world_id);
+		}
+		else
+			register_object(dynamic_object, true);
 	}
 	else
 		register_object(dynamic_object, true);
+	if (dynamic_object->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+		server().bind_net_world_id(dynamic_object->ID, dynamic_object->m_world_id);
 }
 
 void CALifeSimulatorBase::release(CSE_Abstract* abstract, bool alife_query)
@@ -298,8 +317,12 @@ void CALifeSimulatorBase::release(CSE_Abstract* abstract, bool alife_query)
 		Msg							("[LSS] Releasing object [%s][%s][%d][%x]",abstract->name_replace(),*abstract->s_name,abstract->ID,smart_cast<void*>(abstract));
 	}
 #endif
-	CSE_ALifeDynamicObject* object = objects().object(abstract->ID);
+	CSE_ALifeDynamicObject* object = (abstract->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+		? objects().object_by_world_id(abstract->m_world_id, true)
+		: objects().object_by_net_id(abstract->ID, true);
 	VERIFY(object);
+	if (!object)
+		return;
 
 	// Offline script cleanup has no network reject event. Detach the existing
 	// items into the graph at the body's position before unregistering it.
@@ -307,51 +330,57 @@ void CALifeSimulatorBase::release(CSE_Abstract* abstract, bool alife_query)
 	// Owner 2026-10-06: a removed corpse takes its loot with it (nothing stays
 	// on the ground); dropping it is kept behind -netcoop_corpse_drop.
 	if (netcoop::enabled() && netcoop::corpse_loot_drops() && creature && creature->get_health() <= 0.f &&
-		!smart_cast<CSE_ALifeCreatureActor*>(object) && !object->children.empty())
+		!smart_cast<CSE_ALifeCreatureActor*>(object) && !object->m_children_world_ids.empty())
 	{
 		if (!alife_query || object->m_bOnline)
 		{
-			Msg("! [Lost Zone] Body %u retained: online inventory requires server detach", object->ID);
+			Msg("! [Lost Zone] Body wid=%llu retained: online inventory requires server detach",
+			    static_cast<unsigned long long>(object->m_world_id));
 			return;
 		}
-		const bool preserved = netcoop::preserve_corpse_inventory(object->children,
-			[&](u16 child_id)
-			{
-				auto child = objects().object(child_id, true);
-				return child && child->ID_Parent == object->ID && !child->m_bOnline &&
-					smart_cast<CSE_ALifeInventoryItem*>(child);
-			},
-			[&](u16 child_id)
-			{
-				auto child = objects().object(child_id);
-				graph().detach(*object, smart_cast<CSE_ALifeInventoryItem*>(child),
-					object->m_tGraphID, true, true);
-				return child->ID_Parent == 0xffff;
-			});
-		if (!preserved)
+		ALife::WORLD_ID_VECTOR to_detach = object->m_children_world_ids;
+		bool all_ok = true;
+		for (ALife::WorldEntityId child_wid : to_detach)
 		{
-			Msg("! [Lost Zone] Body %u retained: offline inventory detach is incomplete", object->ID);
+			auto child = objects().object_by_world_id(child_wid, true);
+			if (!child || child->m_parent_world_id != object->m_world_id || child->m_bOnline ||
+				!smart_cast<CSE_ALifeInventoryItem*>(child))
+			{
+				all_ok = false;
+				break;
+			}
+		}
+		if (all_ok)
+		{
+			for (ALife::WorldEntityId child_wid : to_detach)
+			{
+				auto child = objects().object_by_world_id(child_wid, true);
+				if (child)
+					graph().detach(*object, smart_cast<CSE_ALifeInventoryItem*>(child),
+					               object->m_tGraphID, true, true);
+			}
+		}
+		if (!all_ok || !object->m_children_world_ids.empty())
+		{
+			Msg("! [Lost Zone] Body wid=%llu retained: offline inventory detach is incomplete",
+			    static_cast<unsigned long long>(object->m_world_id));
 			return;
 		}
 	}
 
-	if (!object->children.empty())
+	if (!object->m_children_world_ids.empty())
 	{
-		u32 children_count = object->children.size();
-		u32 bytes = children_count * sizeof(ALife::_OBJECT_ID);
-		ALife::_OBJECT_ID* children = (ALife::_OBJECT_ID*)_alloca(bytes);
-		CopyMemory(children, &*object->children.begin(), bytes);
-
-		ALife::_OBJECT_ID* I = children;
-		ALife::_OBJECT_ID* E = children + children_count;
-		for (; I != E; ++I)
+		const ALife::WORLD_ID_VECTOR children_copy = object->m_children_world_ids;
+		for (ALife::WorldEntityId child_wid : children_copy)
 		{
-			CSE_ALifeDynamicObject* child = objects().object(*I, true);
-            if (!child)
-            {
-                Msg("! [CALifeSimulatorBase::release] Object [%d][%s] has non-existent child [%d]", object->ID, object->name_replace(), *I);
-                continue;
-            }
+			CSE_ALifeDynamicObject* child = objects().object_by_world_id(child_wid, true);
+			if (!child)
+			{
+				Msg("! [CALifeSimulatorBase::release] Object [wid=%llu][%s] has non-existent child [wid=%llu]",
+				    static_cast<unsigned long long>(object->m_world_id), object->name_replace(),
+				    static_cast<unsigned long long>(child_wid));
+				continue;
+			}
 
 			release(child, alife_query);
 		}
@@ -362,7 +391,12 @@ void CALifeSimulatorBase::release(CSE_Abstract* abstract, bool alife_query)
 	object->m_bALifeControl = false;
 
 	if (alife_query)
-		server().entity_Destroy(abstract);
+	{
+		if (abstract->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+			server().entity_Destroy(abstract);
+		else
+			F_entity_Destroy(abstract);
+	}
 }
 
 void CALifeSimulatorBase::append_item_vector(OBJECT_VECTOR& tObjectVector, ITEM_P_VECTOR& tItemList)

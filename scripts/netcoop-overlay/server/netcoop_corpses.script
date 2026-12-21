@@ -26,8 +26,25 @@ local function tracked()
 	return state.netcoop_corpses -- id -> real time a player was last near (death counts as near)
 end
 
+local function corpse_key(se_or_obj)
+	if not se_or_obj then return nil end
+	if world_entity_key then
+		local k = world_entity_key(se_or_obj)
+		if k ~= nil then return k end
+	end
+	if type(se_or_obj.id) == "function" then return se_or_obj:id() end
+	return se_or_obj.id
+end
+
+local function lookup_se(sim, key)
+	if key == nil then return nil end
+	if alife_object then return alife_object(key) end
+	return sim and sim:object(key)
+end
+
 local function note_death(victim)
-	if victim and victim.id then tracked()[victim:id()] = os.time() end
+	local k = corpse_key(victim)
+	if k ~= nil then tracked()[k] = os.time() end
 end
 
 local function player_positions()
@@ -46,10 +63,11 @@ local function near_player(pos, players)
 	return false
 end
 
-local function protected(id)
-	if netcoop_survival and netcoop_survival.protected_body(id) then return true end
-	if get_object_story_id(id) then return true end
-	local obj = level.object_by_id(id)
+local function protected(id, se)
+	local net_id = (se and se.id and se.id < 65535 and se.id) or (type(id) == "number" and id) or nil
+	if net_id and netcoop_survival and netcoop_survival.protected_body(net_id) then return true end
+	if get_object_story_id and (get_object_story_id(id) or (net_id and get_object_story_id(net_id))) then return true end
+	local obj = net_id and level.object_by_id(net_id)
 	if obj and utils_item and utils_item.has_quest_item and utils_item.has_quest_item(obj) then return true end
 	return false
 end
@@ -73,12 +91,19 @@ local function corpses_on_map(sim)
 	local list = {}
 	local here = level.name()
 	local gg = game_graph()
-	for i = 1, 65534 do
-		local se = sim:object(i)
+	local function consider(se)
 		if is_corpse(se, true) then
 			local vertex = gg:vertex(se.m_game_vertex_id)
-			if vertex and sim:level_name(vertex:level_id()) == here then list[#list + 1] = i end
+			if vertex and sim:level_name(vertex:level_id()) == here then
+				local k = corpse_key(se)
+				if k ~= nil then list[#list + 1] = k end
+			end
 		end
+	end
+	if sim.iterate_objects then
+		sim:iterate_objects(function(se) consider(se); return false end)
+	else
+		for i = 1, 65534 do consider(sim:object(i)) end
 	end
 	return list
 end
@@ -87,26 +112,45 @@ end
 -- offline first (GAMMA's way), but the server keeps everything within its
 -- switch distance online: those corpses waited forever (owner 2026-10-19,
 -- 17 of 19 corpses stayed). Releasing an online body works the same.
+local function item_parent_key(item)
+	if not item then return nil end
+	if item.parent_world_id then
+		local pw = item:parent_world_id()
+		if type(pw) == "string" and pw ~= "" then return pw end
+	end
+	if item.parent_id and item.parent_id ~= 65535 then return item.parent_id end
+	return nil
+end
+
 local function process_removals(sim)
 	if not next(removing) then return end
 	local children = nil
 	for id in pairs(removing) do
-		local se = sim:object(id)
+		local se = lookup_se(sim, id)
 		-- Reservation/story protection can appear after the previous frame
 		-- queued this corpse. Recheck before releasing it or its children.
-		if protected(id) then
+		if protected(id, se) then
 			removing[id] = nil
 		elseif not se then
 			removing[id] = nil
 		else
 			if not children then
 				children = {}
-				for i = 1, 65534 do
-					local item = sim:object(i)
-					if item and item.parent_id and removing[item.parent_id] then
+				local function collect(item)
+					if not item then return end
+					local pk = item_parent_key(item)
+					if pk ~= nil and removing[pk] then
+						children[pk] = children[pk] or {}
+						table.insert(children[pk], item)
+					elseif item.parent_id and removing[item.parent_id] then
 						children[item.parent_id] = children[item.parent_id] or {}
 						table.insert(children[item.parent_id], item)
 					end
+				end
+				if sim.iterate_objects then
+					sim:iterate_objects(function(item) collect(item); return false end)
+				else
+					for i = 1, 65534 do collect(sim:object(i)) end
 				end
 			end
 			for _, item in ipairs(children[id] or {}) do sim:release(item, true) end
@@ -137,7 +181,8 @@ function update()
 		restarted = false
 		local removed = 0
 		for _, id in ipairs(corpses_on_map(sim)) do
-			if not protected(id) then remove(id); removed = removed + 1 end
+			local se = lookup_se(sim, id)
+			if not protected(id, se) then remove(id); removed = removed + 1 end
 		end
 		printf("[Lost Zone][corpses] server start: %s corpse(s) of the saved world removed", tostring(removed))
 		return
@@ -145,13 +190,13 @@ function update()
 	local players = player_positions()
 	local removed = 0
 	for id, seen in pairs(list) do
-		local se = sim:object(id)
+		local se = lookup_se(sim, id)
 		if not is_corpse(se) then
 			list[id] = nil
 		elseif not removing[id] then
 			if near_player(se.position, players) then
 				list[id] = now
-			elseif now - seen >= corpse_time and not protected(id) then
+			elseif now - seen >= corpse_time and not protected(id, se) then
 				remove(id)
 				removed = removed + 1
 			end

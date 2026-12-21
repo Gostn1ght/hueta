@@ -25,11 +25,13 @@ void CSE_ALifeTraderAbstract::spawn_supplies()
 {
 	CSE_ALifeDynamicObject* dynamic_object = smart_cast<CSE_ALifeDynamicObject*>(this);
 	VERIFY(dynamic_object);
-	CSE_Abstract* abstract = dynamic_object->alife().spawn_item("device_pda", base()->o_Position,
-	                                                            dynamic_object->m_tNodeID, dynamic_object->m_tGraphID,
-	                                                            base()->ID);
+	CSE_Abstract* abstract = dynamic_object->alife().spawn_item_parent_world_id("device_pda", base()->o_Position,
+	                                                                            dynamic_object->m_tNodeID,
+	                                                                            dynamic_object->m_tGraphID,
+	                                                                            base()->m_world_id);
 	CSE_ALifeItemPDA* pda = smart_cast<CSE_ALifeItemPDA*>(abstract);
 	pda->m_original_owner = base()->ID;
+	pda->m_original_owner_world_id = base()->m_world_id;
 
 #ifdef XRGAME_EXPORTS
 	character_profile();
@@ -120,14 +122,26 @@ void CSE_ALifeDynamicObject::attach(CSE_ALifeInventoryItem* tpALifeInventoryItem
 	if (!bALifeRequest)
 		return;
 
-	tpALifeInventoryItem->base()->ID_Parent = ID;
+	CSE_Abstract* item_base = tpALifeInventoryItem->base();
+	item_base->m_parent_world_id = m_world_id;
+	if (ID != lostzone::world_id::INVALID_NET_ENTITY_ID && item_base->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+		item_base->ID_Parent = ID;
+	else
+		item_base->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
 
 	if (!bAddChildren)
 		return;
 
-	R_ASSERT2(std::find(children.begin(),children.end(),tpALifeInventoryItem->base()->ID) == children.end(),
-	          "Item is already inside the inventory");
-	children.push_back(tpALifeInventoryItem->base()->ID);
+	if (item_base->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+	{
+		if (std::find(m_children_world_ids.begin(), m_children_world_ids.end(), item_base->m_world_id) == m_children_world_ids.end())
+			m_children_world_ids.push_back(item_base->m_world_id);
+	}
+	if (ID != lostzone::world_id::INVALID_NET_ENTITY_ID && item_base->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+	{
+		if (std::find(children.begin(), children.end(), item_base->ID) == children.end())
+			children.push_back(item_base->ID);
+	}
 }
 
 void CSE_ALifeDynamicObject::detach(CSE_ALifeInventoryItem* tpALifeInventoryItem, ALife::OBJECT_IT* I,
@@ -143,7 +157,16 @@ void CSE_ALifeDynamicObject::detach(CSE_ALifeInventoryItem* tpALifeInventoryItem
 	if (!bALifeRequest)
 		return;
 
-	tpALifeInventoryItem->base()->ID_Parent = 0xffff;
+	CSE_Abstract* item_base = tpALifeInventoryItem->base();
+	item_base->ID_Parent = 0xffff;
+	item_base->m_parent_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
+
+	if (item_base->m_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+	{
+		m_children_world_ids.erase(
+			std::remove(m_children_world_ids.begin(), m_children_world_ids.end(), item_base->m_world_id),
+			m_children_world_ids.end());
+	}
 
 	if (I)
 	{
@@ -154,9 +177,12 @@ void CSE_ALifeDynamicObject::detach(CSE_ALifeInventoryItem* tpALifeInventoryItem
 	if (!bRemoveChildren)
 		return;
 
-	ALife::OBJECT_IT i = std::find(children.begin(), children.end(), tpALifeInventoryItem->base()->ID);
-	R_ASSERT2(children.end() != i, "Can't detach an item which is not on my own");
-	children.erase(i);
+	if (item_base->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+	{
+		ALife::OBJECT_IT i = std::find(children.begin(), children.end(), item_base->ID);
+		if (children.end() != i)
+			children.erase(i);
+	}
 }
 
 void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registries)
@@ -166,16 +192,14 @@ void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registri
 	clientID.set(
 		object->alife().server().GetServerClient() ? object->alife().server().GetServerClient()->ID.value() : 0);
 
-	ALife::OBJECT_IT I = object->children.begin();
-	ALife::OBJECT_IT E = object->children.end();
-	for (; I != E; ++I)
+	// Copy child WorldEntityId list in case Process_spawn mutates parent state.
+	const ALife::WORLD_ID_VECTOR child_wids = object->m_children_world_ids;
+	for (ALife::WorldEntityId child_wid : child_wids)
 	{
-		//Alundaio:
-		if (*I == ai().alife().graph().actor()->ID)
+		if (ai().alife().graph().actor() && child_wid == ai().alife().graph().actor()->m_world_id)
 			continue;
-		//-Alundaio
 
-		CSE_ALifeDynamicObject* l_tpALifeDynamicObject = ai().alife().objects().object(*I);
+		CSE_ALifeDynamicObject* l_tpALifeDynamicObject = ai().alife().objects().object_by_world_id(child_wid, true);
 		if (!l_tpALifeDynamicObject)
 			continue;
 
@@ -183,33 +207,30 @@ void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registri
 		if (!l_tpALifeInventoryItem)
 			continue;
 
-		//R_ASSERT2				(l_tpALifeInventoryItem,"Non inventory item object has parent?!");
-
 		l_tpALifeInventoryItem->base()->s_flags.or(M_SPAWN_UPDATE);
 		CSE_Abstract* l_tpAbstract = smart_cast<CSE_Abstract*>(l_tpALifeInventoryItem);
-		object->alife().server().entity_Destroy(l_tpAbstract);
-
-#ifdef DEBUG
-		//		if (psAI_Flags.test(aiALife))
-//			Msg					("[LSS] Spawning item [%s][%s][%d]",l_tpALifeInventoryItem->base()->name_replace(),*l_tpALifeInventoryItem->base()->s_name,l_tpALifeDynamicObject->ID);
-		Msg						(
-			"[LSS][%d] Going online [%d][%s][%d] with parent [%d][%s] on '%s'",
-			Device.dwFrame,
-			Device.dwTimeGlobal,
-			l_tpALifeInventoryItem->base()->name_replace(),
-			l_tpALifeInventoryItem->base()->ID,
-			object->ID,
-			object->name_replace(),
-			"*SERVER*"
-		);
-#endif
-
-		//		R_ASSERT3								(ai().level_graph().valid_vertex_id(l_tpALifeDynamicObject->m_tNodeID),"Invalid vertex for object ",l_tpALifeInventoryItem->name_replace());
+		if (l_tpAbstract->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+			object->alife().server().entity_Destroy(l_tpAbstract);
+		l_tpALifeDynamicObject->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		l_tpALifeDynamicObject->ID_Parent = object->ID;
 		l_tpALifeDynamicObject->o_Position = object->o_Position;
 		l_tpALifeDynamicObject->m_tNodeID = object->m_tNodeID;
-		object->alife().server().Process_spawn(tNetPacket, clientID,FALSE, l_tpALifeInventoryItem->base());
+		CSE_Abstract* spawned = object->alife().server().Process_spawn(tNetPacket, clientID, FALSE, l_tpALifeInventoryItem->base());
 		l_tpALifeDynamicObject->s_flags.and(u16(-1) ^ M_SPAWN_UPDATE);
-		l_tpALifeDynamicObject->m_bOnline = true;
+		if (spawned && l_tpALifeDynamicObject->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+		{
+			l_tpALifeDynamicObject->m_bOnline = true;
+			if (std::find(object->children.begin(), object->children.end(), l_tpALifeDynamicObject->ID) == object->children.end())
+				object->children.push_back(l_tpALifeDynamicObject->ID);
+		}
+		else
+		{
+			l_tpALifeDynamicObject->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
+			l_tpALifeDynamicObject->m_bOnline = false;
+			Msg("! [Lost Zone][net-pool] child wid=%llu stayed offline under parent wid=%llu (pool exhausted)",
+			    static_cast<unsigned long long>(child_wid),
+			    static_cast<unsigned long long>(object->m_world_id));
+		}
 	}
 
 	if (!update_registries)
@@ -227,40 +248,27 @@ void CSE_ALifeTraderAbstract::add_online(const bool& update_registries)
 	add_online_impl(object, update_registries);
 }
 
-void add_offline_impl(CSE_ALifeDynamicObject* object, const xr_vector<ALife::_OBJECT_ID>& saved_children,
+void add_offline_impl(CSE_ALifeDynamicObject* object, const xr_vector<ALife::WorldEntityId>& saved_children,
                       const bool& update_registries)
 {
 	for (u32 i = 0, n = saved_children.size(); i < n; ++i)
 	{
 		CSE_ALifeDynamicObject* child = smart_cast<CSE_ALifeDynamicObject*>(
-			ai().alife().objects().object(saved_children[i], true));
-		// R_ASSERT(child);
+			ai().alife().objects().object_by_world_id(saved_children[i], true));
 		if (!child)
 		{
-			Msg("[TR] can't switch child [%d] offline, it's null", saved_children[i]);
+			Msg("[TR] can't switch child [wid=%llu] offline, it's null",
+			    static_cast<unsigned long long>(saved_children[i]));
 			continue;
 		}
 		child->m_bOnline = false;
+		// Stage B: Offline children do NOT reserve NetEntityId slots.
+		child->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		child->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		child->m_net_generation = 0;
 
 		CSE_ALifeInventoryItem* inventory_item = smart_cast<CSE_ALifeInventoryItem*>(child);
 		VERIFY2(inventory_item, "Non inventory item object has parent?!");
-#ifdef DEBUG
-		//		if (psAI_Flags.test(aiALife))
-//			Msg					("[LSS] Destroying item [%s][%s][%d]",inventory_item->base()->name_replace(),*inventory_item->base()->s_name,inventory_item->base()->ID);
-		Msg						(
-			"[LSS][%d] Going offline [%d][%s][%d] with parent [%d][%s] on '%s'",
-			Device.dwFrame,
-			Device.dwTimeGlobal,
-			inventory_item->base()->name_replace(),
-			inventory_item->base()->ID,
-			object->ID,
-			object->name_replace(),
-			"*SERVER*"
-		);
-#endif
-
-		ALife::_OBJECT_ID item_id = inventory_item->base()->ID;
-		inventory_item->base()->ID = object->alife().server().PerformIDgen(item_id);
 
 		if (!child->can_save())
 		{
@@ -280,7 +288,7 @@ void add_offline_impl(CSE_ALifeDynamicObject* object, const xr_vector<ALife::_OB
 	object->alife().graph().add(object, object->m_tGraphID, false);
 }
 
-void CSE_ALifeTraderAbstract::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children,
+void CSE_ALifeTraderAbstract::add_offline(const xr_vector<ALife::WorldEntityId>& saved_children,
                                           const bool& update_registries)
 {
 	CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(this);

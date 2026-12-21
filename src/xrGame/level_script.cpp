@@ -1178,9 +1178,9 @@ void refresh_npc_names()
 		{
 			tr->m_character_name = TranslateName(tr->m_character_name_str.c_str());
 
-			if (g_pGameLevel)
+			if (g_pGameLevel && it->second && it->second->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
 			{
-				CObject* obj = g_pGameLevel->Objects.net_Find(it->first);
+				CObject* obj = g_pGameLevel->Objects.net_Find(it->second->ID);
 				CInventoryOwner* owner = smart_cast<CInventoryOwner*>(obj);
 				if (owner)
 					owner->refresh_npc_name();

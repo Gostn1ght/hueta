@@ -78,11 +78,27 @@ local function job_avail_to_npc(npc_info, job, smart)
 	return true
 end
 
+local SMART_WID7_MAGIC = 0x57494437
+local function obj_key(obj)
+	if not obj then return nil end
+	return world_entity_key and world_entity_key(obj) or obj.id
+end
+local function member_key(k)
+	if not k then return nil end
+	if k.world_id then
+		local w = k:world_id()
+		if type(w) == "string" and w ~= "" then return w end
+	end
+	if k.object then return obj_key(k.object) end
+	return k.id
+end
+
 function arrived_to_smart(se_obj, smart)
 	--utils_obj.debug_nearest(se_obj,"check arrived_to_smart %s",smart:name())
-	local squad = se_obj.group_id and se_obj.group_id ~= 65535 and alife_object(se_obj.group_id)
+	local gkey = (se_group_key and se_group_key(se_obj)) or (se_obj.group_id and se_obj.group_id ~= 65535 and se_obj.group_id) or nil
+	local squad = gkey and alife_object(gkey)
 	if (squad) then 
-		if (squad.current_action == 1 and squad.assigned_target_id == smart.id) then 
+		if (squad.current_action == 1 and squad.assigned_target_id == obj_key(smart)) then 
 			return true
 		end
 		return smart:am_i_reached(squad)
@@ -110,7 +126,7 @@ function arrived_to_smart(se_obj, smart)
 end
 
 ----------------------------------------------------------------------------------------------------------------------
--- ����� "se_smart_terrain". ������������ ��������� smart terrain � �������.
+-- пїЅпїЅпїЅпїЅпїЅ "se_smart_terrain". пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ smart terrain пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 ----------------------------------------------------------------------------------------------------------------------
 class "se_smart_terrain" (cse_alife_smart_zone)
 function se_smart_terrain:__init(section) super(section)
@@ -186,7 +202,9 @@ function se_smart_terrain:on_unregister()
 	db.del_smart_terrain(self)
 	local m_data = alife_storage_manager.get_state()
 	if (m_data.se_object) then
-		m_data.se_object[self.id] = nil
+		local sk = obj_key(self)
+		if sk then m_data.se_object[sk] = nil end
+		if self.id < 65535 then m_data.se_object[self.id] = nil end
 	end
 	cse_alife_smart_zone.on_unregister(self)
 end
@@ -338,11 +356,9 @@ function se_smart_terrain:register_delayed_npc()
 end
 
 function se_smart_terrain:register_npc(obj)
-	--utils_data.debug_write(strformat("%s:%s:register_npc %s",self:name(),self.id,obj and obj:name()))
-	-- ensure registration is clean
-	if (self.arriving_npc[obj.id] or self.npc_info[obj.id]) then
-		--self.arriving_npc[obj.id] = nil
-		--self:clear_job(obj.id,true)
+	local ok = obj_key(obj)
+	if not ok then return end
+	if (self.arriving_npc[ok] or self.npc_info[ok]) then
 		return
 	end
 	
@@ -351,18 +367,15 @@ function se_smart_terrain:register_npc(obj)
 		return printf("register_npc no clsid! %s",obj and obj:name())
 	end 
 	
-	-- dynamic companions cannot register
-	if (IsStalker(nil,cls) and alife():has_info(obj.id,"npcx_is_companion")) then 
+	if (IsStalker(nil,cls) and obj.id < 65535 and alife():has_info(obj.id,"npcx_is_companion")) then 
 		return 
 	end 
 	
-	--smart not yet registered
 	if not (self.b_registred) then
 		if not (self.npc_to_register) then
 			self.npc_to_register = {}
 		end
-		self.npc_to_register[obj.id] = obj
-		--table.insert(self.npc_to_register, obj)
+		self.npc_to_register[ok] = obj
 		return
 	end
 	
@@ -370,14 +383,18 @@ function se_smart_terrain:register_npc(obj)
 		obj:smart_terrain_task_activate()
 	end
 
-	obj.m_smart_terrain_id = self.id
+	local sk = obj_key(self)
+	if type(sk) == "string" and obj.set_smart_terrain_world_id then
+		obj:set_smart_terrain_world_id(sk)
+	elseif self.id and self.id < 65535 then
+		obj.m_smart_terrain_id = self.id
+	end
 
 	if (arrived_to_smart(obj, self)) then
-		self.npc_info[obj.id] = self:fill_npc_info(obj)
-		--self.dead_time = empty_table(self.dead_time)
-		self:select_npc_job(self.npc_info[obj.id],true)
+		self.npc_info[ok] = self:fill_npc_info(obj)
+		self:select_npc_job(self.npc_info[ok],true)
 	else
-		self.arriving_npc[obj.id]  = obj
+		self.arriving_npc[ok] = obj
 	end
 end
 
@@ -393,17 +410,17 @@ function se_smart_terrain:only_faction_on_jobs(faction)
 end 
 
 function se_smart_terrain:unregister_npc(obj)
-	--utils_data.debug_write(strformat("%s:%s:unregister_npc %s",self:name(),self.id,obj and obj:name()))
-	
-	self.arriving_npc[obj.id] = nil
+	local ok = obj_key(obj)
+	if ok then self.arriving_npc[ok] = nil end
+	if obj.id and obj.id < 65535 then self.arriving_npc[obj.id] = nil end
 	
 	if (obj.clear_smart_terrain) then
 		obj:clear_smart_terrain()
 	end
+	if ok then self:clear_job(ok,true) end
+	if obj.id and obj.id < 65535 then self:clear_job(obj.id,true) end
 	
-	self:clear_job(obj.id,true)
-	
-	local st = db.storage[obj.id]
+	local st = obj.id and obj.id < 65535 and db.storage[obj.id]
 	if (st and st.object) then
 		local cls = obj.clsid and obj:clsid()
 		
@@ -423,15 +440,16 @@ function se_smart_terrain:unregister_npc(obj)
 end
 
 function se_smart_terrain:clear_dead(obj)
-	--utils_data.debug_write(strformat("%s:clear_dead %s",self:name(),obj and obj:name()))
-	
-	self.arriving_npc[obj.id] = nil
+	local ok = obj_key(obj)
+	if ok then self.arriving_npc[ok] = nil end
+	if obj.id and obj.id < 65535 then self.arriving_npc[obj.id] = nil end
 	
 	if (obj.clear_smart_terrain) then
 		obj:clear_smart_terrain()
 	end
 	
-	self:clear_job(obj.id,true)
+	if ok then self:clear_job(ok,true) end
+	if obj.id and obj.id < 65535 then self:clear_job(obj.id,true) end
 
 	--printf("clear_dead():self.npc_info[obj.id] = nil !!! obj.id=%s  [%s]", obj.id,obj:name())
 end
@@ -642,13 +660,12 @@ function se_smart_terrain:select_npc_job(npc_info,now,surge_started)
 	
 	local new_job
 	local npc_by_job_section = self.npc_by_job_section
+	local id = obj_key(npc_info.se_obj)
+	local net_id = npc_info.se_obj.id
 	
-	-- If the NPC has an existing job link, validate it and iterate job table
-	-- for a higher priority job according to defined STEP_SIZE
 	if (npc_info.job) then
 
-		-- Make sure current job is still available
-		if (npc_by_job_section[npc_info.job.section] == npc_info.se_obj.id) then
+		if (npc_by_job_section[npc_info.job.section] == id) then
 
 			-- Make sure current job is still available
 			if (job_avail_to_npc(npc_info,npc_info.job,self)) then
@@ -691,9 +708,8 @@ function se_smart_terrain:select_npc_job(npc_info,now,surge_started)
 					end
 				end
 			else
-				-- Job is no longer available, unlink job info
 				for sec,npcid in pairs(npc_by_job_section) do 
-					if (npcid == npc_info.se_obj.id) then 
+					if (npcid == id) then 
 						npc_by_job_section[sec] = nil
 					end
 				end
@@ -701,9 +717,8 @@ function se_smart_terrain:select_npc_job(npc_info,now,surge_started)
 				npc_info.current_index = 1
 			end
 		else
-			-- Job is not linked properly, npc_id doesn't match owner se_obj
 			for sec,npcid in pairs(npc_by_job_section) do 
-				if (npcid == npc_info.se_obj.id) then 
+				if (npcid == id) then 
 					npc_by_job_section[sec] = nil
 				end
 			end
@@ -720,7 +735,7 @@ function se_smart_terrain:select_npc_job(npc_info,now,surge_started)
 
 		local itr_job,npc_id
 		local step = 1
-		local st = db.storage[npc_info.se_obj.id]
+		local st = net_id and net_id < 65535 and db.storage[net_id]
 		local STEP_SIZE_NO_JOB = #jobs
 		while (new_job == nil and step <= (now and STEP_SIZE_NO_JOB or st and STEP_SIZE_NO_JOB or STEP_SIZE_OFFLINE)) do
 			step = step + 1
@@ -730,19 +745,14 @@ function se_smart_terrain:select_npc_job(npc_info,now,surge_started)
 				break
 			end
 
-			-- Step through job table one step at a time looking for a high prior job
 			itr_job = jobs[npc_info.current_index]
 			npc_info.current_index = npc_info.current_index + 1
 
 			npc_id = npc_by_job_section[itr_job.section]
-			
-			-- validate existing job link 
 			if (npc_id and not self.npc_info[npc_id]) then 
 				npc_by_job_section[itr_job.section] = nil
 			end
-			
-			-- Check empty job or re-take current job
-			if (npc_id == nil or npc_id == npc_info.se_obj.id) and (job_avail_to_npc(npc_info, itr_job, self)) then
+			if (npc_id == nil or npc_id == id) and (job_avail_to_npc(npc_info, itr_job, self)) then
 				new_job = itr_job
 				npc_info.current_index = 1
 			end
@@ -753,40 +763,27 @@ function se_smart_terrain:select_npc_job(npc_info,now,surge_started)
 		end
 	end
 
-	local id = npc_info.se_obj.id
-	-- newly selected job
 	if (new_job and new_job ~= npc_info.job) then
-		
-		-- Unassign npc_id from old job and unreference job section
 		for sec,npcid in pairs(npc_by_job_section) do 
 			if (npcid == id) then 
 				npc_by_job_section[sec] = nil
 			end
 		end
-			
-		-- setup table that references NPCs by their job section
 		npc_by_job_section[new_job.section] = id
-
-		-- link up NPC info and references
 		npc_info.job = new_job
 		npc_info.begin_job = false
 
-		-- grab storage and ensure object is online.
-		local st = self.online and db.storage[id]
-		
-		-- If NPC has storage, it is online, so switch logic
+		local st = self.online and net_id and net_id < 65535 and db.storage[net_id]
 		if (st and st.object) then
-			--xr_logic.switch_to_section(st.object, self.ltx, "nil")
 			npc_info.begin_job = true
-			empty_table(db.offline_objects[id])
+			if db.offline_objects[id] then empty_table(db.offline_objects[id]) end
 			self:setup_logic(st.object)
 			return true
 		end
 	end
 
 	if (npc_info.begin_job ~= true and npc_info.job) then
-		-- grab storage and ensure object is online.
-		local st = self.online and db.storage[id]
+		local st = self.online and net_id and net_id < 65535 and db.storage[net_id]
 		-- If NPC has storage it is online, so switch logic
 		if (st and st.object) then
 			npc_info.begin_job = true
@@ -798,7 +795,14 @@ function se_smart_terrain:select_npc_job(npc_info,now,surge_started)
 end
 
 function se_smart_terrain:getJob(obj_id)
-	return self.npc_info[obj_id] and self.npc_info[obj_id].job or nil
+	if obj_id == nil then return nil end
+	local info = self.npc_info[obj_id]
+	if not info and type(obj_id) == "number" and obj_id < 65535 then
+		local se = alife_object(obj_id)
+		local wk = se and obj_key(se)
+		info = wk and self.npc_info[wk]
+	end
+	return info and info.job or nil
 end
 
 function se_smart_terrain:idNPCOnJob(job_name)
@@ -809,8 +813,10 @@ function se_smart_terrain:switch_to_desired_job(npc)
 		return
 	end
 
-	local npc_id = npc:id()
-	local npc_info = self.npc_info[npc_id]
+	local net_id = npc:id()
+	local npc_id = obj_key(npc) or net_id
+	local npc_info = self.npc_info[npc_id] or self.npc_info[net_id]
+	if not npc_info then return end
 	local changing_npc_id = self.npc_by_job_section[npc_info.need_job]
 
 	-- unlink old job
@@ -845,7 +851,7 @@ function se_smart_terrain:switch_to_desired_job(npc)
 	npc_info.need_job = "nil"
 
 	-- setup logic
-	local st = db.storage[npc_id]
+	local st = db.storage[net_id]
 	if (st and st.object) then
 		self:setup_logic(st.object)
 	end
@@ -920,7 +926,7 @@ function se_smart_terrain:load_state(m_data)
 end
 --]]
 --*******************************************************
--- ����/����
+-- пїЅпїЅпїЅпїЅ/пїЅпїЅпїЅпїЅ
 --*******************************************************
 function se_smart_terrain:STATE_Write(packet)
 	cse_alife_smart_zone.STATE_Write(self, packet)
@@ -929,24 +935,13 @@ function se_smart_terrain:STATE_Write(packet)
 	-- end
 	--set_save_marker(packet, "save", false, "se_smart_terrain")
 
-	-- ���������� � ���, ������ � �����
-	local n = table.size(self.arriving_npc)
-	utils_data.w_stpk(packet,"u8",n,"arriving_npc count")
-	for k,v in pairs(self.arriving_npc) do
-		utils_data.w_stpk(packet,"u16",k,"arriving_npc id")
-	end
+	-- пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ
+	-- Stage B v7: write 0 legacy u16 entries; full 64-bit decimal keys are in WID7 trailer.
+	utils_data.w_stpk(packet,"u8",0,"arriving_npc count")
 
 
-	-- ���������� � ��� � ������
-	n = table.size(self.npc_info)
-	--printf("%s:STATE_Write   JobCount=%s",self:name(),n)
-	utils_data.w_stpk(packet,"u8",n,"npc_info count")
-	for id,info in pairs(self.npc_info) do
-		utils_data.w_stpk(packet,"u16",id,"npc_info id")
-		utils_data.w_stpk(packet,"stringZ",info.job and info.job.section or "nil","npc_info.job_section")
-		utils_data.w_stpk(packet,"bool",info.begin_job,"npc_info.begin_job")
-		utils_data.w_stpk(packet,"stringZ",tostring(info.need_job),"npc_info.need_job")
-	end
+	-- пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
+	utils_data.w_stpk(packet,"u8",0,"npc_info count")
 
 	if self.respawn_point then
 		utils_data.w_stpk(packet,"bool",true,"respawn_point")
@@ -964,8 +959,20 @@ function se_smart_terrain:STATE_Write(packet)
 
 	local tg = time_global()
 	utils_data.w_stpk(packet,"s32",(self.smart_alarm_time or tg) - tg,"smart_alarm_time")
-	
-	--set_save_marker(packet, "save", true, "se_smart_terrain")
+	packet:w_u32(SMART_WID7_MAGIC)
+	local an = table.size(self.arriving_npc)
+	packet:w_u16(an)
+	for k,v in pairs(self.arriving_npc) do
+		packet:w_stringZ(tostring(k))
+	end
+	local nn = table.size(self.npc_info)
+	packet:w_u16(nn)
+	for id,info in pairs(self.npc_info) do
+		packet:w_stringZ(tostring(id))
+		packet:w_stringZ(info.job and info.job.section or "nil")
+		packet:w_bool(info.begin_job and true or false)
+		packet:w_stringZ(tostring(info.need_job))
+	end
 end
 
 function se_smart_terrain:STATE_Read(packet, size)
@@ -981,7 +988,7 @@ function se_smart_terrain:STATE_Read(packet, size)
 	self.need_init_npc = true
 	--set_save_marker(packet, "load", false, "se_smart_terrain")
 
-	-- ���������� � ���, ������ � �����
+	-- пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ
 	local n = packet:r_u8()
 	self.arriving_npc = {}
 	for i = 1,n do
@@ -1056,8 +1063,27 @@ function se_smart_terrain:STATE_Read(packet, size)
 			self.smart_alarm_time = time_global() + tmr
 		end
 	end
-	--set_save_marker(packet, "load", true, "se_smart_terrain")
-	--utils_data.debug_write(strformat("%s:STATE_READ end",self:name()))
+	if (packet:r_elapsed() >= 4 and packet:r_u32() == SMART_WID7_MAGIC) then
+		self.arriving_npc = {}
+		local an = packet:r_u16()
+		for i = 1, an do
+			local wk = packet:r_stringZ()
+			if wk and wk ~= "" and wk ~= "nil" then
+				self.arriving_npc[wk] = false
+			end
+		end
+		self.load_info = {}
+		local nn = packet:r_u16()
+		for i = 1, nn do
+			local wk = packet:r_stringZ()
+			local jsec = packet:r_stringZ()
+			local bjob = packet:r_bool()
+			local njob = packet:r_stringZ()
+			if wk and wk ~= "" and wk ~= "nil" then
+				self.load_info[wk] = { job_section = jsec, begin_job = bjob, need_job = njob }
+			end
+		end
+	end
 end
 
 -- Setup NPC jobs from loaded savegames. Use unique ids generated
@@ -1069,47 +1095,54 @@ function se_smart_terrain:init_npc_after_load()
 
 	local sim = alife()
 
-	-- validate and fill saved npc_info; find job by saved uid
-	for id, info in pairs(self.load_info) do
-		local sobj = sim:object(id)
+	for raw_id, info in pairs(self.load_info) do
+		local id = (type(raw_id) == "number" and wid_migrate_ref) and wid_migrate_ref(raw_id) or raw_id
+		local sobj = id and alife_object(id)
 		local cls = sobj and sobj:clsid()
 		if (cls) and (IsStalker(nil,cls) or IsMonster(nil,cls) or IsHelicopter(nil,cls)) then
+			local wk = obj_key(sobj)
 			local new_info = self:fill_npc_info(sobj)
 			new_info.job = self:find_job_by_section(info.job_section)
 
 			if (new_info.job) then
-				self.npc_by_job_section[new_info.job.section] = id
+				self.npc_by_job_section[new_info.job.section] = wk
 				new_info.begin_job = info.begin_job
 				new_info.need_job = info.need_job
 			end
 
-			self.npc_info[id] = new_info
+			self.npc_info[wk] = new_info
 		else
-			--self.npc_info.job = self:find_job_by_section(info.job_section)
-			self:clear_job(id,true)
+			if id then self:clear_job(id,true) end
 		end
 	end
 	
-	-- Here we setup arriving npcs from loaded savegame
-	for id,v in pairs(self.arriving_npc) do
-		local se_obj = sim:object(id)
-		if (se_obj and arrived_to_smart(se_obj,self)) then
-			self.npc_info[se_obj.id] = self:fill_npc_info(se_obj)
-			self:select_npc_job(self.npc_info[se_obj.id],true)
-			self.arriving_npc[se_obj.id] = nil
+	local migrated_arriving = {}
+	for raw_id,v in pairs(self.arriving_npc) do
+		local id = (type(raw_id) == "number" and wid_migrate_ref) and wid_migrate_ref(raw_id) or raw_id
+		local se_obj = id and alife_object(id)
+		if (se_obj) then
+			local wk = obj_key(se_obj)
+			if arrived_to_smart(se_obj,self) then
+				self.npc_info[wk] = self:fill_npc_info(se_obj)
+				self:select_npc_job(self.npc_info[wk],true)
+			else
+				migrated_arriving[wk] = se_obj
+			end
 		end
 	end
+	self.arriving_npc = migrated_arriving
 	
 	self.load_info = nil
 end
 
 function se_smart_terrain:stayed_squad_count()
-	local smrt = SIMBOARD.smarts[self.id]
+	local sk = obj_key(self)
+	local smrt = sk and SIMBOARD.smarts[sk]
 	if (smrt) then
 		local count = 0
 		for k,v in pairs(smrt.squads) do
 			local squad = alife_object(k)
-			if (squad and squad.current_target_id and squad.current_target_id == self.id) then
+			if (squad and squad.current_target_id and squad.current_target_id == sk) then
 				count = count + 1
 			end
 		end
@@ -1158,7 +1191,7 @@ function se_smart_terrain:get_smart_props()
 			props = props.."\\nTime_to_spawn:"..tostring(self.respawn_idle - game.get_game_time():diffSec(self.last_respawn_update)).."\\n"
 		end
 			
-		--' ��������� ���������� � ����������� � ������ �������
+		--' пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 		for k,v in pairs(SIMBOARD.smarts[self.id].squads) do
 			props = props .. tostring(k) .. "\\n"
 		end
@@ -1356,7 +1389,7 @@ function se_smart_terrain:setup_logic(npc)
 		return
 	end
 
-	local npc_info = self.npc_info[npc:id()]
+	local npc_info = self.npc_info[obj_key(npc)] or self.npc_info[npc:id()]
 	if not (npc_info) then
 		printf("%s.setup_logic: npc_info is nil! for id=%s",self:name(),npc:id())
 		return
@@ -1394,25 +1427,26 @@ function setup_gulag_and_logic_on_spawn(obj, st, se_obj, stype, loaded)
 	--utils_data.debug_write(strformat("smart_terrain.setup_gulag_and_logic_on_spawn %s",obj and obj:name()))
 	local sim = alife()
 	
-	-- Expedite arrival and job assignment
-	local smart = se_obj.m_smart_terrain_id and se_obj.m_smart_terrain_id ~= 65535 and sim:object(se_obj.m_smart_terrain_id)
+	local sk = se_smart_terrain_key and se_smart_terrain_key(se_obj) or (se_obj.m_smart_terrain_id and se_obj.m_smart_terrain_id ~= 65535 and se_obj.m_smart_terrain_id) or nil
+	local smart = sk and alife_object(sk)
 	if (smart and smart:clsid() == clsid.smart_terrain) then
-		local npc_info = smart.npc_info[se_obj.id]
+		local ok = obj_key(se_obj)
+		local npc_info = (ok and smart.npc_info[ok]) or smart.npc_info[se_obj.id]
 		if (npc_info) then 
 			if not (npc_info.job) then
 				smart:select_npc_job(npc_info,true)
-				local smart_task = smart.npc_info[se_obj.id].job and smart.npc_info[se_obj.id].job.alife_task
+				local smart_task = npc_info.job and npc_info.job.alife_task
 				if (smart_task) then 
 					db.spawned_vertex_by_id[se_obj.id] = smart_task:level_vertex_id()
 				end
 			elseif (npc_info.job) then
-				-- if already job begin then don't spawn at job
 				local smart_task = npc_info.begin_job ~= true and npc_info.job and npc_info.job.alife_task or nil
 				if (smart_task) then 
 					db.spawned_vertex_by_id[se_obj.id] = smart_task:level_vertex_id()
 				end
 				npc_info.begin_job = true
-				empty_table(db.offline_objects[se_obj.id])
+				if ok and db.offline_objects[ok] then empty_table(db.offline_objects[ok]) end
+				if db.offline_objects[se_obj.id] then empty_table(db.offline_objects[se_obj.id]) end
 				smart:setup_logic(obj)
 			end
 			return
@@ -1423,8 +1457,8 @@ function setup_gulag_and_logic_on_spawn(obj, st, se_obj, stype, loaded)
 end
 
 function on_death(se_obj)
-	local sim = alife()
-	local smart = sim and se_obj.m_smart_terrain_id and se_obj.m_smart_terrain_id ~= 65535 and sim:object(se_obj.m_smart_terrain_id)
+	local sk = se_smart_terrain_key and se_smart_terrain_key(se_obj) or (se_obj.m_smart_terrain_id and se_obj.m_smart_terrain_id ~= 65535 and se_obj.m_smart_terrain_id) or nil
+	local smart = sk and alife_object(sk)
 	if (smart) then 
 		smart:clear_dead(se_obj)
 	end
@@ -1458,24 +1492,27 @@ end
 function se_smart_terrain:on_after_reach(squad)
 	local sim = alife()
 	for k in squad:squad_members() do
-		local se_obj = k.object or k.id and sim:object(k.id)
+		local se_obj = k.object or alife_object(member_key(k))
 		if (se_obj) then
 			SIMBOARD:setup_squad_and_group(se_obj)
 		end
 	end
-	squad.current_target_id = self.id
+	squad.current_target_id = obj_key(self)
 end
 
 function se_smart_terrain:on_reach_target(squad)
-	--utils_data.debug_write(strformat("%s:on_reach_target %s",self:name(),squad and squad:name()))
 	squad:set_location_types(self:name())
-	SIMBOARD:assign_squad_to_smart(squad, self.id)
+	SIMBOARD:assign_squad_to_smart(squad, obj_key(self))
 	for k in squad:squad_members() do
-		if db.offline_objects[k.id] ~= nil then
-			empty_table(db.offline_objects[k.id])
+		local mk = member_key(k)
+		if mk and db.offline_objects[mk] ~= nil then
+			empty_table(db.offline_objects[mk])
 		end
-		
-		db.spawned_vertex_by_id[k.id] = nil
+		if mk then db.spawned_vertex_by_id[mk] = nil end
+		if k.id and k.id < 65535 then
+			if db.offline_objects[k.id] ~= nil then empty_table(db.offline_objects[k.id]) end
+			db.spawned_vertex_by_id[k.id] = nil
+		end
 	end
 end
 
@@ -1519,7 +1556,8 @@ function se_smart_terrain:target_precondition(squad, ignore_population, skip_pro
 
 	-- squad is already stayed here don't count population
 	if not (ignore_population) then
-		local squad_count = SIMBOARD.smarts[self.id].population -- smart_terrain_squad_count(SIMBOARD.smarts[self.id].squads)
+		local sk = obj_key(self)
+		local squad_count = sk and SIMBOARD.smarts[sk] and SIMBOARD.smarts[sk].population -- smart_terrain_squad_count(SIMBOARD.smarts[self.id].squads)
 		if (squad_count and squad_count >= self.max_population) then
 			return false
 		end
@@ -1629,7 +1667,7 @@ function se_smart_terrain:try_respawn()
 	end
 
 	-- simulation_objects.available_by_id[self.id]  nil is unprocessed false is unavail
-	if (simulation_objects.available_by_id[self.id] == false) then 
+	if (simulation_objects.available_by_id[obj_key(self)] == false) then 
 		return 
 	end
 
@@ -1725,7 +1763,7 @@ function se_smart_terrain:try_respawn()
 				-- SMR END
 
 				if (squad) then
-					squad.respawn_point_id = self.id
+					squad.respawn_point_id = obj_key(self)
 					squad.respawn_point_prop_section = sect_to_spawn
 					for m in squad:squad_members() do
 						SIMBOARD:setup_squad_and_group(m.object)
@@ -1764,7 +1802,7 @@ function se_smart_terrain:try_respawn()
 						utils_stpk.set_heli_data(data,se_heli)
 						
 						self:register_npc(se_heli)
-						se_heli.respawn_point_id = self.id
+						se_heli.respawn_point_id = obj_key(self)
 						se_heli.respawn_point_prop_section = sect_to_spawn
 					else
 						safe_release_manager.release(se_heli)

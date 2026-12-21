@@ -34,7 +34,7 @@ IC void CALifeScheduleRegistry::update()
 #endif
 }
 
-IC CSE_ALifeSchedulable* CALifeScheduleRegistry::object(const ALife::_OBJECT_ID& id, bool no_assert) const
+IC CSE_ALifeSchedulable* CALifeScheduleRegistry::object(ALife::WorldEntityId id, bool no_assert) const
 {
 	_const_iterator I = objects().find(id);
 	if (I == objects().end())

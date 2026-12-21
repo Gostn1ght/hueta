@@ -79,7 +79,7 @@ public:
 
 	IC bool attached() const
 	{
-		return (base()->ID_Parent < 0xffff);
+		return (base()->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID || base()->ID_Parent < 0xffff);
 	}
 
 	virtual bool bfUseful();

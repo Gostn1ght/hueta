@@ -204,11 +204,11 @@ bool CBaseMonster::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 				= smart_cast<CSE_ALifeMonsterAbstract*>(ai().alife().objects().object(ID()));
 
 			VERIFY(i_am);
-			if (!i_am || i_am->m_group_id == (ALife::_OBJECT_ID)(-1))
+			if (!i_am || i_am->m_group_world_id == lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 				break;
 
 			CSE_ALifeOnlineOfflineGroup& group
-				= ai().alife().groups().object(i_am->m_group_id);
+				= ai().alife().groups().object(i_am->m_group_world_id);
 
 			ALife::_OBJECT_ID leader_id = group.commander_id();
 			bool const should_follow_leader = leader_id != (ALife::_OBJECT_ID)(-1) && leader_id != ID();

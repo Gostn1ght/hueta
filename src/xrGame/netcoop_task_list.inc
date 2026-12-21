@@ -70,26 +70,37 @@ static void write_tasks(CGameTaskManager* manager, NET_Packet& P)
 // owner of the task gets the positions of targets that are not on their
 // client (far, offline); the client shows the task spot there and it moves
 // with the holder. Every 2 s, only when something moved.
-static bool world_object_position(xrServer* server, u16 id, Fvector& position, shared_str& level)
+static bool world_object_position(xrServer* server, u16 id, ALife::WorldEntityId world_id, Fvector& position, shared_str& level)
 {
-	if (id == 0xffff) return false;
-	CSE_Abstract* entity = server->ID_to_entity(id);
-	for (int depth = 0; entity && entity->ID_Parent != 0xffff && depth < 4; ++depth)
+	if (id != 0xffff)
 	{
-		CSE_Abstract* parent = server->ID_to_entity(entity->ID_Parent);
-		if (!parent) break;
-		entity = parent;
-	}
-	if (entity && entity->ID_Parent == 0xffff)
-	{
-		position = entity->o_Position;
-		level = Level().name();
-		return true;
+		CSE_Abstract* entity = server->ID_to_entity(id);
+		for (int depth = 0; entity && entity->ID_Parent != 0xffff && depth < 4; ++depth)
+		{
+			CSE_Abstract* parent = server->ID_to_entity(entity->ID_Parent);
+			if (!parent) break;
+			entity = parent;
+		}
+		if (entity && entity->ID_Parent == 0xffff)
+		{
+			position = entity->o_Position;
+			level = Level().name();
+			return true;
+		}
 	}
 	if (!ai().get_alife()) return false;
-	CSE_ALifeDynamicObject* object = ai().alife().objects().object(id, true);
-	for (int depth = 0; object && object->ID_Parent != 0xffff && depth < 4; ++depth)
-		object = ai().alife().objects().object(object->ID_Parent, true);
+	CSE_ALifeDynamicObject* object = (world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+		? ai().alife().objects().object_by_world_id(world_id, true)
+		: ((id != 0xffff) ? ai().alife().objects().object_by_net_id(id, true) : nullptr);
+	for (int depth = 0; object && depth < 4; ++depth)
+	{
+		if (object->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
+			object = ai().alife().objects().object_by_world_id(object->m_parent_world_id, true);
+		else if (object->ID_Parent != 0xffff)
+			object = ai().alife().objects().object_by_net_id(object->ID_Parent, true);
+		else
+			break;
+	}
 	if (!object || !ai().get_game_graph() || !ai().game_graph().valid_vertex_id(object->m_tGraphID)) return false;
 	position = object->o_Position;
 	level = ai().game_graph().header().level(ai().game_graph().vertex(object->m_tGraphID)->level_id()).name();
@@ -109,7 +120,7 @@ static void send_task_positions(xrServer* server, u16 actor_id, CGameTaskManager
 		if (!t || t->GetTaskState() != eTaskStateInProgress) continue;
 		Fvector position;
 		shared_str level;
-		if (!world_object_position(server, t->m_map_object_id, position, level)) continue;
+		if (!world_object_position(server, t->m_map_object_id, t->m_map_object_world_id, position, level)) continue;
 		string256 entry;
 		xr_sprintf(entry, "%u %.1f %.1f %.1f %s;", t->m_map_object_id, position.x, position.y, position.z, level.c_str());
 		if (xr_strlen(data) + xr_strlen(entry) >= sizeof(data) - 1) break;

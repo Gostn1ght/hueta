@@ -25,7 +25,9 @@ void CSE_ALifeMonsterBase::on_spawn()
 	if ((probability >= spawn_probability) && !fsimilar(spawn_probability, 1.f))
 		return;
 
-	alife().spawn_item(item_section, o_Position, m_tNodeID, m_tGraphID, ID)->ID_Parent = ID;
+	CSE_Abstract* spawned = alife().spawn_item_parent_world_id(item_section, o_Position, m_tNodeID, m_tGraphID, m_world_id);
+	if (spawned && ID != lostzone::world_id::INVALID_NET_ENTITY_ID && spawned->ID != lostzone::world_id::INVALID_NET_ENTITY_ID)
+		spawned->ID_Parent = ID;
 }
 
 extern void add_online_impl(CSE_ALifeDynamicObject* object, const bool& update_registries);
@@ -36,10 +38,10 @@ void CSE_ALifeMonsterBase::add_online(const bool& update_registries)
 	brain().on_switch_online();
 }
 
-extern void add_offline_impl(CSE_ALifeDynamicObject* object, const xr_vector<ALife::_OBJECT_ID>& saved_children,
+extern void add_offline_impl(CSE_ALifeDynamicObject* object, const xr_vector<ALife::WorldEntityId>& saved_children,
                              const bool& update_registries);
 
-void CSE_ALifeMonsterBase::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children,
+void CSE_ALifeMonsterBase::add_offline(const xr_vector<ALife::WorldEntityId>& saved_children,
                                        const bool& update_registries)
 {
 	add_offline_impl(this, saved_children, update_registries);

@@ -303,6 +303,8 @@ private:
 		}
 		NET_Packet P;
 		P.w_begin(M_NETCOOP_AUTH);
+		P.w_u32(lostzone::world_id::NET_AUTH_PROTO_MAGIC);
+		P.w_u16(static_cast<u16>(lostzone::world_id::NET_PROTOCOL_VERSION_WORLD_ID));
 		P.w_u8(auth_auto);
 		P.w_stringZ(m_login);
 		P.w_stringZ(key.c_str());
@@ -428,6 +430,14 @@ private:
 					m_watch_log = now;
 					Msg("[Lost Zone][bots] %s got the pose of %u: %.2f %.2f %.2f", m_login, id, position.x, position.y, position.z);
 				}
+			}
+			break;
+		case M_NETCOOP_SLOT_GEN:
+			if (P.r_elapsed() >= sizeof(u16) + sizeof(u32) + sizeof(u64))
+			{
+				P.r_u16();
+				P.r_u32();
+				P.r_u64();
 			}
 			break;
 		case M_UPDATE:

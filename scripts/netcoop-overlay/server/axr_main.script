@@ -375,9 +375,9 @@ end
 -- server_entity_on_register
 ------------------
 function server_entity_on_register(se_obj,type_name)
-	local id = se_obj.id
-	if (id == AC_ID) then
-		story_objects.register(id,"actor")
+	local key = world_entity_key and world_entity_key(se_obj) or se_obj.id
+	if (se_obj.id == AC_ID or key == "1") then
+		story_objects.register(key,"actor")
 	else
 		story_objects.check_spawn_ini_for_story_id(se_obj)
 	end
@@ -389,16 +389,20 @@ end
 -- good place to remove ids from persistent tables
 function server_entity_on_unregister(se_obj,type_name)
 	local id = se_obj.id
+	local key = world_entity_key and world_entity_key(se_obj) or id
 	local m_data = alife_storage_manager.get_state()
 	if (m_data) then 
 		if (m_data.se_object) then
-			m_data.se_object[id] = nil
+			if key then m_data.se_object[key] = nil end
+			if id and id < 65535 then m_data.se_object[id] = nil end
 			--printf("$ alife_storage | cleaning server object [%s](%s) mdata", se_obj:name(), id)
 		end
 		if (m_data.game_object) then
-			m_data.game_object[id] = nil
+			if key then m_data.game_object[key] = nil end
+			if id and id < 65535 then m_data.game_object[id] = nil end
 			--printf("$ alife_storage | cleaning game object [%s](%s) mdata", se_obj:name(), id)
 		end
 	end
-	story_objects.unregister(id)
+	if key then story_objects.unregister(key) end
+	if id and id < 65535 then story_objects.unregister(id) end
 end

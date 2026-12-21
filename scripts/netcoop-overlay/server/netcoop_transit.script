@@ -129,12 +129,49 @@ local function storage()
     return state, state.netcoop_transit_v2
 end
 local function valid_id(id) return type(id) == "string" and #id == 32 and id:match("^[0-9a-f]+$") end
+local function se_key(se)
+    if not se then return nil end
+    if world_entity_key then
+        local k = world_entity_key(se)
+        if k ~= nil then return k end
+    end
+    if se.world_id then
+        local w = se:world_id()
+        if type(w) == "string" and w ~= "" then return w end
+    end
+    return se.id
+end
+local function lookup_se(key)
+    if key == nil then return nil end
+    if alife_object then return alife_object(key) end
+    local sim = alife()
+    return sim and sim:object(key)
+end
+local function member_key(member)
+    if not member then return nil end
+    if member.world_id then
+        local w = member:world_id()
+        if type(w) == "string" and w ~= "" then return w end
+    end
+    if member.object then return se_key(member.object) end
+    return member.id
+end
+local function item_parent_key(se)
+    if not se then return nil end
+    if se.parent_world_id then
+        local pw = se:parent_world_id()
+        if type(pw) == "string" and pw ~= "" then return pw end
+    end
+    if se.parent_id and se.parent_id ~= 65535 then return se.parent_id end
+    return nil
+end
 local function entity_state(se)
     local state = storage()
-    local saved = state.se_object[se.id]
+    local sk = se_key(se)
+    local saved = state.se_object[sk] or (se.id and se.id < 65535 and state.se_object[se.id])
     if saved and saved.name ~= se:name() then error("stale entity storage") end
     saved = saved or {name = se:name()}
-    state.se_object[se.id] = saved
+    state.se_object[sk] = saved
     if not valid_id(saved.netcoop_persistent_id) then
         saved.netcoop_persistent_id = netcoop_transit_id()
         assert(valid_id(saved.netcoop_persistent_id), "identity generation failed")
@@ -142,11 +179,16 @@ local function entity_state(se)
     -- Unknown mod-global ID-keyed state needs an explicit remapping adapter.
     -- Do not discard it and pretend that the person's complete state moved.
     for key, value in pairs(state) do
-        if key ~= "se_object" and key ~= "game_object" and key ~= "netcoop_transit_v2" and
-            type(value) == "table" and value[se.id] ~= nil then error("unmapped state: " .. tostring(key)) end
+        if key ~= "se_object" and key ~= "game_object" and key ~= "netcoop_transit_v2" and key ~= "__wid_version" and
+            type(value) == "table" and (value[sk] ~= nil or (se.id and se.id < 65535 and value[se.id] ~= nil)) then
+            error("unmapped state: " .. tostring(key))
+        end
     end
-    assert(not (db and db.storage and db.storage[se.id]), "online entity cannot transfer")
-    return {id = se.id, pid = saved.netcoop_persistent_id, se = saved, game = state.game_object[se.id] or {}}
+    assert(not (db and db.storage and se.id and se.id < 65535 and db.storage[se.id]), "online entity cannot transfer")
+    local origin_world = (se.origin_world_id and se:origin_world_id() ~= "" and se:origin_world_id()) or (level and level.name and level.name()) or ""
+    local origin_wid = (se.origin_world_entity_id and se:origin_world_entity_id() ~= "" and se:origin_world_entity_id()) or (se.world_id and se:world_id()) or ""
+    return {id = sk, pid = saved.netcoop_persistent_id, origin_world = origin_world, origin_wid = origin_wid,
+        se = saved, game = state.game_object[sk] or (se.id and se.id < 65535 and state.game_object[se.id]) or {}}
 end
 
 local function cluster_maps()
@@ -172,8 +214,7 @@ end
 local function changers()
 	local here, out = level.name(), {}
 	local sim = alife()
-	for id = 1, 65534 do
-		local se = sim:object(id)
+	local function consider(se)
 		local class = se and se:clsid()
 		if class and (class == clsid.level_changer_s or class == clsid.level_changer) and level_of(se) == here then
 			local data = utils_stpk.get_level_changer_data(se)
@@ -182,19 +223,28 @@ local function changers()
 			end
 		end
 	end
+	if sim.iterate_objects then
+		sim:iterate_objects(function(se) consider(se); return false end)
+	else
+		for id = 1, 65534 do consider(sim:object(id)) end
+	end
 	return out
 end
 
 -- Items by owner: one pass over the registry serves a whole squad.
 local function items_by_owner()
 	local sim, out = alife(), {}
-	for id = 1, 65534 do
-		local se = sim:object(id)
-		local parent = se and se.parent_id
-		if parent and parent ~= 65535 then
+	local function consider(se)
+		local parent = item_parent_key(se)
+		if parent ~= nil then
 			out[parent] = out[parent] or {}
 			table.insert(out[parent], se)
 		end
+	end
+	if sim.iterate_objects then
+		sim:iterate_objects(function(se) consider(se); return false end)
+	else
+		for id = 1, 65534 do consider(sim:object(id)) end
 	end
 	return out
 end
@@ -239,14 +289,16 @@ end
 
 local function eligible(squad)
 	if not (squad and squad.squad_members) then return false end
-	if get_object_story_id and get_object_story_id(squad.id) then return false end
-	if axr_companions and axr_companions.companion_squads and axr_companions.companion_squads[squad.id] then return false end
+	local sk = se_key(squad)
+	if get_object_story_id and (get_object_story_id(sk) or (squad.id < 65535 and get_object_story_id(squad.id))) then return false end
+	if axr_companions and axr_companions.companion_squads and (axr_companions.companion_squads[sk] or axr_companions.companion_squads[squad.id]) then return false end
 	if squad.get_script_target and squad:get_script_target() then return false end
 	local count = 0
 	for member in squad:squad_members() do
-		local se = alife():object(member.id)
+		local mk = member_key(member)
+		local se = member.object or lookup_se(mk)
 		if not (se and IsStalker(nil, se:clsid()) and se:alive()) or se.online then return false end
-		if get_object_story_id and get_object_story_id(member.id) then return false end
+		if get_object_story_id and (get_object_story_id(mk) or (se.id < 65535 and get_object_story_id(se.id))) then return false end
 		if players_near(se.position, TRANSIT.player_clear) then return false end
 		count = count + 1
 	end
@@ -259,11 +311,13 @@ local function capture(squad, target)
     assert(valid_id(record.id) and type(record.native) == "table", "incomplete squad capture")
     local index = items_by_owner()
     for member in squad:squad_members() do
-        local se = alife():object(member.id)
+        local mk = member_key(member)
+        local se = member.object or lookup_se(mk)
         local entry = {section = se:section_name(), data = utils_stpk.get_stalker_data(se), lua = entity_state(se), items = {}}
         assert(type(entry.data) == "table", "incomplete NPC capture")
-        for _, item in ipairs(items_of(se.id, index)) do
-            assert(not item.online and not get_object_story_id(item.id), "online/story item cannot transfer")
+        for _, item in ipairs(items_of(se_key(se), index)) do
+            local ik = se_key(item)
+            assert(not item.online and not (get_object_story_id and get_object_story_id(ik)), "online/story item cannot transfer")
             local data = utils_stpk.get_object_data(item)
             assert(type(data) == "table", "unsupported item capture")
             entry.items[#entry.items + 1] = {section = item:section_name(), data = data, lua = entity_state(item)}
@@ -280,12 +334,12 @@ end
 
 local function release_saved(saved)
     local state = storage()
-    local se = alife():object(saved.id)
+    local se = lookup_se(saved.id)
     if se then
         local current = state.se_object[saved.id]
         assert(current and current.netcoop_persistent_id == saved.pid, "source id reused; transfer held")
         alife_release(se)
-        assert(not alife():object(saved.id), "source release failed")
+        assert(not lookup_se(saved.id), "source release failed")
     end
 end
 
@@ -333,9 +387,9 @@ function depart(roll)
     if #targets == 0 then return "no exits" end
     if roll() >= TRANSIT.chance then return "stays" end
     local here, candidates = level.name(), {}
-    -- SIMBOARD.squads maps squad id -> true, not the squad object.
+    -- SIMBOARD.squads maps squad key (WorldEntityId string or legacy u16) -> true.
     for id in pairs(SIMBOARD and SIMBOARD.squads or {}) do
-        local squad = alife():object(id)
+        local squad = lookup_se(id)
         if squad and level_of(squad) == here and eligible(squad) then candidates[#candidates + 1] = squad end
     end
     if #candidates == 0 then return "nobody" end
@@ -358,7 +412,11 @@ local function restore_lua(saved, se)
     local game_state = deserialize(assert(serialize(saved.game)))
     se_state.name, game_state.name = se:name(), se:name()
     se_state.netcoop_persistent_id = saved.pid
-    state.se_object[se.id], state.game_object[se.id] = se_state, game_state
+    local sk = se_key(se)
+    state.se_object[sk], state.game_object[sk] = se_state, game_state
+    if se.set_origin_world and type(saved.origin_world) == "string" and saved.origin_world ~= "" and type(saved.origin_wid) == "string" and saved.origin_wid ~= "" then
+        se:set_origin_world(saved.origin_world, saved.origin_wid)
+    end
 end
 local function relocated(saved, fresh)
     local state = deserialize(assert(serialize(saved)))
@@ -368,12 +426,12 @@ end
 
 local function restore_member(squad, entry, changer, spawned)
     local id = squad:add_squad_member(entry.section, changer.position, changer.m_level_vertex_id, changer.m_game_vertex_id)
-    local se = id and alife():object(id)
+    local se = id and lookup_se(id)
     assert(se, "NPC spawn failed")
     spawned[#spawned + 1] = se
     utils_stpk.set_stalker_data(relocated(entry.data, utils_stpk.get_stalker_data(se)), se)
     restore_lua(entry.lua, se)
-    for _, item in ipairs(items_of(se.id)) do alife_release(item) end
+    for _, item in ipairs(items_of(se_key(se))) do alife_release(item) end
     for _, saved in ipairs(entry.items) do
         local item = alife_create_item(saved.section, se)
         assert(item, "item spawn failed")
@@ -407,9 +465,10 @@ local function validate(record, id)
     local state = storage()
     for engine_id, saved in pairs(state.se_object) do
         if type(saved) == "table" and ids[saved.netcoop_persistent_id] then
-            assert(type(engine_id) == "number" and engine_id == math.floor(engine_id) and
-                engine_id >= 0 and engine_id < 65535, "invalid identity registry entry")
-            assert(not alife():object(engine_id), "persistent identity already present on target")
+            local valid_key = (type(engine_id) == "string" and engine_id:match("^%d+$")) or
+                (type(engine_id) == "number" and engine_id == math.floor(engine_id) and engine_id >= 0 and engine_id < 65535)
+            assert(valid_key, "invalid identity registry entry")
+            assert(not lookup_se(engine_id), "persistent identity already present on target")
         end
     end
 end
@@ -462,10 +521,11 @@ function arrive()
         spawned[#spawned + 1] = squad
         -- A section may spawn profile members: replace every starting entity.
         local starters = {}
-        for member in squad:squad_members() do starters[#starters + 1] = member.id end
+        for member in squad:squad_members() do starters[#starters + 1] = member_key(member) end
         for _, member_id in ipairs(starters) do
             for _, item in ipairs(items_of(member_id)) do alife_release(item) end
-            alife_release_id(member_id)
+            local m_se = lookup_se(member_id)
+            if m_se then alife_release(m_se) elseif alife_release_id then alife_release_id(member_id) end
         end
         for _, entry in ipairs(record.members) do restore_member(squad, entry, changer, spawned) end
         restore_squad_data(record.native, squad)
@@ -476,8 +536,9 @@ function arrive()
     if not restored then
         for i = #spawned, 1, -1 do
             local se = spawned[i]
-            if alife():object(se.id) then
-                for _, item in ipairs(items_of(se.id)) do alife_release(item) end
+            local sk = se_key(se)
+            if lookup_se(sk) then
+                for _, item in ipairs(items_of(sk)) do alife_release(item) end
                 alife_release(se)
             end
         end

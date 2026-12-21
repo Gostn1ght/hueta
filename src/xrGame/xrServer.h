@@ -10,6 +10,7 @@
 #include "../xrNetServer/net_server.h"
 #include "game_sv_base.h"
 #include "id_generator.h"
+#include "world_entity_id.h"
 #include "../xrEngine/mp_logging.h"
 #include "secure_messaging.h"
 #include "xrServer_updates_compressor.h"
@@ -156,26 +157,14 @@ private:
 	void SendUpdatesToAll();
 	void _stdcall SendGameUpdateTo(IClient* client);
 private:
-	typedef
-	CID_Generator<
-		u32, // time identifier type
-		u8, // compressed id type 
-		u16, // id type
-		u8, // block id type
-		u16, // chunk id type
-		0, // min value
-		u16(-2), // max value
-		256, // block size
-		u16(-1) // invalid id
-	> id_generator_type;
-
-private:
-	id_generator_type m_tID_Generator;
+	lostzone::world_id::NetEntitySlotPool m_net_id_pool;
 	secure_messaging::seed_generator m_seed_generator;
 
 protected:
 	void Server_Client_Check(IClient* CL);
 	void PerformCheckClientsForMaxPing();
+	void SendSlotGenerationTo(ClientID target, CSE_Abstract* E);
+	void SendSlotGenerationBroadcast(ClientID exclude, CSE_Abstract* E);
 public:
 	game_sv_GameState* game;
 
@@ -186,17 +175,62 @@ public:
 
 	IC void clear_ids()
 	{
-		m_tID_Generator = id_generator_type();
+		m_net_id_pool.reset(m_net_id_pool.slot_limit());
+	}
+
+	// Online NetEntityId allocation with post-flush quarantine, generation fencing, and graceful exhaustion.
+	// Returns INVALID_NET_ENTITY_ID (0xFFFF) without crashing if no slots are available.
+	IC u16 try_allocate_net_id(
+		ALife::WorldEntityId world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID,
+		u16 preferred = lostzone::world_id::INVALID_NET_ENTITY_ID,
+		u32* out_generation = nullptr)
+	{
+		return m_net_id_pool.try_allocate(world_id, preferred, out_generation);
+	}
+
+	IC bool bind_net_world_id(u16 net_id, ALife::WorldEntityId world_id)
+	{
+		return m_net_id_pool.bind_world_id(net_id, world_id);
+	}
+
+	IC bool net_pool_has_capacity_for(u32 needed) const
+	{
+		return m_net_id_pool.has_capacity_for(needed);
+	}
+
+	IC lostzone::world_id::NetPoolStats net_pool_stats() const
+	{
+		return m_net_id_pool.stats();
+	}
+
+	IC u32 net_slot_generation(u16 net_id) const
+	{
+		return m_net_id_pool.generation_of(net_id);
+	}
+
+	IC bool verify_event_generation(u16 net_id, u32 expected_generation)
+	{
+		return m_net_id_pool.verify_event_generation(net_id, expected_generation);
+	}
+
+	IC ALife::WorldEntityId net_to_world_id(u16 net_id) const
+	{
+		return m_net_id_pool.find_world_id(net_id);
+	}
+
+	IC u16 world_to_net_id(ALife::WorldEntityId world_id) const
+	{
+		return m_net_id_pool.find_net_id(world_id);
 	}
 
 	IC u16 PerformIDgen(u16 ID)
 	{
-		return (m_tID_Generator.tfGetID(ID));
+		return m_net_id_pool.try_allocate(lostzone::world_id::INVALID_WORLD_ENTITY_ID, ID, nullptr);
 	}
 
 	IC void FreeID(u16 ID, u32 time)
 	{
-		return (m_tID_Generator.vfFreeID(ID, time));
+		m_net_id_pool.release(ID, time ? time : Device.TimerAsync());
 	}
 
 	void Perform_connect_spawn(CSE_Abstract* E, xrClientData* to, NET_Packet& P);

@@ -321,7 +321,7 @@ SERVER_ENTITY_DECLARE_BEGIN(CSE_ALifeDynamicObject, CSE_ALifeObject)
 	virtual void switch_online();
 	virtual void switch_offline();
 	virtual void add_online(const bool& update_registries);
-	virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+	virtual void add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries);
 	virtual bool redundant() const;
 	void attach(CSE_ALifeInventoryItem* tpALifeInventoryItem, bool bALifeRequest, bool bAddChildren = true);
 	void detach(CSE_ALifeInventoryItem* tpALifeInventoryItem, ALife::OBJECT_IT* I = 0, bool bALifeRequest = true,
@@ -654,7 +654,7 @@ SERVER_ENTITY_DECLARE_BEGIN(CSE_ALifeInventoryBox, CSE_ALifeDynamicObjectVisual)
 	CSE_ALifeInventoryBox(LPCSTR caSection);
 	virtual ~CSE_ALifeInventoryBox();
 #ifdef XRGAME_EXPORTS
-	virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+	virtual void add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries);
 	virtual void add_online(const bool& update_registries);
 #endif
 SERVER_ENTITY_DECLARE_END

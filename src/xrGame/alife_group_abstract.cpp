@@ -26,12 +26,13 @@ void CSE_ALifeGroupAbstract::switch_online()
 	R_ASSERT(!object->m_bOnline);
 	object->m_bOnline = true;
 
-	ALife::OBJECT_IT I = m_tpMembers.begin(), B = I;
-	ALife::OBJECT_IT E = m_tpMembers.end();
+	ALife::WORLD_ID_IT I = m_member_world_ids.begin(), B = I;
+	ALife::WORLD_ID_IT E = m_member_world_ids.end();
 	u32 N = (u32)(E - I);
 	for (; I != E; ++I)
 	{
-		CSE_ALifeDynamicObject* J = ai().alife().objects().object(*I);
+		CSE_ALifeDynamicObject* J = ai().alife().objects().object_by_world_id(*I, true);
+		if (!J) continue;
 		if (m_bCreateSpawnPositions)
 		{
 			J->o_Position = object->o_Position;
@@ -56,12 +57,12 @@ void CSE_ALifeGroupAbstract::switch_offline()
 	R_ASSERT(object->m_bOnline);
 	object->m_bOnline = false;
 
-	ALife::OBJECT_IT I = m_tpMembers.begin();
-	ALife::OBJECT_IT E = m_tpMembers.end();
+	ALife::WORLD_ID_IT I = m_member_world_ids.begin();
+	ALife::WORLD_ID_IT E = m_member_world_ids.end();
 	if (I != E)
 	{
 		CSE_ALifeMonsterAbstract* tpGroupMember = smart_cast<CSE_ALifeMonsterAbstract*>(
-			ai().alife().objects().object(*I));
+			ai().alife().objects().object_by_world_id(*I, true));
 		CSE_ALifeMonsterAbstract* tpGroup = smart_cast<CSE_ALifeMonsterAbstract*>(this);
 		if (tpGroupMember && tpGroup)
 		{
@@ -76,29 +77,38 @@ void CSE_ALifeGroupAbstract::switch_offline()
 			ai().game_graph().begin(tpGroup->m_tGraphID, i, e);
 			tpGroup->m_tPrevGraphID = (*(i + object->randI(0, wNeighbourCount))).vertex_id();
 		}
-		object->alife().remove_online(tpGroupMember, false);
+		if (tpGroupMember)
+			object->alife().remove_online(tpGroupMember, false);
 		++I;
 	}
 	for (; I != E; ++I)
-		object->alife().remove_online(ai().alife().objects().object(*I), false);
+		if (CSE_ALifeDynamicObject* m = ai().alife().objects().object_by_world_id(*I, true))
+			object->alife().remove_online(m, false);
 	object->alife().scheduled().add(object);
 	object->alife().graph().add(object, object->m_tGraphID, false);
 }
 
 bool CSE_ALifeGroupAbstract::synchronize_location()
 {
-	if (m_tpMembers.empty())
+	if (m_member_world_ids.empty())
 		return (true);
 
 	CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(base());
 	VERIFY(object);
 
-	ALife::OBJECT_VECTOR::iterator I = m_tpMembers.begin();
-	ALife::OBJECT_VECTOR::iterator E = m_tpMembers.end();
-	for (; I != E; ++I)
-		ai().alife().objects().object(*I)->synchronize_location();
+	CSE_ALifeDynamicObject* last_member = nullptr;
+	for (ALife::WorldEntityId wid : m_member_world_ids)
+	{
+		if (CSE_ALifeDynamicObject* m = ai().alife().objects().object_by_world_id(wid, true))
+		{
+			m->synchronize_location();
+			last_member = m;
+		}
+	}
+	if (!last_member)
+		return (true);
 
-	CSE_ALifeDynamicObject& member = *ai().alife().objects().object(*I);
+	CSE_ALifeDynamicObject& member = *last_member;
 	object->o_Position = member.o_Position;
 	object->m_tNodeID = member.m_tNodeID;
 
@@ -120,7 +130,7 @@ void CSE_ALifeGroupAbstract::try_switch_online()
 	VERIFY(I);
 
 	// checking if the object is not an empty group of objects
-	if (m_tpMembers.empty())
+	if (m_member_world_ids.empty())
 		return;
 
 	I->try_switch_online();
@@ -129,7 +139,7 @@ void CSE_ALifeGroupAbstract::try_switch_online()
 void CSE_ALifeGroupAbstract::try_switch_offline()
 {
 	// checking if group is not empty
-	if (m_tpMembers.empty())
+	if (m_member_world_ids.empty())
 		return;
 
 	// so, we have a group of objects
@@ -139,12 +149,12 @@ void CSE_ALifeGroupAbstract::try_switch_offline()
 	VERIFY(I);
 
 	// iterating on group members
-	u32 i = 0, N = (u32)m_tpMembers.size();
+	u32 i = 0, N = (u32)m_member_world_ids.size();
 	for (; i < N; ++i)
 	{
 		// casting group member to the abstract monster to get access to the Health property
 		CSE_ALifeMonsterAbstract* tpGroupMember = smart_cast<CSE_ALifeMonsterAbstract*>(
-			ai().alife().objects().object(m_tpMembers[i]));
+			ai().alife().objects().object_by_world_id(m_member_world_ids[i], true));
 		if (!tpGroupMember)
 			continue;
 
@@ -176,12 +186,14 @@ void CSE_ALifeGroupAbstract::try_switch_offline()
 		// detach object from the group
 		tpGroupMember->set_health(0.f);
 		tpGroupMember->m_bDirectControl = true;
-		m_tpMembers.erase(m_tpMembers.begin() + i);
+		m_member_world_ids.erase(m_member_world_ids.begin() + i);
+		if (i < m_tpMembers.size())
+			m_tpMembers.erase(m_tpMembers.begin() + i);
 		tpGroupMember->m_bOnline = false;
 		CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(tpGroupMember);
 		if (item && item->attached())
 		{
-			CSE_ALifeDynamicObject* object = ai().alife().objects().object(tpGroupMember->ID_Parent, true);
+			CSE_ALifeDynamicObject* object = ai().alife().objects().object_by_world_id(tpGroupMember->m_parent_world_id, true);
 			if (object)
 				object->detach(item);
 		}
@@ -200,7 +212,7 @@ void CSE_ALifeGroupAbstract::try_switch_offline()
 	}
 
 	// checking if group is not empty
-	if (m_tpMembers.empty())
+	if (m_member_world_ids.empty())
 		return;
 
 	if (!I->can_switch_offline())
@@ -212,5 +224,5 @@ void CSE_ALifeGroupAbstract::try_switch_offline()
 
 bool CSE_ALifeGroupAbstract::redundant() const
 {
-	return (m_tpMembers.empty());
+	return (m_member_world_ids.empty());
 }

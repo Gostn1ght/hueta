@@ -224,7 +224,7 @@ void CALifeGraphRegistry::add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_
 	if (!object->m_bOnline && object->used_ai_locations() /**&& object->interactive()/**/)
 	{
 		VERIFY(ai().game_graph().valid_vertex_id(game_vertex_id));
-		m_objects[game_vertex_id].objects().add(object->ID, object);
+		m_objects[game_vertex_id].objects().add(object->m_world_id, object);
 		object->m_tGraphID = game_vertex_id;
 	}
 	else if (!m_level && update)
@@ -246,7 +246,7 @@ void CALifeGraphRegistry::remove(CSE_ALifeDynamicObject* object, GameGraph::_GRA
 			Msg					("[LSS] removing object [%s][%d] from graph point %d",object->name_replace(),object->ID,game_vertex_id);
 		}
 #endif
-		m_objects[game_vertex_id].objects().remove(object->ID);
+		m_objects[game_vertex_id].objects().remove(object->m_world_id);
 	}
 	if (update && m_level)
 		level().remove(object, ai().game_graph().vertex(game_vertex_id)->level_id() != level().level_id());

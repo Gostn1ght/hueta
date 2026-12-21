@@ -35,6 +35,8 @@ template<class T>T _max(T a,T b){return std::max(a,b);}
 double _abs(double a){return std::abs(a);}
 struct World{u32 timeServer(){return 17;}} world;
 World* g_pGameLevel=&world;World& Level(){return world;}
+bool g_bDisableAllInput=false;
+bool g_block_all_except_movement=false;
 namespace netcoop {
 bool pure=true;bool pure_client(){return pure;}
 u32 now=1000;u32 real_time_ms(){return now;}
@@ -55,8 +57,10 @@ int main(){using namespace netcoop;
  snapshot_sample(1000000);assert(snapshot_now()==1000000);
  s_snap_interval=200;s_snap_jitter=80;s_frame_ema=150;s_frame_last=999;
  s_own_dead=true;s_respawn_sent=true;s_death_time=900;s_respawn_sent_time=950;s_client_perf_supported=true;
+ ::g_bDisableAllInput=true;::g_block_all_except_movement=true;
  // net_Stop runs after Disconnect: pure_client() can already be false.
  pure=false;client_sync_reset();
+ assert(!::g_bDisableAllInput&&!::g_block_all_except_movement);
  assert(!s_snapshot_clock_valid&&!s_clock_prev_valid&&!s_respawn_sent&&!s_own_dead);
  assert(!s_clock_candidates&&!s_clock_bucket_time&&!s_clock_applied_time);
  assert(s_snap_interval==33&&s_snap_jitter==5&&s_frame_ema==33&&!s_frame_last);

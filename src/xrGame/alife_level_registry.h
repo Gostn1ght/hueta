@@ -17,10 +17,10 @@
 
 class CSE_ALifeDynamicObject;
 
-class CALifeLevelRegistry : public CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeDynamicObject>
+class CALifeLevelRegistry : public CSafeMapIterator<ALife::WorldEntityId, CSE_ALifeDynamicObject>
 {
 protected:
-	typedef CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeDynamicObject> inherited;
+	typedef CSafeMapIterator<ALife::WorldEntityId, CSE_ALifeDynamicObject> inherited;
 
 protected:
 	GameGraph::_LEVEL_ID m_level_id;
@@ -32,7 +32,7 @@ public:
 	template <typename _update_predicate>
 	IC void update(const _update_predicate& predicate, bool const iterate_as_first_time_next_time);
 	IC GameGraph::_LEVEL_ID level_id() const;
-	IC CSE_ALifeDynamicObject* object(const ALife::_OBJECT_ID& id, bool no_assert = false) const;
+	IC CSE_ALifeDynamicObject* object(ALife::WorldEntityId id, bool no_assert = false) const;
 };
 
 #include "alife_level_registry_inline.h"

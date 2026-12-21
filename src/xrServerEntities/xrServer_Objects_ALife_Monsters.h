@@ -87,7 +87,7 @@ public:
 
 #ifdef XRGAME_EXPORTS
 	virtual void add_online(const bool& update_registries);
-	virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+	virtual void add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries);
 #if 0//def DEBUG
 			bool					check_inventory_consistency	();
 #endif
@@ -110,7 +110,7 @@ SERVER_ENTITY_DECLARE_BEGIN2(CSE_ALifeTrader, CSE_ALifeDynamicObjectVisual, CSE_
 	u32 dwfGetItemCost(CSE_ALifeInventoryItem* tpALifeInventoryItem);
 	virtual void spawn_supplies();
 	virtual void add_online(const bool& update_registries);
-	virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+	virtual void add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries);
 #endif
 #ifdef DEBUG
 	virtual bool					match_configuration		() const;
@@ -315,7 +315,7 @@ public:
 	};
 	void vfCheckForPopulationChanges();
 	virtual void add_online(const bool& update_registries);
-	virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+	virtual void add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries);
 	virtual void on_register();
 	virtual void on_unregister();
 	virtual Fvector draw_level_position() const;
@@ -368,7 +368,7 @@ SERVER_ENTITY_DECLARE_BEGIN3(CSE_ALifeCreatureActor, CSE_ALifeCreatureAbstract, 
 #ifdef XRGAME_EXPORTS
 	virtual void spawn_supplies();
 	virtual void add_online(const bool& update_registries);
-	virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+	virtual void add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries);
 #endif
 #ifdef DEBUG
 	virtual bool					match_configuration		() const;
@@ -468,7 +468,7 @@ SERVER_ENTITY_DECLARE_BEGIN2(CSE_ALifeMonsterBase, CSE_ALifeMonsterAbstract, CSE
 #ifdef XRGAME_EXPORTS
 	virtual void on_spawn();
 	virtual void add_online(const bool& update_registries);
-	virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+	virtual void add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries);
 #endif // XRGAME_EXPORTS
 SERVER_ENTITY_DECLARE_END
 
@@ -518,7 +518,7 @@ public:
 	virtual void on_register();
 	virtual void on_unregister();
 	virtual void add_online(const bool& update_registries);
-	virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
+	virtual void add_offline(const xr_vector<ALife::WorldEntityId>& saved_children, const bool& update_registries);
 #endif
 
 private:
@@ -567,8 +567,9 @@ public:
 
 public:
 	typedef CSE_ALifeMonsterAbstract MEMBER;
-	typedef associative_vector<ALife::_OBJECT_ID, MEMBER*> MEMBERS;
+	typedef associative_vector<ALife::WorldEntityId, MEMBER*> MEMBERS;
 	ALife::WORLD_ID_VECTOR m_member_world_ids;
+	ALife::OBJECT_VECTOR m_legacy_member_ids;
 
 private:
 	MEMBERS m_members;
@@ -595,8 +596,11 @@ public:
 	virtual bool need_update(CSE_ALifeDynamicObject* object);
 	void register_member(ALife::_OBJECT_ID member_id);
 	void unregister_member(ALife::_OBJECT_ID member_id);
+	void register_member_wid(ALife::WorldEntityId member_wid);
+	void unregister_member_wid(ALife::WorldEntityId member_wid);
 	void notify_on_member_death(MEMBER* member);
 	MEMBER* member(ALife::_OBJECT_ID member_id, bool no_assert = false);
+	MEMBER* member_wid(ALife::WorldEntityId member_wid, bool no_assert = false);
 	virtual void on_before_register();
 	void on_after_game_load();
 	virtual bool synchronize_location();
@@ -609,6 +613,7 @@ public:
 	virtual CSE_ALifeDynamicObject const& get_object() const { return *this; }
 	virtual CSE_ALifeDynamicObject& get_object() { return *this; }
 	ALife::_OBJECT_ID commander_id();
+	ALife::WorldEntityId commander_world_id() const;
 	MEMBERS const& squad_members() const;
 	u32 npc_count() const;
 	void clear_location_types();

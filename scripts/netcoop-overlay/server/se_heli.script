@@ -1,0 +1,114 @@
+---------------------------------------------------------------------
+--'Helicopter
+-- edited by Alundaio for smart_terrain usage 
+
+-- class has no update function, need to spoof this in actor update
+se_helicopters = {}
+
+class "se_heli" (cse_alife_helicopter)
+function se_heli:__init (section) super (section)
+
+end
+
+function se_heli:on_register()
+	cse_alife_helicopter.on_register(self)
+	-- Проверяем кастомдату обьекта на наличие стори айди.
+	SendScriptCallback("server_entity_on_register",self,"se_heli")
+	if self._wid_migrate_pending and wid_migrate_ref then
+		self._wid_migrate_pending = nil
+		self.assigned_target_id = wid_migrate_ref(self.assigned_target_id)
+		self.current_target_id = wid_migrate_ref(self.current_target_id)
+		self.m_smart_terrain_id = wid_migrate_ref(self.m_smart_terrain_id)
+		self.respawn_point_id = wid_migrate_ref(self.respawn_point_id)
+	end
+	local k = world_entity_key and world_entity_key(self) or self.id
+	if k then se_helicopters[k] = self end
+	self.player_id = ini_sys:r_string_ex(self:section_name(),"player_id") or "heli"
+	self.community = ini_sys:r_string_ex(self:section_name(),"faction") or "heli"
+end
+
+function se_heli:on_unregister()
+	SendScriptCallback("server_entity_on_unregister",self,"se_heli")
+	local k = world_entity_key and world_entity_key(self)
+	if k then se_helicopters[k] = nil end
+	if self.id < 65535 then se_helicopters[self.id] = nil end
+
+	--printf("unregister heli %s",self.respawn_point_id)
+	if (self.respawn_point_id and self.respawn_point_prop_section) then
+		local smart = alife_object(self.respawn_point_id)
+		if smart == nil then
+			return
+		end
+		smart.already_spawned[self.respawn_point_prop_section].num = smart.already_spawned[self.respawn_point_prop_section].num - 1
+	end
+	local strn_id = self.m_smart_terrain_id
+	if strn_id and strn_id ~= 65535 then
+		local smart = alife_object(strn_id)
+		if smart ~= nil then
+			smart:unregister_npc(self)
+		end
+	end
+	
+	cse_alife_helicopter.on_unregister(self)
+end
+
+function se_heli:can_switch_online()
+	return cse_alife_helicopter.can_switch_online(self)
+end 
+
+function se_heli:clear_smart_terrain()
+	self.m_smart_terrain_id = nil
+	local st = db.storage[self.id]
+	if (st and st.object) then
+		xr_logic.reset_logic(st.object,st)
+	end
+end
+
+local HELI_WID7_MAGIC = 0x57494437
+function se_heli:STATE_Write(packet)
+	cse_alife_helicopter.STATE_Write(self,packet)
+	if (self.respawn_point_prop_section) then
+		packet:w_u16(65535)
+		packet:w_u16(65535)
+		packet:w_u16(65535)
+		packet:w_u16(65535)
+		packet:w_stringZ(tostring(self.respawn_point_prop_section))
+		packet:w_u32(HELI_WID7_MAGIC)
+		packet:w_stringZ(tostring(self.assigned_target_id or "nil"))
+		packet:w_stringZ(tostring(self.current_target_id or "nil"))
+		packet:w_stringZ(tostring(self.m_smart_terrain_id or "nil"))
+		packet:w_stringZ(tostring(self.respawn_point_id or "nil"))
+	end
+end 
+
+function se_heli:STATE_Read(packet,size)
+	cse_alife_helicopter.STATE_Read(self, packet, size)
+	if (packet:r_elapsed() > 0) then
+		self.assigned_target_id = packet:r_u16()
+		if (self.assigned_target_id == 65535) then self.assigned_target_id = nil end
+		self.current_target_id = packet:r_u16()
+		if (self.current_target_id == 65535) then self.current_target_id = nil end
+		self.m_smart_terrain_id = packet:r_u16()
+		if (self.m_smart_terrain_id == 65535) then self.m_smart_terrain_id = nil end
+		self.respawn_point_id = packet:r_u16()
+		if (self.respawn_point_id == 65535) then self.respawn_point_id = nil end
+		self.respawn_point_prop_section = packet:r_stringZ()
+		if (self.respawn_point_prop_section == "nil") then self.respawn_point_prop_section = nil end
+		if (packet:r_elapsed() >= 4 and packet:r_u32() == HELI_WID7_MAGIC) then
+			local function rs()
+				local s = packet:r_stringZ()
+				return (s ~= "nil" and s ~= "") and s or nil
+			end
+			self.assigned_target_id = rs()
+			self.current_target_id = rs()
+			self.m_smart_terrain_id = rs()
+			self.respawn_point_id = rs()
+		else
+			self._wid_migrate_pending = true
+		end
+	end
+end
+
+function se_heli:keep_saved_data_anyway()
+	return true
+end

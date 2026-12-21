@@ -109,6 +109,8 @@ void xrServer::Perform_connect_spawn(CSE_Abstract* E, xrClientData* CL, NET_Pack
 	}
 	//-----------------------------------------------------
 	E->s_flags = save;
+	// Protocol v3: late-joining clients receive (NetEntityId, generation, WorldEntityId) before M_SPAWN.
+	SendSlotGenerationTo(CL->ID, E);
 	SendTo(CL->ID, P, net_flags(TRUE,TRUE));
 	E->net_Processed = TRUE;
 }

@@ -21,7 +21,7 @@ namespace
 			return existing_wid;
 		if (old_id == INVALID_NET_ENTITY_ID)
 			return INVALID_WORLD_ENTITY_ID;
-		if (CSE_ALifeDynamicObject* obj = reg.object(old_id, true))
+		if (CSE_ALifeDynamicObject* obj = reg.object_by_net_id(old_id, true))
 			return obj->m_world_id;
 		return INVALID_WORLD_ENTITY_ID;
 	}
@@ -81,11 +81,10 @@ void CALifeObjectRegistry::save(
 	memory_stream.w_u16(u16(tNetPacket.B.count));
 	memory_stream.w(tNetPacket.B.data, tNetPacket.B.count);
 
-	ALife::OBJECT_VECTOR::const_iterator I = object->children.begin();
-	ALife::OBJECT_VECTOR::const_iterator E = object->children.end();
-	for (; I != E; ++I)
+	// Traverse permanent 64-bit child links (works for both online and offline objects).
+	for (ALife::WorldEntityId child_wid : object->m_children_world_ids)
 	{
-		CSE_ALifeDynamicObject* child = this->object(*I, true);
+		CSE_ALifeDynamicObject* child = this->object_by_world_id(child_wid, true);
 		if (!child)
 			continue;
 
@@ -220,11 +219,8 @@ void CALifeObjectRegistry::save_world_id_chunk(
 		{
 			for (const auto& entry : group_oo->squad_members())
 			{
-				const WorldEntityId mw = entry.second && entry.second->m_world_id != INVALID_WORLD_ENTITY_ID
-					? entry.second->m_world_id
-					: resolve_current_wid(*this, entry.first, INVALID_WORLD_ENTITY_ID);
-				if (mw != INVALID_WORLD_ENTITY_ID)
-					group_oo_wids.push_back(mw);
+				if (entry.first != INVALID_WORLD_ENTITY_ID)
+					group_oo_wids.push_back(entry.first);
 			}
 			if (!group_oo_wids.empty())
 				mask |= WID_FLAG_ONLINE_OFFLINE_MEMBERS;
@@ -276,20 +272,22 @@ void CALifeObjectRegistry::save(IWriter& memory_stream)
 	xr_vector<CSE_ALifeDynamicObject*> saved_order;
 	saved_order.reserve(m_objects.size());
 
+	// Ordered by WorldEntityId: STORY_ACTOR_WORLD_ENTITY_ID (1) is emitted first.
 	OBJECT_REGISTRY::iterator I = m_objects.begin();
 	OBJECT_REGISTRY::iterator E = m_objects.end();
 	for (; I != E; ++I)
 	{
-		if (!(*I).second->can_save())
+		CSE_ALifeDynamicObject* obj = (*I).second;
+		if (!obj->can_save())
 			continue;
 
-		if ((*I).second->redundant())
+		if (obj->redundant())
 			continue;
 
-		if ((*I).second->ID_Parent != 0xffff)
+		if (obj->m_parent_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 			continue;
 
-		save(memory_stream, (*I).second, object_count, saved_order);
+		save(memory_stream, obj, object_count, saved_order);
 	}
 
 	u32 last_position = memory_stream.tell();
@@ -447,8 +445,6 @@ void CALifeObjectRegistry::load_world_id_chunk(
 	m_world_id_counter.restore(saved_next, max_loaded);
 	if (any_deferred_subclass)
 	{
-		// Offline-migrated v7 save: preserve all pre-assigned 64-bit WorldEntityIds (including > 2^32)
-		// and complete Pass 2 for subclass fields & registries via C++ deserializers.
 		m_legacy_remap.clear();
 		for (CSE_ALifeDynamicObject* obj : loaded_order)
 		{
@@ -494,15 +490,8 @@ void CALifeObjectRegistry::load_world_id_chunk(
 					monster_base->m_spec_object_world_id = m_legacy_remap.resolve(monster_base->m_spec_object_id);
 			if (auto* group_oo = obj->cast_online_offline_group())
 			{
-				if (group_oo->m_member_world_ids.empty() && !group_oo->squad_members().empty())
-				{
-					for (const auto& entry : group_oo->squad_members())
-					{
-						const WorldEntityId mw = m_legacy_remap.resolve(entry.first);
-						if (mw != INVALID_WORLD_ENTITY_ID)
-							group_oo->m_member_world_ids.push_back(mw);
-					}
-				}
+				if (group_oo->m_member_world_ids.empty() && !group_oo->m_legacy_member_ids.empty())
+					m_legacy_remap.resolve_vector(group_oo->m_legacy_member_ids, group_oo->m_member_world_ids);
 			}
 		}
 		m_loaded_legacy_v6 = true;
@@ -528,7 +517,7 @@ void CALifeObjectRegistry::migrate_legacy_v6_two_pass(const xr_vector<CSE_ALifeD
 	{
 		if (!obj)
 			continue;
-		const bool is_story_actor = (obj->ID == 0) || (smart_cast<CSE_ALifeCreatureActor*>(obj) != nullptr && obj->ID == 0);
+		const bool is_story_actor = (obj->ID == 0);
 		obj->m_world_id = m_legacy_remap.register_legacy_object(obj->ID, is_story_actor, m_world_id_counter);
 	}
 
@@ -561,15 +550,7 @@ void CALifeObjectRegistry::migrate_legacy_v6_two_pass(const xr_vector<CSE_ALifeD
 		if (auto* monster_base = smart_cast<CSE_ALifeMonsterBase*>(obj))
 			monster_base->m_spec_object_world_id = m_legacy_remap.resolve(monster_base->m_spec_object_id);
 		if (auto* group_oo = obj->cast_online_offline_group())
-		{
-			group_oo->m_member_world_ids.clear();
-			for (const auto& entry : group_oo->squad_members())
-			{
-				const WorldEntityId mw = m_legacy_remap.resolve(entry.first);
-				if (mw != INVALID_WORLD_ENTITY_ID)
-					group_oo->m_member_world_ids.push_back(mw);
-			}
-		}
+			m_legacy_remap.resolve_vector(group_oo->m_legacy_member_ids, group_oo->m_member_world_ids);
 	}
 
 	Msg("* [Lost Zone][wid] migrated legacy v6 save (2-pass): %zu objects, %llu links rewritten, %llu dangling refs cleared, next_world_id=%llu",
@@ -585,7 +566,7 @@ void CALifeObjectRegistry::load(IReader& file_stream, u32 save_version)
 	R_ASSERT2(file_stream.find_chunk(OBJECT_CHUNK_DATA), "Can't find chunk OBJECT_CHUNK_DATA!");
 
 	m_objects.clear();
-	m_objects_by_world_id.clear();
+	m_online_by_net_id.clear();
 	m_legacy_remap.clear();
 	m_loaded_legacy_v6 = (save_version < ALIFE_VERSION);
 
@@ -608,12 +589,20 @@ void CALifeObjectRegistry::load(IReader& file_stream, u32 save_version)
 		migrate_legacy_v6_two_pass(loaded_order);
 	}
 
+	// Stage B: Offline A-Life objects do NOT reserve NetEntityId (u16) slots.
+	// Reset transient online u16 IDs before registering into WorldEntityId-keyed A-Life registries.
 	for (CSE_ALifeDynamicObject* obj : loaded_order)
 	{
 		if (!obj)
 			continue;
+		obj->ID = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		obj->ID_Parent = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		obj->ID_Phantom = lostzone::world_id::INVALID_NET_ENTITY_ID;
+		obj->children.clear();
+		obj->m_net_generation = 0;
+		obj->m_bOnline = false;
 		add(obj);
 	}
 
-	Msg("* %d objects are successfully loaded", m_objects.size());
+	Msg("* %d objects are successfully loaded (0 offline NetEntityIds reserved)", m_objects.size());
 }

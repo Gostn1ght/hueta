@@ -98,11 +98,11 @@ void CALifeMonsterBrain::on_location_change()
 
 IC CSE_ALifeSmartZone& CALifeMonsterBrain::smart_terrain()
 {
-	VERIFY(object().m_smart_terrain_id != 0xffff);
-	if (m_smart_terrain && (object().m_smart_terrain_id == m_smart_terrain->ID))
+	VERIFY(object().m_smart_terrain_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID);
+	if (m_smart_terrain && (object().m_smart_terrain_world_id == m_smart_terrain->m_world_id))
 		return (*m_smart_terrain);
 
-	m_smart_terrain = ai().alife().smart_terrains().object(object().m_smart_terrain_id);
+	m_smart_terrain = ai().alife().smart_terrains().object(object().m_smart_terrain_world_id);
 	VERIFY(m_smart_terrain);
 	return (*m_smart_terrain);
 }
@@ -117,7 +117,7 @@ void CALifeMonsterBrain::process_task()
 
 void CALifeMonsterBrain::select_task()
 {
-	if (object().m_smart_terrain_id != 0xffff)
+	if (object().m_smart_terrain_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 		return;
 
 	if (!can_choose_alife_tasks())
@@ -142,11 +142,12 @@ void CALifeMonsterBrain::select_task()
 		if (value > best_value)
 		{
 			best_value = value;
+			object().m_smart_terrain_world_id = (*I).second->m_world_id;
 			object().m_smart_terrain_id = (*I).second->ID;
 		}
 	}
 
-	if (object().m_smart_terrain_id != 0xffff)
+	if (object().m_smart_terrain_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 	{
 		smart_terrain().register_npc(&object());
 		m_last_search_time = 0;
@@ -169,7 +170,7 @@ void CALifeMonsterBrain::update()
 
 	select_task();
 
-	if (object().m_smart_terrain_id != 0xffff)
+	if (object().m_smart_terrain_world_id != lostzone::world_id::INVALID_WORLD_ENTITY_ID)
 		process_task();
 	else
 		default_behaviour();

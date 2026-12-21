@@ -20,9 +20,9 @@ void CALifeGroupRegistry::add(CSE_ALifeDynamicObject* object)
 	if (!group)
 		return;
 
-	OBJECTS::const_iterator I = objects().find(group->ID);
+	OBJECTS::const_iterator I = objects().find(group->m_world_id);
 	VERIFY(I == objects().end());
-	m_objects.insert(std::make_pair(group->ID, group));
+	m_objects.insert(std::make_pair(group->m_world_id, group));
 }
 
 void CALifeGroupRegistry::remove(CSE_ALifeDynamicObject* object)
@@ -31,12 +31,12 @@ void CALifeGroupRegistry::remove(CSE_ALifeDynamicObject* object)
 	if (!group)
 		return;
 
-	OBJECTS::iterator I = m_objects.find(group->ID);
+	OBJECTS::iterator I = m_objects.find(group->m_world_id);
 	VERIFY(I != m_objects.end());
 	m_objects.erase(I);
 }
 
-CALifeGroupRegistry::OBJECT& CALifeGroupRegistry::object(const ALife::_OBJECT_ID& id) const
+CALifeGroupRegistry::OBJECT& CALifeGroupRegistry::object(ALife::WorldEntityId id) const
 {
 	OBJECTS::const_iterator I = objects().find(id);
 	VERIFY(I != objects().end());

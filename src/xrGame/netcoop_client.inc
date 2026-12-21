@@ -247,6 +247,9 @@ static LPCSTR client_connection_login()
 void client_write_auth(NET_Packet& P)
 {
 	client_load_credentials();
+	// Protocol v3 header (WorldEntityId + slot-generation fencing; explicitly incompatible with v2).
+	P.w_u32(lostzone::world_id::NET_AUTH_PROTO_MAGIC);
+	P.w_u16(static_cast<u16>(lostzone::world_id::NET_PROTOCOL_VERSION_WORLD_ID));
     const bool cloud = firebase_enabled() && !s_firebase_session.id.empty();
 	P.w_u8(cloud ? 3 : s_client_register ? auth_register : auth_login);
 	P.w_stringZ(client_connection_login());

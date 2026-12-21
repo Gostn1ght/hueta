@@ -142,6 +142,7 @@ jobs:
           python scripts/check-player-pose-basis.py
           python scripts/check-netcoop-artefacts.py
           python scripts/check-netcoop-artefact-hunt.py
+          python scripts/check-netcoop-world-entity-id-lua.py
           python scripts/check-netcoop-master.py
           python scripts/check-netcoop-barter.py
           python scripts/check-netcoop-barter-client.py

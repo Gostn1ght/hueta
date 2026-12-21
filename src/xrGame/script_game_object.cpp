@@ -50,6 +50,9 @@
 #include "player_hud.h"
 #include "script_attachment_manager.h"
 #include "CustomDevice.h"
+#include "alife_simulator.h"
+#include "alife_object_registry.h"
+#include "xrServer_Objects_ALife.h"
 
 class CScriptBinderObject;
 
@@ -109,6 +112,20 @@ BIND_FUNCTION10(&object(), CScriptGameObject::Position, CGameObject, Position, F
 BIND_FUNCTION10(&object(), CScriptGameObject::Direction, CGameObject, Direction, Fvector, Fvector());
 BIND_FUNCTION10(&object(), CScriptGameObject::Mass, CPhysicsShellHolder, GetMass, float, float(-1));
 BIND_FUNCTION10(&object(), CScriptGameObject::ID, CGameObject, ID, u16, u16(-1));
+
+xr_string CScriptGameObject::world_id() const
+{
+	const u16 net_id = object().ID();
+	ALife::WorldEntityId wid = Level().slot_world_id(net_id);
+	if (wid == lostzone::world_id::INVALID_WORLD_ENTITY_ID && ai().get_alife())
+	{
+		if (CSE_ALifeDynamicObject* se = ai().alife().objects().object_by_net_id(net_id, true))
+			wid = se->m_world_id;
+	}
+	char buf[24];
+	lostzone::world_id::format_world_id(wid, buf, sizeof(buf));
+	return xr_string(buf);
+}
 BIND_FUNCTION10(&object(), CScriptGameObject::getVisible, CGameObject, getVisible, BOOL, FALSE);
 //BIND_FUNCTION01	(&object(),	CScriptGameObject::setVisible,			CGameObject,	setVisible,			BOOL,							BOOL);
 BIND_FUNCTION10(&object(), CScriptGameObject::getEnabled, CGameObject, getEnabled, BOOL, FALSE);
