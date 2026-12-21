@@ -25,12 +25,15 @@ legacy = (update[:begin] + old_loop + update[end:]).replace("CDialogHolder::OnFr
 source = r'''
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <functional>
 #include <iostream>
 #include <string>
 #include <vector>
 template<class T>using xr_vector=std::vector<T>;
+template<class To,class From>To smart_cast(From p){return dynamic_cast<To>(p);}
 std::vector<std::string> trace;
+struct CDialogHolder;
 struct CUIWindow {
  std::string name;bool enabled=true,shown=false;std::function<void()> callback;
  explicit CUIWindow(std::string n):name(std::move(n)){}
@@ -38,17 +41,26 @@ struct CUIWindow {
  bool IsEnabled()const{return enabled;}void Show(bool value){shown=value;}
  void Update(){trace.push_back(name);auto local=callback;if(local)local();}
 };
-struct CUIDialogWnd:CUIWindow {using CUIWindow::CUIWindow;};
+struct CUIDialogWnd:CUIWindow {
+ using CUIWindow::CUIWindow;
+ CDialogHolder* holder=nullptr;
+ CDialogHolder* GetHolder()const{return holder;}
+ void SetHolder(CDialogHolder* h){holder=h;}
+};
+struct recvItem {
+ CUIDialogWnd* m_item;
+ recvItem(CUIDialogWnd* p=nullptr):m_item(p){}
+};
 struct dlgItem {CUIWindow* wnd;bool enabled=true;explicit dlgItem(CUIWindow* p):wnd(p){}
  bool operator<(const dlgItem& o)const{return int(enabled)>int(o.enabled);}};
 bool operator==(const dlgItem& a,const dlgItem& b){return a.wnd==b.wnd && a.enabled==b.enabled;}
 struct Cursor {int hidden=0;void Hide(){++hidden;}} cursor;
 Cursor& GetUICursor(){return cursor;}
 struct CDialogHolder {
- xr_vector<CUIDialogWnd*> m_input_receivers;
+ xr_vector<recvItem> m_input_receivers;
  xr_vector<dlgItem> m_dialogsToRender,m_dialogsToRender_new;
  bool m_b_in_update=false;
- CUIDialogWnd* TopInputReceiver(){return m_input_receivers.empty()?nullptr:m_input_receivers.back();}
+ CUIDialogWnd* TopInputReceiver(){return m_input_receivers.empty()?nullptr:m_input_receivers.back().m_item;}
  void OnFrame();void OnFrame_legacy();void CleanInternals();void AddDialogToRender(CUIWindow*);
 };
 ''' + update + clear + add + legacy + r'''

@@ -24,6 +24,9 @@ int g_netcoop_interp_ms = 100;
 int g_netcoop_metrics = 1;
 int g_netcoop_player_predict = 0;
 
+extern bool g_bDisableAllInput;
+extern bool g_block_all_except_movement;
+
 namespace netcoop
 {
 void client_on_physics(NET_Packet& P)
@@ -698,10 +701,8 @@ bool client_death_key(int key)
 
 void client_sync_reset()
 {
-    extern bool g_bDisableAllInput;
-    extern bool g_block_all_except_movement;
-    g_bDisableAllInput = false;
-    g_block_all_except_movement = false;
+    ::g_bDisableAllInput = false;
+    ::g_block_all_except_movement = false;
     corpse_drag_client_state(false);
     s_client_perf_supported=false;
     // A different location server has a different time origin. Its first
