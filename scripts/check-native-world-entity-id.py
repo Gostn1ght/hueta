@@ -65,6 +65,17 @@ static void test_decimal_codec_and_high_64bit()
 	}
 	// Distinct strings above 2^53 stay distinct
 	assert(format_world_id_str((1ull << 53)) != format_world_id_str((1ull << 53) + 1ull));
+	// Zero-allocation luabind LPCSTR formatter
+	assert(std::string(format_world_id_cstr(INVALID_WORLD_ENTITY_ID)).empty());
+	const char* c1 = format_world_id_cstr((1ull << 53));
+	const char* c2 = format_world_id_cstr((1ull << 53) + 1ull);
+	assert(std::string(c1) == "9007199254740992");
+	assert(std::string(c2) == "9007199254740993");
+	for (int i = 0; i < 40; ++i)
+	{
+		const WorldEntityId v = (1ull << 32) + static_cast<WorldEntityId>(i);
+		assert(parse_world_id(format_world_id_cstr(v), parsed) && parsed == v);
+	}
 }
 
 static void test_monotonic_counter_restore_and_cross_world()

@@ -114,11 +114,19 @@ local function trunk_items(box)
 end
 
 -- The engine: the car as text for the target server; "" when it cannot go.
+local function world_tag_u32(name)
+	local h = 2166136261
+	for i = 1, #(name or "") do
+		h = (h * 16777619 + string.byte(name, i)) % 4294967295
+	end
+	return h == 0 and 1 or h
+end
+
 function capture(car_id)
 	car_id = tonumber(car_id)
 	local se = car_id and alife_object(car_id)
 	if not (se and netcoop_transit and netcoop_transit.serialize) then return "" end
-	local origin_world = (se.origin_world_id and se:origin_world_id() ~= "" and se:origin_world_id()) or (level and level.name and level.name()) or ""
+	local origin_world = (se.origin_world_id and se:origin_world_id() ~= 0 and se:origin_world_id()) or world_tag_u32(level and level.name and level.name() or "")
 	local origin_wid = (se.origin_world_entity_id and se:origin_world_entity_id() ~= "" and se:origin_world_entity_id()) or (se.world_id and se:world_id()) or ""
 	local record = { v = 1, section = se:section_name(), origin_world = origin_world, origin_wid = origin_wid, trunk = {} }
 	local list = trunks()
@@ -175,7 +183,7 @@ function restore(text, x, y, z, game_vertex)
 	local sim = alife()
 	local se = sim:create(record.section, pos, lvid, game_vertex)
 	if not se then return 0 end
-	if se.set_origin_world and type(record.origin_world) == "string" and record.origin_world ~= "" and type(record.origin_wid) == "string" and record.origin_wid ~= "" then
+	if se.set_origin_world and type(record.origin_world) == "number" and record.origin_world > 0 and type(record.origin_wid) == "string" and record.origin_wid ~= "" then
 		se:set_origin_world(record.origin_world, record.origin_wid)
 	end
 	if type(record.trunk) == "table" and #record.trunk > 0 then

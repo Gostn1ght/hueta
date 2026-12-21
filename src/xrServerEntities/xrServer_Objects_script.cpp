@@ -31,20 +31,16 @@ CScriptIniFile* get_spawn_ini(CSE_Abstract* abstract)
 
 // Lossless canonical decimal string exports for 64-bit WorldEntityId.
 // Never pass u64 through Lua number (double) where integers > 2^53 lose precision.
-xr_string get_world_id_str(const CSE_Abstract* abstract)
+LPCSTR get_world_id_str(const CSE_Abstract* abstract)
 {
 	if (!abstract) return "";
-	char buf[24];
-	lostzone::world_id::format_world_id(abstract->m_world_id, buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(abstract->m_world_id);
 }
 
-xr_string get_parent_world_id_str(const CSE_Abstract* abstract)
+LPCSTR get_parent_world_id_str(const CSE_Abstract* abstract)
 {
 	if (!abstract) return "";
-	char buf[24];
-	lostzone::world_id::format_world_id(abstract->m_parent_world_id, buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(abstract->m_parent_world_id);
 }
 
 u16 get_net_id(const CSE_Abstract* abstract)
@@ -62,12 +58,10 @@ u32 get_origin_world_id(const CSE_Abstract* abstract)
 	return abstract ? abstract->m_origin_world_id : 0u;
 }
 
-xr_string get_origin_world_entity_id_str(const CSE_Abstract* abstract)
+LPCSTR get_origin_world_entity_id_str(const CSE_Abstract* abstract)
 {
 	if (!abstract) return "";
-	char buf[24];
-	lostzone::world_id::format_world_id(abstract->m_origin_world_entity_id, buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(abstract->m_origin_world_entity_id);
 }
 
 bool set_origin_world(CSE_Abstract* abstract, u32 origin_world_id, LPCSTR origin_wid_str)

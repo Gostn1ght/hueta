@@ -113,7 +113,7 @@ BIND_FUNCTION10(&object(), CScriptGameObject::Direction, CGameObject, Direction,
 BIND_FUNCTION10(&object(), CScriptGameObject::Mass, CPhysicsShellHolder, GetMass, float, float(-1));
 BIND_FUNCTION10(&object(), CScriptGameObject::ID, CGameObject, ID, u16, u16(-1));
 
-xr_string CScriptGameObject::world_id() const
+LPCSTR CScriptGameObject::world_id() const
 {
 	const u16 net_id = object().ID();
 	ALife::WorldEntityId wid = Level().slot_world_id(net_id);
@@ -122,9 +122,7 @@ xr_string CScriptGameObject::world_id() const
 		if (CSE_ALifeDynamicObject* se = ai().alife().objects().object_by_net_id(net_id, true))
 			wid = se->m_world_id;
 	}
-	char buf[24];
-	lostzone::world_id::format_world_id(wid, buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(wid);
 }
 BIND_FUNCTION10(&object(), CScriptGameObject::getVisible, CGameObject, getVisible, BOOL, FALSE);
 //BIND_FUNCTION01	(&object(),	CScriptGameObject::setVisible,			CGameObject,	setVisible,			BOOL,							BOOL);

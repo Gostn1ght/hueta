@@ -57,21 +57,17 @@ CSE_ALifeDynamicObject* alife_object_by_world_id(const CALifeSimulator* self, LP
 	return (self->objects().object_by_world_id(wid, true));
 }
 
-xr_string alife_next_world_id(const CALifeSimulator* self)
+LPCSTR alife_next_world_id(const CALifeSimulator* self)
 {
 	VERIFY(self);
-	char buf[24];
-	lostzone::world_id::format_world_id(self->objects().world_id_counter().next_id(), buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(self->objects().world_id_counter().next_id());
 }
 
-xr_string alife_migrated_world_id(const CALifeSimulator* self, u16 legacy_id)
+LPCSTR alife_migrated_world_id(const CALifeSimulator* self, u16 legacy_id)
 {
 	VERIFY(self);
 	const ALife::WorldEntityId wid = self->objects().legacy_remap().resolve_readonly(legacy_id);
-	char buf[24];
-	lostzone::world_id::format_world_id(wid, buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(wid);
 }
 
 bool alife_loading_legacy_save(const CALifeSimulator* self)
@@ -735,9 +731,9 @@ u32 alife_object_count(const CALifeSimulator* self)
 			continue;
 		lostzone::world_id::format_world_id(wid, buf, sizeof(buf));
 		if (keytable)
-			result[buf] = true;
+			result[static_cast<LPCSTR>(buf)] = true;
 		else
-			result[i++] = xr_string(buf);
+			result[i++] = static_cast<LPCSTR>(buf);
 	}
 	return result;
 }
@@ -760,7 +756,7 @@ u32 alife_object_count(const CALifeSimulator* self)
 		if (keytable)
 		{
 			lostzone::world_id::format_world_id(wid, buf, sizeof(buf));
-			result[buf] = obj;
+			result[static_cast<LPCSTR>(buf)] = obj;
 		}
 		else
 		{
@@ -787,7 +783,7 @@ xr_vector<u16>& get_children(const CALifeSimulator *self, CSE_Abstract *object)
 	for (ALife::WorldEntityId child_wid : object->m_children_world_ids)
 	{
 		lostzone::world_id::format_world_id(child_wid, buf, sizeof(buf));
-		result[idx++] = xr_string(buf);
+		result[idx++] = static_cast<LPCSTR>(buf);
 	}
 	return result;
 }
@@ -810,7 +806,7 @@ xr_vector<u16>& get_children(const CALifeSimulator *self, CSE_Abstract *object)
 	result["alife_total"] = static_cast<u32>(self->objects().objects().size());
 	char buf[24];
 	lostzone::world_id::format_world_id(self->objects().world_id_counter().next_id(), buf, sizeof(buf));
-	result["next_world_id"] = xr_string(buf);
+	result["next_world_id"] = static_cast<LPCSTR>(buf);
 	return result;
 }
 

@@ -35,12 +35,10 @@ void clear_smart_terrain(CSE_ALifeMonsterAbstract* monster)
 	monster->m_smart_terrain_world_id = lostzone::world_id::INVALID_WORLD_ENTITY_ID;
 }
 
-xr_string smart_terrain_world_id(const CSE_ALifeMonsterAbstract* monster)
+LPCSTR smart_terrain_world_id(const CSE_ALifeMonsterAbstract* monster)
 {
 	if (!monster) return "";
-	char buf[24];
-	lostzone::world_id::format_world_id(monster->m_smart_terrain_world_id, buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(monster->m_smart_terrain_world_id);
 }
 
 void set_smart_terrain_world_id(CSE_ALifeMonsterAbstract* monster, LPCSTR wid_str)
@@ -53,12 +51,10 @@ void set_smart_terrain_world_id(CSE_ALifeMonsterAbstract* monster, LPCSTR wid_st
 		monster->m_smart_terrain_world_id = wid;
 }
 
-xr_string group_world_id(const CSE_ALifeMonsterAbstract* monster)
+LPCSTR group_world_id(const CSE_ALifeMonsterAbstract* monster)
 {
 	if (!monster) return "";
-	char buf[24];
-	lostzone::world_id::format_world_id(monster->m_group_world_id, buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(monster->m_group_world_id);
 }
 
 void smart_terrain_task_activate(CSE_ALifeMonsterAbstract* monster)

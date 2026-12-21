@@ -94,6 +94,17 @@ inline std::string format_world_id_str(WorldEntityId id)
 	return std::string(buf, n);
 }
 
+// Zero-allocation C-string formatter for X-Ray luabind (which converts LPCSTR natively,
+// unlike xr_string which uses xalloc<char> and has no luabind converter).
+inline const char* format_world_id_cstr(WorldEntityId id) noexcept
+{
+	thread_local char ring[32][24];
+	thread_local unsigned idx = 0;
+	char* slot = ring[idx++ & 31u];
+	format_world_id(id, slot, 24);
+	return slot;
+}
+
 // Strict canonical decimal parser for u64 WorldEntityId.
 // Rejects null, empty, "0", leading zeros ("01"), whitespace, signs,
 // non-digits, and values exceeding UINT64_MAX.

@@ -165,6 +165,13 @@ local function item_parent_key(se)
     if se.parent_id and se.parent_id ~= 65535 then return se.parent_id end
     return nil
 end
+local function world_tag_u32(name)
+    local h = 2166136261
+    for i = 1, #(name or "") do
+        h = (h * 16777619 + string.byte(name, i)) % 4294967295
+    end
+    return h == 0 and 1 or h
+end
 local function entity_state(se)
     local state = storage()
     local sk = se_key(se)
@@ -185,7 +192,7 @@ local function entity_state(se)
         end
     end
     assert(not (db and db.storage and se.id and se.id < 65535 and db.storage[se.id]), "online entity cannot transfer")
-    local origin_world = (se.origin_world_id and se:origin_world_id() ~= "" and se:origin_world_id()) or (level and level.name and level.name()) or ""
+    local origin_world = (se.origin_world_id and se:origin_world_id() ~= 0 and se:origin_world_id()) or world_tag_u32(level and level.name and level.name() or "")
     local origin_wid = (se.origin_world_entity_id and se:origin_world_entity_id() ~= "" and se:origin_world_entity_id()) or (se.world_id and se:world_id()) or ""
     return {id = sk, pid = saved.netcoop_persistent_id, origin_world = origin_world, origin_wid = origin_wid,
         se = saved, game = state.game_object[sk] or (se.id and se.id < 65535 and state.game_object[se.id]) or {}}
@@ -414,7 +421,7 @@ local function restore_lua(saved, se)
     se_state.netcoop_persistent_id = saved.pid
     local sk = se_key(se)
     state.se_object[sk], state.game_object[sk] = se_state, game_state
-    if se.set_origin_world and type(saved.origin_world) == "string" and saved.origin_world ~= "" and type(saved.origin_wid) == "string" and saved.origin_wid ~= "" then
+    if se.set_origin_world and type(saved.origin_world) == "number" and saved.origin_world > 0 and type(saved.origin_wid) == "string" and saved.origin_wid ~= "" then
         se:set_origin_world(saved.origin_world, saved.origin_wid)
     end
 end

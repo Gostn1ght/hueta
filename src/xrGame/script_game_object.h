@@ -201,7 +201,7 @@ public:
 	_DECLARE_FUNCTION10(Direction, Fvector);
 	_DECLARE_FUNCTION10(Mass, float);
 	_DECLARE_FUNCTION10(ID, u16);
-	xr_string world_id() const;
+	LPCSTR world_id() const;
 	_DECLARE_FUNCTION10(getVisible, BOOL);
 	_DECLARE_FUNCTION10(getEnabled, BOOL);
 	_DECLARE_FUNCTION10(story_id, ALife::_STORY_ID);

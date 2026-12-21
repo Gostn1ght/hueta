@@ -88,12 +88,10 @@ static u16 member_entry_net_id(const CSE_ALifeOnlineOfflineGroup::MEMBERS::value
 	return (entry && entry->second) ? entry->second->ID : lostzone::world_id::INVALID_NET_ENTITY_ID;
 }
 
-static xr_string member_entry_world_id(const CSE_ALifeOnlineOfflineGroup::MEMBERS::value_type* entry)
+static LPCSTR member_entry_world_id(const CSE_ALifeOnlineOfflineGroup::MEMBERS::value_type* entry)
 {
 	if (!entry) return "";
-	char buf[24];
-	lostzone::world_id::format_world_id(entry->first, buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(entry->first);
 }
 
 #ifdef XRGAME_EXPORTS
@@ -111,12 +109,10 @@ static void group_unregister_member_world_id(CSE_ALifeOnlineOfflineGroup* self, 
 		self->unregister_member_wid(wid);
 }
 
-static xr_string group_commander_world_id(const CSE_ALifeOnlineOfflineGroup* self)
+static LPCSTR group_commander_world_id(const CSE_ALifeOnlineOfflineGroup* self)
 {
 	if (!self) return "";
-	char buf[24];
-	lostzone::world_id::format_world_id(self->commander_world_id(), buf, sizeof(buf));
-	return xr_string(buf);
+	return lostzone::world_id::format_world_id_cstr(self->commander_world_id());
 }
 #endif
 
