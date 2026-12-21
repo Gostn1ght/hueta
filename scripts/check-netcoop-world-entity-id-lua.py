@@ -219,8 +219,12 @@ def test_high_64bit_world_ids_and_scoc_migration():
             created_count = created_count + 1
             return box_se
         end
-        _G.alife().set_switch_online_wid = function() end
-        _G.alife().set_switch_offline_wid = function() end
+        _G.alife().set_switch_online = function(self, id, val)
+            assert(type(id) == "string" or type(id) == "number")
+        end
+        _G.alife().set_switch_offline = function(self, id, val)
+            assert(type(id) == "string" or type(id) == "number")
+        end
         local anchored = {}
         _G.netcoop_box_anchor = function(b, c) anchored[b] = c end
 
@@ -264,6 +268,25 @@ def test_high_64bit_world_ids_and_scoc_migration():
         }
         local b2 = netcoop_vehicles.trunk_box(88)
         assert(b2 == 77 and _created_count() == 1, "car trunk must stay bound to permanent WorldEntityId across net-slot change")
+    """)
+
+    # Load actual simulation_objects.script and verify register/unregister/get_server_entity with 64-bit WorldEntityId
+    lua.execute(r"""
+        _G.ini_file = function() return { section_exist = function() return false end, line_count = function() return 0 end } end
+        _G.ini_file_ex = function() return {} end
+        _G.clsid = { online_offline_group_s = 999, script_actor = 998 }
+        _G.xr_logic = { pick_section_from_condlist = function() return "true" end }
+        _G.simulation_objects = {}
+    """)
+    simobj_fn = load_script(lua, "simulation_objects.script")
+    set_env(simobj_fn, lua.globals().simulation_objects)
+    simobj_fn()
+    lua.execute(r"""
+        simulation_objects.register(se_a)
+        assert(simulation_objects.available_by_id["9007199254740993"] == true, "simulation_objects.register must index by WorldEntityId")
+        assert(simulation_objects.get_server_entity("9007199254740993") == se_a)
+        simulation_objects.unregister(se_a)
+        assert(simulation_objects.available_by_id["9007199254740993"] == nil, "simulation_objects.unregister must clear WorldEntityId key")
     """)
 
 

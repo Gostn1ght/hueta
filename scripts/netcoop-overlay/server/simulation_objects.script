@@ -52,12 +52,13 @@ base_smarts = {}
 	-- end
 -- end
 	
-function on_game_start()	
-	local index = 0
-	local function obj_key(se_obj)
+local function obj_key(se_obj)
 	if not se_obj then return nil end
 	return world_entity_key and world_entity_key(se_obj) or se_obj.id
 end
+
+function on_game_start()	
+	local index = 0
 
 local function main_loop()
 		

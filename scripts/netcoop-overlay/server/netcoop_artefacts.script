@@ -255,8 +255,8 @@ function hunt_look(hour)
 			local hk, ak = se_key(best.hunter), se_key(af)
 			local ok_take = false
 			if roll < HUNT.base * best_skill * artefact_danger(af:section_name()) then
-				if type(hk) == "string" and type(ak) == "string" and sim.netcoop_take_offline_wid then
-					ok_take = sim:netcoop_take_offline_wid(hk, ak)
+				if type(hk) == "string" and type(ak) == "string" then
+					ok_take = sim:netcoop_take_offline(hk, ak)
 				else
 					ok_take = sim:netcoop_take_offline(best.hunter.id, af.id)
 				end
@@ -275,7 +275,7 @@ end
 
 function hunt_update()
 	local sim = alife and alife()
-	if not (sim and (sim.netcoop_take_offline_wid or sim.netcoop_take_offline) and netcoop_loot_policy and alife_storage_manager) then return end
+	if not (sim and sim.netcoop_take_offline and netcoop_loot_policy and alife_storage_manager) then return end
 	local m = alife_storage_manager.get_state()
 	local hour = game_hours()
 	m.netcoop_af_hunt = m.netcoop_af_hunt or {}

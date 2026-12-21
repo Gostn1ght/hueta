@@ -68,8 +68,8 @@ function trunk_box(car_id)
 		if pos and se.position and se.position:distance_to_xz(pos) > 30 then
 			local dst = vector():set(pos.x, pos.y - 50, pos.z)
 			local bk = entity_key(se)
-			if type(bk) == "string" and sim.teleport_object_wid then
-				pcall(sim.teleport_object_wid, sim, bk, car:game_vertex_id(), car:level_vertex_id(), dst)
+			if type(bk) == "string" and sim.teleport_object then
+				pcall(sim.teleport_object, sim, bk, car:game_vertex_id(), car:level_vertex_id(), dst)
 			elseif sim.teleport_object then
 				pcall(sim.teleport_object, sim, se.id, car:game_vertex_id(), car:level_vertex_id(), dst)
 			end
@@ -77,9 +77,9 @@ function trunk_box(car_id)
 	end
 	-- Always online, wherever the car drives.
 	local bk = entity_key(se)
-	if type(bk) == "string" and sim.set_switch_online_wid then
-		sim:set_switch_online_wid(bk, true)
-		sim:set_switch_offline_wid(bk, false)
+	if type(bk) == "string" then
+		sim:set_switch_online(bk, true)
+		sim:set_switch_offline(bk, false)
 	else
 		sim:set_switch_online(se.id, true)
 		sim:set_switch_offline(se.id, false)
@@ -192,9 +192,9 @@ function restore(text, x, y, z, game_vertex)
 			local ck = entity_key(se) or se.id
 			local bk = entity_key(box) or box.id
 			trunks()[ck] = bk
-			if type(bk) == "string" and sim.set_switch_online_wid then
-				sim:set_switch_online_wid(bk, true)
-				sim:set_switch_offline_wid(bk, false)
+			if type(bk) == "string" then
+				sim:set_switch_online(bk, true)
+				sim:set_switch_offline(bk, false)
 			else
 				sim:set_switch_online(box.id, true)
 				sim:set_switch_offline(box.id, false)
