@@ -230,7 +230,7 @@ function ensure_missing_campfires()
 
 	ensured_level = lvl
 	if spawned > 0 or skipped > 0 then
-		printf("[Lost Zone][campfire] %s: ensured %d missing campfire(s) (%d already present)", lvl, spawned, skipped)
+		printf("[Lost Zone][campfire] %s: ensured %s missing campfire(s) (%s already present)", tostring(lvl), tostring(spawned), tostring(skipped))
 	end
 	return true
 end
