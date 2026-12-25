@@ -186,24 +186,37 @@ function install()
 	if rawget(_G, "world_entity_key") == nil then
 		_G.world_entity_key = function(obj)
 			if not obj then return nil end
-			if type(obj) == "string" then
+			local t = type(obj)
+			if t == "string" then
 				return (obj ~= "" and obj ~= "nil") and obj or nil
 			end
-			if type(obj) == "number" then
+			if t == "number" then
 				return (obj >= 0 and obj < 65535) and obj or nil
 			end
-			if type(obj.world_id) == "function" then
-				local wid = obj:world_id()
-				if type(wid) == "string" and wid ~= "" then
+			local ok_wf, wf = pcall(function() return obj.world_id end)
+			if ok_wf and type(wf) == "function" then
+				local ok_w, wid = pcall(wf, obj)
+				if ok_w and type(wid) == "string" and wid ~= "" then
 					return wid
 				end
 			end
-			if type(obj.id) == "function" then
-				local nid = obj:id()
-				return (nid and nid < 65535) and nid or nil
+			local ok_if, idf = pcall(function() return obj.id end)
+			if ok_if then
+				if type(idf) == "function" then
+					local ok_i, nid = pcall(idf, obj)
+					return (ok_i and type(nid) == "number" and nid < 65535) and nid or nil
+				end
+				return (type(idf) == "number" and idf < 65535) and idf or nil
 			end
-			local nid = obj.id
-			return (type(nid) == "number" and nid < 65535) and nid or nil
+			return nil
+		end
+	end
+	if type(_G.alife_release_id) == "function" and not _G.__netcoop_release_id_guard then
+		local orig_release_id = _G.alife_release_id
+		_G.__netcoop_release_id_guard = true
+		_G.alife_release_id = function(id)
+			if not id or id == 65535 then return end
+			return orig_release_id(id)
 		end
 	end
 	if rawget(_G, "se_smart_terrain_key") == nil then

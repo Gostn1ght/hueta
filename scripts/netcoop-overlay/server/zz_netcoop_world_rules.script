@@ -211,6 +211,33 @@ function release_foreign_population()
         end
     end
     local members = 0
+    local doomed_parents = {}
+    local doomed_wids = {}
+    for _, squad in ipairs(doomed) do
+        for member in squad:squad_members() do
+            if not (get_object_story_id and get_object_story_id(member.id)) then
+                if member.id and member.id < 65535 then doomed_parents[member.id] = true end
+                local m_se = member.object or (member.id and member.id < 65535 and sim:object(member.id))
+                local wid = m_se and m_se.world_id and m_se:world_id() or nil
+                if wid and wid ~= "" and wid ~= "0" then doomed_wids[wid] = true end
+            end
+        end
+    end
+    -- Release child inventory items of doomed NPCs first so weapons never drop on the ground as orphans.
+    if next(doomed_parents) or next(doomed_wids) then
+        local orphan_items = {}
+        local function collect_child(se)
+            if not se then return end
+            local pid = se.parent_id
+            local pwid = se.parent_world_id and se:parent_world_id() or nil
+            if (pid and pid < 65535 and doomed_parents[pid]) or (pwid and doomed_wids[pwid]) then
+                orphan_items[#orphan_items + 1] = se
+            end
+        end
+        if sim.iterate_objects then sim:iterate_objects(collect_child)
+        else for i = 1, 65534 do collect_child(sim:object(i)) end end
+        for i = 1, #orphan_items do pcall(alife_release, orphan_items[i]) end
+    end
     for _, squad in ipairs(doomed) do
         local ids = {}
         for member in squad:squad_members() do ids[#ids + 1] = member.id end
@@ -262,6 +289,12 @@ local smart_updates_installed = false
 
 function install()
     if not cooperative() then return end
+    -- Disable single-player story mode squads so story NPCs never spawn and later despawn.
+    if db and db.actor and not db.actor:has_info("story_mode_disabled") then
+        db.actor:give_info_portion("story_mode_disabled")
+    elseif give_info and not (has_alife_info and has_alife_info("story_mode_disabled")) then
+        pcall(give_info, "story_mode_disabled")
+    end
     if not smart_updates_installed and AddUniqueCall then
         smart_updates_installed = true
         AddUniqueCall(update_online_smarts)

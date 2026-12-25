@@ -1,0 +1,88 @@
+-- Lost Zone: Authoritative multiplayer NPC combat & witness reaction.
+-- In single-player, GAMMA checks who:id() == AC_ID (0) to trigger hostility and
+-- witness alerts. In multiplayer, real players have dynamic actor IDs (not 0),
+-- so shooting or killing an NPC left nearby squadmates and faction allies passive.
+
+local WITNESS_RADIUS = 55.0
+
+local function is_mp_player(obj)
+	if not obj then return false end
+	local id = obj:id()
+	if not id then return false end
+	if netcoop_players then
+		local list = netcoop_players() or ""
+		for pid in string.gmatch(list, "%d+") do
+			if tonumber(pid) == id then return true end
+		end
+	end
+	return false
+end
+
+local function make_hostile_and_alert(npc, attacker)
+	if not (npc and attacker and npc:alive()) then return end
+	if npc:id() == attacker:id() then return end
+	pcall(function() npc:set_relation(game_object.enemy, attacker) end)
+	pcall(function() npc:force_set_goodwill(-5000, attacker) end)
+	pcall(function() npc:make_object_visible_somewhen(attacker) end)
+	pcall(function() npc:enable_memory_object(attacker, true) end)
+end
+
+local function alert_witnesses(victim, attacker, is_kill)
+	if not (victim and attacker and is_mp_player(attacker)) then return end
+	local v_fac = victim.character_community and victim:character_community() or nil
+	local v_pos = victim:position()
+	local v_squad = get_object_squad and get_object_squad(victim) or nil
+
+	-- 1. Victim itself (if still alive after hit)
+	if victim:alive() then
+		make_hostile_and_alert(victim, attacker)
+	end
+
+	-- 2. Victim's entire squad immediately retaliates
+	if v_squad then
+		for m in v_squad:squad_members() do
+			local obj = m and m.id and level.object_by_id(m.id) or nil
+			if obj and obj:alive() then
+				make_hostile_and_alert(obj, attacker)
+			end
+		end
+	end
+
+	-- 3. Nearby witnesses of the same or allied faction within WITNESS_RADIUS
+	local r2 = WITNESS_RADIUS * WITNESS_RADIUS
+	for id, st in pairs(db.storage or {}) do
+		local npc = level.object_by_id(id)
+		if npc and npc:alive() and IsStalker(npc) and not is_mp_player(npc) and npc:id() ~= victim:id() then
+			if npc:position():distance_to_sqr(v_pos) <= r2 then
+				local n_fac = npc.character_community and npc:character_community() or nil
+				local allied = (v_fac and n_fac == v_fac) or
+					(v_fac and n_fac and game_relations and game_relations.is_factions_friends and game_relations.is_factions_friends(v_fac, n_fac))
+				if allied then
+					make_hostile_and_alert(npc, attacker)
+				end
+			end
+		end
+	end
+
+	-- 4. Update faction goodwill for the attacking player
+	if v_fac and relation_registry and relation_registry.change_community_goodwill then
+		local delta = is_kill and -250 or -60
+		pcall(relation_registry.change_community_goodwill, v_fac, attacker:id(), delta)
+	end
+end
+
+local function on_npc_hit(npc, amount, local_direction, who, bone_index)
+	if not (npc and who and amount and amount > 0) then return end
+	alert_witnesses(npc, who, false)
+end
+
+local function on_npc_death(victim, who)
+	if not (victim and who) then return end
+	alert_witnesses(victim, who, true)
+end
+
+function on_game_start()
+	if netcoop_pure_client and netcoop_pure_client() then return end
+	RegisterScriptCallback("npc_on_hit_callback", on_npc_hit)
+	RegisterScriptCallback("npc_on_death_callback", on_npc_death)
+end

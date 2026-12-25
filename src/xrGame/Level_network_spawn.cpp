@@ -52,12 +52,21 @@ void CLevel::cl_Process_Spawn(NET_Packet& P)
 	// Begin analysis
 	shared_str s_name;
 	P.r_stringZ(s_name);
+	if (!s_name.size())
+	{
+		Msg("! [Lost Zone] cl_Process_Spawn: empty section name in M_SPAWN packet, skipping");
+		return;
+	}
 
 	//Msg("cl_Process_Spawn spawning %s", s_name.c_str());
 
 	// Create DC (xrSE)
 	CSE_Abstract* E = F_entity_Create(*s_name);
-	R_ASSERT2(E, *s_name);
+	if (!E)
+	{
+		Msg("! [Lost Zone] cl_Process_Spawn: unknown section '%s', skipping", *s_name);
+		return;
+	}
 
 
 	E->Spawn_Read(P);

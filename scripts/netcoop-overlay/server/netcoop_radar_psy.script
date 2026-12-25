@@ -353,6 +353,6 @@ function on_game_start()
 		tick_registered = true
 		AddUniqueCall(server_tick)
 	end
-	RegisterScriptCallback("smart_terrain_on_try_respawn", on_smart_try_respawn)
+	RegisterScriptCallback("on_try_respawn", on_smart_try_respawn)
 	RegisterScriptCallback("actor_on_before_hit", on_actor_before_hit)
 end

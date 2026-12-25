@@ -1308,10 +1308,7 @@ void CAI_Stalker::UpdateCL()
 						}
 					}
 
-					const Fmatrix saved_xform = XFORM();
 					Exec_Look(client_update_fdelta());
-					if (netcoop_puppet() && NET_Last.body_yaw_valid)
-						XFORM() = saved_xform;
 				STOP_PROFILE
 
 				START_PROFILE("stalker/client_update/step_manager")
