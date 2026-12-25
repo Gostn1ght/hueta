@@ -211,6 +211,27 @@ local function saved_obj(sim, key, section)
     return se and sec_of(se) == section and se.id or nil
 end
 
+
+local function lz_se_key(se)
+    if not se then return nil end
+    if se.world_id then
+        local wid = se:world_id()
+        if wid and wid ~= "" and wid ~= "0" then return tostring(wid) end
+    end
+    if se.id and se.id < 65535 then return se.id end
+    return nil
+end
+
+local function lz_se_alive(sim, ref)
+    if not (sim and ref) then return nil end
+    if type(ref) == "string" and sim.object_by_world_id then
+        return sim:object_by_world_id(ref)
+    end
+    local n = tonumber(ref)
+    if n and n < 65535 then return sim:object(n) end
+    return nil
+end
+
 local function scan_once(sim)
     if scanned then return end
     scanned = true
@@ -227,7 +248,7 @@ local function scan_once(sim)
         if se then
             local sec = sec_of(se)
             if sec == CAMPFIRE.section then
-                if camp_id == nil then camp_id = se.id elseif camp_id ~= se.id then dubs = dubs + 1 end
+                if camp_id == nil then camp_id = lz_se_key(se) elseif camp_id ~= se.id then dubs = dubs + 1 end
             end
             if sec == CAMP.section and camp_zone_id == nil then
                 camp_zone_id = se.id
@@ -248,7 +269,7 @@ local function scan_once(sim)
 end
 
 local function ensure_campfire(sim, gvid)
-    if camp_id and sim:object(camp_id) then return end
+    if lz_se_alive(sim, camp_id) then return end
     camp_id = nil
     local lvid = level.vertex_id(CAMPFIRE.pos)
     local ok, se = pcall(function()
@@ -266,7 +287,7 @@ local function ensure_campfire(sim, gvid)
             utils_stpk.set_anom_zone_data(data, se)
         end
     end)
-    camp_id = se.id
+    camp_id = lz_se_key(se)
     spots_save(SAVE_CAMP, camp_id)
     say("зона костра создана id=%s", tostring(se.id))
 end
@@ -1156,7 +1177,7 @@ local function repair_sitters()
     repair_at = nil
     if not camp_id then return end
     local sim = alife()
-    local fire = sim and sim:object(camp_id)
+    local fire = lz_se_alive(sim, camp_id)
     if not fire then return end
 
     -- Сначала собираем список, потом обрабатываем: activate_by_section пишет в
@@ -1253,8 +1274,8 @@ local function server_spots_tick()
     if not gvid then return false end
     if not scanned then
         local st = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
-        if st and st[SAVE_CAMP] and sim:object(st[SAVE_CAMP]) then camp_id = st[SAVE_CAMP] end
-        if st and st[SAVE_ZONE] and sim:object(st[SAVE_ZONE]) then camp_zone_id = st[SAVE_ZONE] end
+        if st and st[SAVE_CAMP] and lz_se_alive(sim, st[SAVE_CAMP]) then camp_id = st[SAVE_CAMP] end
+        if st and st[SAVE_ZONE] and lz_se_alive(sim, st[SAVE_ZONE]) then camp_zone_id = st[SAVE_ZONE] end
     end
     scan_once(sim)
     ensure_campfire(sim, gvid)

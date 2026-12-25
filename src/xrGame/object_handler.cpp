@@ -169,7 +169,8 @@ void CObjectHandler::weapon_bones(int& b0, int& b1, int& b2) const
 {
 	CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
 	const bool puppet = planner().object().netcoop_puppet();
-	if (!weapon || !(puppet ? weapon->strapped_mode() : planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped)))
+	if (!weapon || !weapon->can_be_strapped() || !weapon->strap_bone0() || !weapon->strap_bone1() ||
+		!(puppet ? weapon->strapped_mode() : planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped)))
 	{
 		if (weapon && !puppet)
 			weapon->strapped_mode(false);
@@ -184,9 +185,24 @@ void CObjectHandler::weapon_bones(int& b0, int& b1, int& b2) const
 	if (weapon->ID() != m_strap_object_id)
 	{
 		IKinematics* kinematics = smart_cast<IKinematics*>(planner().m_object->Visual());
+		if (!kinematics)
+		{
+			b0 = m_r_hand;
+			b1 = m_r_finger2;
+			b2 = m_l_finger1;
+			return;
+		}
 		m_strap_bone0 = kinematics->LL_BoneID(weapon->strap_bone0());
 		m_strap_bone1 = kinematics->LL_BoneID(weapon->strap_bone1());
 		m_strap_object_id = weapon->ID();
+	}
+
+	if (m_strap_bone0 == BI_NONE || m_strap_bone1 == BI_NONE)
+	{
+		b0 = m_r_hand;
+		b1 = m_r_finger2;
+		b2 = m_l_finger1;
+		return;
 	}
 
 	weapon->strapped_mode(true);

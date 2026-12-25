@@ -25,6 +25,7 @@ bool pred_N(const std::pair<shared_str, u32>& N, LPCSTR B)
 
 u16 CKinematics::LL_BoneID(LPCSTR B)
 {
+	if (!B || !B[0] || !bone_map_N || bone_map_N->empty()) return BI_NONE;
 	accel::iterator I = std::lower_bound(bone_map_N->begin(), bone_map_N->end(), B, pred_N);
 	if (I == bone_map_N->end()) return BI_NONE;
 	if (0 != xr_strcmp(*(I->first), B)) return BI_NONE;
@@ -38,6 +39,7 @@ bool pred_P(const std::pair<shared_str, u32>& N, const shared_str& B)
 
 u16 CKinematics::LL_BoneID(const shared_str& B)
 {
+	if (!B.size() || !bone_map_P || bone_map_P->empty()) return BI_NONE;
 	accel::iterator I = std::lower_bound(bone_map_P->begin(), bone_map_P->end(), B, pred_P);
 	if (I == bone_map_P->end()) return BI_NONE;
 	if (I->first._get() != B._get()) return BI_NONE;

@@ -813,7 +813,7 @@ local function restore()
         local s = state_load(key, "") or ""
         for t in string.gmatch(tostring(s), "[^,]+") do
             local n = tonumber(t)
-            if n and (not validate or (sim and sim:object(n))) then
+            if n and (not validate or lz_se_alive(sim, n)) then
                 out[#out + 1] = n
             end
         end
@@ -835,7 +835,7 @@ local function clear_all()
     for i = 1, #anom_spots do was[#was + 1] = anom_spots[i] end
     local n, m = 0, 0
     for i = 1, #anom_ids do
-        local se = sim:object(anom_ids[i])
+        local se = lz_se_alive(sim, anom_ids[i])
         if se then
             pcall(function() sim:release(se, true) end)
             n = n + 1
@@ -843,7 +843,7 @@ local function clear_all()
     end
     -- Подобранный артефакт не трогаем: у него есть владелец, он уже в рюкзаке.
     for i = 1, #art_ids do
-        local se = sim:object(art_ids[i])
+        local se = lz_se_alive(sim, art_ids[i])
         if se and (se.parent_id == nil or se.parent_id >= 65535) then
             pcall(function() sim:release(se, true) end)
             m = m + 1
@@ -952,13 +952,13 @@ local function spawn_one(item)
         say("!!! не создался %s: %s", tostring(item.sec), tostring(se))
         return false
     end
-    pcall(function() sim:set_switch_offline(se.id, false) end)
+    pcall(function() local k = lz_se_key(se); if k then sim:set_switch_offline(k, false) end end)
     if item.kind == "anom" then
-        anom_ids[#anom_ids + 1] = se.id
+        anom_ids[#anom_ids + 1] = lz_se_key(se)
         anom_spots[#anom_spots + 1] = item.spot
         pcall(function() inject_sphere_shape(se, RADIUS) end)
     else
-        art_ids[#art_ids + 1] = se.id
+        art_ids[#art_ids + 1] = lz_se_key(se)
         say("артефакт %s лёг на точку %s: %s", item.sec, tostring(item.spot),
             string.format("%.1f %.1f %.1f", s[1], s[2], s[3]))
     end
@@ -1017,7 +1017,7 @@ local function check_taken()
     if not sim or #art_ids == 0 then return end
     local left = {}
     for i = 1, #art_ids do
-        local se = sim:object(art_ids[i])
+        local se = lz_se_alive(sim, art_ids[i])
         if se then
             local own = false
             pcall(function() own = se.parent_id ~= nil and se.parent_id < 65535 end)
@@ -1073,7 +1073,7 @@ local function drop_banned()
     local ids, spots, moved = {}, {}, 0
     for i = 1, #anom_ids do
         if anom_spots[i] and banned(anom_spots[i]) then
-            local se = sim:object(anom_ids[i])
+            local se = lz_se_alive(sim, anom_ids[i])
             if se then pcall(function() sim:release(se, true) end) end
             moved = moved + 1
         else
