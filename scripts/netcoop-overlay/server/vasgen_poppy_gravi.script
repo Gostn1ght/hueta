@@ -1,3 +1,23 @@
+local function lz_se_key(se)
+    if not se then return nil end
+    if se.world_id then
+        local wid = se:world_id()
+        if wid and wid ~= "" and wid ~= "0" then return tostring(wid) end
+    end
+    if se.id and se.id < 65535 then return se.id end
+    return nil
+end
+
+local function lz_se_alive(sim, ref)
+    if not (sim and ref) then return nil end
+    if type(ref) == "string" and sim.object_by_world_id then
+        return sim:object_by_world_id(ref)
+    end
+    local n = tonumber(ref)
+    if n and n < 65535 then return sim:object(n) end
+    return nil
+end
+
 -- ======================================================================
 -- VAsgen's Cozy Spots: гравитационные аномалии в маковом поле
 -- ======================================================================

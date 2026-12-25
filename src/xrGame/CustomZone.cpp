@@ -1724,7 +1724,12 @@ void CCustomZone::CalcDistanceTo(const Fvector& P, float& dist, float& radius)
 			nearest_s = &s;
 		}
 	}
-	R_ASSERT(nearest_s);
+	if (!nearest_s)
+	{
+		dist = P.distance_to(Position());
+		radius = Radius();
+		return;
+	}
 
 	dist = nearest;
 

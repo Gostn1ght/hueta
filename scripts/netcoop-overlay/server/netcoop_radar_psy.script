@@ -1,7 +1,7 @@
 -- Lost Zone: Authoritative Psy-Helmet protection, Sakharov goodwill-gated purchase,
 -- cluster-wide Brain Scorcher (Radar) antennas toggle, and dynamic faction spawns.
 
-local POLL_MS = 4000
+local POLL_MS = 10000
 local PSY_TICK_MS = 1000
 local RAID_TICK_MS = 60000
 
