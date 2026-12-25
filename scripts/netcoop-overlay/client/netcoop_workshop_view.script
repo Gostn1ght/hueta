@@ -234,21 +234,31 @@ end
 local function install_mechanic()
 	if netcoop_mechanic_policy then netcoop_mechanic_policy.install() end
 	local ui = ui_inventory and ui_inventory.UIInventory
-	if not ui or ui.__netcoop_mechanic then return end
-	ui.__netcoop_mechanic = true
-	ui.RMode_UpgradeYes = function(self)
-		local row, col = self.upgr_last_row, self.upgr_last_col
-		if not (row and col and self.npc_id and self.upgr and self.upgr.id) then return end
-		if netcoop_item_action(2, self.npc_id, 65535, string.format("mupgrade %d %d.%d", self.upgr.id, row, col)) then
-			refresh_later(self)
+	if not ui then return end
+	if not ui.__netcoop_mechanic then
+		ui.__netcoop_mechanic = true
+		ui.RMode_UpgradeYes = function(self)
+			local row, col = self.upgr_last_row, self.upgr_last_col
+			if not (row and col and self.npc_id and self.upgr and self.upgr.id) then return end
+			if netcoop_item_action(2, self.npc_id, 65535, string.format("mupgrade %d %d.%d", self.upgr.id, row, col)) then
+				refresh_later(self)
+			end
+		end
+		ui.RMode_RepairYes = function(self)
+			if not (self.npc_id and self.upgr and self.upgr.id) then return end
+			if netcoop_item_action(2, self.npc_id, 65535, string.format("mrepair %d", self.upgr.id)) then
+				if self.npc_up_repair then self.npc_up_repair:Enable(false) end
+				refresh_later(self)
+			end
 		end
 	end
-	ui.RMode_RepairYes = function(self)
-		if not (self.npc_id and self.upgr and self.upgr.id) then return end
-		if netcoop_item_action(2, self.npc_id, 65535, string.format("mrepair %d", self.upgr.id)) then
-			if self.npc_up_repair then self.npc_up_repair:Enable(false) end
-			refresh_later(self)
-		end
+	-- custom_functor_autoinject can instantiate ui_inventory.GUI before actor_on_first_update,
+	-- capturing the unpatched RMode_UpgradeYes/RMode_RepairYes closures in AddCallback.
+	-- Re-bind both callbacks on the live GUI instance if it already exists.
+	local gui = ui_inventory.GUI
+	if gui and gui.AddCallback and ui_events then
+		gui:AddCallback("mbu", ui_events.MESSAGE_BOX_YES_CLICKED, ui.RMode_UpgradeYes, gui)
+		gui:AddCallback("mbr", ui_events.MESSAGE_BOX_YES_CLICKED, ui.RMode_RepairYes, gui)
 	end
 end
 
@@ -492,6 +502,7 @@ local function install_cooking()
 end
 
 local active_wrepair_ui = nil
+local wrepair_serial = 0
 
 function on_wrepair_result(data)
 	local ui = active_wrepair_ui
@@ -501,13 +512,58 @@ function on_wrepair_result(data)
 		if actor_effects and actor_effects.play_item_fx then pcall(actor_effects.play_item_fx, "craft_dummy") end
 		if utils_obj and utils_obj.play_sound then pcall(utils_obj.play_sound, "interface\\inv_repair_weapon") end
 	end
+	if ui.btn_repair then pcall(ui.btn_repair.Enable, ui.btn_repair, true) end
 	if ui.Reset then pcall(ui.Reset, ui) end
 end
 
+local function install_client_stashes_in_range()
+	if _G.__netcoop_stashes_in_range then return end
+	local base_get = _G.GetStashesInRange
+	if type(base_get) ~= "function" then return end
+	_G.__netcoop_stashes_in_range = true
+	_G.GetStashesInRange = function(range)
+		local stashes = base_get(range) or {}
+		if type(range) ~= "number" or not db.actor or not (level and level.iterate_nearest) then
+			return stashes
+		end
+		local seen = {}
+		for i = 1, #stashes do seen[stashes[i]] = true end
+		local invbox = clsid and clsid.inventory_box
+		local invbox_s = clsid and clsid.inventory_box_s
+		level.iterate_nearest(db.actor:position(), range, function(obj)
+			if not obj then return end
+			local id = obj:id()
+			if seen[id] then return end
+			local c = obj:clsid()
+			if (invbox and c == invbox) or (invbox_s and c == invbox_s) then
+				seen[id] = true
+				stashes[#stashes + 1] = id
+			end
+		end)
+		return stashes
+	end
+end
+
 local function install_repair()
+	install_client_stashes_in_range()
 	local wr = ui_workshop and ui_workshop.UIWorkshopRepair
 	if not wr or wr.__netcoop_repair then return end
 	wr.__netcoop_repair = true
+	local base_list_part_scheme = wr.ListPartScheme
+	if type(base_list_part_scheme) == "function" then
+		wr.ListPartScheme = function(self, ...)
+			local res = base_list_part_scheme(self, ...)
+			if self.itm_btn then
+				for i = 1, 6 do
+					local btn = self.itm_btn[i]
+					if btn and btn:IsShown() then
+						btn:Enable(true)
+					end
+				end
+			end
+			return res
+		end
+	end
 	wr.Repair = function(self)
 		local obj = self.CC and self.CC["inventory"] and self.CC["inventory"]:GetCell_Selected(true)
 		if not (obj and self.new_con and next(self.new_con)) then return end
@@ -521,9 +577,26 @@ local function install_repair()
 		end
 		if #pairs_out == 0 then return end
 		local stash_id = (self.owner and tonumber(self.owner.stashId)) or tonumber(self.stashId) or 0
-		active_wrepair_ui = self
-		if netcoop_item_action(1, obj:id(), 65535, "wrepair " .. tostring(stash_id) .. " " .. table.concat(pairs_out, " ")) then
+		local holder = obj.parent and obj:parent() or nil
+		local sent = false
+		if holder and db.actor and holder:id() ~= db.actor:id() then
+			-- Target item is inside a nearby/workshop stash: send kind=2 on the stash box.
+			sent = netcoop_item_action(2, holder:id(), 65535, "wrepair_box " .. tostring(stash_id) .. " " .. tostring(obj:id()) .. " " .. table.concat(pairs_out, " "))
+		else
+			sent = netcoop_item_action(1, obj:id(), 65535, "wrepair " .. tostring(stash_id) .. " " .. table.concat(pairs_out, " "))
+		end
+		if sent then
+			active_wrepair_ui = self
+			wrepair_serial = wrepair_serial + 1
+			local my_serial = wrepair_serial
 			if self.btn_repair then self.btn_repair:Enable(false) end
+			CreateTimeEvent("netcoop_wrepair_timeout", my_serial, 7, function()
+				if active_wrepair_ui == self and wrepair_serial == my_serial then
+					active_wrepair_ui = nil
+					if self.btn_repair then pcall(self.btn_repair.Enable, self.btn_repair, true) end
+				end
+				return true
+			end)
 		end
 	end
 end
@@ -542,10 +615,13 @@ end
 
 function on_game_start()
 	if not (netcoop_pure_client and netcoop_pure_client()) then return end
+	-- Patch mechanic upgrade/repair handlers before custom_functor_autoinject builds ui_inventory.GUI.
+	install_mechanic()
 	-- after every mod's on_game_start patched the workshop
 	RegisterScriptCallback("actor_on_first_update", install)
 	RegisterScriptCallback("physic_object_on_use_callback", on_use)
 	RegisterScriptCallback("actor_on_net_destroy", function()
+		active_wrepair_ui = nil
 		cooking_pending = nil
 		cooking_retry = nil
 		workshop_pending = nil

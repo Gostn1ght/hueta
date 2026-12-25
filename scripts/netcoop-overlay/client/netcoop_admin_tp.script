@@ -83,56 +83,75 @@ function UIAdminMapTeleport:InitControls()
 	self:SetWndRect(Frect():set(0, 0, 1024, 768))
 	self:SetAutoDelete(true)
 
-	-- Main dark frame matching ui_debug_launcher
+	-- Semi-transparent dark glass frame matching F7 ui_debug_launcher
 	self.dialog = CUIStatic()
-	self.dialog:SetWndRect(Frect():set(142, 64, 882, 704))
-	self.dialog:InitTexture("ui_inGame2_hint_wnd_main_window")
+	self.dialog:SetWndRect(Frect():set(142, 58, 882, 710))
+	self.dialog:InitTexture("ui_icons_PDA_tooltips")
 	self.dialog:SetStretchTexture(true)
+	self.dialog:SetTextureColor(GetARGB(170, 8, 10, 14))
 	self:AttachChild(self.dialog)
 
-	-- Inner header bar
+	-- Header bar tint
+	self.header_bg = CUIStatic()
+	self.header_bg:SetWndRect(Frect():set(10, 10, 730, 44))
+	self.header_bg:InitTexture("ui_icons_PDA_tooltips")
+	self.header_bg:SetStretchTexture(true)
+	self.header_bg:SetTextureColor(GetARGB(150, 22, 26, 34))
+	self.dialog:AttachChild(self.header_bg)
+
+	-- Inner header title
 	self.title = CUIStatic()
-	self.title:SetWndRect(Frect():set(20, 14, 560, 40))
-	self.title:TextControl():SetText("LOST ZONE // “≈À≈œŒ–“ œŒ ÀŒ ¿÷»ﬂÃ (¿ƒÃ»Õ)")
+	self.title:SetWndRect(Frect():set(20, 16, 560, 40))
+	self.title:TextControl():SetText("LOST ZONE // “≈À≈œŒ–“ œŒ ÀŒ ¿÷»ﬂÃ")
 	self.title:TextControl():SetFont(GetFontLetterica18Russian())
 	self.title:TextControl():SetTextColor(CLR_TITLE)
 	self.dialog:AttachChild(self.title)
 
 	-- Close button [X]
 	self.btn_close = CUI3tButton()
-	self.btn_close:SetWndRect(Frect():set(620, 12, 720, 38))
-	self.btn_close:InitTexture("ui_inGame2_pda_button")
+	self.btn_close:SetWndRect(Frect():set(624, 14, 722, 40))
+	self.btn_close:InitTexture("ui_icons_PDA_tooltips")
 	self.btn_close:SetStretchTexture(true)
+	self.btn_close:SetTextureColor(GetARGB(165, 95, 32, 32))
 	self.btn_close:TextControl():SetText("«‡Í˚Ú¸")
 	self.btn_close:TextControl():SetFont(GetFontLetterica16Russian())
 	self.btn_close:TextControl():SetTextColor(CLR_TEXT)
 	self.dialog:AttachChild(self.btn_close)
 	self:Register(self.btn_close, "btn_close")
 
+	-- Translucent content panel behind map grid
+	self.grid_bg = CUIStatic()
+	self.grid_bg:SetWndRect(Frect():set(10, 82, 730, 596))
+	self.grid_bg:InitTexture("ui_icons_PDA_tooltips")
+	self.grid_bg:SetStretchTexture(true)
+	self.grid_bg:SetTextureColor(GetARGB(105, 24, 28, 36))
+	self.dialog:AttachChild(self.grid_bg)
+
 	-- Category filter tabs
-	local tx = 20
+	local tx = 14
 	for i, cat in ipairs(CATEGORIES) do
 		local b = CUI3tButton()
-		local bw = 110
-		b:SetWndRect(Frect():set(tx, 48, tx + bw, 74))
-		b:InitTexture("ui_inGame2_pda_button")
+		local bw = 113
+		b:SetWndRect(Frect():set(tx, 50, tx + bw, 76))
+		b:InitTexture("ui_icons_PDA_tooltips")
 		b:SetStretchTexture(true)
+		b:SetTextureColor(GetARGB(140, 32, 38, 48))
 		b:TextControl():SetText(cat.label)
 		b:TextControl():SetFont(GetFontLetterica16Russian())
 		b:TextControl():SetTextColor(CLR_TEXT)
 		self.dialog:AttachChild(b)
 		self:Register(b, "cat_" .. cat.id)
 		self.cat_btns[cat.id] = b
-		tx = tx + bw + 8
+		tx = tx + bw + 7
 	end
 
 	-- 2-column grid of 40 slots (20 rows x 2 cols)
-	local col_w = 342
+	local col_w = 344
 	local row_h = 23
-	local gap_x = 16
+	local gap_x = 14
 	local gap_y = 2
-	local start_x = 20
-	local start_y = 84
+	local start_x = 18
+	local start_y = 88
 	for idx = 1, 40 do
 		local col = (idx - 1) % 2
 		local row = math.floor((idx - 1) / 2)
@@ -140,8 +159,9 @@ function UIAdminMapTeleport:InitControls()
 		local y1 = start_y + row * (row_h + gap_y)
 		local b = CUI3tButton()
 		b:SetWndRect(Frect():set(x1, y1, x1 + col_w, y1 + row_h))
-		b:InitTexture("ui_inGame2_pda_button")
+		b:InitTexture("ui_icons_PDA_tooltips")
 		b:SetStretchTexture(true)
+		b:SetTextureColor(GetARGB(130, 34, 40, 50))
 		b:TextControl():SetFont(GetFontLetterica16Russian())
 		b:TextControl():SetTextColor(CLR_TEXT)
 		b:Show(false)
@@ -180,7 +200,9 @@ function UIAdminMapTeleport:RefreshList()
 	for _, cat in ipairs(CATEGORIES) do
 		local b = self.cat_btns[cat.id]
 		if b then
-			b:TextControl():SetTextColor(self.active_cat == cat.id and CLR_ACTIVE or CLR_TEXT)
+			local active = (self.active_cat == cat.id)
+			b:TextControl():SetTextColor(active and CLR_ACTIVE or CLR_TEXT)
+			b:SetTextureColor(active and GetARGB(185, 88, 70, 26) or GetARGB(135, 30, 36, 46))
 		end
 	end
 
@@ -199,6 +221,7 @@ function UIAdminMapTeleport:RefreshList()
 			local label = is_cur and (m.name .. "  [“≈ ”Ÿ¿ﬂ]") or (m.name .. "  (" .. m.id .. ")")
 			b:TextControl():SetText(label)
 			b:TextControl():SetTextColor(is_cur and CLR_CURR or CLR_TEXT)
+			b:SetTextureColor(is_cur and GetARGB(165, 28, 72, 42) or GetARGB(125, 32, 38, 48))
 			b:Enable(not is_cur)
 			b:Show(true)
 			self.map_btn_targets[idx] = m

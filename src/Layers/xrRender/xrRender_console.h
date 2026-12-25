@@ -228,6 +228,13 @@ extern ECORE_API int   ps_r4_hdr10_tonemap_mode;  		 // r4-only
 extern ECORE_API float ps_r4_hdr10_exposure;      		 // r4-only
 extern ECORE_API float ps_r4_hdr10_contrast;      		 // r4-only
 extern ECORE_API float ps_r4_hdr10_contrast_middle_gray; // r4-only
+
+/* --- Lost Zone PBR / SSLR / Upscaler (DLSS, DLAA, FSR, XeSS) --- */
+extern ECORE_API int   ps_r4_pbr;                // 0 = classic reflections (default), 1 = PBR
+extern ECORE_API int   ps_r4_sslr;               // 0 = classic cubemap reflections (default), 1 = SSLR/SSR
+extern ECORE_API u32   ps_r4_upscaler;           // 0 = off, 1 = dlaa, 2 = dlss, 3 = fsr, 4 = xess
+extern ECORE_API u32   ps_r4_upscaler_quality;   // 0 = native .. 5 = ultra_performance
+extern ECORE_API float ps_r4_upscaler_sharpness; // 0.0 .. 1.0
 extern ECORE_API float ps_r4_hdr10_saturation;    		 // r4-only
 extern ECORE_API float ps_r4_hdr10_brightness;			 // r4-only
 extern ECORE_API float ps_r4_hdr10_gamma;				 // r4-only

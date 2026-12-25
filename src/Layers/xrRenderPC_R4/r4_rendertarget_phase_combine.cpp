@@ -328,14 +328,14 @@ void CRenderTarget::phase_combine()
 	else
 		HW.pContext->CopyResource(rt_Generic_temp->pSurface, rt_Generic_0_r->pSurface);
 
-	if (RImplementation.o.ssfx_ssr && ps_ssfx_ssr_quality > 0 && ps_ssfx_ssr.x > 0.f && !Device.m_SecondViewport.IsSVPFrame())
+	if (ps_r4_sslr > 0 && RImplementation.o.ssfx_ssr && ps_ssfx_ssr_quality > 0 && ps_ssfx_ssr.x > 0.f && !Device.m_SecondViewport.IsSVPFrame())
 	{
 		ssfx_PrevPos_Requiered = true;
 		phase_ssfx_ssr(); // [SSFX] - New SSR Phase
 	}
 
-	// [SSFX] - Water SSR rendering (skip all clears/copies/blurs/waves when no water is visible)
-	if (RImplementation.o.ssfx_water && RImplementation.mapWater.size() > 0 && !Device.m_SecondViewport.IsSVPFrame())
+	// [SSFX] - Water SSR rendering (skip all clears/copies/blurs/waves when SSLR is off or no water is visible)
+	if (ps_r4_sslr > 0 && RImplementation.o.ssfx_water && RImplementation.mapWater.size() > 0 && !Device.m_SecondViewport.IsSVPFrame())
 	{
 		FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 		HW.pContext->ClearRenderTargetView(rt_ssfx_temp->pRT, ColorRGBA);

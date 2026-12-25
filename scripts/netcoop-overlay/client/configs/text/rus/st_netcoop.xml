@@ -1592,4 +1592,68 @@
   <string id="st_netcoop_upgrade_missing"><text>Не хватает комплекта модификации: %s</text></string>
   <string id="st_netcoop_cooking_unconfirmed"><text>Получение блюда не подтверждено. Повторите тот же запрос — повторного расхода не будет.</text></string>
     <string id="st_netcoop_corpse_drag"><text>Тащить / отпустить</text></string>
+
+	<string id="st_lz_radar_admin_key_name">
+		<text>Ключ доступа антенн Радара</text>
+	</string>
+	<string id="st_lz_radar_admin_key_desc">
+		<text>Специальный аппаратный ключ перезапуска установки «Выжигатель мозгов» в лаборатории X-19. Выдаётся администратором.</text>
+	</string>
+	<string id="st_lz_radar_turned_off">
+		<text>Антенны «Выжигателя мозгов» отключены! Пси-излучение на Радаре и соседних локациях исчезло. Отряды группировок выдвигаются к Радару.</text>
+	</string>
+	<string id="st_lz_radar_turned_on">
+		<text>Антенны «Выжигателя мозгов» снова активированы! На Радаре и прилегающих локациях восстановлено смертельное пси-излучение.</text>
+	</string>
+	<string id="st_lz_radar_need_key">
+		<text>Для повторного включения антенн Радара необходим ключ доступа.</text>
+	</string>
+	<string id="ui_mm_r4_pbr">
+		<text>PBR-освещение и материалы (DX11)</text>
+	</string>
+	<string id="ui_mm_r4_sslr">
+		<text>Отражения в экранном пространстве (SSLR / SSR)</text>
+	</string>
+	<string id="ui_mm_r4_upscaler">
+		<text>Масштабирование (DLSS / DLAA / FSR / XeSS)</text>
+	</string>
+	<string id="ui_mm_r4_upscaler_quality">
+		<text>Режим качества масштабирования</text>
+	</string>
+	<string id="ui_mm_r4_upscaler_sharpness">
+		<text>Резкость масштабирования</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_off">
+		<text>Выкл.</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_dlaa">
+		<text>NVIDIA DLAA (нативное)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_dlss">
+		<text>NVIDIA DLSS</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_fsr">
+		<text>AMD FSR</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_xess">
+		<text>Intel XeSS</text>
+	</string>
+	<string id="ui_mm_lst_upq_native">
+		<text>Нативное (100%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_ultra_quality">
+		<text>Ультра-качество (77%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_quality">
+		<text>Качество (67%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_balanced">
+		<text>Баланс (58%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_performance">
+		<text>Производительность (50%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_ultra_performance">
+		<text>Ультра-производительность (33%)</text>
+	</string>
 </string_table>

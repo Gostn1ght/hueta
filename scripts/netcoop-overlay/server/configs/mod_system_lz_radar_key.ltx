@@ -1,0 +1,31 @@
+; Lost Zone: Radar Brain Scorcher Re-Activation Key (admin-only spawnable item)
+; and Sakharov Psy-Helmet pricing overrides.
+
+[lz_radar_admin_key]:identity_immunities
+GroupControlSection                      = spawn_group
+discovery_dependency                     =
+$spawn                                   = "devices\\quest_items\\lz_radar_admin_key"
+class                                    = II_ATTCH
+cform                                    = skeleton
+visual                                   = dynamics\\equipments\\quest\\key.ogf
+description                              = st_lz_radar_admin_key_desc
+inv_name                                 = st_lz_radar_admin_key_name
+inv_name_short                           = st_lz_radar_admin_key_name
+inv_weight                               = 0.05
+inv_grid_width                           = 1
+inv_grid_height                          = 1
+inv_grid_x                               = 8
+inv_grid_y                               = 16
+cost                                     = 0
+can_trade                                = false
+quest_item                               = false
+kind                                     = i_quest
+tier                                     = 5
+
+![bad_psy_helmet]
+cost                                     = 500000
+can_trade                                = true
+
+![good_psy_helmet]
+cost                                     = 850000
+can_trade                                = true

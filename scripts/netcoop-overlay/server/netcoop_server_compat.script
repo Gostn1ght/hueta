@@ -2079,7 +2079,7 @@ local function item_accessible_for_repair(actor_id, obj, login)
 	local holder = obj:parent()
 	if not holder then return false end
 	if holder:id() == actor_id then return true end
-	if holder.clsid and clsid and holder:clsid() == clsid.inventory_box then
+	if holder.clsid and clsid and ((clsid.inventory_box and holder:clsid() == clsid.inventory_box) or (clsid.inventory_box_s and holder:clsid() == clsid.inventory_box_s)) then
 		local actor = level.object_by_id(actor_id)
 		if not actor then return false end
 		if actor:position():distance_to(holder:position()) > REPAIR_STASH_REACH then return false end
@@ -2847,6 +2847,12 @@ function item_action(actor_id, kind, item_id, target_id, action, login)
 		return netcoop_workshop.read_recipe(actor_id, item)
 	elseif kind == 1 and not target and string.match(action, "^wrepair ") then
 		local failure = netcoop_workshop.repair(actor_id, item, action, login)
+		if failure ~= "" and netcoop_send_to_actor then
+			netcoop_send_to_actor(actor_id, "wrepair_result", "failed")
+		end
+		return failure
+	elseif kind == 2 and not target and string.match(action, "^wrepair_box ") then
+		local failure = netcoop_workshop.repair_in_box(actor_id, item, action, login)
 		if failure ~= "" and netcoop_send_to_actor then
 			netcoop_send_to_actor(actor_id, "wrepair_result", "failed")
 		end

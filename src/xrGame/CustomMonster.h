@@ -119,6 +119,7 @@ public:
         // the spine and shoulders take the turn and the weapon aims with it.
         bool torso_look_valid = false;
         bool torso_look = false;
+        bool sight_enabled = true;
         u32 monster_motion = u32(-1);
         float monster_motion_speed = 1.f;
         float monster_motion_phase = 0.f;

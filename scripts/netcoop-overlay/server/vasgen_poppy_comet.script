@@ -335,6 +335,45 @@ end
 
 -- Один проход по alife на все облака: перебор 65 тысяч записей стоит дорого,
 -- делать его на каждое облако отдельно незачем.
+
+local function se_key(se)
+    if not se then return nil end
+    if se.world_id then
+        local wid = se:world_id()
+        if wid and wid ~= "" and wid ~= "0" then return tostring(wid) end
+    end
+    if se.id and se.id < 65535 then return se.id end
+    return nil
+end
+
+local function se_alive(sim, ref)
+    if not (sim and ref) then return nil end
+    if type(ref) == "string" and sim.object_by_world_id then
+        return sim:object_by_world_id(ref)
+    end
+    local n = tonumber(ref)
+    if n and n < 65535 then return sim:object(n) end
+    return nil
+end
+
+local function se_online_id(sim, ref)
+    local se = se_alive(sim, ref)
+    if se and se.id and se.id < 65535 then return se.id end
+    return nil
+end
+
+local function se_set_switch(sim, se, online, offline)
+    if not (sim and se) then return end
+    local wid = se.world_id and se:world_id() or nil
+    if wid and wid ~= "" and wid ~= "0" then
+        pcall(function() sim:set_switch_offline(wid, offline) end)
+        pcall(function() sim:set_switch_online(wid, online) end)
+    elseif se.id and se.id < 65535 then
+        pcall(function() sim:set_switch_offline(se.id, offline) end)
+        pcall(function() sim:set_switch_online(se.id, online) end)
+    end
+end
+
 local function scan_once(sim)
     if scanned then return end
     scanned = true
@@ -342,34 +381,47 @@ local function scan_once(sim)
     for i = 1, #COMETS do
         by_sec[COMETS[i].section] = COMETS[i]
     end
-    for i = 1, 65534 do
-        local se = sim:object(i)
-        if se then
-            local ok, sec = pcall(function() return se:section_name() end)
-            local c = ok and by_sec[sec] or nil
-            if c and c.id == nil then
-                -- Путь мог переехать: в старом сохранении облако осталось на
-                -- прежнем месте, а точка вставки уже другая. Тогда отпускаем
-                -- старое, и ensure создаст новое там, где надо.
-                local far = false
-                pcall(function() far = se.position:distance_to(c.pos) > MOVE_TOL end)
-                if far then
-                    say("облако %s найдено далеко от новой точки, пересоздаю", tostring(c.n))
-                    pcall(function() sim:release(se, true) end)
-                else
-                    c.id = se.id
-                end
-            end
+    local duplicates = {}
+    local function visit(se)
+        if not se then return end
+        local ok, sec = pcall(function() return se:section_name() end)
+        local c = ok and by_sec[sec] or nil
+        if not c then return end
+        local far = false
+        pcall(function() far = se.position:distance_to(c.pos) > MOVE_TOL end)
+        if far or c.wid ~= nil then
+            duplicates[#duplicates + 1] = se
+        else
+            c.wid = se_key(se)
+            c.id = (se.id and se.id < 65535) and se.id or nil
+        end
+    end
+    if sim.iterate_objects then
+        sim:iterate_objects(visit)
+    else
+        for i = 1, 65534 do
+            visit(sim:object(i))
+        end
+    end
+    if #duplicates > 0 then
+        _printf("[Lost Zone][poppy] purging %s duplicate/stale poppy comets", tostring(#duplicates))
+        for i = 1, #duplicates do
+            pcall(function() sim:release(duplicates[i], true) end)
         end
     end
     for i = 1, #COMETS do
-        say("облако %s: поиск в alife дал id=%s", tostring(COMETS[i].n), tostring(COMETS[i].id))
+        say("облако %s: поиск в alife дал wid=%s id=%s", tostring(COMETS[i].n), tostring(COMETS[i].wid), tostring(COMETS[i].id))
     end
 end
 
 local function ensure(c, sim)
-    if c.id and sim:object(c.id) then return end
-    c.id = nil
+    local existing = se_alive(sim, c.wid or c.id)
+    if existing then
+        c.wid = se_key(existing)
+        c.id = (existing.id and existing.id < 65535) and existing.id or nil
+        return
+    end
+    c.wid, c.id = nil, nil
     if (c.create_fail or 0) >= 5 then return end   -- секции нет или движок не даёт -- не мучаем сетку
     -- Узел нужен объекту только для учёта в alife: положение задаётся отдельным
     -- аргументом, и держаться точки вставки узел не обязан. Поэтому расширяем
@@ -416,9 +468,9 @@ local function ensure(c, sim)
         say("!!! облако %s не создалось: %s", tostring(c.n), tostring(se))
         return
     end
-    c.id = se.id
-    pcall(function() sim:set_switch_offline(c.id, false) end)
-    pcall(function() sim:set_switch_online(c.id, true) end)
+    c.wid = se_key(se)
+    c.id = (se.id and se.id < 65535) and se.id or nil
+    se_set_switch(sim, se, true, false)
     c.played = false
     c.lamp_off = false
     c.tries = 0
@@ -434,19 +486,66 @@ end
 -- Гасим на каждой проверке (раз в CHECK_MS), а не один раз: движок может зажечь
 -- фонарь лампы снова, и тогда под облаком лепестков на земле светило пятно
 -- (30.09.2026). Так же сделано в Scary Fairy Tales (force_lamps_off).
-local function kill_lamp(c)
-    if not c.id then return end
-    local obj = level.object_by_id(c.id)
-    if not obj then return end
-    local ok, lamp = pcall(function() return obj:get_hanging_lamp() end)
-    if not (ok and lamp) then return end
-    local on = true
-    pcall(function() on = lamp:is_on() end)
-    if on then
-        local done = pcall(function() lamp:turn_off() end)
-        say("облако %s: свет лампы погашен: %s", tostring(c.n), tostring(done))
+local last_hazard_tg = 0
+local COMET_AURA_R = 6.5
+local COMET_CORE_R = 3.8
+local function has_psy_helmet(actor)
+    if not actor then return false end
+    return (actor:object("good_psy_helmet") ~= nil) or (actor:object("bad_psy_helmet") ~= nil)
+end
+
+local function comet_hazard_tick(tg, sim)
+    if tg < last_hazard_tg + 400 then return end
+    last_hazard_tg = tg
+    local targets = {}
+    if netcoop_players then
+        for id_str in string.gmatch(netcoop_players(), "%d+") do
+            local pid = tonumber(id_str)
+            local a = pid and level.object_by_id(pid) or nil
+            if a and a:alive() then targets[#targets + 1] = a end
+        end
+    elseif db.actor and db.actor:alive() then
+        targets[1] = db.actor
     end
-    c.lamp_off = true
+    if #targets == 0 then return end
+    for i = 1, #COMETS do
+        local c = COMETS[i]
+        local oid = se_online_id(sim, c.wid or c.id)
+        if oid then c.id = oid end
+        local pos = comet_pos(c)
+        if pos then
+            for j = 1, #targets do
+                local a = targets[j]
+                local dist = a:position():distance_to(pos)
+                if dist <= COMET_AURA_R then
+                    local frac = 1.0 - (dist / COMET_AURA_R)
+                    local psy_immune = has_psy_helmet(a)
+                    local h = hit()
+                    h.draftsman = a
+                    h.direction = vector():set(0, 1, 0)
+                    h.impulse = 0
+                    if dist <= COMET_CORE_R then
+                        h.type = hit.chemical_burn
+                        h.power = 0.045 * (0.4 + 0.6 * frac)
+                        pcall(function() a:hit(h) end)
+                    end
+                    if not psy_immune then
+                        h.type = hit.telepatic
+                        h.power = 0.055 * (0.3 + 0.7 * frac)
+                        pcall(function() a:hit(h) end)
+                    end
+                    if netcoop_send_to_actor then
+                        pcall(netcoop_send_to_actor, a:id(), "poppy_comet_hit", tostring(math.floor(frac * 100)))
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function kill_lamp(c)
+    -- Keep the crimson aura lamp enabled on flying petal comets so they visibly glow!
+    c.lamp_off = false
 end
 
 -- startup_animation движок подхватывает не всегда, поэтому дожимаем сами.
@@ -503,6 +602,8 @@ local function server_tick()
     if not lname or lname == "" then return false end
     if lname ~= LEVEL then return true end
     local tg = time_global()
+    local sim_h = alife()
+    if sim_h and scanned then comet_hazard_tick(tg, sim_h) end
     local interval = srv_ready_logged and 5000 or CHECK_MS
     if tg < last_check + interval then return false end
     last_check = tg
@@ -513,7 +614,10 @@ local function server_tick()
     for i = 1, #COMETS do
         local c = COMETS[i]
         ensure(c, sim)
-        if c.id and sim:object(c.id) then
+        local se = se_alive(sim, c.wid or c.id)
+        if se then
+            c.wid = se_key(se)
+            c.id = (se.id and se.id < 65535) and se.id or nil
             ready = ready + 1
             kill_lamp(c)
         end
@@ -537,7 +641,7 @@ function on_game_start()
     srv_ready_logged = false
     for i = 1, #COMETS do
         local c = COMETS[i]
-        c.id, c.played, c.tries, c.lamp_off, c.create_fail = nil, false, 0, false, 0
+        c.wid, c.id, c.played, c.tries, c.lamp_off, c.create_fail = nil, nil, false, 0, false, 0
         c.snd, c.snd_t0 = nil, nil
         c.last_p, c.last_mv, c.last_rs, c.rs_said = nil, 0, 0, 0
     end

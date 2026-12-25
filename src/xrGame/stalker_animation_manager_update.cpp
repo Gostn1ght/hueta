@@ -257,6 +257,10 @@ bool CStalkerAnimationManager::play_netcoop_puppet()
 			head().animation(anims[0]);
 			head().play(m_skeleton_animated, head_play_callback, false, false);
 		}
+		else
+		{
+			head().reset();
+		}
 		torso().animation(anims[1]);
 		torso().play(m_skeleton_animated, torso_play_callback, false, false);
 		legs().animation(anims[2]);

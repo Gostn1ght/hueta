@@ -1,0 +1,358 @@
+-- Lost Zone: Authoritative Psy-Helmet protection, Sakharov goodwill-gated purchase,
+-- cluster-wide Brain Scorcher (Radar) antennas toggle, and dynamic faction spawns.
+
+local POLL_MS = 4000
+local PSY_TICK_MS = 1000
+local RAID_TICK_MS = 60000
+
+local BUCKET = "world_state"
+local KEY = "brain_scorcher"
+local ADMIN_KEY_SEC = "lz_radar_admin_key"
+
+local BAD_HELMET_COST = 500000
+local GOOD_HELMET_COST = 850000
+local BAD_HELMET_GOODWILL = 500
+local GOOD_HELMET_GOODWILL = 1000
+
+local PSY_MAPS = {
+	l10_radar = 1.0,
+	l10u_bunker = 0.85,
+	l10_red_forest = 0.35,
+	l10_limansk = 0.25,
+	l11_pripyat = 0.30,
+}
+
+local RADAR_BLOCKED_FACTIONS = {
+	stalker = true,
+	dolg = true,
+	freedom = true,
+	killer = true,
+	army = true,
+	ecolog = true,
+	bandit = true,
+	csky = true,
+	renegade = true,
+	isg = true,
+}
+
+local EXPEDITION_SQUADS = {
+	{ faction = "stalker", section = "stalker_sim_squad_veteran", targets = { "rad_entr_monolith", "rad_after_valley" } },
+	{ faction = "dolg",    section = "duty_sim_squad_veteran",    targets = { "rad_antenna_patrol", "rad_entr_monolith" } },
+	{ faction = "freedom", section = "freedom_sim_squad_veteran", targets = { "rad_after_valley", "rad_antenna_monolith" } },
+	{ faction = "killer",  section = "merc_sim_squad_veteran",    targets = { "rad_antenna_monolith", "rad_antenna_patrol" } },
+	{ faction = "army",    section = "army_sim_squad_veteran",    targets = { "rad_entr_monolith", "rad_antenna_patrol" } },
+	{ faction = "ecolog",  section = "ecolog_sim_squad_advanced", targets = { "rad_after_valley", "rad_antenna_monolith" } },
+}
+
+local radar_active = true
+local last_poll_tg = 0
+local last_psy_tg = 0
+local last_raid_tg = 0
+local tick_registered = false
+local broadcasted_once = false
+
+function is_radar_active()
+	return radar_active
+end
+
+local function has_good_psy_helmet(actor)
+	if not actor then return false end
+	return actor:object("good_psy_helmet") ~= nil
+end
+
+local function has_bad_psy_helmet(actor)
+	if not actor then return false end
+	return actor:object("bad_psy_helmet") ~= nil
+end
+
+function psy_protection_factor(actor)
+	if has_good_psy_helmet(actor) then return 1.0 end
+	if has_bad_psy_helmet(actor) then return 0.65 end
+	return 0.0
+end
+
+local function sync_info_and_broadcast(active)
+	local changed = (radar_active ~= active) or (not broadcasted_once)
+	radar_active = active
+	broadcasted_once = true
+	if db.actor then
+		if active then
+			if db.actor:has_info("bar_deactivate_radar_done") then
+				db.actor:disable_info_portion("bar_deactivate_radar_done")
+			end
+		else
+			if not db.actor:has_info("bar_deactivate_radar_done") then
+				db.actor:give_info_portion("bar_deactivate_radar_done")
+			end
+		end
+	end
+	if changed then
+		local payload = active and "1" or "0"
+		if netcoop_broadcast then
+			pcall(netcoop_broadcast, "radar_state", payload)
+		elseif netcoop_players and netcoop_send_to_actor then
+			for id_str in string.gmatch(netcoop_players(), "%d+") do
+				local pid = tonumber(id_str)
+				if pid then pcall(netcoop_send_to_actor, pid, "radar_state", payload) end
+			end
+		end
+		printf("[Lost Zone][radar] brain_scorcher active=%s on level=%s", tostring(active), tostring(level and level.name and level.name() or "?"))
+	end
+end
+
+local function poll_cluster_state()
+	if not (netcoop_factions and netcoop_factions.store_get) then return end
+	local ok, data = pcall(netcoop_factions.store_get, BUCKET, KEY)
+	if ok and type(data) == "table" and data.active ~= nil then
+		sync_info_and_broadcast(data.active == true)
+	elseif not broadcasted_once then
+		sync_info_and_broadcast(true)
+	end
+end
+
+local function persist_cluster_state(active, actor_name)
+	if netcoop_factions and netcoop_factions.store_update then
+		pcall(netcoop_factions.store_update, BUCKET, KEY, function(data)
+			data = type(data) == "table" and data or {}
+			data.active = active
+			data.updated_by = tostring(actor_name or "")
+			data.updated_at = os.time and os.time() or 0
+			return data
+		end)
+	end
+	sync_info_and_broadcast(active)
+end
+
+local function find_switch_distance(actor)
+	if not (actor and level and level.name and level.name() == "l10u_bunker") then
+		return nil
+	end
+	local ap = actor:position()
+	local best = nil
+	for id, st in pairs(db.storage or {}) do
+		local obj = level.object_by_id(id)
+		if obj then
+			local nm = string.lower(tostring(obj:name() or ""))
+			if string.find(nm, "primary_switcher", 1, true) or string.find(nm, "bun_switcher", 1, true) or string.find(nm, "radar_switch", 1, true) then
+				local d = ap:distance_to(obj:position())
+				if not best or d < best then best = d end
+			end
+		end
+	end
+	-- Fallback to known X-19 control room console coordinates if named switcher is static geometry.
+	local console_pos = vector():set(6.5, -9.2, 16.5)
+	local cd = ap:distance_to(console_pos)
+	if not best or cd < best then best = cd end
+	return best
+end
+
+function command_radar_switch(actor, args, is_admin)
+	if not actor then return "! actor not found on server" end
+	local a = tostring(args or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	if is_admin and (a == "force on" or a == "on") then
+		persist_cluster_state(true, actor:character_name())
+		return "* Brain Scorcher antennas FORCED ON across all locations"
+	elseif is_admin and (a == "force off" or a == "off") then
+		persist_cluster_state(false, actor:character_name())
+		return "* Brain Scorcher antennas FORCED OFF across all locations"
+	end
+
+	local dist = find_switch_distance(actor)
+	if not dist or dist > 8.0 then
+		return "! you must be at the Brain Scorcher switch in X-19 (l10u_bunker)"
+	end
+
+	if radar_active then
+		-- Turning OFF requires NO key.
+		persist_cluster_state(false, actor:character_name())
+		if news_manager and news_manager.send_tip then
+			pcall(news_manager.send_tip, actor, game.translate_string("st_lz_radar_turned_off"), nil, "ecolog", 8000)
+		end
+		return "* Brain Scorcher antennas turned OFF across all locations"
+	else
+		-- Turning ON requires the admin-spawnable Radar access key.
+		if not actor:object(ADMIN_KEY_SEC) then
+			if news_manager and news_manager.send_tip then
+				pcall(news_manager.send_tip, actor, game.translate_string("st_lz_radar_need_key"), nil, "ecolog", 6000)
+			end
+			return "! radar access key (lz_radar_admin_key) required to re-enable antennas"
+		end
+		persist_cluster_state(true, actor:character_name())
+		if news_manager and news_manager.send_tip then
+			pcall(news_manager.send_tip, actor, game.translate_string("st_lz_radar_turned_on"), nil, "monolith", 8000)
+		end
+		return "* Brain Scorcher antennas turned ON across all locations"
+	end
+end
+
+function command_buy_psy_helmet(actor, args)
+	if not actor then return "! actor not found on server" end
+	local sakharov = get_story_object and get_story_object("yan_stalker_sakharov") or nil
+	if not sakharov then
+		for id, st in pairs(db.storage or {}) do
+			local o = level.object_by_id(id)
+			if o and string.find(string.lower(tostring(o:name() or "")), "sakharov", 1, true) then
+				sakharov = o
+				break
+			end
+		end
+	end
+	if not sakharov or actor:position():distance_to(sakharov:position()) > 10.0 then
+		return "! you must be next to Professor Sakharov on Yantar"
+	end
+
+	local tier = string.lower(tostring(args or "good"):match("^%s*(%S*)") or "good")
+	local sec = (tier == "bad") and "bad_psy_helmet" or "good_psy_helmet"
+	local cost = (tier == "bad") and BAD_HELMET_COST or GOOD_HELMET_COST
+	local req_gw = (tier == "bad") and BAD_HELMET_GOODWILL or GOOD_HELMET_GOODWILL
+
+	local gw = 0
+	if relation_registry and relation_registry.community_goodwill then
+		gw = relation_registry.community_goodwill("ecolog", actor:id()) or 0
+	end
+	if gw < req_gw then
+		return string.format("! ecologist goodwill too low (%s / %s required; complete quests for scientists)", tostring(gw), tostring(req_gw))
+	end
+	if actor:object(sec) then
+		return "! you already have this psy-helmet"
+	end
+	if actor:money() < cost then
+		return string.format("! not enough money (%s RU required)", tostring(cost))
+	end
+
+	actor:give_money(-cost)
+	local sim = alife()
+	if sim then
+		sim:create(sec, actor:position(), actor:level_vertex_id(), actor:game_vertex_id(), actor:id())
+	end
+	printf("[Lost Zone][psy] actor=%s bought %s for %s RU (ecolog goodwill=%s)", tostring(actor:id()), sec, tostring(cost), tostring(gw))
+	return string.format("* purchased %s for %s RU", sec, tostring(cost))
+end
+
+-- Server-side authoritative psy-field hazard on Radar & neighboring maps while antennas are ON.
+local function psy_field_tick(tg)
+	if tg < last_psy_tg + PSY_TICK_MS then return end
+	last_psy_tg = tg
+	if not radar_active then return end
+	local lname = level and level.name and level.name() or ""
+	local strength = PSY_MAPS[lname]
+	if not strength then return end
+
+	local actors = {}
+	if netcoop_players then
+		for id_str in string.gmatch(netcoop_players(), "%d+") do
+			local pid = tonumber(id_str)
+			local a = pid and level.object_by_id(pid) or nil
+			if a and a:alive() then actors[#actors + 1] = a end
+		end
+	elseif db.actor and db.actor:alive() then
+		actors[1] = db.actor
+	end
+
+	for i = 1, #actors do
+		local a = actors[i]
+		local prot = psy_protection_factor(a)
+		if prot < 0.99 then
+			local dmg = 0.095 * strength * (1.0 - prot)
+			if dmg > 0.002 then
+				local h = hit()
+				h.draftsman = a
+				h.type = hit.telepatic
+				h.direction = vector():set(0, 1, 0)
+				h.impulse = 0
+				h.power = dmg
+				pcall(function() a:hit(h) end)
+			end
+		end
+	end
+end
+
+-- Dynamic faction expedition squads on Radar after Brain Scorcher is turned OFF.
+local function radar_raid_tick(tg)
+	if tg < last_raid_tg + RAID_TICK_MS then return end
+	last_raid_tg = tg
+	if radar_active then return end
+	local lname = level and level.name and level.name() or ""
+	if lname ~= "l10_radar" then return end
+	if not (SIMBOARD and SIMBOARD.squads and SIMBOARD.smarts_by_names) then return end
+
+	local expedition_count = 0
+	for sq_id, _ in pairs(SIMBOARD.squads) do
+		local sq = alife_object and alife_object(sq_id) or nil
+		if sq and sq.player_id and RADAR_BLOCKED_FACTIONS[sq.player_id] then
+			expedition_count = expedition_count + 1
+		end
+	end
+	if expedition_count >= 6 then return end
+
+	local pick = EXPEDITION_SQUADS[math.random(#EXPEDITION_SQUADS)]
+	if not (pick and ini_sys and ini_sys:section_exist(pick.section)) then return end
+	local target_smart = nil
+	for _, sname in ipairs(pick.targets) do
+		if SIMBOARD.smarts_by_names[sname] then
+			target_smart = SIMBOARD.smarts_by_names[sname]
+			break
+		end
+	end
+	if not target_smart then
+		for _, sm in pairs(SIMBOARD.smarts_by_names) do
+			target_smart = sm
+			break
+		end
+	end
+	if not target_smart then return end
+
+	local ok, sq = pcall(function() return SIMBOARD:create_squad(target_smart, pick.section) end)
+	if ok and sq then
+		pcall(function() SIMBOARD:assign_squad_to_smart(sq, target_smart.id) end)
+		printf("[Lost Zone][radar] spawned post-shutdown expedition squad %s (%s) -> %s",
+			tostring(pick.section), tostring(pick.faction), tostring(target_smart:name()))
+	end
+end
+
+-- Block non-Monolith/non-Zombie human squads on Radar while antennas are active.
+local function on_smart_try_respawn(smart, section, flags)
+	if not radar_active then return end
+	local lname = level and level.name and level.name() or ""
+	if lname ~= "l10_radar" and lname ~= "l10u_bunker" then return end
+	if not (section and ini_sys and ini_sys:section_exist(section)) then return end
+	local fac = ini_sys:r_string_ex(section, "faction") or ""
+	if RADAR_BLOCKED_FACTIONS[fac] then
+		if type(flags) == "table" then flags.ret_value = false end
+	end
+end
+
+-- Protect players carrying good_psy_helmet from ALL telepathic hits (controllers, psy-fields, towers).
+local function on_actor_before_hit(s_hit, bone_id, flags)
+	if not (s_hit and s_hit.type == hit.telepatic) then return end
+	local a = db.actor
+	if not a then return end
+	local prot = psy_protection_factor(a)
+	if prot >= 0.99 then
+		s_hit.power = 0
+		if type(flags) == "table" then flags.ret_value = false end
+	elseif prot > 0 then
+		s_hit.power = s_hit.power * (1.0 - prot)
+	end
+end
+
+local function server_tick()
+	local tg = time_global()
+	if tg >= last_poll_tg + POLL_MS then
+		last_poll_tg = tg
+		pcall(poll_cluster_state)
+	end
+	pcall(psy_field_tick, tg)
+	pcall(radar_raid_tick, tg)
+	return false
+end
+
+function on_game_start()
+	if netcoop_pure_client and netcoop_pure_client() then return end
+	if AddUniqueCall and not tick_registered then
+		tick_registered = true
+		AddUniqueCall(server_tick)
+	end
+	RegisterScriptCallback("smart_terrain_on_try_respawn", on_smart_try_respawn)
+	RegisterScriptCallback("actor_on_before_hit", on_actor_before_hit)
+end

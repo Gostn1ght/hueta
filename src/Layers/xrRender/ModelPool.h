@@ -51,6 +51,7 @@ private:
 	BOOL bLogging;
 	BOOL bForceDiscard;
 	BOOL bAllowChildrenDuplicate;
+	xrCriticalSection csPool;
 
 	void Destroy();
 public:

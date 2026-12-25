@@ -652,8 +652,15 @@ void CLevel::ProcessSpawnEvents()
         }
 	}
 
-	for (const auto& E : events_to_process)
+	CTimer spawn_budget_timer;
+	spawn_budget_timer.Start();
+	size_t processed_idx = 0;
+	for (; processed_idx < events_to_process.size(); ++processed_idx)
 	{
+		if (processed_idx > 0 && spawn_budget_timer.GetElapsed_ms() >= 4)
+			break;
+
+		const auto& E = events_to_process[processed_idx];
 		auto data = make_intrusive<ProcessNetPacket>();
 		u16 ID, dest, type;
 		NET_Packet& P = data->P;
@@ -706,6 +713,21 @@ void CLevel::ProcessSpawnEvents()
 		u16 dummy16;
 		P.r_begin(dummy16);
 		cl_Process_Spawn(P);
+	}
+
+	// Re-queue remaining spawns for the next frame so mass spawns never stall a single frame.
+	if (processed_idx < events_to_process.size())
+	{
+		xrSRWLockGuard g(prefetch_lock);
+		xr_vector<NET_Event> remaining;
+		remaining.reserve((events_to_process.size() - processed_idx) + spawn_events->queue.size());
+		for (size_t i = processed_idx; i < events_to_process.size(); ++i)
+			remaining.push_back(events_to_process[i]);
+		for (const auto& queued : spawn_events->queue)
+			remaining.push_back(queued);
+		spawn_events->queue.swap(remaining);
+		for (const auto& kv : spawn_events_data_copy)
+			spawn_events_data->emplace(kv.first, kv.second);
 	}
 }
 #endif
@@ -821,10 +843,23 @@ void CLevel::ProcessGameEvents()
 
 						auto obj = ai().get_alife() ? ai().alife().objects().object(obj_id, true) : nullptr;
 
-						// Actual visual from alife object
+						// Actual visual from alife object, or parsed from M_SPAWN on pure clients (no ALife).
 						if (obj && obj->visual())
 						{
 							safe_insert(models, obj->visual()->get_visual());
+						}
+						else if (!ai().get_alife() && section.size())
+						{
+							NET_Packet P_copy = P;
+							u16 dummy16 = 0;
+							P_copy.r_begin(dummy16);
+							if (CSE_Abstract* tmp = F_entity_Create(section.c_str()))
+							{
+								tmp->Spawn_Read(P_copy);
+								if (CSE_Visual* vis = tmp->visual())
+									safe_insert(models, vis->get_visual());
+								F_entity_Destroy(tmp);
+							}
 						}
 
 						if (!models.empty())

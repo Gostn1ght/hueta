@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "r4.h"
+#include "r4_upscaler.h"
 #include "../xrRender/fbasicvisual.h"
 #include "../../xrEngine/xr_object.h"
 #include "../../xrEngine/CustomHUD.h"
@@ -200,6 +201,7 @@ extern ENGINE_API BOOL r2_advanced_pp; //	advanced post process and effects
 void CRender::create()
 {
 	Device.seqFrame.Add(this,REG_PRIORITY_HIGH + 0x12345678);
+	CLZUpscaler::Get().Initialize();
 
 	m_skinning = -1;
 	m_MSAASample = -1;
@@ -565,6 +567,7 @@ void CRender::create()
 void netcoop_menu_room_release();
 void CRender::destroy()
 {
+	CLZUpscaler::Get().Shutdown();
     netcoop_menu_room_release();
 	netcoop_pda_textures.clear();
 	m_bMakeAsyncSS = false;
@@ -1807,6 +1810,24 @@ HRESULT CRender::shader_compile(
 		sh_name[len] = '0';
 		++len;
 	}
+
+	if (ps_r4_pbr > 0)
+	{
+		defines[def_it].Name = "LZ_PBR";
+		defines[def_it].Definition = "1";
+		def_it++;
+	}
+	sh_name[len] = '0' + char(ps_r4_pbr > 0);
+	++len;
+
+	if (ps_r4_sslr > 0)
+	{
+		defines[def_it].Name = "LZ_SSLR";
+		defines[def_it].Definition = "1";
+		def_it++;
+	}
+	sh_name[len] = '0' + char(ps_r4_sslr > 0);
+	++len;
 
 	xr_sprintf(c_ssr_quality, "%d", u8(std::min(std::max(ps_ssfx_ssr_quality, 0), 5)));
 	defines[def_it].Name = "SSFX_SSR_QUALITY";

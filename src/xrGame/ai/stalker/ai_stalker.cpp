@@ -816,13 +816,18 @@ BOOL CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 
 	m_pPhysics_support->in_NetSpawn(e);
 
-	// LookAtActor feature
+	// LookAtActor feature: never overwrite physics/ragdoll or netcoop puppet head bone callback.
+	if (g_Alive() && !PPhysicsShell() && !netcoop_puppet())
 	{
 		IKinematics* k = smart_cast<IKinematics*>(Visual());
 		if (k)
 		{
-			CBoneInstance* bone_head = &k->LL_GetBoneInstance(k->LL_BoneID("bip01_head"));
-			bone_head->set_callback(bctCustom, BoneCallback, this);
+			u16 head_id = k->LL_BoneID("bip01_head");
+			if (head_id != BI_NONE)
+			{
+				CBoneInstance* bone_head = &k->LL_GetBoneInstance(head_id);
+				bone_head->set_callback(bctCustom, BoneCallback, this);
+			}
 		}
 	}
 
@@ -1004,7 +1009,7 @@ void CAI_Stalker::net_Export(NET_Packet& P)
 	// The body yaw of the bone callbacks (see net_update::body_yaw); clients
 	// built before it ignore the trailing float.
 	P.w_float(movement().m_body.current.yaw);
-	P.w_u8(sight().use_torso_look() ? 1 : 0);
+	P.w_u8(u8((sight().use_torso_look() ? 1 : 0) | (!sight().enabled() ? 2 : 0)));
 }
 
 bool CAI_Stalker::netcoop_puppet() const
@@ -1098,7 +1103,9 @@ void CAI_Stalker::net_Import(NET_Packet& P)
     }
     if (P.r_elapsed() >= 1)
     {
-        N.torso_look = (P.r_u8() & 1) != 0;
+        const u8 sight_bits = P.r_u8();
+        N.torso_look = (sight_bits & 1) != 0;
+        N.sight_enabled = (sight_bits & 2) == 0;
         N.torso_look_valid = true;
     }
 	if (NET.empty() || (NET.back().dwTimeStamp < N.dwTimeStamp))
@@ -1282,7 +1289,10 @@ void CAI_Stalker::UpdateCL()
 						// with torso look (combat) the weapon turns with the head; a
 						// puppet's default free look turned the head alone, so NPCs
 						// looked one way and shot another (owner 2026-10-09).
-						if (NET_Last.torso_look_valid)
+						const bool allow_sight = NET_Last.sight_enabled &&
+							((m_netcoop_anim_mode & netcoop::motion_mode_mask) == 3 || m_netcoop_anim_mode == 0);
+						sight().enable(allow_sight);
+						if (allow_sight && NET_Last.torso_look_valid)
 							sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection, NET_Last.torso_look));
 					}
 					else
@@ -1298,7 +1308,10 @@ void CAI_Stalker::UpdateCL()
 						}
 					}
 
+					const Fmatrix saved_xform = XFORM();
 					Exec_Look(client_update_fdelta());
+					if (netcoop_puppet() && NET_Last.body_yaw_valid)
+						XFORM() = saved_xform;
 				STOP_PROFILE
 
 				START_PROFILE("stalker/client_update/step_manager")

@@ -215,6 +215,7 @@ dxRender_Visual* CModelPool::Instance_Find(LPCSTR N)
 
 dxRender_Visual* CModelPool::Create(const char* name, IReader* data, bool assert)
 {
+	xrCriticalSectionGuard guard(csPool);
 	string_path low_name;
 	VERIFY(xr_strlen(name)<sizeof(low_name));
 	xr_strcpy(low_name, name);
@@ -258,6 +259,7 @@ dxRender_Visual* CModelPool::Create(const char* name, IReader* data, bool assert
 
 dxRender_Visual* CModelPool::CreateChild(LPCSTR name, IReader* data)
 {
+	xrCriticalSectionGuard guard(csPool);
 	string256 low_name;
 	VERIFY(xr_strlen(name)<256);
 	xr_strcpy(low_name, name);
@@ -290,6 +292,7 @@ static void reset_model_materials(IRenderVisual* visual)
 
 void CModelPool::DeleteInternal(dxRender_Visual* & V, BOOL bDiscard)
 {
+	xrCriticalSectionGuard guard(csPool);
 	VERIFY(!g_bRendering);
 	if (!V) return;
 	V->Depart();
@@ -319,6 +322,7 @@ void CModelPool::DeleteInternal(dxRender_Visual* & V, BOOL bDiscard)
 
 void CModelPool::Delete(dxRender_Visual* & V, BOOL bDiscard)
 {
+	xrCriticalSectionGuard guard(csPool);
 	if (NULL == V) return;
 	if (g_bRendering)
 	{
@@ -334,6 +338,7 @@ void CModelPool::Delete(dxRender_Visual* & V, BOOL bDiscard)
 
 void CModelPool::DeleteQueue()
 {
+	xrCriticalSectionGuard guard(csPool);
 	for (u32 it = 0; it < ModelsToDelete.size(); it++)
 		DeleteInternal(ModelsToDelete[it]);
 	ModelsToDelete.clear();
@@ -341,6 +346,7 @@ void CModelPool::DeleteQueue()
 
 void CModelPool::Discard(dxRender_Visual* & V, BOOL b_complete)
 {
+	xrCriticalSectionGuard guard(csPool);
 	//
 	REGISTRY_IT it = Registry.find(V);
 	if (it != Registry.end())
@@ -413,6 +419,7 @@ void CModelPool::Prefetch_One(LPCSTR N, bool assert)
 
 bool CModelPool::Exists(LPCSTR N)
 {
+	xrCriticalSectionGuard guard(csPool);
 	string_path low_name;
 	VERIFY(xr_strlen(N) < sizeof(low_name));
 	xr_strcpy(low_name, N);
@@ -456,6 +463,7 @@ dxRender_Visual* CModelPool::CreatePG(PS::CPGDef* source)
 
 void CModelPool::ClearPool(BOOL b_complete)
 {
+	xrCriticalSectionGuard guard(csPool);
 	POOL_IT _I = Pool.begin();
 	POOL_IT _E = Pool.end();
 	for (; _I != _E; _I++)

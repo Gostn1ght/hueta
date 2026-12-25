@@ -1093,6 +1093,12 @@ function on_script_message(channel, data)
 		if netcoop_workshop_view then netcoop_workshop_view.on_workshop_result(data) end
 	elseif channel == "wrepair_result" then
 		if netcoop_workshop_view and netcoop_workshop_view.on_wrepair_result then netcoop_workshop_view.on_wrepair_result(data) end
+	elseif channel == "poppy_comet_hit" then
+		if vasgen_poppy_anomaly and vasgen_poppy_anomaly.on_comet_hit then vasgen_poppy_anomaly.on_comet_hit(data) end
+		return
+	elseif channel == "radar_state" then
+		if netcoop_radar_psy and netcoop_radar_psy.on_state then netcoop_radar_psy.on_state(data) end
+		return
 	elseif channel == "repair_result" then
 		if on_repair_result then on_repair_result(data) end
 		return
@@ -1876,6 +1882,19 @@ local function install_server_containers()
 				netcoop_item_action(1, obj:id(), 65535, "withdraw " .. n)
 				if utils_obj and utils_obj.play_sound then pcall(utils_obj.play_sound, "interface\\items\\inv_items_money_paper") end
 			end
+		end
+		-- GAMMA item_money registers local actor_on_item_take/actor_on_item_use that call
+		-- db.actor:give_money (no-op on pure client) + db.actor:drop_item(obj) (drops rubles back on the ground!).
+		-- Unregister both local callbacks on pure clients so rubles/banknotes stay in inventory and can be used server-side.
+		if type(money.on_game_start) == "function" and debug and debug.getupvalue and not money.__netcoop_take_guard then
+			for n = 1, 32 do
+				local name, fn = debug.getupvalue(money.on_game_start, n)
+				if not name then break end
+				if (name == "actor_on_item_take" or name == "actor_on_item_use") and type(fn) == "function" then
+					UnregisterScriptCallback(name, fn)
+				end
+			end
+			money.__netcoop_take_guard = true
 		end
 	end
 	im.use_arty_container = function(obj)

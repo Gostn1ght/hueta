@@ -855,7 +855,7 @@ bool script_prop_restore_state(u16 id, LPCSTR snapshot)
 
 bool script_item_action(int kind, u16 item, u16 target, LPCSTR action)
 {
-	if (!pure_client() || kind < 0 || kind > 2 || !action || xr_strlen(action) > 63) return false;
+	if (!pure_client() || kind < 0 || kind > 2 || !action || xr_strlen(action) > 255) return false;
 	client_items_update(true);
 	NET_Packet P;
 	P.w_begin(M_NETCOOP_ITEM_ACTION);
@@ -914,7 +914,7 @@ void server_on_item_action(xrServer* server, xrClientData* CL, NET_Packet& P)
 	if (!enabled() || !CL || !CL->owner || P.r_elapsed() < 6) return;
 	const u8 kind = P.r_u8();
 	const u16 item = P.r_u16(), target = P.r_u16();
-	string64 action;
+	string256 action;
 	if (kind > 2 || !read_string(P, action, sizeof(action))) return;
 	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(CL->owner->ID));
 	auto carried = [&](u16 id) { return smart_cast<CInventoryItem*>(Level().Objects.net_Find(id)) && item_root(server, id) == CL->owner->ID; };

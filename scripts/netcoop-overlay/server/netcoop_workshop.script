@@ -549,12 +549,18 @@ end
 -- releasing destroyed parts, and syncing netcoop_weapon_parts.
 -- Action format: "wrepair <stash_id> <slot>:<part_id> ..."
 ----------------------------------------------------------------------
+local function is_invbox(obj)
+	if not (obj and obj.clsid and clsid) then return false end
+	local c = obj:clsid()
+	return (clsid.inventory_box and c == clsid.inventory_box) or (clsid.inventory_box_s and c == clsid.inventory_box_s)
+end
+
 local function wrepair_part_accessible(actor_id, part_obj, stash_id, login)
 	if not part_obj then return false end
 	local holder = part_obj:parent()
 	if not holder then return false end
 	if holder:id() == actor_id then return true end
-	if holder:clsid() == clsid.inventory_box then
+	if is_invbox(holder) then
 		local actor = level.object_by_id(actor_id)
 		if not actor then return false end
 		if actor:position():distance_to(holder:position()) > 10.5 then return false end
@@ -564,6 +570,17 @@ local function wrepair_part_accessible(actor_id, part_obj, stash_id, login)
 		return true
 	end
 	return false
+end
+
+function repair_in_box(actor_id, box, action, login)
+	if not (box and is_invbox(box)) then return "workshop box is not available" end
+	local stash_str, item_str, rest = string.match(action, "^wrepair_box (%d+) (%d+)%s+(.+)$")
+	if not (stash_str and item_str and rest) then return "bad workshop box repair request" end
+	local obj = level.object_by_id(tonumber(item_str))
+	if not obj then return "target item not found" end
+	local holder = obj:parent()
+	if not (holder and holder:id() == box:id()) then return "target item is not in this stash" end
+	return repair(actor_id, obj, "wrepair " .. stash_str .. " " .. rest, login)
 end
 
 function repair(actor_id, obj, action, login)

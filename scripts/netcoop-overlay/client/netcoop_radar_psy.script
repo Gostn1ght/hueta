@@ -1,0 +1,101 @@
+-- Lost Zone: Client-side Psy-Helmet immunity, Sakharov purchase dialog integration,
+-- and Brain Scorcher (l10u_bunker) two-way antennas switch prompt/interaction.
+
+local radar_active = true
+local last_use_tg = 0
+local sakharov_hooked = false
+
+function is_radar_active()
+	return radar_active
+end
+
+function on_state(data)
+	radar_active = (tostring(data) ~= "0")
+	if db.actor then
+		if radar_active then
+			if db.actor:has_info("bar_deactivate_radar_done") then
+				db.actor:disable_info_portion("bar_deactivate_radar_done")
+			end
+		else
+			if not db.actor:has_info("bar_deactivate_radar_done") then
+				db.actor:give_info_portion("bar_deactivate_radar_done")
+			end
+		end
+	end
+end
+
+local function has_good_psy_helmet()
+	return db.actor ~= nil and db.actor:object("good_psy_helmet") ~= nil
+end
+
+local function has_bad_psy_helmet()
+	return db.actor ~= nil and db.actor:object("bad_psy_helmet") ~= nil
+end
+
+-- Patch Sakharov's dialogs_yantar psy-helmet purchase functions so they route to server
+-- with 500k / 850k RU price and Ecologist goodwill requirement.
+local function hook_sakharov_dialogs()
+	if sakharov_hooked or not dialogs_yantar then return end
+	sakharov_hooked = true
+	dialogs_yantar.give_player_bad_psy_helmet = function()
+		if netcoop_command then netcoop_command("buy_psy_helmet bad") end
+	end
+	dialogs_yantar.give_player_good_psy_helmet = function()
+		if netcoop_command then netcoop_command("buy_psy_helmet good") end
+	end
+	dialogs_yantar.actor_has_money_for_bad_psy_helmet = function()
+		if not db.actor then return false end
+		local gw = relation_registry and relation_registry.community_goodwill and relation_registry.community_goodwill("ecolog", db.actor:id()) or 0
+		return db.actor:money() >= 500000 and gw >= 500
+	end
+	dialogs_yantar.actor_has_money_for_good_psy_helmet = function()
+		if not db.actor then return false end
+		local gw = relation_registry and relation_registry.community_goodwill and relation_registry.community_goodwill("ecolog", db.actor:id()) or 0
+		return db.actor:money() >= 850000 and gw >= 1000
+	end
+end
+
+-- Neutralize client-side psy/controller post-process & hit effects when carrying good_psy_helmet.
+local function on_before_hit(s_hit, bone_id, flags)
+	if not (s_hit and s_hit.type == hit.telepatic) then return end
+	if has_good_psy_helmet() then
+		s_hit.power = 0
+		if type(flags) == "table" then flags.ret_value = false end
+	elseif has_bad_psy_helmet() then
+		s_hit.power = s_hit.power * 0.35
+	end
+end
+
+local function on_key_press(key)
+	if not (db.actor and db.actor:alive()) then return end
+	if not (level and level.name and level.name() == "l10u_bunker") then return end
+	if dik_to_bind(key) ~= key_bindings.kUSE then return end
+	local tg = time_global()
+	if tg < last_use_tg + 1500 then return end
+
+	local target = level.get_target_obj and level.get_target_obj() or nil
+	local near_console = false
+	if target then
+		local nm = string.lower(tostring(target:name() or ""))
+		if string.find(nm, "primary_switcher", 1, true) or string.find(nm, "bun_switcher", 1, true) or string.find(nm, "radar_switch", 1, true) then
+			near_console = true
+		end
+	end
+	if not near_console then
+		local console_pos = vector():set(6.5, -9.2, 16.5)
+		if db.actor:position():distance_to(console_pos) <= 3.5 then
+			near_console = true
+		end
+	end
+	if near_console and netcoop_command then
+		last_use_tg = tg
+		netcoop_command("radar_switch")
+	end
+end
+
+function on_game_start()
+	if not (netcoop_pure_client and netcoop_pure_client()) then return end
+	RegisterScriptCallback("actor_on_first_update", hook_sakharov_dialogs)
+	RegisterScriptCallback("actor_on_before_hit", on_before_hit)
+	RegisterScriptCallback("on_key_press", on_key_press)
+end

@@ -47,6 +47,9 @@ private:
 	float lastFlicker;
 	int l_flickerChance;
 	float l_flickerDelay;
+	bool m_bKeepStaticVisBox;
+	Fbox m_static_vis_box;
+	Fsphere m_static_vis_sphere;
 
 public:
 	CHangingLamp();

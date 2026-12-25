@@ -162,7 +162,19 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
 	lanim = LALib.FindItem(def_lanim);
 
 	CPHSkeleton::Spawn(e);
+	m_bKeepStaticVisBox = false;
 	const bool has_animated_visual = (smart_cast<IKinematicsAnimated*>(Visual()) != nullptr);
+	if (Visual())
+	{
+		const vis_data& vd = Visual()->getVisData();
+		const bool keep_from_ltx = READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "keep_static_vis_box", false);
+		if (keep_from_ltx || (has_animated_visual && vd.sphere.R > 10.f))
+		{
+			m_bKeepStaticVisBox = true;
+			m_static_vis_box = vd.box;
+			m_static_vis_sphere = vd.sphere;
+		}
+	}
 	if (has_animated_visual)
 	{
 		smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle("idle");
@@ -172,6 +184,11 @@ BOOL CHangingLamp::net_Spawn(CSE_Abstract* DC)
 	{
 		smart_cast<IKinematics*>(Visual())->CalculateBones_Invalidate();
 		smart_cast<IKinematics*>(Visual())->CalculateBones(TRUE);
+		if (m_bKeepStaticVisBox && Visual())
+		{
+			Visual()->getVisData().box = m_static_vis_box;
+			Visual()->getVisData().sphere = m_static_vis_sphere;
+		}
 		//.intepolate_pos
 	}
 	if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPhysic))
@@ -251,8 +268,6 @@ void CHangingLamp::shedule_Update(u32 dt)
 
 void CHangingLamp::UpdateCL()
 {
-	inherited::UpdateCL();
-
 	if (m_pPhysicsShell)
 		m_pPhysicsShell->InterpolateGlobalTransform(&XFORM());
 
@@ -260,12 +275,27 @@ void CHangingLamp::UpdateCL()
 	if (Alive() && !g_dedicated_server && Visual() && smart_cast<IKinematicsAnimated*>(Visual()))
 	{
 		PKinematics(Visual())->CalculateBones();
+		if (m_bKeepStaticVisBox)
+		{
+			Visual()->getVisData().box = m_static_vis_box;
+			Visual()->getVisData().sphere = m_static_vis_sphere;
+		}
 		bones_calculated = true;
 	}
 
+	inherited::UpdateCL();
+
 	if (Alive() && light_render->get_active())
 	{
-		if (!bones_calculated && Visual()) PKinematics(Visual())->CalculateBones();
+		if (!bones_calculated && Visual())
+		{
+			PKinematics(Visual())->CalculateBones();
+			if (m_bKeepStaticVisBox)
+			{
+				Visual()->getVisData().box = m_static_vis_box;
+				Visual()->getVisData().sphere = m_static_vis_sphere;
+			}
+		}
 
 		if (NeedUpdate)
 		{

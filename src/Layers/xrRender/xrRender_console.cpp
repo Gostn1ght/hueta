@@ -259,6 +259,32 @@ Fvector ps_r2_drops_control = {.0f, 1.15f, .0f}; // r2-only
 
 int ps_r2_nightvision = 0;
 
+/* --- Lost Zone PBR / SSLR / Upscaler (DLSS, DLAA, FSR, XeSS) --- */
+int   ps_r4_pbr                = 0;     // 0 = classic reflections by default, 1 = PBR
+int   ps_r4_sslr               = 0;     // 0 = classic cubemap reflections by default, 1 = SSLR/SSR
+u32   ps_r4_upscaler           = 0;     // 0 = off, 1 = dlaa, 2 = dlss, 3 = fsr, 4 = xess
+u32   ps_r4_upscaler_quality   = 2;     // 2 = quality
+float ps_r4_upscaler_sharpness = 0.35f;
+
+xr_token lz_upscaler_mode_token[] = {
+	{ "off",  0 },
+	{ "dlaa", 1 },
+	{ "dlss", 2 },
+	{ "fsr",  3 },
+	{ "xess", 4 },
+	{ 0, 0 }
+};
+
+xr_token lz_upscaler_quality_token[] = {
+	{ "native",            0 },
+	{ "ultra_quality",     1 },
+	{ "quality",           2 },
+	{ "balanced",          3 },
+	{ "performance",       4 },
+	{ "ultra_performance", 5 },
+	{ 0, 0 }
+};
+
 //--DSR-- SilencerOverheat_start
 float sil_glow_max_temp = 0.15f;				// Max possible weapon temperature
 float sil_glow_shot_temp = 0.004f;				// Temperature added on 1 successful shot
@@ -1728,6 +1754,12 @@ void xrRender_initconsole()
 	CMD1(CCC_memory_stats, "render_memory_stats");
 
 	CMD4(CCC_Vector4, "vignette_control", &ps_vignette_control, Fvector4().set(0.0f, 0.0f, 0.0f, 0.0f), Fvector4().set(1.0f, 1.0f, 1.0f, 1.0f));
+
+	CMD4(CCC_Integer, "r4_pbr", &ps_r4_pbr, 0, 1);
+	CMD4(CCC_Integer, "r4_sslr", &ps_r4_sslr, 0, 1);
+	CMD3(CCC_Token, "r4_upscaler", &ps_r4_upscaler, lz_upscaler_mode_token);
+	CMD3(CCC_Token, "r4_upscaler_quality", &ps_r4_upscaler_quality, lz_upscaler_quality_token);
+	CMD4(CCC_Float, "r4_upscaler_sharpness", &ps_r4_upscaler_sharpness, 0.0f, 1.0f);
 
 	//	CMD3(CCC_Mask,		"r2_sun_ignore_portals",		&ps_r2_ls_flags,			R2FLAG_SUN_IGNORE_PORTALS);
 }

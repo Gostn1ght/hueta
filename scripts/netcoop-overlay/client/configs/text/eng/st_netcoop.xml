@@ -79,7 +79,7 @@
     <text>Inventory</text>
   </string>
   <string id="st_netcoop_character_hint">
-    <text>Map: enter the Zone · PDA: settings · Crate: equipment · Characters are separate for each server</text>
+    <text>Map: enter the Zone пїЅ PDA: settings пїЅ Crate: equipment пїЅ Characters are separate for each server</text>
   </string>
   <string id="st_netcoop_registration_notice">
     <text>New registration: %s. Use /approve_registration LOGIN or /reject_registration LOGIN.</text>
@@ -184,7 +184,7 @@
     <text>Could not save the character. Check access to the game folder.</text>
   </string>
   <string id="st_netcoop_character_name_invalid">
-    <text>Name: 2–63 characters, without path separators or newlines.</text>
+    <text>Name: 2пїЅ63 characters, without path separators or newlines.</text>
   </string>
   <string id="st_netcoop_save_server">
     <text>Save server address</text>
@@ -226,10 +226,10 @@
     <text>Personal room</text>
   </string>
   <string id="st_netcoop_room_map">
-    <text>Map · server</text>
+    <text>Map пїЅ server</text>
   </string>
   <string id="st_netcoop_room_pda">
-    <text>PDA · settings</text>
+    <text>PDA пїЅ settings</text>
   </string>
   <string id="st_netcoop_room_backpack">
     <text>Backpack</text>
@@ -238,7 +238,7 @@
     <text>Personal safe</text>
   </string>
   <string id="st_netcoop_room_door">
-    <text>Door · enter Zone</text>
+    <text>Door пїЅ enter Zone</text>
   </string>
   <string id="st_netcoop_storage_saved">
     <text>Saved. Click an item to move it to the other container.</text>
@@ -274,31 +274,31 @@
     <text>equipped</text>
   </string>
   <string id="st_netcoop_obj_door">
-    <text>Door — quit game</text>
+    <text>Door пїЅ quit game</text>
   </string>
   <string id="st_netcoop_obj_pda">
-    <text>PDA — server and enter the Zone</text>
+    <text>PDA пїЅ server and enter the Zone</text>
   </string>
   <string id="st_netcoop_obj_character">
-    <text>Character — account characters</text>
+    <text>Character пїЅ account characters</text>
   </string>
   <string id="st_netcoop_obj_radio">
-    <text>Radio — music</text>
+    <text>Radio пїЅ music</text>
   </string>
   <string id="st_netcoop_obj_settings">
-    <text>Tools — settings</text>
+    <text>Tools пїЅ settings</text>
   </string>
   <string id="st_netcoop_previous_station">
-    <text>‹ Station</text>
+    <text>пїЅ Station</text>
   </string>
   <string id="st_netcoop_next_station">
-    <text>Station ›</text>
+    <text>Station пїЅ</text>
   </string>
   <string id="st_netcoop_previous_track">
-    <text>‹ Track</text>
+    <text>пїЅ Track</text>
   </string>
   <string id="st_netcoop_next_track">
-    <text>Track ›</text>
+    <text>Track пїЅ</text>
   </string>
   <string id="st_netcoop_volume_down">
     <text>Volume &#8722;</text>
@@ -322,22 +322,22 @@
     <text>Zone music</text>
   </string>
   <string id="st_netcoop_station_stalker">
-    <text>Stalker · 95.6 FM</text>
+    <text>Stalker пїЅ 95.6 FM</text>
   </string>
   <string id="st_netcoop_station_bandit">
-    <text>Bandit · 89.5 FM</text>
+    <text>Bandit пїЅ 89.5 FM</text>
   </string>
   <string id="st_netcoop_station_clear_sky">
-    <text>Clear Sky · 92.4 FM</text>
+    <text>Clear Sky пїЅ 92.4 FM</text>
   </string>
   <string id="st_netcoop_station_forester">
-    <text>Forester · 104.6 FM</text>
+    <text>Forester пїЅ 104.6 FM</text>
   </string>
   <string id="st_netcoop_station_barman">
     <text>Bar</text>
   </string>
   <string id="st_netcoop_station_yantar">
-    <text>Yantar · 105 FM</text>
+    <text>Yantar пїЅ 105 FM</text>
   </string>
   <string id="st_netcoop_station_guitar">
     <text>Campfire guitar</text>
@@ -625,337 +625,337 @@
     <text>Invite</text>
   </string>
   <string id="st_pdanet_tab_map">
-    <text>Карта местности</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_tab_general">
-    <text>Общий канал</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_tab_chats">
-    <text>Чаты</text>
+    <text>пїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_tab_contacts">
-    <text>Контакты</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_tab_gallery">
-    <text>Галерея</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_tab_photo">
-    <text>Фото</text>
+    <text>пїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_tab_voice">
-    <text>Диктофон</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_tab_notes">
-    <text>Заметки</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_tab_gallery_soon">
-    <text>Галерея снимков появится вместе с режимом съёмки.</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_tab_photo_soon">
-    <text>Режим съёмки (ПКМ — приближение, ЛКМ — снимок) в работе.</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ) пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_tab_voice_soon">
-    <text>Диктофон в работе.</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_tab_notes_soon">
-    <text>Заметки в работе.</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_send">
-    <text>Отправить</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_anonymous">
-    <text>Аноним</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_anonymous_mode">
-    <text>Анонимно</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_connecting">
-    <text>Подключение к сети КПК...</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ...</text>
   </string>
   <string id="st_pdanet_add">
-    <text>Добавить</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_open">
-    <text>Открыть</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_delete">
-    <text>Удалить</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_online">
-    <text>в сети</text>
+    <text>пїЅ пїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_offline">
-    <text>не в сети</text>
+    <text>пїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_status_hidden">
-    <text>статус скрыт</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_contacts_empty">
-    <text>Список пуст. Спросите у сталкера его UID и добавьте сюда.</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ UID пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_chats_hint">
-    <text>Выберите собеседника слева. Новых добавляют по UID во вкладке КОНТАКТЫ, а групповой чат собирают кнопкой под списком.</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ UID пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_new_group">
-    <text>Новая группа</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_create">
-    <text>Создать</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_cancel">
-    <text>Отмена</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_delete_chat">
-    <text>Удалить чат</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_point_btn">
-    <text>Точка</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_photo_btn">
-    <text>Снимок</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_voice_btn">
-    <text>Запись</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_point">
-    <text>Точка</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_mark">
-    <text>Отметить на карте</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_point_added">
-    <text>Точка отмечена на карте.</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_point_other_level">
-    <text>Точка на другой карте: %s</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ: %s</text>
   </string>
   <string id="st_pdanet_members">
-    <text>Участников: %d  -  в сети: %d</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %d  -  пїЅ пїЅпїЅпїЅпїЅ: %d</text>
   </string>
   <string id="st_pdanet_typing">
-    <text>%s печатает сообщение...</text>
+    <text>%s пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ...</text>
   </string>
   <string id="st_pdanet_unread">
-    <text>Непрочитанных сообщений: %d</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %d</text>
   </string>
   <string id="st_pdanet_error">
-    <text>Ошибка:</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ:</text>
   </string>
   <string id="kb_grp_voice">
-    <text>Голос и рация</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="kb_voice_near">
-    <text>Говорить рядом (удерживать)</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)</text>
   </string>
   <string id="kb_voice_radio">
-    <text>Говорить в рацию (удерживать)</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)</text>
   </string>
   <string id="kb_voice_range">
-    <text>Громкость голоса: шёпот / обычно / крик</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅ / пїЅпїЅпїЅпїЅпїЅпїЅ / пїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_whisper">
-    <text>Голос: шёпот (4 м)</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅ (4 пїЅ)</text>
   </string>
   <string id="st_voice_normal">
-    <text>Голос: обычный (16 м)</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (16 пїЅ)</text>
   </string>
   <string id="st_voice_shout">
-    <text>Голос: крик (45 м)</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅ (45 пїЅ)</text>
   </string>
   <string id="st_voice_no_radio">
-    <text>Нет рации в инвентаре</text>
+    <text>пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_radio_off">
-    <text>Рация выключена: включите её (ПКМ с рацией в руке)</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ (пїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ)</text>
   </string>
   <string id="st_voice_radio_menu">
-    <text>Настроить рацию</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_radio_title">
-    <text>Рация</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_freq">
-    <text>%.2f МГц</text>
+    <text>%.2f пїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_on">
-    <text>Рация включена</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_off">
-    <text>Рация выключена</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_close">
-    <text>Закрыть</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_radio_hint">
-    <text>Слышат все на этой частоте. В руке: ЛКМ - говорить</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ. пїЅ пїЅпїЅпїЅпїЅ: пїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="kb_voice_toggle">
-    <text>Микрофон вкл/выкл (говорить без удержания)</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ/пїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)</text>
   </string>
   <string id="st_voice_mic_on">
-    <text>Микрофон включён: вас слышат, когда вы говорите</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_voice_mic_off">
-    <text>Микрофон выключен</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_layout">
-    <text>Раскладка:</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ:</text>
   </string>
   <string id="st_pdanet_transfer">
-    <text>Перевод</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_transfer_in">
-    <text>Перевод вам: %s RU</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ: %s RU</text>
   </string>
   <string id="st_pdanet_transfer_out">
-    <text>Вы перевели: %s RU</text>
+    <text>пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %s RU</text>
   </string>
   <string id="st_pdanet_transfer_to">
-    <text>Перевод: %s   (у вас %d RU)</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %s   (пїЅ пїЅпїЅпїЅ %d RU)</text>
   </string>
   <string id="st_pdanet_send_money">
-    <text>Перевести</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_no_money">
-    <text>Недостаточно денег</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_paid_in">
-    <text>КПК: вам перевели %d RU</text>
+    <text>пїЅпїЅпїЅ: пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ %d RU</text>
   </string>
   <string id="st_pdanet_paid_out">
-    <text>КПК: переведено %d RU</text>
+    <text>пїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ %d RU</text>
   </string>
   <string id="st_pdanet_members_btn">
-    <text>Состав</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_you">
-    <text>это вы</text>
+    <text>пїЅпїЅпїЅ пїЅпїЅ</text>
   </string>
   <string id="st_pdanet_icon">
-    <text>Значок</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_close">
-    <text>Закрыть</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_send_point">
-    <text>Отправить точку</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_point_sent">
-    <text>Точка отправлена: %s</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %s</text>
   </string>
   <string id="st_pdanet_voice_msg">
-    <text>Запись  %s</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ  %s</text>
   </string>
   <string id="st_pdanet_voice_stop">
-    <text>Отправить  %s</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ  %s</text>
   </string>
   <string id="st_pdanet_photo_msg">
-    <text>Снимок</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_notes_new">
-    <text>Новая заметка</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_notes_title">
-    <text>Заголовок</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_notes_text">
-    <text>Текст</text>
+    <text>пїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_notes_save">
-    <text>Сохранить</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_notes_empty">
-    <text>Заметок нет. Нажмите «Новая заметка».</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_notes_count">
-    <text>Заметок: %d</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %d</text>
   </string>
   <string id="st_pdanet_month_1">
-    <text>Январь</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_2">
-    <text>Февраль</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_3">
-    <text>Март</text>
+    <text>пїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_4">
-    <text>Апрель</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_5">
-    <text>Май</text>
+    <text>пїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_6">
-    <text>Июнь</text>
+    <text>пїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_7">
-    <text>Июль</text>
+    <text>пїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_8">
-    <text>Август</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_9">
-    <text>Сентябрь</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_10">
-    <text>Октябрь</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_11">
-    <text>Ноябрь</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_month_12">
-    <text>Декабрь</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_voice_word">
-    <text>Запись</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_no_mic">
-    <text>Микрофон не найден</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_busy">
-    <text>Дождитесь отправки предыдущей записи</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_too_long">
-    <text>Запись слишком большая для отправки</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_sent">
-    <text>Запись отправлена</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_sending">
-    <text>Запись отправляется...</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ...</text>
   </string>
   <string id="st_pdanet_rec_started">
-    <text>Идёт запись</text>
+    <text>пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_bad">
-    <text>Запись повреждена</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_failed">
-    <text>Запись не отправлена: нет ответа сервера</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_open_chat">
-    <text>Сначала откройте чат во вкладке «Чаты»</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_send">
-    <text>Отправить в открытый чат</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_rec_upload">
-    <text>Отправка: %d%%</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %d%%</text>
   </string>
   <string id="st_pdanet_dict_about">
-    <text>Диктофон
-Записывает окружение и ваш голос: игроков рядом, голоса из рации, мутантов, аномалии, выстрелы - всё, что вы слышите.
-До 10 минут на запись. Можно убрать КПК и продолжать запись.
-Выберите запись справа. Шкала позволяет перейти к нужному моменту; кнопка - поставить на паузу и продолжить.</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
+пїЅпїЅ 10 пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
+пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ; пїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.</text>
   </string>
   <string id="st_pdanet_dict_count">
-    <text>Записей: %d</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %d</text>
   </string>
   <string id="st_pdanet_dict_start">
-    <text>Начать запись</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ</text>
   </string>
   <string id="st_pdanet_dict_stop">
-    <text>Остановить запись  %s</text>
+    <text>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ  %s</text>
   </string>
   <string id="st_pdanet_photo_kb">
     <text>%d KB</text>
@@ -1502,7 +1502,7 @@
   <string id="st_netcoop_route_error_failed"><text>This location stopped after repeated failures. The master log contains the reason.</text></string>
   <string id="st_netcoop_route_error_unplanned"><text>This location is missing from the cluster plan. The hoster needs to update the server package.</text></string>
   <string id="st_netcoop_route_error_control_error"><text>The master could not request this location. Check the hoster log.</text></string>
-  <string id="st_netcoop_route_wait_contacting"><text>Contacting the world master… Back to cancel.</text></string>
+  <string id="st_netcoop_route_wait_contacting"><text>Contacting the world masterпїЅ Back to cancel.</text></string>
   <string id="st_netcoop_route_wait_master_unavailable"><text>The world master is not responding. Retrying; Back to cancel.</text></string>
   <string id="st_netcoop_route_wait_recovering"><text>The master is recovering saved worlds. Back to cancel.</text></string>
   <string id="st_netcoop_route_wait_starting"><text>%s: starting the server. Connection will resume automatically; Back to cancel.</text></string>
@@ -1592,4 +1592,68 @@
   <string id="st_netcoop_upgrade_missing"><text>Missing upgrade kit: %s</text></string>
   <string id="st_netcoop_cooking_unconfirmed"><text>Meal delivery is not confirmed. Retry the same request without charging twice.</text></string>
     <string id="st_netcoop_corpse_drag"><text>Drag / release</text></string>
+
+	<string id="st_lz_radar_admin_key_name">
+		<text>Radar Antennas Access Key</text>
+	</string>
+	<string id="st_lz_radar_admin_key_desc">
+		<text>Hardware override key required to re-activate the Brain Scorcher antennas in Lab X-19. Admin-spawnable item.</text>
+	</string>
+	<string id="st_lz_radar_turned_off">
+		<text>The Brain Scorcher antennas have been shut down! Psy-emissions on Radar and neighboring locations have ceased. Faction squads are moving in.</text>
+	</string>
+	<string id="st_lz_radar_turned_on">
+		<text>The Brain Scorcher antennas have been re-activated! Lethal psy-emissions have returned to Radar and neighboring locations.</text>
+	</string>
+	<string id="st_lz_radar_need_key">
+		<text>A Radar access key is required to re-activate the Brain Scorcher antennas.</text>
+	</string>
+	<string id="ui_mm_r4_pbr">
+		<text>PBR Lighting &amp; Materials (DX11)</text>
+	</string>
+	<string id="ui_mm_r4_sslr">
+		<text>Screen-Space Reflections (SSLR / SSR)</text>
+	</string>
+	<string id="ui_mm_r4_upscaler">
+		<text>Upscaling (DLSS / DLAA / FSR / XeSS)</text>
+	</string>
+	<string id="ui_mm_r4_upscaler_quality">
+		<text>Upscaling Quality Preset</text>
+	</string>
+	<string id="ui_mm_r4_upscaler_sharpness">
+		<text>Upscaling Sharpness</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_off">
+		<text>Off</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_dlaa">
+		<text>NVIDIA DLAA (Native)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_dlss">
+		<text>NVIDIA DLSS</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_fsr">
+		<text>AMD FSR</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_xess">
+		<text>Intel XeSS</text>
+	</string>
+	<string id="ui_mm_lst_upq_native">
+		<text>Native (100%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_ultra_quality">
+		<text>Ultra Quality (77%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_quality">
+		<text>Quality (67%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_balanced">
+		<text>Balanced (58%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_performance">
+		<text>Performance (50%)</text>
+	</string>
+	<string id="ui_mm_lst_upq_ultra_performance">
+		<text>Ultra Performance (33%)</text>
+	</string>
 </string_table>

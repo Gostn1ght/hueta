@@ -306,6 +306,14 @@ function on_client_command(cid, name, entity_id, text, role)
 		local obj = server_actor(entity_id)
 		if not obj then return "! your Actor is not on the server" end
 		return string.format("~ balance: %d RU", obj:money())
+
+	elseif cmd == "radar_switch" then
+		if not netcoop_radar_psy then return "! radar module is not loaded" end
+		return netcoop_radar_psy.command_radar_switch(server_actor(entity_id), args, admin)
+
+	elseif cmd == "buy_psy_helmet" then
+		if not netcoop_radar_psy then return "! radar module is not loaded" end
+		return netcoop_radar_psy.command_buy_psy_helmet(server_actor(entity_id), args)
 	end
 
 	if not admin then

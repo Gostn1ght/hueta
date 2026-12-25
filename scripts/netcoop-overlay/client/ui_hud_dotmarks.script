@@ -621,7 +621,10 @@ function marker_loop_los_check(mark, args)
 --  Runs during the LOS check phase of every marker update
 --  Force LOS check to succeed if the marked object is the current interact target
 -- ================================================================================
-	if not (mark.is_pickup or mark.is_stalker or mark.is_container or mark.is_workshop) then return end
+	if not (mark.is_pickup or mark.is_stalker or mark.is_container or mark.is_workshop or mark.is_campfire) then return end
+	if mark.is_campfire then
+		return (mark.id and mark.id == cfg.active_campfire) and true or nil
+	end
 	local pri_shown = (mark and mark.use_pri and mark.use_pri.wnd and mark.use_pri.wnd:IsShown())
 	if mark.is_pickup and not pri_shown then
 		pri_shown = mark.id and (not not pickup_index[mark.id])
@@ -4443,6 +4446,9 @@ function setup_marker_for_object(id, args)
 		if cfg.pickup_los_pos_adj and not mark.los_pos_adjust then
 			mark.los_pos_adjust = vector():set(0, cfg.pickup_los_pos_adj, 0)
 		end
+	elseif mark.is_campfire and not mark.los_pos_adjust then
+		-- Lift campfire LOS check above metal barrel rim / firewood static geometry so DotMark isn't self-occluded.
+		mark.los_pos_adjust = vector():set(0, 0.65, 0)
 	end
 	local has_cond 	= (sec and cls) and (utils_item.is_degradable(nil, sec) or IsWeapon(nil, cls) or IsOutfit(nil, cls) or IsHeadgear(nil, cls))
 	local is_mag 	= magazine_binder and sec and magazine_binder.is_magazine(sec)

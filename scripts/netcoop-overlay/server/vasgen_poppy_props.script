@@ -228,6 +228,45 @@ local function load_saved_ids()
     return ""
 end
 
+
+local function se_key(se)
+    if not se then return nil end
+    if se.world_id then
+        local wid = se:world_id()
+        if wid and wid ~= "" and wid ~= "0" then return tostring(wid) end
+    end
+    if se.id and se.id < 65535 then return se.id end
+    return nil
+end
+
+local function se_alive(sim, ref)
+    if not (sim and ref) then return nil end
+    if type(ref) == "string" and sim.object_by_world_id then
+        return sim:object_by_world_id(ref)
+    end
+    local n = tonumber(ref)
+    if n and n < 65535 then return sim:object(n) end
+    return nil
+end
+
+local function se_online_id(sim, ref)
+    local se = se_alive(sim, ref)
+    if se and se.id and se.id < 65535 then return se.id end
+    return nil
+end
+
+local function se_set_switch(sim, se, online, offline)
+    if not (sim and se) then return end
+    local wid = se.world_id and se:world_id() or nil
+    if wid and wid ~= "" and wid ~= "0" then
+        pcall(function() sim:set_switch_offline(wid, offline) end)
+        pcall(function() sim:set_switch_online(wid, online) end)
+    elseif se.id and se.id < 65535 then
+        pcall(function() sim:set_switch_offline(se.id, offline) end)
+        pcall(function() sim:set_switch_online(se.id, online) end)
+    end
+end
+
 local function scan_once(sim)
     if scanned then return end
     scanned = true
@@ -242,14 +281,21 @@ local function scan_once(sim)
         if not ids[d.key] then missing = missing + 1 end
     end
     if missing > 0 then
-        for i = 1, 65534 do
-            local se = sim:object(i)
-            if se then
-                local s = sec_of(se)
-                local key = s and want[s]
-                if key and not ids[key] then ids[key] = se.id end
+        local dups = {}
+        local function visit(se)
+            if not se then return end
+            local s = sec_of(se)
+            local key = s and want[s]
+            if not key then return end
+            if not ids[key] then
+                ids[key] = se_key(se)
+            else
+                dups[#dups + 1] = se
             end
         end
+        if sim.iterate_objects then sim:iterate_objects(visit)
+        else for i = 1, 65534 do visit(sim:object(i)) end end
+        for i = 1, #dups do pcall(function() sim:release(dups[i], true) end) end
         save_ids()
     end
     say("поиск в alife: лампа %s, огонь %s, радио %s, горелка в доме %s/%s",
@@ -262,7 +308,7 @@ local function ensure(sim)
         -- relocate: объект из сейва стоит не там, где задано (точку поправили) -- уводим
         -- в оффлайн и освобождаем, ниже он создастся заново. Онлайн-объект освобождать
         -- нельзя: release давал 'pure virtual function call' (08.10.2026).
-        local old = d.relocate and not relocated[d.key] and ids[d.key] and sim:object(ids[d.key])
+        local old = d.relocate and not relocated[d.key] and se_alive(sim, ids[d.key])
         local moved = old and old.position:distance_to(d.pos) > 0.003
         if old and not moved and d.rot and old.angle then
             local want = vector():set(math.rad(d.rot[1]), math.rad(d.rot[2]), math.rad(d.rot[3]))
@@ -280,7 +326,7 @@ local function ensure(sim)
             end
         end
         local id = ids[d.key]
-        if not (id and sim:object(id)) and (create_fail[d.key] or 0) < 5 then
+        if not se_alive(sim, id) and (create_fail[d.key] or 0) < 5 then
             ids[d.key] = nil
             -- Узел нужен только как level_vertex_id для sim:create. Предмет
             -- стоит там, где задано, и в хождении НПС не участвует. Раньше
@@ -311,7 +357,7 @@ local function ensure(sim)
                     return sim:create(d.section, d.pos, v, gv)
                 end)
                 if ok and se then
-                    ids[d.key] = se.id
+                    ids[d.key] = se_key(se)
                     save_ids()
                     if d.rot then
                         se.angle = vector():set(math.rad(d.rot[1]),
@@ -1012,7 +1058,7 @@ local function server_props_tick()
     if not srv_props_logged then
         local ready = 0
         for _, d in ipairs(SPAWN_DATA) do
-            if ids[d.key] and sim:object(ids[d.key]) then ready = ready + 1 end
+            if se_alive(sim, ids[d.key]) then ready = ready + 1 end
         end
         if ready == #SPAWN_DATA then
             srv_props_logged = true
