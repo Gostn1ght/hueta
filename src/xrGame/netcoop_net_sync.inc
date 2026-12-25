@@ -662,10 +662,10 @@ void client_death_frame()
 		s_respawn_sent=true;s_respawn_sent_time=now;
 		client_send_command("respawn"); // server persists death, then returns to the account room
 	}
-	if ((now / 500) % 2)
-		return; // blink
-	CGameFont* font = UI().Font().pFontGraffiti22Russian;
-	if (!font)
+	CGameFont* title_font = UI().Font().pFontGraffiti32Russian;
+	CGameFont* body_font = UI().Font().pFontGraffiti22Russian;
+	CGameFont* hint_font = UI().Font().pFontLetterica16Russian;
+	if (!body_font)
 		return;
 	const u32 elapsed = now - s_death_time;
 	string256 text;
@@ -674,10 +674,24 @@ void client_death_frame()
 		           (respawn_delay_ms - elapsed + 999) / 1000);
 	else
 		xr_strcpy(text, CStringTable().translate("st_netcoop_respawn_press").c_str());
-	font->SetAligment(CGameFont::alCenter);
-	font->SetColor(0xffffffff);
-	font->OutSetI(0.f, -0.25f);
-	font->OutNext("%s", text);
+	if (title_font)
+	{
+		title_font->SetAligment(CGameFont::alCenter);
+		title_font->SetColor(0xFFE05246);
+		title_font->OutSetI(0.f, -0.34f);
+		title_font->OutNext("%s", CStringTable().translate("st_netcoop_dead_title").c_str());
+	}
+	body_font->SetAligment(CGameFont::alCenter);
+	body_font->SetColor(elapsed < respawn_delay_ms ? 0xFFE8E2D2 : 0xFFD8A84E);
+	body_font->OutSetI(0.f, -0.22f);
+	body_font->OutNext("%s", text);
+	if (hint_font)
+	{
+		hint_font->SetAligment(CGameFont::alCenter);
+		hint_font->SetColor(0xFF9AA3AD);
+		hint_font->OutSetI(0.f, -0.14f);
+		hint_font->OutNext("[ESC]");
+	}
 }
 
 bool client_death_key(int key)

@@ -1656,4 +1656,7 @@
 	<string id="ui_mm_lst_upq_ultra_performance">
 		<text>Ультра-производительность (33%)</text>
 	</string>
+	<string id="st_netcoop_dead_title">
+		<text>ВЫ ПОГИБЛИ</text>
+	</string>
 </string_table>

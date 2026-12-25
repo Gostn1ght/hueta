@@ -37,8 +37,8 @@
     <texture>lz_nw_pda_button</texture>
     <text_color>
       <e r="208" g="219" b="226" />
-      <h r="245" g="248" b="250" />
-      <t r="255" g="255" b="255" />
+      <h r="242" g="202" b="116" />
+      <t r="216" g="168" b="78" />
       <d r="107" g="120" b="127" />
     </text_color>
   </seek>
@@ -62,8 +62,8 @@
     <texture>lz_nw_pda_button</texture>
     <text_color>
       <e r="208" g="219" b="226" />
-      <h r="245" g="248" b="250" />
-      <t r="255" g="255" b="255" />
+      <h r="242" g="202" b="116" />
+      <t r="216" g="168" b="78" />
       <d r="107" g="120" b="127" />
     </text_color>
   </button>
@@ -72,8 +72,8 @@
     <texture>lz_nw_pda_button</texture>
     <text_color>
       <e r="208" g="219" b="226" />
-      <h r="245" g="248" b="250" />
-      <t r="255" g="255" b="255" />
+      <h r="242" g="202" b="116" />
+      <t r="216" g="168" b="78" />
       <d r="107" g="120" b="127" />
     </text_color>
   </row>
@@ -127,8 +127,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_group_new>
@@ -151,8 +151,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_money>
@@ -162,8 +162,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_group>
@@ -173,8 +173,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_clear>
@@ -184,8 +184,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_history>
@@ -202,8 +202,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_att_photo>
@@ -213,8 +213,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_att_mark>
@@ -224,8 +224,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_att_voice>
@@ -239,8 +239,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_send>
@@ -250,8 +250,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </bubble_action>
@@ -273,8 +273,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </picker_ok>
@@ -284,8 +284,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </picker_cancel>
@@ -305,8 +305,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </group_icon_btn>
@@ -324,8 +324,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </group_ok>
@@ -335,8 +335,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </group_leave>
@@ -346,8 +346,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </group_cancel>
@@ -380,8 +380,8 @@
       <text_color>
         <e r="208" g="219" b="226" />
         <d r="107" g="120" b="127" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
       </text_color>
     </money_ok>
     <money_cancel x="224" y="256" width="198" height="28">
@@ -390,8 +390,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </money_cancel>
@@ -424,8 +424,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_add>
@@ -436,8 +436,8 @@
       <text_color>
         <e r="208" g="219" b="226" />
         <d r="107" g="120" b="127" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
       </text_color>
     </btn_open>
     <btn_del x="628" y="15" width="110" height="26">
@@ -447,8 +447,8 @@
       <text_color>
         <e r="208" g="219" b="226" />
         <d r="107" g="120" b="127" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
       </text_color>
     </btn_del>
     <list_frame x="36" y="214" width="748" height="410">
@@ -486,8 +486,8 @@
       <text_color>
         <e r="208" g="219" b="226" />
         <d r="107" g="120" b="127" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
       </text_color>
     </btn_send>
     <btn_del x="656" y="564" width="128" height="26">
@@ -497,8 +497,8 @@
       <text_color>
         <e r="208" g="219" b="226" />
         <d r="107" g="120" b="127" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
       </text_color>
     </btn_del>
     <btn_cancel_attach x="520" y="596" width="264" height="26">
@@ -507,8 +507,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_cancel_attach>
@@ -518,8 +518,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_shoot>
@@ -542,8 +542,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </view_prev>
@@ -553,8 +553,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </view_next>
@@ -567,8 +567,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </view_close>
@@ -600,8 +600,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_shoot>
@@ -637,8 +637,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_record>
@@ -654,8 +654,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_play>
@@ -665,8 +665,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_del>
@@ -676,8 +676,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_send>
@@ -687,8 +687,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_cancel>
@@ -741,8 +741,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_new>
@@ -752,8 +752,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_delete>
@@ -770,8 +770,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </btn_save>
@@ -807,8 +807,8 @@
       <text x="8" font="letterica16" r="208" g="219" b="226" align="l" vert_align="c">st_lang_russian</text>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </lang_header>
@@ -817,8 +817,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </lang_item_eng>
@@ -827,8 +827,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </lang_item_rus>
@@ -837,8 +837,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </lang_item_ukr>
@@ -851,8 +851,8 @@
       <texture>lz_nw_pda_button</texture>
       <text_color>
         <e r="208" g="219" b="226" />
-        <h r="245" g="248" b="250" />
-        <t r="255" g="255" b="255" />
+        <h r="242" g="202" b="116" />
+        <t r="216" g="168" b="78" />
         <d r="107" g="120" b="127" />
       </text_color>
     </send_chat_msg>
