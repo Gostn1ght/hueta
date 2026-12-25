@@ -1,6 +1,248 @@
 -- Campfires spawn cold. Restore stock NPC approach/ignition at night,
 -- with its danger, combat, job and target-reservation checks intact.
 -- Player operations remain server-authoritative. Owner request 2026-11-29.
+-- Also ensures physical campfire hearths/barrels missing a campfire zone entity
+-- in all.spawn across all 38 cluster maps receive one idempotently on server boot.
+
+local MISSING_CAMPFIRES = {
+	grimwood = {
+		{ -130.01, -6.64, 120.71 },
+		{ -122.21, -6.53, 122.38 },
+		{ 12.69, -3.52, 298.01 },
+		{ 7.39, -5.57, 253.67 },
+		{ 49.72, -5.24, 233.00 },
+	},
+	k00_marsh = {
+		{ -26.11, 1.07, -68.28 },
+		{ 1.69, 0.51, -65.81 },
+		{ 230.64, 0.86, -169.86 },
+		{ 88.16, 0.90, 179.81 },
+		{ -99.10, 0.77, -8.74 },
+		{ -96.20, 2.97, -214.09 },
+		{ -22.67, 0.83, -138.29 },
+		{ -2.74, 0.82, -175.10 },
+		{ -158.92, 0.89, -138.90 },
+	},
+	k02_trucks_cemetery = {
+		{ 210.15, 9.12, 292.48 },
+	},
+	l01_escape = {
+		{ -113.71, 6.73, 523.11 },
+		{ 12.45, 1.41, 261.07 },
+	},
+	l03u_agr_underground = {
+		{ 8.41, -7.68, 75.19 },
+	},
+	l04u_labx18 = {
+		{ -6.20, 1.85, 16.10 },
+		{ 13.74, -12.23, 15.26 },
+		{ -48.23, -13.01, -17.60 },
+	},
+	l05_bar = {
+		{ 223.80, -4.81, 123.20 },
+	},
+	l10_red_forest = {
+		{ 29.13, 4.56, 24.67 },
+	},
+	l10u_bunker = {
+		{ -30.03, -9.42, 3.37 },
+		{ -58.36, -21.93, 24.37 },
+	},
+	l12_stancia_2 = {
+		{ 10.50, 4.66, 130.90 },
+		{ 32.78, 5.13, 171.55 },
+	},
+	l13u_warlab = {
+		{ -8.85, -11.48, -5.85 },
+	},
+	labx8 = {
+		{ -91.50, -24.38, 72.65 },
+	},
+	poselok_ug = {
+		{ -233.67, 6.65, 151.25 },
+	},
+	pripyat = {
+		{ 112.92, 29.26, 237.81 },
+		{ 72.08, 0.86, -235.13 },
+	},
+	promzona = {
+		{ 6.25, -26.80, 194.32 },
+		{ 272.34, -28.54, 373.47 },
+		{ 48.37, -47.06, 285.93 },
+		{ -10.55, -27.40, 201.28 },
+		{ -3.60, -27.40, 151.15 },
+		{ 36.54, -28.12, 316.71 },
+		{ 40.30, -32.25, 290.20 },
+	},
+	y04_pole = {
+		{ 25.88, 0.90, 193.71 },
+	},
+	zaton = {
+		{ -342.05, 39.68, -284.21 },
+		{ -305.97, 18.18, 341.43 },
+		{ 22.01, 4.06, 368.53 },
+	},
+}
+
+local MATCH_RADIUS_SQR = 16.0 -- 4.0 m deduplication radius
+local INVALID_VERTEX = 4294967295
+local ensured_level = nil
+
+local function dist_sqr_xyz(ax, ay, az, bx, by, bz)
+	local dx, dy, dz = ax - bx, ay - by, az - bz
+	return dx * dx + dy * dy + dz * dz
+end
+
+local function se_section(se)
+	if not (se and se.section_name) then return nil end
+	local ok, sec = pcall(se.section_name, se)
+	return ok and sec or nil
+end
+
+local function collect_level_vertices(sim, gg, lvl)
+	local verts = {}
+	local gvid = 0
+	while gg:valid_vertex_id(gvid) do
+		local v = gg:vertex(gvid)
+		if v and sim:level_name(v:level_id()) == lvl then
+			local pt = v:level_point()
+			if pt then
+				verts[#verts + 1] = {
+					gvid = gvid,
+					lvid = v:level_vertex_id(),
+					x = pt.x,
+					y = pt.y,
+					z = pt.z,
+				}
+			end
+		end
+		gvid = gvid + 1
+	end
+	return verts
+end
+
+local function resolve_spawn_vertices(pos, x, y, z, verts)
+	local best = nil
+	local best_d = math.huge
+	for i = 1, #verts do
+		local v = verts[i]
+		local d = dist_sqr_xyz(x, y, z, v.x, v.y, v.z)
+		if d < best_d then
+			best_d = d
+			best = v
+		end
+	end
+	if not best then return nil, nil end
+	local lvid = level and level.vertex_id and level.vertex_id(pos) or INVALID_VERTEX
+	if not lvid or lvid >= INVALID_VERTEX then
+		lvid = best.lvid
+	end
+	return lvid, best.gvid
+end
+
+local function inject_campfire_shape(se)
+	if not (se and utils_stpk and utils_stpk.get_anom_zone_data and utils_stpk.set_anom_zone_data) then
+		return false
+	end
+	local ok, data = pcall(utils_stpk.get_anom_zone_data, se)
+	if not ok or not data then return false end
+	data.shapes = {
+		[1] = {
+			shtype = 0,
+			offset = vector():set(0, 0, 0),
+			center = vector():set(0, 0, 0),
+			radius = 1.0,
+		},
+	}
+	local ok_set = pcall(utils_stpk.set_anom_zone_data, data, se)
+	return ok_set
+end
+
+function ensure_missing_campfires()
+	if netcoop_pure_client and netcoop_pure_client() then return true end
+	local lvl = level and level.name and level.name()
+	if not lvl or ensured_level == lvl then return true end
+	local targets = MISSING_CAMPFIRES[lvl]
+	if not targets or #targets == 0 then
+		ensured_level = lvl
+		return true
+	end
+	local sim = alife and alife()
+	local gg = game_graph and game_graph()
+	if not (sim and gg) then return true end
+
+	local existing = {}
+	local function inspect_obj(se)
+		if not se then return false end
+		if se_section(se) ~= "campfire" then return false end
+		local gvid = se.m_game_vertex_id
+		if gvid == nil or not gg:valid_vertex_id(gvid) then return false end
+		local v = gg:vertex(gvid)
+		if not v or sim:level_name(v:level_id()) ~= lvl then return false end
+		local p = se.position
+		if p then
+			existing[#existing + 1] = { p.x, p.y, p.z }
+		end
+		return false
+	end
+
+	if sim.iterate_objects then
+		sim:iterate_objects(inspect_obj)
+	else
+		for i = 1, 65534 do
+			inspect_obj(sim:object(i))
+		end
+	end
+
+	local verts = collect_level_vertices(sim, gg, lvl)
+	if #verts == 0 then
+		ensured_level = lvl
+		return true
+	end
+
+	local spawned, skipped = 0, 0
+	for i = 1, #targets do
+		local c = targets[i]
+		local x, y, z = c[1], c[2], c[3]
+		local found = false
+		for j = 1, #existing do
+			local e = existing[j]
+			if dist_sqr_xyz(x, y, z, e[1], e[2], e[3]) <= MATCH_RADIUS_SQR then
+				found = true
+				break
+			end
+		end
+		if found then
+			skipped = skipped + 1
+		else
+			local pos = vector():set(x, y, z)
+			local lvid, gvid = resolve_spawn_vertices(pos, x, y, z, verts)
+			if lvid and gvid then
+				local se = sim:create("campfire", pos, lvid, gvid)
+				if se then
+					inject_campfire_shape(se)
+					existing[#existing + 1] = { x, y, z }
+					spawned = spawned + 1
+				end
+			end
+		end
+	end
+
+	ensured_level = lvl
+	if spawned > 0 or skipped > 0 then
+		printf("[Lost Zone][campfire] %s: ensured %d missing campfire(s) (%d already present)", lvl, spawned, skipped)
+	end
+	return true
+end
+
+local function on_first_update()
+	if netcoop_pure_client and netcoop_pure_client() then return end
+	if CreateTimeEvent then
+		CreateTimeEvent("netcoop_campfires", "ensure_missing", 1.5, ensure_missing_campfires)
+	else
+		ensure_missing_campfires()
+	end
+end
 
 -- Cancel obsolete selections outside the camp's evening/night period.
 local function release_target(self)
@@ -12,6 +254,9 @@ local function release_target(self)
 end
 
 function on_game_start()
+	if RegisterScriptCallback then
+		RegisterScriptCallback("actor_on_first_update", on_first_update)
+	end
 	if not (axr_turn_on_campfire and axr_turn_on_campfire.eva_turn_on_campfire) then
 		printf("! [Lost Zone][campfire] axr_turn_on_campfire not found: NPCs may still light fires")
 		return

@@ -7,6 +7,7 @@
 #include <ws2tcpip.h>
 #include "lzm_world_files.h"
 #include "lzm_world.h"
+#include "lzm_ownership.h"
 #include "lzm_host.h"
 #include <cassert>
 #include <cstdio>
@@ -59,6 +60,74 @@ int lzm_storage_fixture(const std::wstring& folder) {
     assert(store.db.scalar("SELECT COUNT(*) FROM master_world_revision WHERE complete=0")==0);
     assert(store.db.scalar("SELECT COUNT(*) FROM master_world_part WHERE capture NOT IN (SELECT id FROM master_world_revision)")==0);
     puts("PASS actual native world storage: WAL SQLite BLOB chunks, coherent engine/Lua/pointer commit, restart, cache corruption repair, pending capture replay, old-backup protection, partial rollback");
+    // Transfer readiness guard + mid-transit / expired transfer recovery (no permanent lockout).
+    {
+        Store tstore((root/L"transfer_recovery.sqlite").wstring());
+        World tworld(tstore,77,11,1000,10);
+        Ownership town(tworld);
+        Transfers txf(tworld,town,std::string(32,'K'));
+        PlayerSaves tsaves(tworld,town);
+        const int64_t epoch=*tstore.epoch;
+        const int64_t src_fence=tworld.claim_location("loc_escape","claim-src-1","l01_escape",32,60000)["fence"].get<int64_t>();
+        const int64_t dst_fence=tworld.claim_location("loc_promzona","claim-dst-1","promzona",32,60000)["fence"].get<int64_t>();
+        const std::string cid=native_identity(tworld.world_id,tworld.seed,"mahito",1);
+        json created=town.create_entity("loc_escape","create-char-1",{{"entity_id",cid},{"kind","CHARACTER"},{"location","l01_escape"},{"fence",src_fence},{"state",json::object()},{"account","mahito"}});
+        int64_t ver=created["version"].get<int64_t>();
+        bool target_ready=false;
+        txf.set_target_ready_check([&](const std::string&){return target_ready;});
+        bool blocked=false;
+        try {
+            txf.prepare("loc_escape","prep-blocked-1",{{"entity_id",cid},{"source","l01_escape"},{"source_fence",src_fence},{"target","promzona"},{"entity_version",ver},{"ttl_ms",30000}});
+        } catch (const Conflict& err) {
+            blocked=std::string(err.what()).find("synchronizing")!=std::string::npos;
+        }
+        assert(blocked);
+        target_ready=true;
+        json prep=txf.prepare("loc_escape","prep-ok-1",{{"entity_id",cid},{"source","l01_escape"},{"source_fence",src_fence},{"target","promzona"},{"entity_version",ver},{"ttl_ms",30000}});
+        assert(prep["state"]=="PREPARED");
+        // Mid-transit kick: inspecting source routes ELSEWHERE->promzona; inspecting target returns DISCONNECTED and resume adopts & commits cleanly.
+        json src_view=tsaves.inspect("loc_escape","mahito",1,"l01_escape",src_fence,epoch);
+        assert(src_view["status"]=="ELSEWHERE" && src_view["home"]=="promzona");
+        json dst_view=tsaves.inspect("loc_promzona","mahito",1,"promzona",dst_fence,epoch);
+        assert(dst_view["status"]=="DISCONNECTED");
+        json resumed=town.resume("loc_promzona","resume-handoff-1",{{"character_id",cid},{"location","promzona"},{"fence",dst_fence},{"version",dst_view["entity_version"]}});
+        assert(resumed["version"].get<int64_t>()==dst_view["entity_version"].get<int64_t>()+1);
+        // Idempotent replay of the same command_id must also succeed.
+        json resumed_replay=town.resume("loc_promzona","resume-handoff-1",{{"character_id",cid},{"location","promzona"},{"fence",dst_fence},{"version",dst_view["entity_version"]}});
+        assert(resumed_replay["version"]==resumed["version"]);
+        assert(tstore.db.scalar("SELECT state FROM transfer WHERE id=?",{prep["transfer_id"]})=="COMMITTED");
+        assert(tstore.db.scalar("SELECT location FROM entity WHERE id=?",{cid})=="promzona");
+        assert(tstore.db.scalar("SELECT state FROM player_session WHERE character_id=?",{cid})=="ACTIVE");
+        // Expired unclaimed transfer with live target lease parks DISCONNECTED on target (never ACTIVE on source).
+        ver=resumed["version"].get<int64_t>();
+        json prep2=txf.prepare("loc_promzona","prep-ok-2",{{"entity_id",cid},{"source","promzona"},{"source_fence",dst_fence},{"target","l01_escape"},{"entity_version",ver},{"ttl_ms",5000}});
+        {std::lock_guard<std::recursive_mutex> g(tstore.lock);tstore.db.exec("UPDATE transfer SET expires_ms=1 WHERE id=?",{prep2["transfer_id"]});}
+        tworld.renew_location("loc_promzona","renew-expire-1","promzona",dst_fence,60000);
+        assert(tstore.db.scalar("SELECT state FROM transfer WHERE id=?",{prep2["transfer_id"]})=="ABORTED");
+        assert(tstore.db.scalar("SELECT location FROM entity WHERE id=?",{cid})=="l01_escape");
+        assert(tstore.db.scalar("SELECT state FROM player_session WHERE character_id=?",{cid})=="DISCONNECTED");
+        json src_view2=tsaves.inspect("loc_promzona","mahito",1,"promzona",dst_fence,epoch);
+        assert(src_view2["status"]=="ELSEWHERE" && src_view2["home"]=="l01_escape");
+        json dst_view2=tsaves.inspect("loc_escape","mahito",1,"l01_escape",src_fence,epoch);
+        assert(dst_view2["status"]=="DISCONNECTED");
+        json resumed2=town.resume("loc_escape","resume-expired-1",{{"character_id",cid},{"location","l01_escape"},{"fence",src_fence},{"version",dst_view2["entity_version"]}});
+        assert(tstore.db.scalar("SELECT state FROM player_session WHERE character_id=?",{cid})=="ACTIVE");
+        // Expired unclaimed transfer when target lease is absent/expired parks writer="recovery:transfer", adopted once target reclaims lease.
+        ver=resumed2["version"].get<int64_t>();
+        json prep3=txf.prepare("loc_escape","prep-ok-3",{{"entity_id",cid},{"source","l01_escape"},{"source_fence",src_fence},{"target","promzona"},{"entity_version",ver},{"ttl_ms",5000}});
+        {std::lock_guard<std::recursive_mutex> g(tstore.lock);tstore.db.exec("UPDATE transfer SET expires_ms=1 WHERE id=?",{prep3["transfer_id"]});tstore.db.exec("UPDATE location_lease SET expires_ms=1 WHERE location='promzona'");}
+        tworld.renew_location("loc_escape","renew-expire-2","l01_escape",src_fence,60000);
+        assert(tstore.db.scalar("SELECT writer FROM entity WHERE id=?",{cid})=="recovery:transfer");
+        assert(tstore.db.scalar("SELECT location FROM entity WHERE id=?",{cid})=="promzona");
+        assert(tstore.db.scalar("SELECT state FROM player_session WHERE character_id=?",{cid})=="DISCONNECTED");
+        const int64_t dst_fence2=tworld.claim_location("loc_promzona","claim-dst-2","promzona",32,60000)["fence"].get<int64_t>();
+        json dst_view3=tsaves.inspect("loc_promzona","mahito",1,"promzona",dst_fence2,epoch);
+        assert(dst_view3["status"]=="DISCONNECTED");
+        town.resume("loc_promzona","resume-recovery-1",{{"character_id",cid},{"location","promzona"},{"fence",dst_fence2},{"version",dst_view3["entity_version"]}});
+        assert(tstore.db.scalar("SELECT writer FROM entity WHERE id=?",{cid})=="loc_promzona");
+        assert(tstore.db.scalar("SELECT state FROM player_session WHERE character_id=?",{cid})=="ACTIVE");
+        puts("PASS transfer readiness guard and mid-transit/expired transfer recovery (no permanent lockout)");
+    }
     return 0;
 }
 

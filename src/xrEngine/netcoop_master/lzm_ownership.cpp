@@ -225,25 +225,100 @@ json Ownership::resume(const std::string& actor, const std::string& command_id, 
                &version = arg(args, "version");
     std::string id = persistent_id(character_id);
     std::string location = identifier(location_value);
-    positive(fence, "fence");
+    int64_t fence_num = positive(fence, "fence");
     int64_t v = positive(version);
     json payload = { { "type", "session_resume" }, { "character_id", character_id }, { "location", location_value },
                      { "fence", fence }, { "version", version } };
-    return store.command(actor, command_id, payload, [&](Db& tx) -> json {
-        json row = require_entity(tx, actor, character_id, fence, version);
-        if (row["kind"] != "CHARACTER" || !row["alive"].get<int64_t>() || row["location"] != location)
+    auto authorize_resume = [&](Db& tx) {
+        world.require_location(tx, actor, location, fence_num);
+        json row = tx.one("SELECT kind,location,writer,fence,alive FROM entity WHERE id=?", { id });
+        if (row.is_null() || row["kind"] != "CHARACTER" || !row["alive"].get<int64_t>())
             throw Conflict("character cannot resume in this location");
+        std::string writer = row["writer"].get<std::string>();
+        if (writer == actor && row["fence"].get<int64_t>() == fence_num && row["location"] == location)
+            return;
+        if (writer == "recovery:transfer" && row["location"] == location)
+            return;
+        if (writer.rfind("transfer:", 0) == 0)
+        {
+            std::string tid = writer.substr(9);
+            json tr = tx.one("SELECT target,state FROM transfer WHERE id=? AND entity_id=?", { tid, id });
+            if (!tr.is_null() && tr["target"] == location && (tr["state"] == "PREPARED" || tr["state"] == "CLAIMED"))
+                return;
+        }
+        throw Conflict("entity writer/fence mismatch");
+    };
+    return store.command(actor, command_id, payload, [&](Db& tx) -> json {
+        world.require_location(tx, actor, location, fence_num);
+        json row = tx.one("SELECT * FROM entity WHERE id=?", { id });
+        if (row.is_null() || row["kind"] != "CHARACTER" || !row["alive"].get<int64_t>())
+            throw Conflict("character cannot resume in this location");
+        std::string writer = row["writer"].get<std::string>();
+        bool transfer_handoff = false;
+        bool transfer_recovery = false;
+        std::string transfer_id;
+        json tr;
+        if (writer == actor && row["fence"].get<int64_t>() == fence_num && row["location"] == location)
+        {
+            if (row["version"].get<int64_t>() != v) throw Conflict("entity version changed");
+        }
+        else if (writer == "recovery:transfer" && row["location"] == location)
+        {
+            if (row["version"].get<int64_t>() != v) throw Conflict("entity version changed");
+            transfer_recovery = true;
+        }
+        else if (writer.rfind("transfer:", 0) == 0)
+        {
+            transfer_id = writer.substr(9);
+            tr = tx.one("SELECT * FROM transfer WHERE id=? AND entity_id=?", { transfer_id, id });
+            if (tr.is_null() || tr["target"] != location || (tr["state"] != "PREPARED" && tr["state"] != "CLAIMED"))
+                throw Conflict("entity writer/fence mismatch");
+            if (row["version"].get<int64_t>() != v) throw Conflict("entity version changed");
+            transfer_handoff = true;
+        }
+        else
+        {
+            throw Conflict("entity writer/fence mismatch");
+        }
         json session = tx.one("SELECT * FROM player_session WHERE character_id=?", { id });
+        if (transfer_handoff)
+        {
+            if (session.is_null() || session["state"] != "FROZEN")
+                throw Conflict("character transfer session is not frozen");
+            admission(tx, location, std::nullopt, id);
+            if (!tx.one("SELECT 1 FROM player_session WHERE lower(account)=lower(?) AND character_id<>? AND state IN('ACTIVE','FROZEN')",
+                        { session["account"], id }).is_null())
+                throw Conflict("account already owns an active character");
+            json checkpoint = loads(tr["checkpoint"].get<std::string>());
+            for (auto& value : checkpoint["ids"])
+                if (tx.exec("UPDATE entity SET location=?,writer=?,fence=?,version=version+1 WHERE id=? AND writer=?",
+                            { location, actor, fence_num, value, "transfer:" + transfer_id }) != 1)
+                    throw Conflict("transfer entity ownership changed");
+            tx.exec("UPDATE transfer SET state='COMMITTED',target_owner=?,target_fence=? WHERE id=?",
+                    { actor, fence_num, transfer_id });
+            tx.exec("UPDATE player_session SET state='ACTIVE',owner=?,fence=fence+1 WHERE character_id=?", { actor, id });
+            tx.exec("UPDATE character SET session_fence=session_fence+1 WHERE id=?", { id });
+            store.event(tx, "transfer:" + transfer_id, "TransferCommitted",
+                        { { "entity_id", id }, { "source", tr["source"] }, { "target", location }, { "owner", actor },
+                          { "fence", fence }, { "member_ids", checkpoint["ids"] } }, world.now());
+            int64_t event = store.event(tx, "entity:" + id, "SessionResumed", payload, world.now());
+            json session_fence = tx.scalar("SELECT fence FROM player_session WHERE character_id=?", { id });
+            return { { "id", id }, { "version", v + 1 }, { "session_fence", session_fence },
+                     { "state", loads(row["state"].get<std::string>()) }, { "event", event } };
+        }
         if (session.is_null() || session["state"] != "DISCONNECTED") throw Conflict("character already has an active/frozen session");
         admission(tx, location, session["account"].get<std::string>());
         tx.exec("UPDATE player_session SET state='ACTIVE',owner=?,fence=fence+1 WHERE character_id=?", { actor, id });
         tx.exec("UPDATE character SET session_fence=session_fence+1 WHERE id=?", { id });
-        tx.exec("UPDATE entity SET version=version+1 WHERE id=?", { id });
+        if (transfer_recovery)
+            tx.exec("UPDATE entity SET writer=?,fence=?,version=version+1 WHERE id=?", { actor, fence_num, id });
+        else
+            tx.exec("UPDATE entity SET version=version+1 WHERE id=?", { id });
         int64_t event = store.event(tx, "entity:" + id, "SessionResumed", payload, world.now());
         json session_fence = tx.scalar("SELECT fence FROM player_session WHERE character_id=?", { id });
         return { { "id", id }, { "version", v + 1 }, { "session_fence", session_fence },
                  { "state", loads(row["state"].get<std::string>()) }, { "event", event } };
-    }, [&](Db& tx) { authorize_entity(tx, actor, character_id, fence); });
+    }, authorize_resume);
 }
 
 json Ownership::recover_location(const std::string& actor, const std::string& command_id, const json& args)

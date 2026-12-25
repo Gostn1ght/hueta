@@ -412,7 +412,10 @@ bool CLevel::Connect2Server(const char* options)
 	}
 	if (!Connect(options))
 	{
-		OnInvalidHost(); Disconnect(); return FALSE;
+		if (!netcoop::client_cluster_transfer_schedule_retry("connection unavailable"))
+			OnInvalidHost();
+		Disconnect();
+		return FALSE;
 	}
 connected:
 	//---------------------------------------------------------------------------
@@ -430,7 +433,9 @@ connected:
 		{
 			// A local timeout is not a server packet. OnConnectResult also
 			// reads a ClientID, absent from the old synthetic rejection.
-			if (MainMenu()->GetErrorDialogType() == CMainMenu::ErrNoError) OnInvalidHost();
+			if (!netcoop::client_cluster_transfer_schedule_retry("connection unavailable") &&
+				MainMenu()->GetErrorDialogType() == CMainMenu::ErrNoError)
+				OnInvalidHost();
 			m_bConnectResult = false;
 			OnConnectRejected();
 			Disconnect();
@@ -464,6 +469,7 @@ connected:
 		Sleep(1);
 		if (net_Disconnected)
 		{
+			netcoop::client_cluster_transfer_schedule_retry("connection unavailable");
 			OnConnectRejected();
 			Disconnect();
 			return FALSE;

@@ -109,6 +109,9 @@ void client_on_trade_result(NET_Packet& P);
 bool client_take_trade_refresh(); // true once after a server trade result
 void client_on_server_text(LPCSTR text);
 void client_send_command(LPCSTR text);
+void client_cluster_retry_update();
+bool client_cluster_transfer_schedule_retry(LPCSTR reason);
+void client_cluster_transfer_cancel();
 
 // Server-driven dialogue: the client talk window only shows what the server's
 // dialogue run produced and sends the chosen phrase back.

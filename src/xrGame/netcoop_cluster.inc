@@ -183,6 +183,18 @@ static LPCSTR cluster_target_problem(u32 port)
 		return "the server of that map is offline";
 	// The server's own authority client counts against maxplayers.
 	if (capacity && players + 1 >= capacity) return "the server of that map is full";
+	if (admission_active())
+	{
+		xr_sprintf(file, "%sadmission_%u.json", dir, port);
+		xr_string adm; u32 updated = 0;
+		const char* updated_pos = nullptr;
+		if (!cluster_read_line(file, adm) ||
+			!(updated_pos = strstr(adm.c_str(), "\"updated\":")) ||
+			sscanf(updated_pos + 10, "%u", &updated) != 1 ||
+			cluster_now() > updated + cluster_status_ttl_s ||
+			!strstr(adm.c_str(), "\"ready\":true"))
+			return "the server of that map is still synchronizing with the master";
+	}
 	return "";
 }
 
@@ -1102,6 +1114,97 @@ static void cluster_update(xrServer* server)
 
 // ---- client ----------------------------------------------------------------
 
+struct ClientTransferRetry
+{
+	xr_string host, level;
+	u32 port = 0, attempts = 0;
+	u64 started_ms = 0, retry_at_ms = 0;
+	bool active = false;
+};
+static ClientTransferRetry s_client_transfer_retry;
+
+static void client_cluster_transfer_succeeded()
+{
+	s_client_transfer_retry = ClientTransferRetry();
+}
+
+void client_cluster_transfer_cancel()
+{
+	s_client_transfer_retry = ClientTransferRetry();
+}
+
+static bool client_transfer_reason_transient(const xr_string& low)
+{
+	if (low.empty()) return true;
+	static const char* const phrases[] = {
+		"connection unavailable",
+		"connection to the server was lost",
+		"still being prepared",
+		"synchronizing",
+		"world master is unavailable",
+		"world master did not answer",
+		"world master could not",
+		"in transit",
+		"unfinished save",
+		"still on another location",
+		"still owned by",
+		"starting",
+		"not ready",
+		"try again"
+	};
+	for (const char* phrase : phrases)
+		if (low.find(phrase) != xr_string::npos) return true;
+	return false;
+}
+
+bool client_cluster_transfer_schedule_retry(LPCSTR reason)
+{
+	if (!s_client_transfer_retry.active || g_dedicated_server) return false;
+	xr_string low = reason ? reason : "";
+	to_lower(low);
+	// Source server's own grace kick while client switches to target: ignore cleanly.
+	if (low.find("moved to another location") != xr_string::npos) return true;
+	if (!client_transfer_reason_transient(low))
+	{
+		s_client_transfer_retry = ClientTransferRetry();
+		return false;
+	}
+	// Already scheduled for this failure (e.g. auth reject followed by disconnect).
+	if (s_client_transfer_retry.retry_at_ms != 0) return true;
+	const u64 now = GetTickCount64();
+	if (s_client_transfer_retry.attempts >= 15 || now - s_client_transfer_retry.started_ms >= 60000)
+	{
+		Msg("! [Lost Zone][cluster] gave up reconnecting to %s (%s:%u) after %u attempts: %s",
+			s_client_transfer_retry.level.c_str(), s_client_transfer_retry.host.c_str(),
+			s_client_transfer_retry.port, s_client_transfer_retry.attempts, reason ? reason : "");
+		s_client_transfer_retry = ClientTransferRetry();
+		return false;
+	}
+	++s_client_transfer_retry.attempts;
+	s_client_transfer_retry.retry_at_ms = now + 3000;
+	Msg("! [Lost Zone][cluster] target %s (%s:%u) not ready (%s); retrying in 3 s (%u/15)",
+		s_client_transfer_retry.level.c_str(), s_client_transfer_retry.host.c_str(),
+		s_client_transfer_retry.port, reason && reason[0] ? reason : "disconnected",
+		s_client_transfer_retry.attempts);
+	return true;
+}
+
+void client_cluster_retry_update()
+{
+	if (!s_client_transfer_retry.active || !s_client_transfer_retry.retry_at_ms || g_dedicated_server) return;
+	if (GetTickCount64() < s_client_transfer_retry.retry_at_ms) return;
+	s_client_transfer_retry.retry_at_ms = 0;
+	xr_string name = client_connection_login();
+	if (name.empty() || !login_valid(name.c_str())) name = "player";
+	Msg("[Lost Zone][cluster] retrying %s at %s:%u (attempt %u/15)",
+		s_client_transfer_retry.level.c_str(), s_client_transfer_retry.host.c_str(),
+		s_client_transfer_retry.port, s_client_transfer_retry.attempts);
+	string512 command;
+	xr_sprintf(command, "start client(%s/name=%s/port=%u)",
+		s_client_transfer_retry.host.c_str(), name.c_str(), s_client_transfer_retry.port);
+	Console->Execute(command);
+}
+
 // "host|port|level" from the source server: reconnect with the same account
 // and character. "start" disconnects the current level first.
 static void client_cluster_transfer(LPCSTR data)
@@ -1125,6 +1228,13 @@ static void client_cluster_transfer(LPCSTR data)
 		if (usable)
 			xr_strcpy(host, current);
 	}
+	s_client_transfer_retry.host = host;
+	s_client_transfer_retry.level = level;
+	s_client_transfer_retry.port = port;
+	s_client_transfer_retry.attempts = 0;
+	s_client_transfer_retry.started_ms = GetTickCount64();
+	s_client_transfer_retry.retry_at_ms = 0;
+	s_client_transfer_retry.active = true;
 	xr_string name = client_connection_login();
 	if (name.empty() || !login_valid(name.c_str())) name = "player";
 	Msg("[Lost Zone][cluster] moving to %s at %s:%u", level, host, port);

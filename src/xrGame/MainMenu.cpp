@@ -561,6 +561,11 @@ void CMainMenu::OnSessionTerminate(LPCSTR reason)
 		Console->Execute("quit");
 		return;
 	}
+	if (netcoop::client_cluster_transfer_schedule_retry(reason))
+	{
+		Msg("[Lost Zone][cluster] suppressing disconnect dialog while reconnecting (%s)", reason ? reason : "");
+		return;
+	}
 	if (m_NeedErrDialog == SessionTerminate && (Device.dwTimeGlobal - m_start_time) < 8000)
 		return;
 

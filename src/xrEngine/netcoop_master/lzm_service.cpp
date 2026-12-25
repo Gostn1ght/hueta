@@ -177,6 +177,8 @@ Service::Service(const Options& options) : cluster_(options.cluster), runtime_ro
     timelines_ = std::make_unique<Timelines>(*world_);
     ownership_ = std::make_unique<Ownership>(*world_);
     transfers_ = std::make_unique<Transfers>(*world_, *ownership_, key);
+    if (!runtime_root_.empty())
+        transfers_->set_target_ready_check([this](const std::string& target) { return location_join_ready(target); });
     saves_ = std::make_unique<PlayerSaves>(*world_, *ownership_);
     initialize_records(options.runtime_root);
     check_supported();
@@ -825,14 +827,61 @@ static bool valid_account(const std::string& account)
     });
 }
 
-// gateway.home: the map a character lives on, nothing for a new one.
+// gateway.home: the map a character lives on (or its in-flight transfer target), nothing for a new one.
 std::optional<std::string> Service::home(const std::string& account, int64_t slot)
 {
     std::string id = native_identity(world_->world_id, world_->seed, account, slot);
     std::lock_guard<std::recursive_mutex> guard(store_->lock);
+    json active_transfer = store_->db.one(
+        "SELECT target FROM transfer WHERE entity_id=? AND state IN ('PREPARED','CLAIMED') ORDER BY expires_ms DESC LIMIT 1",
+        { id });
+    if (!active_transfer.is_null() && active_transfer["target"].is_string())
+        return active_transfer["target"].get<std::string>();
     json row = store_->db.one("SELECT location FROM entity WHERE id=? AND kind='CHARACTER'", { id });
     if (row.is_null()) return std::nullopt;
     return row["location"].get<std::string>();
+}
+
+bool Service::location_join_ready(const std::string& name, const std::vector<PlanLocation>& plan, const std::vector<std::string>* alive_locations)
+{
+    if (alive_locations)
+    {
+        if (std::find(alive_locations->begin(), alive_locations->end(), name) == alive_locations->end())
+            return false;
+    }
+    else
+    {
+        std::lock_guard<std::recursive_mutex> guard(store_->lock);
+        json lease = store_->db.one("SELECT expires_ms FROM location_lease WHERE location=?", { name });
+        if (lease.is_null() || lease["expires_ms"].get<int64_t>() <= world_->real_ms())
+            return false;
+    }
+    if (runtime_root_.empty()) return true;
+    try
+    {
+        auto location = std::find_if(plan.begin(), plan.end(), [&](const PlanLocation& p) { return p.name == name; });
+        if (location == plan.end()) return false;
+        const auto folder = cluster_.substr(0, cluster_.find_last_of(L"\\/") + 1) + L"netcoop_cluster\\";
+        const auto state = loads(read_file(folder + L"admission_" + std::to_wstring(location->port) + L".json"));
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, state.value("pid", DWORD(0)));
+        if (!process) return false;
+        DWORD code = 0, characters = 4096;
+        wchar_t executable[4096]{};
+        const bool live = GetExitCodeProcess(process, &code) && code == STILL_ACTIVE &&
+                          QueryFullProcessImageNameW(process, 0, executable, &characters);
+        CloseHandle(process);
+        if (!live || _wcsicmp(executable, (runtime_root_ + L"\\dedicated\\LostZoneServerDX11.exe").c_str()) != 0)
+            return false;
+        return state.value("ready", false) && state.value("updated", int64_t(0)) >= int64_t(time(nullptr)) - 30 &&
+               state.value("epoch", int64_t(0)) == store_->epoch.value_or(0);
+    }
+    catch (...) { return false; }
+}
+
+bool Service::location_join_ready(const std::string& name)
+{
+    auto plan = read_cluster(cluster_);
+    return location_join_ready(name, plan, nullptr);
 }
 
 HttpResponse Service::handle_entry(HttpRequest& request)
@@ -872,24 +921,7 @@ HttpResponse Service::handle_entry(HttpRequest& request)
         int64_t now = world_->real_ms();
         std::vector<std::string> alive;
         for (auto& row : store_->db.all("SELECT location FROM location_lease WHERE expires_ms>?", { now })) alive.push_back(row["location"].get<std::string>());
-        auto running = [&](const std::string& name) {
-            if(std::find(alive.begin(),alive.end(),name)==alive.end()) return false;
-            if(runtime_root_.empty()) return true;
-            try {
-                auto location=std::find_if(plan.begin(),plan.end(),[&](const PlanLocation& p){return p.name==name;});
-                if(location==plan.end()) return false;
-                const auto folder=cluster_.substr(0,cluster_.find_last_of(L"\\/")+1)+L"netcoop_cluster\\";
-                const auto state=loads(read_file(folder+L"admission_"+std::to_wstring(location->port)+L".json"));
-                HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,state.value("pid",DWORD(0)));
-                if(!process) return false;
-                DWORD code=0,characters=4096;wchar_t executable[4096]{};
-                const bool live=GetExitCodeProcess(process,&code) && code==STILL_ACTIVE && QueryFullProcessImageNameW(process,0,executable,&characters);
-                CloseHandle(process);
-                if(!live || _wcsicmp(executable,(runtime_root_+L"\\dedicated\\LostZoneServerDX11.exe").c_str())!=0) return false;
-                return state.value("ready",false) && state.value("updated",int64_t(0))>=int64_t(time(nullptr))-30 &&
-                    state.value("epoch",int64_t(0))==store_->epoch.value_or(0);
-            }catch(...) {return false;}
-        };
+        auto running = [&](const std::string& name) { return location_join_ready(name, plan, &alive); };
         // The client keeps the address it reached the master with (Radmin VPN players).
         auto answer = [&](const PlanLocation& location) {
             return respond(200, { { "schema", 1 }, { "location", location.name }, { "host", "" }, { "port", location.port } });

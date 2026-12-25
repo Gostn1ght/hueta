@@ -705,6 +705,7 @@ extern CUISequencer* g_tutorial2;
 void CGamePersistent::OnFrame()
 {
 	netcoop::bots_frame();
+	netcoop::client_cluster_retry_update();
 
 	if (Device.dwPrecacheFrame == 5 && m_intro_event.empty())
 	{

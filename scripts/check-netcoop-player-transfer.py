@@ -310,11 +310,14 @@ AI ai(){return {};}
 const char* cluster_current_level(){return "source";}
 u32 cluster_port(){return 1267;}u32 real_time_ms(){return 100;}
 bool location_ok=true,ticket_ok=true,save_ok=true,accounts_ok=true;
-bool status_ok=true;
-std::string target_status="100 0 16";
+bool status_ok=true,admission_on=false,admission_read_ok=true;
+std::string target_status="100 0 16",target_admission="{\"updated\":100,\"ready\":true}";
 u32 cluster_now(){return 100;}
 void cluster_dir(string_path& path){std::snprintf(path,sizeof(path),"cluster/");}
-bool cluster_read_line(const char*,xr_string& value){value=target_status;return status_ok;}
+bool cluster_read_line(const char* path,xr_string& value){
+ if(path && std::strstr(path,"admission_")){value=target_admission;return admission_read_ok;}
+ value=target_status;return status_ok;
+}
 std::string events, refusal;int saved_destination=0;
 bool cluster_location(const char*,std::string& host,u32& port){host="localhost";port=1277;return location_ok;}
 const char* cluster_client_host(const std::string& host){return host.c_str();}
@@ -323,7 +326,7 @@ void cluster_refuse(xrServer*,xrClientData*,const char* message){refusal=message
 using u64=unsigned long long;
 struct ClusterLeaving{u16 actor=0;u32 since=0;std::string level;unsigned long long departure=0;std::string host;u32 port=0;};
 // Without a location writer the world master takes no part (doc 135).
-bool admission_active(){return false;}bool admission_admitted(const char*,u8){return false;}
+bool admission_active(){return admission_on;}bool admission_admitted(const char*,u8){return false;}
 unsigned long long admission_depart(const char*,u8,const char*){return 0;}
 struct xrServer;struct xrClientData;void cluster_departure_undo(xrServer*,xrClientData*,u16,const char*){assert(false);}
 std::map<u32,ClusterLeaving>s_cluster_leaving;
@@ -349,7 +352,7 @@ void Msg(const char*,...){}
 '''+f'\nstatic const u32 cluster_status_ttl_s = {status_ttl};\n'+status_body+money+r'''
 void store_money(xrClientData* client){events+='M';assert(!server_client_leaving(client));captured_store_money(client);}
 '''+inventory_fixture+disconnect_fixture+progress_fixture+wallet_fixture+body+r'''
-void reset(){events.clear();refusal.clear();saved_destination=0;s_cluster_leaving.clear();s_character_restore.clear();s_actor_character[7]=1;ticket_ok=save_ok=location_ok=accounts_ok=status_ok=true;target_status="100 0 16";}
+void reset(){events.clear();refusal.clear();saved_destination=0;s_cluster_leaving.clear();s_character_restore.clear();s_actor_character[7]=1;ticket_ok=save_ok=location_ok=accounts_ok=status_ok=admission_read_ok=true;admission_on=false;target_status="100 0 16";target_admission="{\"updated\":100,\"ready\":true}";}
 int main(){
  inventory_fixture::run();
  disconnect_fixture::run();
@@ -380,6 +383,10 @@ int main(){
  reset();target_status="100 15 16";assert(!cluster_move(&server,&client,&changer));assert(events=="R" && refusal.find("full")!=std::string::npos);
  reset();target_status="broken";assert(!cluster_move(&server,&client,&changer));assert(events=="R");
  reset();target_status="100 14 16";assert(cluster_move(&server,&client,&changer));assert(events=="TMASLN");
+ reset();admission_on=true;admission_read_ok=false;assert(!cluster_move(&server,&client,&changer));assert(events=="R" && refusal.find("synchronizing")!=std::string::npos);
+ reset();admission_on=true;target_admission="{\"updated\":100,\"ready\":false}";assert(!cluster_move(&server,&client,&changer));assert(events=="R" && refusal.find("synchronizing")!=std::string::npos);
+ reset();admission_on=true;target_admission="{\"updated\":0,\"ready\":true}";assert(!cluster_move(&server,&client,&changer));assert(events=="R" && refusal.find("synchronizing")!=std::string::npos);
+ reset();admission_on=true;target_admission="{\"updated\":100,\"ready\":true}";assert(cluster_move(&server,&client,&changer));assert(events=="TMASLN");
  reset();changer.open=false;assert(!cluster_move(&server,&client,&changer));assert(events=="R");
  std::cout<<"PASS actual player handoff: ticket failure preserves source, save failure cancels prepare/unfreezes, success freezes/saves/releases/redirects in order\n";
 }

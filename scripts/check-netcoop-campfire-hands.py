@@ -145,3 +145,60 @@ deferred_contact();assert(requests==2 and not fire_on and motions_requested==2)
 flame_distance=5;assert(start_ignition());deferred_contact();assert(requests==2 and not fire_on)
 ''')
 print('PASS actual campfire adapter waits for contact, suppresses duplicate motion and rechecks reach')
+
+# Exercise server missing-campfire recovery on promzona (with one pre-existing campfire
+# and invalid level.vertex_id fallback) and verify idempotency on second run.
+srv = LuaRuntime(unpack_returned_tuples=True)
+srv.execute(r'''
+function printf() end
+function vector()
+  local v = {x=0, y=0, z=0}
+  function v:set(x, y, z) self.x, self.y, self.z = x, y, z; return self end
+  return v
+end
+local spawned = {}
+local shaped = 0
+local existing_objs = {
+  { section_name=function() return 'campfire' end, m_game_vertex_id=1, position={x=6.3, y=-26.8, z=194.3} },
+  { section_name=function() return 'stalker' end, m_game_vertex_id=1, position={x=40.3, y=-32.25, z=290.2} },
+}
+local verts = {
+  [0] = { level_id=function() return 1 end, level_vertex_id=function() return 101 end, level_point=function() return {x=0,y=0,z=0} end },
+  [1] = { level_id=function() return 2 end, level_vertex_id=function() return 202 end, level_point=function() return {x=40,y=-32,z=290} end },
+}
+function game_graph()
+  return {
+    valid_vertex_id=function(_, id) return verts[id] ~= nil end,
+    vertex=function(_, id) return verts[id] end,
+  }
+end
+function alife()
+  return {
+    level_name=function(_, lid) return lid == 2 and 'promzona' or 'l01_escape' end,
+    iterate_objects=function(_, fn) for _, o in ipairs(existing_objs) do fn(o) end end,
+    create=function(_, sec, pos, lvid, gvid)
+      assert(sec == 'campfire' and lvid == 202 and gvid == 1)
+      local obj = { section_name=function() return sec end, m_game_vertex_id=gvid, position={x=pos.x, y=pos.y, z=pos.z} }
+      table.insert(spawned, obj)
+      table.insert(existing_objs, obj)
+      return obj
+    end,
+  }
+end
+level = { name=function() return 'promzona' end, vertex_id=function() return 4294967295 end, get_time_hours=function() return 22 end }
+utils_stpk = {
+  get_anom_zone_data=function() return { shapes = {} } end,
+  set_anom_zone_data=function(data) assert(data.shapes[1].radius == 1.0); shaped = shaped + 1 end,
+}
+_spawned = spawned
+_get_shaped = function() return shaped end
+''')
+srv.execute((root/'server/netcoop_campfires.script').read_text(encoding='utf-8'))
+srv.execute(r'''
+assert(ensure_missing_campfires())
+assert(#_spawned == 6, 'expected 6 newly spawned promzona campfires, got ' .. tostring(#_spawned))
+assert(_get_shaped() == 6)
+assert(ensure_missing_campfires())
+assert(#_spawned == 6, 'second call must be idempotent')
+''')
+print('PASS server missing-campfire recovery spawns missing hearths with fallback lvid/shape and stays idempotent')

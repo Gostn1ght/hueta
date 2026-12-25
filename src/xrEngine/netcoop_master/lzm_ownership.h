@@ -42,7 +42,9 @@ private:
 class Transfers
 {
 public:
+    using TargetReadyCheck = std::function<bool(const std::string&)>;
     Transfers(World& world, Ownership& ownership, const std::string& signing_key);
+    void set_target_ready_check(TargetReadyCheck check) { target_ready_ = std::move(check); }
     json prepare(const std::string& actor, const std::string& command_id, const json& args);
     json claim(const std::string& actor, const std::string& command_id, const json& args);
     json commit(const std::string& actor, const std::string& command_id, const json& args);
@@ -55,6 +57,7 @@ private:
     Store& store_;
     Ownership& ownership_;
     std::string key_;
+    TargetReadyCheck target_ready_;
     size_t checkpoint_limit_ = 1024 * 1024;
     std::string checkpoint_in(Db& tx, const std::vector<std::string>& ids);
     std::string sign(const json& claims);

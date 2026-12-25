@@ -100,6 +100,8 @@ json Transfers::prepare(const std::string& actor, const std::string& command_id,
         if (lease.is_null() || lease["expires_ms"].get<int64_t>() <= world_.real_ms()) throw Conflict("target authority is unavailable");
         if (kind == "CHARACTER")
         {
+            if (target_ready_ && !target_ready_(target))
+                throw Conflict("target location is still synchronizing with master");
             if (!tx.one("SELECT 1 FROM native_player_upload WHERE character_id=?", { id }).is_null())
                 throw Conflict("native player checkpoint must finish before handoff");
             json session = tx.one("SELECT * FROM player_session WHERE character_id=?", { id });
@@ -237,7 +239,39 @@ void Transfers::expire_unclaimed(Db& tx, const std::string& actor, const std::st
     auto rows = tx.all("SELECT * FROM transfer WHERE source=? AND state='PREPARED' AND expires_ms<=? ORDER BY expires_ms LIMIT 16",
                        { location, world_.real_ms() });
     for (auto& row : rows)
-        abort_in(tx, row, actor, fence, { { "type", "transfer_expire" }, { "id", row["id"] }, { "source_fence", fence } });
+    {
+        std::string transfer_id = row["id"].get<std::string>();
+        std::string entity = row["entity_id"].get<std::string>();
+        json root = tx.one("SELECT kind FROM entity WHERE id=?", { entity });
+        json expire_payload = { { "type", "transfer_expire" }, { "id", row["id"] }, { "source_fence", fence } };
+        if (!root.is_null() && root["kind"] == "CHARACTER")
+        {
+            // A character handoff already saved destination coordinates and released
+            // the player on source. Never restore player_session='ACTIVE' on source
+            // (which permanently locks out the account across every map): park the
+            // character DISCONNECTED on its target location so reconnect enters target.
+            std::string target = row["target"].get<std::string>();
+            json target_lease = tx.one("SELECT owner,fence,expires_ms FROM location_lease WHERE location=?", { target });
+            std::string new_writer = "recovery:transfer";
+            int64_t new_fence = 1;
+            if (!target_lease.is_null() && target_lease["expires_ms"].get<int64_t>() > world_.real_ms())
+            {
+                new_writer = target_lease["owner"].get<std::string>();
+                new_fence = target_lease["fence"].get<int64_t>();
+            }
+            json checkpoint = loads(row["checkpoint"].get<std::string>());
+            for (auto& value : checkpoint["ids"])
+                tx.exec("UPDATE entity SET location=?,writer=?,fence=?,version=version+1 WHERE id=? AND writer=?",
+                        { target, new_writer, new_fence, value, "transfer:" + transfer_id });
+            tx.exec("UPDATE player_session SET owner=?,state='DISCONNECTED',fence=fence+1 WHERE character_id=? AND state='FROZEN'",
+                    { new_writer, entity });
+            tx.exec("UPDATE character SET session_fence=session_fence+1 WHERE id=?", { entity });
+            tx.exec("UPDATE transfer SET state='ABORTED' WHERE id=?", { transfer_id });
+            store_.event(tx, "transfer:" + transfer_id, "TransferAborted", expire_payload, world_.now());
+            continue;
+        }
+        abort_in(tx, row, actor, fence, expire_payload);
+    }
 }
 
 json Transfers::abort_in(Db& tx, const json& row, const std::string& actor, int64_t source_fence, const json& payload)

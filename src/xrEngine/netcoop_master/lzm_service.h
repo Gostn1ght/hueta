@@ -91,6 +91,8 @@ private:
     void initialize_records(const std::wstring& root);
     json record_exchange(const std::string& actor,const std::string& command_id,const std::string& operation,const json& args);
     std::optional<std::string> home(const std::string& account, int64_t slot);
+    bool location_join_ready(const std::string& name, const std::vector<struct PlanLocation>& plan, const std::vector<std::string>* alive_locations = nullptr);
+    bool location_join_ready(const std::string& name);
 };
 
 // gateway.read_cluster: [locations] name = host:port in file order.

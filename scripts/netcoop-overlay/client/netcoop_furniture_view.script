@@ -23,9 +23,32 @@ function is_proxy(id)
  local o=level.object_by_id(id)
  return o and display_proxies[id]==o:section() or false
 end
+local extra_pitch,extra_roll,hid_weapon=0,0,false
+local function set_placing_lock(active)
+ if db and db.actor then
+  if active and not hid_weapon then
+   pcall(db.actor.hide_weapon,db.actor); hid_weapon=true
+  elseif not active and hid_weapon then
+   pcall(db.actor.restore_weapon,db.actor); hid_weapon=false
+  end
+ elseif not active then
+  hid_weapon=false
+ end
+end
 function netcoop_reset_actor()
  states,wrapper_proxies,display_proxies={},{},{}
  pending_open=nil
+ extra_pitch,extra_roll=0,0
+ set_placing_lock(false)
+ if netcoop_ghost_clear then pcall(netcoop_ghost_clear) end
+ local pf=placeable_furniture
+ if pf and pf.in_placing_state and pf.in_placing_state() then
+  if pf.netcoop_cancel_placement then
+   pcall(pf.netcoop_cancel_placement)
+  elseif pf.set_state and pf.states and pf.states.IDLE then
+   pcall(pf.set_state,pf.states.IDLE)
+  end
+ end
  for _,name in ipairs({"ui_furniture_light","ui_furniture_workshop"}) do
   local m=_G[name];local dialog=m and m.GUI
   if m then m.GUI=nil end
@@ -187,17 +210,6 @@ function install()
   end
   -- Keep pf.func_place_item and pf.start_placing_item unwrapped because both
   -- netcoop_client_compat and netcoop_props_view inspect their upvalues.
-  local extra_pitch,extra_roll,hid_weapon=0,0,false
-  local function set_placing_lock(active)
-   if level and level.block_all_except_movement then level.block_all_except_movement(active) end
-   if db and db.actor then
-    if active and not hid_weapon then
-     db.actor:hide_weapon(); hid_weapon=true
-    elseif not active and hid_weapon then
-     db.actor:restore_weapon(); hid_weapon=false
-    end
-   end
-  end
   function apply_extra_rotation(q)
    if not(q and q.w and aol_rotation and aol_rotation.get_rotation_around) then return q end
    if extra_pitch==0 and extra_roll==0 then return q end
@@ -241,6 +253,27 @@ function install()
    }
    RegisterScriptCallback("on_before_key_press",function(dik,bind,dis,flags)
     if not(pf.in_placing_state and pf.in_placing_state()) then return end
+    local a=db and db.actor
+    if not a or not a:alive() then
+     if pf.netcoop_cancel_placement then pcall(pf.netcoop_cancel_placement) else pcall(pf.set_state,pf.states.IDLE) end
+     set_placing_lock(false)
+     return
+    end
+    local sec_active=nil
+    if pf.get_phy_obj_section then
+     sec_active=pf.get_phy_obj_section()
+    elseif debug and debug.getupvalue and type(pf.start_placing_item)=="function" then
+     for i=1,64 do
+      local n,v=debug.getupvalue(pf.start_placing_item,i)
+      if not n then break end
+      if n=="phy_obj_section" then sec_active=v; break end
+     end
+    end
+    if type(sec_active)~="string" or sec_active=="" then
+     if pf.netcoop_cancel_placement then pcall(pf.netcoop_cancel_placement) else pcall(pf.set_state,pf.states.IDLE) end
+     set_placing_lock(false)
+     return
+    end
     if not allowed_binds[bind] and not allowed_diks[dik] then
      flags.ret_value=false
     end

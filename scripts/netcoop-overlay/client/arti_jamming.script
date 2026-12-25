@@ -1024,6 +1024,23 @@ function on_key_release(key)
 	end
 end
 
+function netcoop_reset_actor()
+	RemoveTimeEvent("arti_jamming", "restore")
+	block_repeat = false
+	anim_playing = false
+	unjam_motion_mark = false
+	d_flag = false
+	guarantee_not_jam = true
+	jammed_guns = {}
+	cgd = {}
+	if lower_weapon_sprint and actor_lower_weapon then
+		lower_weapon_sprint.game.actor_lower_weapon = actor_lower_weapon
+	end
+	if snd_obj and snd_obj.playing and snd_obj:playing() then
+		pcall(snd_obj.stop, snd_obj)
+	end
+end
+
 local function on_key_press(key)
 	if (key == DIK_keys[d_key]) then
 		d_flag = true
@@ -1031,11 +1048,22 @@ local function on_key_press(key)
 	
 	local bind = dik_to_bind(key)
 	if bind == key_bindings.kCUSTOM22 then
-		local wpn = db.actor:active_item()
+		local actor = db and db.actor
+		if not actor then return end
+		local wpn = actor:active_item()
 		if wpn and jammed_guns[wpn:id()] then
 			unjam()
 		else
-			level.press_action(bind_to_dik(key_bindings.kWPN_RELOAD))
+			local reload_dik = bind_to_dik(key_bindings.kWPN_RELOAD)
+			if not reload_dik or reload_dik == 0 then
+				exec_console_cmd("bind wpn_reload kF10")
+				reload_dik = bind_to_dik(key_bindings.kWPN_RELOAD)
+			end
+			if reload_dik and reload_dik ~= 0 then
+				level.press_action(reload_dik)
+			elseif actor.reload_weapon then
+				actor:reload_weapon()
+			end
 		end
     end
 end
@@ -1191,6 +1219,7 @@ function on_game_start()
 	RegisterScriptCallback("on_before_key_press", block_weapon_keybinds)
 	RegisterScriptCallback("actor_on_hud_animation_play",actor_on_hud_animation_play)
 	RegisterScriptCallback("actor_on_hud_animation_mark",actor_on_hud_animation_mark)
+	RegisterScriptCallback("actor_on_net_destroy", netcoop_reset_actor)
 
 	weapon_degradation = game_difficulties.get_eco_factor("weapon_degradation") or 0.5
 	RegisterScriptCallback("on_option_change", function() weapon_degradation = game_difficulties.get_eco_factor("weapon_degradation") or 0.5 end)

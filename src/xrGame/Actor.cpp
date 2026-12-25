@@ -1012,6 +1012,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
 		Fvector physical_position;character_physics_support()->movement()->GetPosition(physical_position);
 		Fvector safe_position;
 		if (netcoop::pure_client() && Local() && !netcoop_seated() && m_netcoop_platform_car==0xffff &&
+			character_physics_support()->movement()->Environment() != CPHMovementControl::peOnGround &&
 			netcoop::actor_floor_clip(this,Position(),physical_position,safe_position,"physics")) {
 			physical_position=safe_position;character_physics_support()->movement()->SetPosition(physical_position);
 		}

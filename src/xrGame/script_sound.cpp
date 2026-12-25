@@ -82,9 +82,29 @@ Fvector CScriptSound::GetPosition() const
 	}
 }
 
+static bool ensure_script_sound_handle(ref_sound& sound, const shared_str& path)
+{
+	if (sound._handle())
+		return true;
+	if (!::Sound || !path.size())
+		return false;
+	string_path file_name;
+	if (FS.exist(file_name, "$game_sounds$", *path, ".ogg"))
+		sound.create(*path, st_Effect, sg_SourceType);
+	else
+		sound.create("$no_sound.ogg", st_Effect, sg_SourceType);
+	if (!sound._handle())
+	{
+		Msg("! [Lost Zone][sound] CScriptSound missing handle for '%s'; skipping playback", *path);
+		return false;
+	}
+	return true;
+}
+
 void CScriptSound::Play(CScriptGameObject* object, float delay, int flags)
 {
-	THROW3(m_sound._handle(), "There is no sound", *m_caSoundToPlay);
+	if (!ensure_script_sound_handle(m_sound, m_caSoundToPlay))
+		return;
 	//	Msg							("%6d : CScriptSound::Play (%s), delay %f, flags %d",Device.dwTimeGlobal,m_sound._handle()->file_name(),delay,flags);
 	float volume_mult = script_sound_hook_volume_mult(*m_caSoundToPlay, NULL, object);
 	if (volume_mult <= EPS_S)
@@ -96,7 +116,8 @@ void CScriptSound::Play(CScriptGameObject* object, float delay, int flags)
 
 void CScriptSound::PlayAtPos(CScriptGameObject* object, const Fvector& position, float delay, int flags)
 {
-	THROW3(m_sound._handle(), "There is no sound", *m_caSoundToPlay);
+	if (!ensure_script_sound_handle(m_sound, m_caSoundToPlay))
+		return;
 	//	Msg							("%6d : CScriptSound::Play (%s), delay %f, flags %d",m_sound._handle()->file_name(),delay,flags);
 	float volume_mult = script_sound_hook_volume_mult(*m_caSoundToPlay, &position, object);
 	if (volume_mult <= EPS_S)
@@ -109,7 +130,8 @@ void CScriptSound::PlayAtPos(CScriptGameObject* object, const Fvector& position,
 void CScriptSound::PlayNoFeedback(CScriptGameObject* object, u32 flags/*!< Looping */, float delay/*!< Delay */,
                                   Fvector pos, float vol, float freq)
 {
-	THROW3(m_sound._handle(), "There is no sound", *m_caSoundToPlay);
+	if (!ensure_script_sound_handle(m_sound, m_caSoundToPlay))
+		return;
 	float volume_mult = script_sound_hook_volume_mult(*m_caSoundToPlay, &pos, object);
 	if (volume_mult <= EPS_S)
 		return;

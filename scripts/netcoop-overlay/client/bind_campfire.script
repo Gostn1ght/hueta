@@ -151,6 +151,7 @@ end
 -- Callbacks
 --------------------------------------------------------------------------------
 local tutorial_ran = 0
+local tutorial_ran_on = nil
 
 function actor_on_item_use(obj, _, cf)
 	local sec = obj:section()
@@ -208,6 +209,7 @@ grok_delay = 0
 local function stop_campfire_tutorial()
 	if tutorial_ran > 0 then
 		tutorial_ran = 0
+		tutorial_ran_on = nil
 		if game.has_active_tutorial() then
 			game.stop_tutorial()
 		end
@@ -218,6 +220,7 @@ function on_level_reconnect()
 	trigger = 0
 	grok_delay = 0
 	tutorial_ran = 0
+	tutorial_ran_on = nil
 	for id, entry in pairs(campfires_all) do
 		if entry and entry.netcoop then
 			campfires_all[id] = nil
@@ -280,9 +283,14 @@ local function actor_on_update()
 			end
 		end
 
+		local is_on = best_binder.campfire:is_on() and true or false
+		if tutorial_ran > 0 and (tutorial_ran ~= best_id or tutorial_ran_on ~= is_on) then
+			stop_campfire_tutorial()
+		end
 		if not game.has_active_tutorial() then
 			tutorial_ran = best_id
-			if best_binder.campfire:is_on() then
+			tutorial_ran_on = is_on
+			if is_on then
 				game.start_tutorial("tutorial_campfire_extinguish")
 			else
 				game.start_tutorial("tutorial_campfire_ignite")

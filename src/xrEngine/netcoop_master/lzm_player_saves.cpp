@@ -72,27 +72,59 @@ json PlayerSaves::inspect(const std::string& actor, const std::string& account_v
         return result;
     }
     std::string writer = entity["writer"].get<std::string>();
-    if (entity["kind"] == "CHARACTER" && entity["alive"] == 1 && entity["location"] != location &&
-        writer.rfind("transfer:", 0) != 0 && writer.rfind("offline:", 0) != 0)
+    bool target_transfer_recovery = false;
+    bool transfer_handoff_here = false;
+    if (entity["kind"] == "CHARACTER" && entity["alive"] == 1)
     {
-        // The character lives on another map (owner 2026-10-17): its name only.
-        json home = tx.one("SELECT account,state FROM player_session WHERE character_id=?", { character_id });
-        if (!home.is_null() && lower(home["account"].get<std::string>()) == account && (home["state"] == "ACTIVE" || home["state"] == "DISCONNECTED"))
+        if (writer.rfind("transfer:", 0) == 0)
         {
-            result["status"] = "ELSEWHERE";
-            result["home"] = entity["location"];
-            return result;
+            std::string tid = writer.substr(9);
+            json tr = tx.one("SELECT target,state FROM transfer WHERE id=? AND entity_id=?", { tid, character_id });
+            if (!tr.is_null() && (tr["state"] == "PREPARED" || tr["state"] == "CLAIMED"))
+            {
+                std::string target_loc = tr["target"].get<std::string>();
+                if (target_loc != location)
+                {
+                    result["status"] = "ELSEWHERE";
+                    result["home"] = target_loc;
+                    return result;
+                }
+                transfer_handoff_here = true;
+            }
+        }
+        else if (writer == "recovery:transfer")
+        {
+            if (entity["location"] != location)
+            {
+                result["status"] = "ELSEWHERE";
+                result["home"] = entity["location"];
+                return result;
+            }
+            target_transfer_recovery = true;
+        }
+        else if (entity["location"] != location && writer.rfind("offline:", 0) != 0)
+        {
+            // The character lives on another map (owner 2026-10-17): its name only.
+            json home = tx.one("SELECT account,state FROM player_session WHERE character_id=?", { character_id });
+            if (!home.is_null() && lower(home["account"].get<std::string>()) == account && (home["state"] == "ACTIVE" || home["state"] == "DISCONNECTED"))
+            {
+                result["status"] = "ELSEWHERE";
+                result["home"] = entity["location"];
+                return result;
+            }
         }
     }
-    if (entity["kind"] != "CHARACTER" || entity["location"] != location || entity["writer"] != actor ||
-        entity["fence"].get<int64_t>() != fence || entity["alive"] != 1)
+    if (!transfer_handoff_here && !target_transfer_recovery &&
+        (entity["kind"] != "CHARACTER" || entity["location"] != location || entity["writer"] != actor ||
+         entity["fence"].get<int64_t>() != fence || entity["alive"] != 1))
         throw Conflict("native slot is dead, in transit or outside this authority");
     json character = tx.one("SELECT account FROM character WHERE id=?", { character_id });
     json session = tx.one("SELECT account,owner,fence,state FROM player_session WHERE character_id=?", { character_id });
     if (character.is_null() || session.is_null() || lower(character["account"].get<std::string>()) != account ||
         lower(session["account"].get<std::string>()) != account)
         throw Unavailable("native slot registry identity is inconsistent");
-    if ((session["state"] != "ACTIVE" && session["state"] != "DISCONNECTED") || (session["state"] == "ACTIVE" && session["owner"] != actor))
+    if (!transfer_handoff_here && !target_transfer_recovery &&
+        ((session["state"] != "ACTIVE" && session["state"] != "DISCONNECTED") || (session["state"] == "ACTIVE" && session["owner"] != actor)))
         throw Conflict("native slot session is frozen or owned elsewhere");
     if (!tx.one("SELECT 1 FROM native_player_upload WHERE character_id=?", { character_id }).is_null())
         throw Conflict("native slot has an unresolved checkpoint upload");
@@ -119,7 +151,7 @@ json PlayerSaves::inspect(const std::string& actor, const std::string& account_v
     {
         throw Unavailable("native slot checkpoint reference is inconsistent");
     }
-    result["status"] = session["state"];
+    result["status"] = (transfer_handoff_here || target_transfer_recovery) ? json("DISCONNECTED") : session["state"];
     result["entity_version"] = entity["version"];
     result["session_fence"] = session["fence"];
     return result;

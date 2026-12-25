@@ -39,6 +39,64 @@ local inv_keybind_timer = nil
 -- Across disconnect/reconnect or map transitions time_global() rewinds to ~0,
 -- making `time_global() > K_Timer + 200` stay false for minutes and locking out
 -- inventory opening completely. Replace it with a clock-rollback-safe version.
+-- Self-heal stale _GUIs entries that leave KEYS_UNLOCK = false when a dialog
+-- is hidden via C++ (HideShownDialogs / HideDialog) without calling Unregister_UI.
+-- While KEYS_UNLOCK is false, bind_stalker_ext drops every on_key_press (killing
+-- arti_jamming R->reload and placeable_furniture F->place) while engine keys
+-- (WASD, fire, drop) continue working.
+local function gui_entry_is_shown(name, entry)
+	if name == "Dialog" then
+		return db.actor ~= nil and db.actor.is_talking ~= nil and db.actor:is_talking() == true
+	end
+	if name == "Inventory" then
+		local dlg = ui_inventory and ui_inventory.GUI
+		if not dlg then return false end
+		local ok, shown = pcall(dlg.IsShown, dlg)
+		return ok and shown == true
+	end
+	if name == "UIOptions" then
+		local dlg = ui_options and ui_options.GUI
+		if not dlg then return false end
+		local ok, shown = pcall(dlg.IsShown, dlg)
+		return ok and shown == true
+	end
+	if type(entry) ~= "table" then return true end
+	local mod = entry.path and _G[entry.path]
+	-- Descriptive paths (not a global module name, e.g. "hf_advanced_controls")
+	-- cannot be probed safely during live play; reset_stale_ui clears them on spawn/reconnect.
+	if type(mod) ~= "table" then return true end
+	local dlg = (entry.instance and mod[entry.instance]) or mod.GUI
+	if not dlg then return false end
+	if type(dlg.IsShown) == "function" then
+		local ok, shown = pcall(dlg.IsShown, dlg)
+		if ok then return shown == true end
+	end
+	return true
+end
+
+local function heal_stale_gui_lock()
+	if _G.KEYS_UNLOCK ~= false then return end
+	if type(_G._GUIs) ~= "table" then
+		_G.KEYS_UNLOCK = true
+		return
+	end
+	local keyfree = type(_G._GUIs_keyfree) == "table" and _G._GUIs_keyfree or {}
+	local any_blocking = false
+	for name, entry in pairs(_G._GUIs) do
+		if not keyfree[name] then
+			if gui_entry_is_shown(name, entry) then
+				any_blocking = true
+			else
+				_G._GUIs[name] = nil
+				printf("[Lost Zone] pruned stale closed GUI '%s' from _GUIs", tostring(name))
+			end
+		end
+	end
+	if not any_blocking then
+		_G.KEYS_UNLOCK = true
+	end
+end
+
 local function install_inventory_keybind_guard()
 	if not ui_inventory or ui_inventory.__lz_keybind_guard then return end
 	ui_inventory.__lz_keybind_guard = true
@@ -243,12 +301,15 @@ function on_actor_spawned(obj)
 	end
 	-- These modules retain UI userdata and scan deadlines across a level
 	-- connection. Rebind them to this actor before its first update.
-	for _, name in ipairs({"zzz_player_injuries", "ui_hud_dotmarks", "netcoop_furniture_view", "netcoop_furniture_media_view", "netcoop_props_view"}) do
+	for _, name in ipairs({"zzz_player_injuries", "ui_hud_dotmarks", "netcoop_furniture_view", "netcoop_furniture_media_view", "netcoop_props_view", "arti_jamming"}) do
 		local m = _G[name]
 		if m and m.netcoop_reset_actor then
 			local ok, err = pcall(m.netcoop_reset_actor)
 			if not ok then printf("! [diag][actor-reset] actor=%s module=%s error=%s", obj:id(), name, tostring(err)) end
 		end
+	end
+	if _G.netcoop_reload_input and type(_G.netcoop_reload_input.restore) == "function" then
+		pcall(_G.netcoop_reload_input.restore, bind_to_dik and bind_to_dik(key_bindings.kWPN_RELOAD) or 0)
 	end
 	-- Scripted item use can disable level input until its completion callback.
 	-- That callback belongs to the dead body and may never run after respawn.
@@ -864,7 +925,7 @@ local function install_campfire_hands()
 	bc.__netcoop_hands = true
 	local function with_hands(fn, section, ignition)
 		return function(first, second)
-			local fire = ignition and (second or bc.get_nearby_campfire(2, true)) or (first or bc.get_nearby_campfire(2, true))
+			local fire = ignition and (second or bc.get_nearby_campfire(2.5, true)) or (first or bc.get_nearby_campfire(2.5, true))
 			if not fire or fire:is_on() == ignition then return false end
 			local fire_id
 			-- The binder passes its stored userdata. CZoneCampfire has no Lua
@@ -1421,6 +1482,9 @@ local function install_server_weapon_addons()
 	local iw = item_weapon
 	if not iw or iw.__netcoop_scopes then return end
 	iw.__netcoop_scopes = true
+	-- Pure clients must not run local ammo_aggregation (calls drop_item + alife_release_id).
+	iw.ammo_aggregation = function() return true end
+	iw.ammo_aggregation_full = function() return true end
 	iw.attach_scope = function(item, weapon)
 		if not (item and weapon) then return end
 		local wsec = weapon:section()
@@ -1482,6 +1546,14 @@ local function install_server_furniture()
 		-- GAMMA's placement key calls create_object; the item being placed is
 		-- the module's local item_id (an upvalue of func_place_item).
 		pf.create_object = function(section, location, rotation, lvid, gvid)
+			if not location and device and level then
+				local cam_pos = device().cam_pos
+				local cam_dir = device().cam_dir
+				local dist = math.min((level.get_target_dist and level.get_target_dist()) or 2.5, 4.5)
+				if cam_pos and cam_dir then
+					location = vector():mad(cam_pos, cam_dir, dist)
+				end
+			end
 			if netcoop_props_view and netcoop_props_view.handle_place and netcoop_props_view.handle_place(section, location, rotation) then
 				return nil
 			end
@@ -1662,11 +1734,13 @@ end
 function use_player_state(data)
 	local a = db.actor
 	if not a then pending_player_state = data; return end
+	local ok_id, aid = pcall(a.id, a)
+	if not ok_id or not aid then pending_player_state = data; return end
 	local original=data
 	local target, payload = string.match(data or "", "^@(%d+)|(.*)$")
 	if target then
-		if tonumber(target) ~= a:id() then
-			printf("[Lost Zone][state] ignored snapshot actor=%s current=%s", target, a:id())
+		if tonumber(target) ~= aid then
+			printf("[Lost Zone][state] ignored snapshot actor=%s current=%s", target, aid)
 			return
 		end
 		data = payload
@@ -1866,6 +1940,17 @@ local function install_server_item_actions()
 		end
 		if not dev.__netcoop_battery_drop then printf("! [Lost Zone] item_device battery drop handler not found") end
 	end
+	if pda and type(pda.discover_spots) == "function" and not pda.__netcoop_actor_guard then
+		pda.__netcoop_actor_guard = true
+		local orig_discover = pda.discover_spots
+		pda.discover_spots = function(...)
+			if not (db and db.actor) then
+				if ResetTimeEvent then ResetTimeEvent(0, "ScanForSpots", 3) end
+				return
+			end
+			return orig_discover(...)
+		end
+	end
 	local dnh = dynamic_news_helper
 	if dnh and type(dnh.GetTimeString) == "function" and not dnh.__netcoop_time_guard then
 		dnh.__netcoop_time_guard = true
@@ -1903,6 +1988,7 @@ local function anim_guard_update()
 	if next_anim_guard > now + 4000 then next_anim_guard = 0 end
 	if now < next_anim_guard then return false end
 	next_anim_guard = now + 1000
+	heal_stale_gui_lock()
 	if check_anim and check_anim.anim_playing and lam2 and type(lam2.is_running) == "function" then
 		local ok, running = pcall(lam2.is_running)
 		if ok and not running then
@@ -1928,6 +2014,12 @@ function on_level_reconnect()
 	dead_ui_cleaned = false
 	install_inventory_keybind_guard()
 	reset_stale_ui(true, true)
+	if arti_jamming and type(arti_jamming.netcoop_reset_actor) == "function" then
+		pcall(arti_jamming.netcoop_reset_actor)
+	end
+	if _G.netcoop_reload_input and type(_G.netcoop_reload_input.restore) == "function" then
+		pcall(_G.netcoop_reload_input.restore, bind_to_dik and bind_to_dik(key_bindings.kWPN_RELOAD) or 0)
+	end
 	if is_admin() then
 		sync_admin_tools(true, 2)
 	end
@@ -1990,6 +2082,7 @@ function on_game_start()
 		local ok, err = pcall(sim_board.get_sim_board)
 		if not ok then printf("[Lost Zone] sim board init failed: %s", tostring(err)) end
 	end
+	RegisterScriptCallback("on_before_key_press", function() heal_stale_gui_lock() end)
 	RegisterScriptCallback("on_before_save_input", no_saves)
 	RegisterScriptCallback("on_before_load_input", no_quick_load)
 	RegisterScriptCallback("on_key_release", admin_menu_key)

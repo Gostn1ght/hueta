@@ -276,6 +276,7 @@ void client_write_auth(NET_Packet& P)
 }
 
 static void client_cluster_transfer(LPCSTR data); // netcoop_cluster.inc
+static void client_cluster_transfer_succeeded(); // netcoop_cluster.inc
 
 void client_on_auth_result(NET_Packet& P)
 {
@@ -287,6 +288,12 @@ void client_on_auth_result(NET_Packet& P)
 		xr_strcpy(message, "");
 	// The character is on another map of the cluster: go there, same login.
 	if (!ok && !strncmp(message, "redirect|", 9)) return client_cluster_transfer(message + 9);
+	if (ok) client_cluster_transfer_succeeded();
+	else if (client_cluster_transfer_schedule_retry(message))
+	{
+		Msg("! [Lost Zone] %s (retrying target location automatically)", message);
+		return;
+	}
 
 	s_client_role = ok ? role : u8(role_none);
     psActorFlags.set(AF_GODMODE, FALSE); // new/revoked auth is not an inherited god session
@@ -383,6 +390,7 @@ void client_send_command(LPCSTR text)
 // Lua entry points.
 bool script_login(LPCSTR login, LPCSTR password, bool register_account)
 {
+	client_cluster_transfer_cancel();
 	if (!register_account && password && !password[0])
     {
         client_load_credentials();
@@ -398,6 +406,7 @@ LPCSTR script_account() { return client_login(); }
 // JSON, WinHTTP and std::thread exceptions must unwind outside the engine PCH.
 LPCSTR script_master_entry(LPCSTR address,LPCSTR account,int slot)
 {
+    client_cluster_transfer_cancel();
     static string256 answer;
     netcoop_world::poll_entry_route(address,account,slot,answer,sizeof(answer));
     return answer;
