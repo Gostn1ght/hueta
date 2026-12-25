@@ -7,7 +7,7 @@
 	
 	<main x="51" y="23" width="923" height="676">
 		<frame x="0" y="0" width="923" height="676" stretch="1">
-			<texture r="14" g="16" b="20" a="205">ui_icons_PDA_tooltips</texture>
+			<texture>ui_options_background</texture>
 		</frame>
 		
 		<cap_right x="638" y="16" width="275" height="25"  stretch="1">

@@ -52,9 +52,9 @@ function main_menu:InitControls()
         if CUIStatic then
             self.pause_panel = CUIStatic()
             if self.pause_panel.SetWndRect then self.pause_panel:SetWndRect(Frect():set(574, 218, 860, 520)) end
-            if self.pause_panel.InitTexture then self.pause_panel:InitTexture("ui_icons_PDA_tooltips") end
+            if self.pause_panel.InitTexture then self.pause_panel:InitTexture("ui_icons_PDA_dialog_frame") end
             if self.pause_panel.SetStretchTexture then self.pause_panel:SetStretchTexture(true) end
-            if self.pause_panel.SetTextureColor and GetARGB then self.pause_panel:SetTextureColor(GetARGB(178, 10, 12, 16)) end
+            if self.pause_panel.SetTextureColor and GetARGB then self.pause_panel:SetTextureColor(GetARGB(175, 255, 255, 255)) end
             if self.AttachChild then self:AttachChild(self.pause_panel) end
 
             self.pause_title = CUIStatic()
@@ -63,7 +63,7 @@ function main_menu:InitControls()
             if tc then
                 if tc.SetText then tc:SetText("LOST ZONE") end
                 if tc.SetFont and GetFontGraffiti32Russian then tc:SetFont(GetFontGraffiti32Russian()) end
-                if tc.SetTextColor and GetARGB then tc:SetTextColor(GetARGB(255, 224, 186, 108)) end
+                if tc.SetTextColor and GetARGB then tc:SetTextColor(GetARGB(255, 221, 204, 177)) end
                 if tc.SetTextAlignment then tc:SetTextAlignment(2) end
             end
             if self.AttachChild then self:AttachChild(self.pause_title) end
