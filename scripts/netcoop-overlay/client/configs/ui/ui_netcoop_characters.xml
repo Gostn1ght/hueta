@@ -100,7 +100,7 @@
     <texture r="15" g="17" b="18" a="0">ui\netcoop_menu_solid</texture>
   </poses_panel>
   <inventory_panel x="180" y="140" width="664" height="514" stretch="1">
-    <texture r="15" g="17" b="18" a="250">ui\netcoop_menu_solid</texture>
+    <texture r="255" g="255" b="255" a="225">ui_icons_PDA_dialog_frame</texture>
   </inventory_panel>
   <inventory_scroll x="16" y="65" width="304" height="344" always_show_scroll="1" vert_interval="9" />
   <server_panel x="638" y="220" width="356" height="344" stretch="1">

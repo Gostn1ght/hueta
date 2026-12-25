@@ -6,7 +6,7 @@
       <texture r="8" g="10" b="12" a="95">ui\netcoop_menu_solid</texture>
     </auto_static>
     <auto_static x="252" y="95" width="520" height="608" stretch="1">
-      <texture r="14" g="17" b="20" a="205">ui_icons_PDA_tooltips</texture>
+      <texture r="255" g="255" b="255" a="220">ui_icons_PDA_dialog_frame</texture>
     </auto_static>
   </background>
   <brand x="282" y="117" width="460" height="42">
