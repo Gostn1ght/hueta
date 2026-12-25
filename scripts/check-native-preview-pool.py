@@ -45,7 +45,9 @@ struct CRender{int mode=-1;void shader_option_skinning(int value){mode=value;}bo
     'src/Layers/xrRender/FBasicVisual.cpp','void dxRender_Visual::ResetShaderTexture()') + '\n' + method(
     'src/Layers/xrRender/ModelPool.cpp','static void reset_model_materials(') + r'''
 bool g_bRendering=false;
-struct CModelPool{std::vector<dxRender_Visual*> ModelsToDelete,cached;
+struct xrCriticalSection{};
+struct xrCriticalSectionGuard{explicit xrCriticalSectionGuard(xrCriticalSection&){}};
+struct CModelPool{std::vector<dxRender_Visual*> ModelsToDelete,cached;xrCriticalSection csPool;
  void DeleteInternal(dxRender_Visual*& v,BOOL discard=false){assert(!g_bRendering && !discard);reset_model_materials(v);cached.push_back(v);v=nullptr;}
  void Delete(dxRender_Visual*&,BOOL=false);void DeleteQueue();};
 ''' + method('src/Layers/xrRender/ModelPool.cpp','void CModelPool::Delete(') + '\n' + method(
