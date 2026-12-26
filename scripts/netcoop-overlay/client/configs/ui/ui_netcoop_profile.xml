@@ -1,17 +1,53 @@
-<?xml version="1.0" encoding="windows-1251"?>
+<?xml version='1.0' encoding='windows-1251'?>
 <w>
   <panel x="0" y="0" width="1024" height="768" stretch="1">
     <auto_static x="236" y="204" width="552" height="350" stretch="1">
-      <texture r="15" g="17" b="18" a="238">ui\netcoop_menu_solid</texture>
+      <texture>ui\lz_cordon_dialog</texture>
+      <auto_static x="28" y="58" width="496" height="1" stretch="1">
+        <texture r="255" g="255" b="255" a="74">ui\netcoop_menu_solid</texture>
+      </auto_static>
     </auto_static>
   </panel>
-  <title x="264" y="226" width="496" height="34"><text r="232" g="230" b="222" font="letterica18" align="l" vert_align="c" /></title>
-  <help x="264" y="270" width="496" height="58"><text r="198" g="197" b="183" font="letterica16" complex_mode="1" /></help>
-  <nick x="264" y="340" width="496" height="24"><text r="232" g="230" b="222" font="letterica16" /></nick>
+  <title x="264" y="226" width="496" height="34">
+    <text r="232" g="230" b="222" font="graffiti22" align="l" vert_align="c" />
+  </title>
+  <help x="264" y="270" width="496" height="58">
+    <text r="198" g="197" b="183" font="letterica16" complex_mode="1" />
+  </help>
+  <nick x="264" y="340" width="496" height="24">
+    <text r="232" g="230" b="222" font="letterica16" />
+  </nick>
   <input_name x="264" y="370" width="496" height="34" max_symb_count="63">
-    <text x="8" r="230" g="228" b="214" font="letterica16" vert_align="c" align="l" /><texture>ui_inGame2_edit_box_2</texture>
+    <text x="8" r="230" g="228" b="214" font="letterica16" vert_align="c" align="l" />
+    <texture>ui_inGame2_edit_box_2</texture>
   </input_name>
-  <msg x="264" y="416" width="496" height="42"><text r="232" g="120" b="104" font="letterica16" complex_mode="1" /></msg>
-  <next x="450" y="486" width="310" height="36"><text r="232" g="230" b="222" font="letterica18" align="c" vert_align="c" /><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color></next>
-  <back x="264" y="486" width="166" height="36"><text r="232" g="230" b="222" font="letterica16" align="c" vert_align="c" /><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color></back>
+  <msg x="264" y="416" width="496" height="42">
+    <text r="232" g="120" b="104" font="letterica16" complex_mode="1" />
+  </msg>
+  <next x="450" y="486" width="310" height="36">
+    <text r="232" g="230" b="222" font="letterica18" align="c" vert_align="c" />
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+  </next>
+  <back x="264" y="486" width="166" height="36">
+    <text r="232" g="230" b="222" font="letterica16" align="c" vert_align="c" />
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+  </back>
 </w>

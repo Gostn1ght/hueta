@@ -1,17 +1,25 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <w>
   <background x="0" y="0" width="1024" height="768" stretch="1">
-    <texture x="0" y="0" width="1920" height="1080">ui\lz_cordon_sky</texture>
+    <texture x="0" y="0" width="1672" height="941">ui\lz_cordon_sky</texture>
     <auto_static x="252" y="95" width="520" height="608" stretch="1">
-      <texture r="12" g="14" b="16" a="228">ui\netcoop_menu_solid</texture>
+      <texture>ui\lz_cordon_dialog</texture>
+      <auto_static x="30" y="106" width="460" height="1" stretch="1">
+        <texture r="255" g="255" b="255" a="74">ui\netcoop_menu_solid</texture>
+      </auto_static>
+      <auto_static x="30" y="572" width="460" height="1" stretch="1">
+        <texture r="255" g="255" b="255" a="74">ui\netcoop_menu_solid</texture>
+      </auto_static>
     </auto_static>
   </background>
-  <brand x="443" y="100" width="138" height="69" stretch="1"><texture>ui\lz_cordon_logo</texture></brand>
+  <brand x="282" y="111" width="100" height="49" stretch="1">
+    <texture>ui\lz_cordon_logo</texture>
+  </brand>
   <brand_help x="282" y="674" width="460" height="20">
-    <text r="232" g="230" b="222" font="letterica16" align="l" vert_align="c" complex_mode="1" />
+    <text r="232" g="230" b="222" font="letterica16" align="c" vert_align="c" complex_mode="1" />
   </brand_help>
-  <cap_title x="282" y="169" width="460" height="32">
-    <text r="232" g="230" b="222" font="letterica18" align="l" vert_align="c" />
+  <cap_title x="397" y="116" width="345" height="40">
+    <text r="232" g="230" b="222" font="graffiti22" align="l" vert_align="c" />
   </cap_title>
   <cap_email x="282" y="272" width="460" height="21">
     <text r="232" g="230" b="222" font="letterica16" align="l" vert_align="c" />
@@ -53,19 +61,55 @@
   </msg>
   <btn_reg x="282" y="536" width="460" height="36">
     <text r="232" g="230" b="222" align="c" vert_align="c" font="letterica18" />
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
   </btn_reg>
   <btn_enter x="282" y="536" width="460" height="36">
     <text r="232" g="230" b="222" align="c" vert_align="c" font="letterica16" />
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
   </btn_enter>
   <btn_back x="632" y="590" width="110" height="30">
     <text r="232" g="230" b="222" align="c" vert_align="c" font="letterica16" />
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
   </btn_back>
   <btn_reset x="282" y="590" width="274" height="30">
     <text r="232" g="230" b="222" align="c" vert_align="c" font="letterica16" />
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
   </btn_reset>
   <cap_code x="442" y="294" width="395" height="23">
     <text font="letterica16" vert_align="c" />
@@ -76,10 +120,28 @@
   </input_code>
   <tab_register x="282" y="219" width="224" height="34">
     <text r="231" g="213" b="181" font="letterica18" align="c" vert_align="c" />
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
   </tab_register>
   <tab_login x="518" y="219" width="224" height="34">
     <text r="231" g="213" b="181" font="letterica18" align="c" vert_align="c" />
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
   </tab_login>
 </w>

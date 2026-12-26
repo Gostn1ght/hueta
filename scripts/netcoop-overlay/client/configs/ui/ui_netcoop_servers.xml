@@ -1,162 +1,661 @@
-<?xml version="1.0" encoding="windows-1251"?>
+<?xml version='1.0' encoding='windows-1251'?>
 <w>
-  <panel x="112" y="84" width="800" height="600" stretch="1">
-    <texture r="10" g="11" b="13" a="230">ui\netcoop_menu_solid</texture>
-    <auto_static x="0" y="0" width="800" height="2" stretch="1">
-      <texture r="232" g="230" b="222" a="210">ui\netcoop_menu_solid</texture>
+  <panel x="0" y="0" width="1024" height="768" stretch="1">
+    <texture>ui\lz_cordon_air</texture>
+    <auto_static stretch="1" x="48" y="136" width="928" height="1">
+      <texture>ui\lz_cordon_rule</texture>
     </auto_static>
-    <auto_static x="0" y="598" width="800" height="2" stretch="1">
-      <texture r="232" g="230" b="222" a="150">ui\netcoop_menu_solid</texture>
+    <auto_static stretch="1" x="48" y="226" width="598" height="1">
+      <texture>ui\lz_cordon_rule</texture>
     </auto_static>
-    <auto_static x="20" y="136" width="760" height="24" stretch="1">
-      <texture r="22" g="24" b="26" a="210">ui\netcoop_menu_solid</texture>
+    <auto_static stretch="1" x="48" y="631" width="598" height="1">
+      <texture>ui\lz_cordon_rule</texture>
     </auto_static>
-    <auto_static x="20" y="518" width="760" height="1" stretch="1">
-      <texture r="232" g="230" b="222" a="110">ui\netcoop_menu_solid</texture>
+    <auto_static stretch="1" x="697" y="438" width="274" height="1">
+      <texture>ui\lz_cordon_rule</texture>
+    </auto_static>
+    <auto_static stretch="1" x="697" y="485" width="274" height="1">
+      <texture>ui\lz_cordon_rule</texture>
+    </auto_static>
+    <auto_static stretch="1" x="697" y="532" width="274" height="1">
+      <texture>ui\lz_cordon_rule</texture>
+    </auto_static>
+    <auto_static stretch="1" x="673" y="169" width="1" height="473">
+      <texture>ui\lz_cordon_rule</texture>
+    </auto_static>
+    <auto_static stretch="1" x="48" y="87" width="157" height="2">
+      <texture>ui\lz_cordon_goldline</texture>
     </auto_static>
   </panel>
-
-  <title x="134" y="96" width="440" height="32">
-    <text font="graffiti22" r="232" g="230" b="222" align="l" vert_align="c" />
+  <title x="48" y="38" width="580" height="55">
+    <text font="graffiti32" r="232" g="230" b="222" align="l" vert_align="c" />
   </title>
-  <status x="560" y="100" width="330" height="24">
+  <status x="648" y="47" width="322" height="37">
     <text font="letterica16" r="176" g="166" b="148" align="r" vert_align="c" />
   </status>
-
-  <tab_all x="132" y="138" width="136" height="28" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
-    <text font="letterica16" r="232" g="230" b="222" align="c" vert_align="c" />
+  <tab_all x="47" y="96" width="145" height="35" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="232" g="230" b="222" align="c" vert_align="c" />
   </tab_all>
-  <tab_fav x="274" y="138" width="136" height="28" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
-    <text font="letterica16" r="232" g="230" b="222" align="c" vert_align="c" />
+  <tab_fav x="197" y="96" width="145" height="35" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="232" g="230" b="222" align="c" vert_align="c" />
   </tab_fav>
-  <tab_radmin x="416" y="138" width="144" height="28" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
-    <text font="letterica16" r="232" g="230" b="222" align="c" vert_align="c" />
+  <tab_radmin x="347" y="96" width="145" height="35" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="232" g="230" b="222" align="c" vert_align="c" />
   </tab_radmin>
-  <tab_white x="566" y="138" width="144" height="28" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
-    <text font="letterica16" r="232" g="230" b="222" align="c" vert_align="c" />
+  <tab_white x="497" y="96" width="145" height="35" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="232" g="230" b="222" align="c" vert_align="c" />
   </tab_white>
-  <btn_refresh x="762" y="138" width="130" height="28" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+  <btn_refresh x="837" y="96" width="135" height="35" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
     <text font="letterica16" r="235" g="208" b="156" align="c" vert_align="c" />
   </btn_refresh>
-
-  <cap_search x="134" y="176" width="160" height="28">
+  <cap_search x="49" y="151" width="143" height="35">
     <text font="letterica16" r="180" g="172" b="155" align="l" vert_align="c" />
   </cap_search>
-  <input_search x="296" y="176" width="454" height="28" max_symb_count="64">
+  <input_search x="196" y="151" width="345" height="35" max_symb_count="64">
     <text x="8" r="235" g="230" b="218" font="letterica16" vert_align="c" align="l" />
     <texture>ui_inGame2_edit_box_2</texture>
   </input_search>
-  <btn_clear_search x="762" y="176" width="130" height="28" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+  <btn_clear_search x="546" y="151" width="100" height="35" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
     <text font="letterica16" r="190" g="184" b="170" align="c" vert_align="c" />
   </btn_clear_search>
-
-  <hdr_name x="172" y="220" width="280" height="24">
-    <text font="letterica16" r="176" g="150" b="108" align="l" vert_align="c" />
+  <hdr_name x="87" y="193" width="266" height="31">
+    <text font="letterica16" r="223" g="221" b="209" align="l" vert_align="c" />
   </hdr_name>
-  <hdr_addr x="462" y="220" width="170" height="24">
-    <text font="letterica16" r="176" g="150" b="108" align="l" vert_align="c" />
+  <hdr_addr x="698" y="402" width="110" height="29">
+    <text font="letterica16" r="202" g="182" b="150" align="l" vert_align="c" />
   </hdr_addr>
-  <hdr_net x="640" y="220" width="90" height="24">
-    <text font="letterica16" r="176" g="150" b="108" align="c" vert_align="c" />
+  <hdr_net x="358" y="193" width="103" height="31">
+    <text font="letterica16" r="223" g="221" b="209" align="c" vert_align="c" />
   </hdr_net>
-  <hdr_players x="738" y="220" width="74" height="24">
-    <text font="letterica16" r="176" g="150" b="108" align="c" vert_align="c" />
+  <hdr_players x="466" y="193" width="92" height="31">
+    <text font="letterica16" r="223" g="221" b="209" align="c" vert_align="c" />
   </hdr_players>
-  <hdr_ping x="818" y="220" width="70" height="24">
-    <text font="letterica16" r="176" g="150" b="108" align="r" vert_align="c" />
+  <hdr_ping x="562" y="193" width="81" height="31">
+    <text font="letterica16" r="223" g="221" b="209" align="c" vert_align="c" />
   </hdr_ping>
-
-  <row_0 x="132" y="250" width="760" height="40" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_row</texture_h><texture_t>ui\lz_cordon_row</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica16" align="l" vert_align="c" /></row_0>
-  <row_1 x="132" y="294" width="760" height="40" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_row</texture_h><texture_t>ui\lz_cordon_row</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica16" align="l" vert_align="c" /></row_1>
-  <row_2 x="132" y="338" width="760" height="40" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_row</texture_h><texture_t>ui\lz_cordon_row</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica16" align="l" vert_align="c" /></row_2>
-  <row_3 x="132" y="382" width="760" height="40" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_row</texture_h><texture_t>ui\lz_cordon_row</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica16" align="l" vert_align="c" /></row_3>
-  <row_4 x="132" y="426" width="760" height="40" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_row</texture_h><texture_t>ui\lz_cordon_row</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica16" align="l" vert_align="c" /></row_4>
-  <row_5 x="132" y="470" width="760" height="40" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_row</texture_h><texture_t>ui\lz_cordon_row</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica16" align="l" vert_align="c" /></row_5>
-  <row_6 x="132" y="514" width="760" height="40" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_row</texture_h><texture_t>ui\lz_cordon_row</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica16" align="l" vert_align="c" /></row_6>
-  <row_7 x="132" y="558" width="760" height="40" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_row</texture_h><texture_t>ui\lz_cordon_row</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica16" align="l" vert_align="c" /></row_7>
-
-  <fav_0 x="136" y="256" width="28" height="28" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" /></fav_0>
-  <fav_1 x="136" y="300" width="28" height="28" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" /></fav_1>
-  <fav_2 x="136" y="344" width="28" height="28" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" /></fav_2>
-  <fav_3 x="136" y="388" width="28" height="28" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" /></fav_3>
-  <fav_4 x="136" y="432" width="28" height="28" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" /></fav_4>
-  <fav_5 x="136" y="476" width="28" height="28" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" /></fav_5>
-  <fav_6 x="136" y="520" width="28" height="28" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" /></fav_6>
-  <fav_7 x="136" y="564" width="28" height="28" stretch="1"><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color><text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" /></fav_7>
-
-  <name_0 x="172" y="250" width="282" height="40"><text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" /></name_0>
-  <name_1 x="172" y="294" width="282" height="40"><text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" /></name_1>
-  <name_2 x="172" y="338" width="282" height="40"><text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" /></name_2>
-  <name_3 x="172" y="382" width="282" height="40"><text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" /></name_3>
-  <name_4 x="172" y="426" width="282" height="40"><text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" /></name_4>
-  <name_5 x="172" y="470" width="282" height="40"><text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" /></name_5>
-  <name_6 x="172" y="514" width="282" height="40"><text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" /></name_6>
-  <name_7 x="172" y="558" width="282" height="40"><text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" /></name_7>
-
-  <addr_0 x="462" y="250" width="174" height="40"><text font="letterica16" r="218" g="182" b="116" align="l" vert_align="c" /></addr_0>
-  <addr_1 x="462" y="294" width="174" height="40"><text font="letterica16" r="218" g="182" b="116" align="l" vert_align="c" /></addr_1>
-  <addr_2 x="462" y="338" width="174" height="40"><text font="letterica16" r="218" g="182" b="116" align="l" vert_align="c" /></addr_2>
-  <addr_3 x="462" y="382" width="174" height="40"><text font="letterica16" r="218" g="182" b="116" align="l" vert_align="c" /></addr_3>
-  <addr_4 x="462" y="426" width="174" height="40"><text font="letterica16" r="218" g="182" b="116" align="l" vert_align="c" /></addr_4>
-  <addr_5 x="462" y="470" width="174" height="40"><text font="letterica16" r="218" g="182" b="116" align="l" vert_align="c" /></addr_5>
-  <addr_6 x="462" y="514" width="174" height="40"><text font="letterica16" r="218" g="182" b="116" align="l" vert_align="c" /></addr_6>
-  <addr_7 x="462" y="558" width="174" height="40"><text font="letterica16" r="218" g="182" b="116" align="l" vert_align="c" /></addr_7>
-
-  <net_0 x="640" y="250" width="90" height="40"><text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" /></net_0>
-  <net_1 x="640" y="294" width="90" height="40"><text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" /></net_1>
-  <net_2 x="640" y="338" width="90" height="40"><text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" /></net_2>
-  <net_3 x="640" y="382" width="90" height="40"><text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" /></net_3>
-  <net_4 x="640" y="426" width="90" height="40"><text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" /></net_4>
-  <net_5 x="640" y="470" width="90" height="40"><text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" /></net_5>
-  <net_6 x="640" y="514" width="90" height="40"><text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" /></net_6>
-  <net_7 x="640" y="558" width="90" height="40"><text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" /></net_7>
-
-  <players_0 x="738" y="250" width="74" height="40"><text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" /></players_0>
-  <players_1 x="738" y="294" width="74" height="40"><text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" /></players_1>
-  <players_2 x="738" y="338" width="74" height="40"><text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" /></players_2>
-  <players_3 x="738" y="382" width="74" height="40"><text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" /></players_3>
-  <players_4 x="738" y="426" width="74" height="40"><text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" /></players_4>
-  <players_5 x="738" y="470" width="74" height="40"><text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" /></players_5>
-  <players_6 x="738" y="514" width="74" height="40"><text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" /></players_6>
-  <players_7 x="738" y="558" width="74" height="40"><text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" /></players_7>
-
-  <ping_0 x="818" y="250" width="66" height="40"><text font="letterica16" r="145" g="215" b="145" align="r" vert_align="c" /></ping_0>
-  <ping_1 x="818" y="294" width="66" height="40"><text font="letterica16" r="145" g="215" b="145" align="r" vert_align="c" /></ping_1>
-  <ping_2 x="818" y="338" width="66" height="40"><text font="letterica16" r="145" g="215" b="145" align="r" vert_align="c" /></ping_2>
-  <ping_3 x="818" y="382" width="66" height="40"><text font="letterica16" r="145" g="215" b="145" align="r" vert_align="c" /></ping_3>
-  <ping_4 x="818" y="426" width="66" height="40"><text font="letterica16" r="145" g="215" b="145" align="r" vert_align="c" /></ping_4>
-  <ping_5 x="818" y="470" width="66" height="40"><text font="letterica16" r="145" g="215" b="145" align="r" vert_align="c" /></ping_5>
-  <ping_6 x="818" y="514" width="66" height="40"><text font="letterica16" r="145" g="215" b="145" align="r" vert_align="c" /></ping_6>
-  <ping_7 x="818" y="558" width="66" height="40"><text font="letterica16" r="145" g="215" b="145" align="r" vert_align="c" /></ping_7>
-
-  <selected_info x="134" y="612" width="350" height="28">
-    <text font="letterica16" r="218" g="204" b="174" align="l" vert_align="c" />
+  <row_0 x="48" y="229" width="598" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica16" align="l" vert_align="c" />
+  </row_0>
+  <row_1 x="48" y="279" width="598" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica16" align="l" vert_align="c" />
+  </row_1>
+  <row_2 x="48" y="329" width="598" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica16" align="l" vert_align="c" />
+  </row_2>
+  <row_3 x="48" y="379" width="598" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica16" align="l" vert_align="c" />
+  </row_3>
+  <row_4 x="48" y="429" width="598" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica16" align="l" vert_align="c" />
+  </row_4>
+  <row_5 x="48" y="479" width="598" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica16" align="l" vert_align="c" />
+  </row_5>
+  <row_6 x="48" y="529" width="598" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica16" align="l" vert_align="c" />
+  </row_6>
+  <row_7 x="48" y="579" width="598" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica16" align="l" vert_align="c" />
+  </row_7>
+  <fav_0 x="50" y="229" width="35" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" />
+  </fav_0>
+  <fav_1 x="50" y="279" width="35" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" />
+  </fav_1>
+  <fav_2 x="50" y="329" width="35" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" />
+  </fav_2>
+  <fav_3 x="50" y="379" width="35" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" />
+  </fav_3>
+  <fav_4 x="50" y="429" width="35" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" />
+  </fav_4>
+  <fav_5 x="50" y="479" width="35" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" />
+  </fav_5>
+  <fav_6 x="50" y="529" width="35" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" />
+  </fav_6>
+  <fav_7 x="50" y="579" width="35" height="47" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_row</texture_h>
+    <texture_t>ui\lz_cordon_row</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+    <text font="letterica18" r="235" g="196" b="108" align="c" vert_align="c" />
+  </fav_7>
+  <name_0 x="87" y="229" width="266" height="24">
+    <text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" />
+  </name_0>
+  <name_1 x="87" y="279" width="266" height="24">
+    <text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" />
+  </name_1>
+  <name_2 x="87" y="329" width="266" height="24">
+    <text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" />
+  </name_2>
+  <name_3 x="87" y="379" width="266" height="24">
+    <text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" />
+  </name_3>
+  <name_4 x="87" y="429" width="266" height="24">
+    <text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" />
+  </name_4>
+  <name_5 x="87" y="479" width="266" height="24">
+    <text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" />
+  </name_5>
+  <name_6 x="87" y="529" width="266" height="24">
+    <text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" />
+  </name_6>
+  <name_7 x="87" y="579" width="266" height="24">
+    <text font="letterica18" r="232" g="226" b="212" align="l" vert_align="c" />
+  </name_7>
+  <addr_0 x="87" y="252" width="266" height="24">
+    <text font="letterica16" r="156" g="159" b="153" align="l" vert_align="c" />
+  </addr_0>
+  <addr_1 x="87" y="302" width="266" height="24">
+    <text font="letterica16" r="156" g="159" b="153" align="l" vert_align="c" />
+  </addr_1>
+  <addr_2 x="87" y="352" width="266" height="24">
+    <text font="letterica16" r="156" g="159" b="153" align="l" vert_align="c" />
+  </addr_2>
+  <addr_3 x="87" y="402" width="266" height="24">
+    <text font="letterica16" r="156" g="159" b="153" align="l" vert_align="c" />
+  </addr_3>
+  <addr_4 x="87" y="452" width="266" height="24">
+    <text font="letterica16" r="156" g="159" b="153" align="l" vert_align="c" />
+  </addr_4>
+  <addr_5 x="87" y="502" width="266" height="24">
+    <text font="letterica16" r="156" g="159" b="153" align="l" vert_align="c" />
+  </addr_5>
+  <addr_6 x="87" y="552" width="266" height="24">
+    <text font="letterica16" r="156" g="159" b="153" align="l" vert_align="c" />
+  </addr_6>
+  <addr_7 x="87" y="602" width="266" height="24">
+    <text font="letterica16" r="156" g="159" b="153" align="l" vert_align="c" />
+  </addr_7>
+  <net_0 x="358" y="229" width="103" height="47">
+    <text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" />
+  </net_0>
+  <net_1 x="358" y="279" width="103" height="47">
+    <text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" />
+  </net_1>
+  <net_2 x="358" y="329" width="103" height="47">
+    <text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" />
+  </net_2>
+  <net_3 x="358" y="379" width="103" height="47">
+    <text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" />
+  </net_3>
+  <net_4 x="358" y="429" width="103" height="47">
+    <text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" />
+  </net_4>
+  <net_5 x="358" y="479" width="103" height="47">
+    <text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" />
+  </net_5>
+  <net_6 x="358" y="529" width="103" height="47">
+    <text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" />
+  </net_6>
+  <net_7 x="358" y="579" width="103" height="47">
+    <text font="letterica16" r="158" g="174" b="162" align="c" vert_align="c" />
+  </net_7>
+  <players_0 x="466" y="229" width="92" height="47">
+    <text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" />
+  </players_0>
+  <players_1 x="466" y="279" width="92" height="47">
+    <text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" />
+  </players_1>
+  <players_2 x="466" y="329" width="92" height="47">
+    <text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" />
+  </players_2>
+  <players_3 x="466" y="379" width="92" height="47">
+    <text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" />
+  </players_3>
+  <players_4 x="466" y="429" width="92" height="47">
+    <text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" />
+  </players_4>
+  <players_5 x="466" y="479" width="92" height="47">
+    <text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" />
+  </players_5>
+  <players_6 x="466" y="529" width="92" height="47">
+    <text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" />
+  </players_6>
+  <players_7 x="466" y="579" width="92" height="47">
+    <text font="letterica16" r="215" g="215" b="205" align="c" vert_align="c" />
+  </players_7>
+  <ping_0 x="562" y="229" width="81" height="47">
+    <text font="letterica16" r="145" g="215" b="145" align="c" vert_align="c" />
+  </ping_0>
+  <ping_1 x="562" y="279" width="81" height="47">
+    <text font="letterica16" r="145" g="215" b="145" align="c" vert_align="c" />
+  </ping_1>
+  <ping_2 x="562" y="329" width="81" height="47">
+    <text font="letterica16" r="145" g="215" b="145" align="c" vert_align="c" />
+  </ping_2>
+  <ping_3 x="562" y="379" width="81" height="47">
+    <text font="letterica16" r="145" g="215" b="145" align="c" vert_align="c" />
+  </ping_3>
+  <ping_4 x="562" y="429" width="81" height="47">
+    <text font="letterica16" r="145" g="215" b="145" align="c" vert_align="c" />
+  </ping_4>
+  <ping_5 x="562" y="479" width="81" height="47">
+    <text font="letterica16" r="145" g="215" b="145" align="c" vert_align="c" />
+  </ping_5>
+  <ping_6 x="562" y="529" width="81" height="47">
+    <text font="letterica16" r="145" g="215" b="145" align="c" vert_align="c" />
+  </ping_6>
+  <ping_7 x="562" y="579" width="81" height="47">
+    <text font="letterica16" r="145" g="215" b="145" align="c" vert_align="c" />
+  </ping_7>
+  <selected_info x="697" y="325" width="274" height="72">
+    <text font="graffiti32" r="246" g="241" b="224" align="l" vert_align="c" complex_mode="1" />
   </selected_info>
-  <btn_prev x="488" y="612" width="36" height="28" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+  <btn_prev x="504" y="656" width="39" height="40" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
     <text font="letterica16" r="220" g="210" b="190" align="c" vert_align="c">&lt;</text>
   </btn_prev>
-  <btn_next x="528" y="612" width="36" height="28" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+  <btn_next x="605" y="656" width="39" height="40" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
     <text font="letterica16" r="220" g="210" b="190" align="c" vert_align="c">&gt;</text>
   </btn_next>
-
-  <btn_fav x="576" y="610" width="122" height="34" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+  <btn_fav x="700" y="593" width="266" height="38" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
     <text font="letterica16" r="235" g="202" b="128" align="c" vert_align="c" />
   </btn_fav>
-  <btn_connect x="704" y="610" width="110" height="34" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+  <btn_connect x="695" y="647" width="278" height="54" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
     <text font="graffiti19" r="245" g="228" b="186" align="c" vert_align="c" />
   </btn_connect>
-  <btn_back x="820" y="610" width="72" height="34" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+  <btn_back x="42" y="655" width="98" height="42" stretch="1">
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
     <text font="letterica16" r="210" g="206" b="196" align="c" vert_align="c" />
   </btn_back>
-<mark_all x="132" y="166" width="136" height="3" stretch="1"><texture>ui\lz_cordon_ink</texture></mark_all><mark_fav x="274" y="166" width="136" height="3" stretch="1"><texture>ui\lz_cordon_ink</texture></mark_fav><mark_radmin x="416" y="166" width="144" height="3" stretch="1"><texture>ui\lz_cordon_ink</texture></mark_radmin><mark_white x="566" y="166" width="144" height="3" stretch="1"><texture>ui\lz_cordon_ink</texture></mark_white></w>
+  <mark_all x="66" y="132" width="107" height="2" stretch="1">
+    <texture>ui\lz_cordon_goldline</texture>
+  </mark_all>
+  <mark_fav x="216" y="132" width="107" height="2" stretch="1">
+    <texture>ui\lz_cordon_goldline</texture>
+  </mark_fav>
+  <mark_radmin x="366" y="132" width="107" height="2" stretch="1">
+    <texture>ui\lz_cordon_goldline</texture>
+  </mark_radmin>
+  <mark_white x="516" y="132" width="107" height="2" stretch="1">
+    <texture>ui\lz_cordon_goldline</texture>
+  </mark_white>
+  <empty_state x="55" y="359" width="584" height="58">
+    <text font="graffiti22" align="c" vert_align="c" r="228" g="204" b="157" complex_mode="1" />
+  </empty_state>
+  <signal_rule stretch="1" x="698" y="326" width="31" height="2">
+    <texture>ui\lz_cordon_goldline</texture>
+  </signal_rule>
+  <pick_0 stretch="1" x="48" y="229" width="598" height="47">
+    <texture>ui\lz_cordon_pick</texture>
+  </pick_0>
+  <star_0 stretch="1" x="59" y="241" width="17" height="23">
+    <texture>ui\lz_cordon_star</texture>
+  </star_0>
+  <saved_0 stretch="1" x="59" y="241" width="17" height="23">
+    <texture>ui\lz_cordon_saved</texture>
+  </saved_0>
+  <pick_1 stretch="1" x="48" y="279" width="598" height="47">
+    <texture>ui\lz_cordon_pick</texture>
+  </pick_1>
+  <star_1 stretch="1" x="59" y="291" width="17" height="23">
+    <texture>ui\lz_cordon_star</texture>
+  </star_1>
+  <saved_1 stretch="1" x="59" y="291" width="17" height="23">
+    <texture>ui\lz_cordon_saved</texture>
+  </saved_1>
+  <pick_2 stretch="1" x="48" y="329" width="598" height="47">
+    <texture>ui\lz_cordon_pick</texture>
+  </pick_2>
+  <star_2 stretch="1" x="59" y="341" width="17" height="23">
+    <texture>ui\lz_cordon_star</texture>
+  </star_2>
+  <saved_2 stretch="1" x="59" y="341" width="17" height="23">
+    <texture>ui\lz_cordon_saved</texture>
+  </saved_2>
+  <pick_3 stretch="1" x="48" y="379" width="598" height="47">
+    <texture>ui\lz_cordon_pick</texture>
+  </pick_3>
+  <star_3 stretch="1" x="59" y="391" width="17" height="23">
+    <texture>ui\lz_cordon_star</texture>
+  </star_3>
+  <saved_3 stretch="1" x="59" y="391" width="17" height="23">
+    <texture>ui\lz_cordon_saved</texture>
+  </saved_3>
+  <pick_4 stretch="1" x="48" y="429" width="598" height="47">
+    <texture>ui\lz_cordon_pick</texture>
+  </pick_4>
+  <star_4 stretch="1" x="59" y="441" width="17" height="23">
+    <texture>ui\lz_cordon_star</texture>
+  </star_4>
+  <saved_4 stretch="1" x="59" y="441" width="17" height="23">
+    <texture>ui\lz_cordon_saved</texture>
+  </saved_4>
+  <pick_5 stretch="1" x="48" y="479" width="598" height="47">
+    <texture>ui\lz_cordon_pick</texture>
+  </pick_5>
+  <star_5 stretch="1" x="59" y="491" width="17" height="23">
+    <texture>ui\lz_cordon_star</texture>
+  </star_5>
+  <saved_5 stretch="1" x="59" y="491" width="17" height="23">
+    <texture>ui\lz_cordon_saved</texture>
+  </saved_5>
+  <pick_6 stretch="1" x="48" y="529" width="598" height="47">
+    <texture>ui\lz_cordon_pick</texture>
+  </pick_6>
+  <star_6 stretch="1" x="59" y="541" width="17" height="23">
+    <texture>ui\lz_cordon_star</texture>
+  </star_6>
+  <saved_6 stretch="1" x="59" y="541" width="17" height="23">
+    <texture>ui\lz_cordon_saved</texture>
+  </saved_6>
+  <pick_7 stretch="1" x="48" y="579" width="598" height="47">
+    <texture>ui\lz_cordon_pick</texture>
+  </pick_7>
+  <star_7 stretch="1" x="59" y="591" width="17" height="23">
+    <texture>ui\lz_cordon_star</texture>
+  </star_7>
+  <saved_7 stretch="1" x="59" y="591" width="17" height="23">
+    <texture>ui\lz_cordon_saved</texture>
+  </saved_7>
+  <page_num stretch="1" x="543" y="656" width="62" height="40">
+    <text font="letterica16" align="c" vert_align="c" r="234" g="231" b="216" complex_mode="1" />
+  </page_num>
+  <domain stretch="1" x="801" y="402" width="167" height="29">
+    <text font="letterica18" align="r" vert_align="c" r="239" g="235" b="219" complex_mode="1" />
+  </domain>
+  <network stretch="1" x="801" y="449" width="167" height="29">
+    <text font="letterica18" align="r" vert_align="c" r="239" g="235" b="219" complex_mode="1" />
+  </network>
+  <cap_network stretch="1" x="698" y="449" width="104" height="29">
+    <text font="letterica16" align="l" vert_align="c" r="202" g="182" b="150" complex_mode="1" />
+  </cap_network>
+  <population stretch="1" x="801" y="496" width="167" height="29">
+    <text font="letterica18" align="r" vert_align="c" r="239" g="235" b="219" complex_mode="1" />
+  </population>
+  <cap_population stretch="1" x="698" y="496" width="104" height="29">
+    <text font="letterica16" align="l" vert_align="c" r="202" g="182" b="150" complex_mode="1" />
+  </cap_population>
+  <latency stretch="1" x="801" y="543" width="167" height="29">
+    <text font="letterica18" align="r" vert_align="c" r="239" g="235" b="219" complex_mode="1" />
+  </latency>
+  <cap_latency stretch="1" x="698" y="543" width="104" height="29">
+    <text font="letterica16" align="l" vert_align="c" r="202" g="182" b="150" complex_mode="1" />
+  </cap_latency>
+  <signal_0 stretch="1" x="911" y="303" width="4" height="6">
+    <texture>ui\lz_cordon_stroke</texture>
+  </signal_0>
+  <signal_1 stretch="1" x="918" y="298" width="4" height="11">
+    <texture>ui\lz_cordon_stroke</texture>
+  </signal_1>
+  <signal_2 stretch="1" x="925" y="293" width="4" height="16">
+    <texture>ui\lz_cordon_stroke</texture>
+  </signal_2>
+  <signal_3 stretch="1" x="932" y="288" width="4" height="21">
+    <texture>ui\lz_cordon_stroke</texture>
+  </signal_3>
+  <reply x="698" y="286" width="206" height="32" stretch="1">
+    <text font="letterica18" align="l" vert_align="c" r="249" g="243" b="223" />
+  </reply>
+</w>

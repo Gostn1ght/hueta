@@ -730,8 +730,9 @@ translations={e.attrib['id'].encode('ascii'):e.findtext('text').encode('cp1251')
 raw.globals()[b'game'][b'translate_string']=lambda key:translations.get(key,key)
 window=raw.eval(b'netcoop_login_wnd') (raw.table())
 for i,key in enumerate(['enter_zone','flat_account','settings','flat_quit'],1):
-    label=window[b'flat_buttons'][i][b'text']
-    assert label==translations[('st_netcoop_'+key).encode('ascii')]
+    label=window[b'flat_labels'][i][b'text']
+    expected=translations[('st_netcoop_'+key).encode('ascii')].decode('cp1251').upper().encode('cp1251')
+    assert label==expected
     assert label.decode('cp1251').encode('cp1251')==label
 print('Actual flat labels reach CP1251 fonts byte-for-byte; no UTF8 literals or replacement characters PASS')
 

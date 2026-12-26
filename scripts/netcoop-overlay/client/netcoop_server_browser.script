@@ -146,7 +146,8 @@ function parse_discovered(raw_text, list, seen)
 				players = tonumber(pl) or 0,
 				max_players = tonumber(mp) or 64,
 				ping = tonumber(ping) or 1,
-				map = map or "l01_escape",
+				
+                map = map or "l01_escape",
 				live = true,
 			}
 			if seen[key] then
@@ -210,6 +211,71 @@ local function kind_badge(kind)
 	return "WHITE IP"
 end
 
+-- Optional host directory, independent of discovery. Only explicitly listed
+-- endpoints with a common identity share a card. Never merge by public name.
+function read_worlds(lines)
+    local by_endpoint, by_id, conflicted = {}, {}, {}
+    for line in lines do
+        local id,name,domain,entry,members=line:match("^([%w_%-]+)|([^|]+)|([%w%.%-]+)|([^|]+)|([^|]*)$")
+        if id and #name<=60 and domain:lower():match("%.lz$") then
+            local function endpoint(v)
+                local ip,port=v:match("^(%d+%.%d+%.%d+%.%d+):(%d+)$")
+                if not ip or tonumber(port)<1 or tonumber(port)>65535 then return end
+                for octet in ip:gmatch("%d+") do if tonumber(octet)>255 then return end end
+                return v
+            end
+            if endpoint(entry) then
+                local w={id=id,name=name,lz=normalize_lz(domain),entry=entry}
+                if by_id[id] then conflicted[id]=true end
+                by_id[id]=w
+                for addr in (entry..","..members):gmatch("[^,]+") do
+                    if endpoint(addr) then
+                        local prev=by_endpoint[addr]
+                        if prev and prev.id~=id then conflicted[prev.id]=true;conflicted[id]=true end
+                        by_endpoint[addr]=w
+                    end
+                end
+            end
+        end
+    end
+    for addr,w in pairs(by_endpoint) do if conflicted[w.id] then by_endpoint[addr]=nil end end
+    return by_endpoint
+end
+
+local function world_directory()
+    local path=app_path("netcoop_worlds.txt")
+    local f=path and io.open(path,"r")
+    if not f then return {} end
+    local worlds=read_worlds(f:lines())
+    f:close()
+    return worlds
+end
+
+function world_rows(servers,directory)
+    local rows,seen={},{}
+    for _,source in ipairs(servers) do
+        local world=directory[source.endpoint]
+        if not world then
+            source.uid="endpoint:"..source.endpoint
+            rows[#rows+1]=source
+        else
+            local row=seen[world.id]
+            if not row then
+                row={uid="world:"..world.id,name=world.name,lz=world.lz,endpoint=world.entry,
+                    kind=infer_net_kind(world.entry),ping=0,players=0,max_players=0,unknown_count=true}
+                seen[world.id]=row
+                rows[#rows+1]=row
+            end
+            if source.no_reply then row.no_reply=true end
+            if source.live then
+                row.live=true
+                if source.ping>0 and (row.ping==0 or source.ping<row.ping) then row.ping=source.ping end
+            end
+        end
+    end
+    return rows
+end
+
 function create(owner, on_connect, on_close)
 	local xml = CScriptXmlInit()
 	xml:ParseFile("ui_netcoop_servers.xml")
@@ -220,7 +286,7 @@ function create(owner, on_connect, on_close)
 		shown = false,
 		tab = "all",
 		page = 0,
-		selected_lz = nil,
+		selected_uid = nil,
 		all_servers = {},
 		seen = {},
 		filtered = {},
@@ -231,7 +297,8 @@ function create(owner, on_connect, on_close)
 
 	ui.panel = add_w(xml:InitStatic("panel", owner))
 	ui.title = add_w(xml:InitStatic("title", owner))
-	ui.title:TextControl():SetText(tr("browser_title", "LOST ZONE  //  SERVERS"))
+	local ru=string.find(tr("browser_title",""),"[\192-\255]")
+    ui.title:TextControl():SetText(ru and string.char(194,206,201,210,200,32,194,32,199,206,205,211) or "ENTER THE ZONE")
 	ui.status = add_w(xml:InitStatic("status", owner))
 
 	ui.tab_marks = {}
@@ -258,12 +325,29 @@ function create(owner, on_connect, on_close)
 	for _, h in ipairs(hdrs) do
 		local st = add_w(xml:InitStatic(h[1], owner))
 		st:TextControl():SetText(h[2])
+        if h[1]=="hdr_addr" then ui.addr_caption=st end
 	end
 
-	ui.rows = {}
+	local function decor(id)
+        local item=add_w(xml:InitStatic(id,owner))
+        item:Enable(false)
+        return item
+    end
+    ui.page_num=decor("page_num")
+    ui.fields={reply=decor("reply"),rule=decor("signal_rule")}
+    for _,k in ipairs({"domain","network","population","latency","cap_network","cap_population","cap_latency"}) do
+        ui.fields[k]=decor(k)
+    end
+    ui.signal={}
+    for j=1,4 do ui.signal[j]=decor("signal_"..(j-1)) end
+    ui.fields.cap_network:TextControl():SetText(tr("browser_col_net","Network"))
+    ui.fields.cap_population:TextControl():SetText(tr("browser_col_players","Players"))
+    ui.fields.cap_latency:TextControl():SetText(tr("browser_col_ping","Ping"))
+    ui.rows = {}
 	for i = 0, ROWS - 1 do
 		local r = {
-			bg = add_w(xml:Init3tButton("row_" .. i, owner)),
+			pick = decor("pick_"..i), star = decor("star_"..i), saved = decor("saved_"..i),
+            bg = add_w(xml:Init3tButton("row_" .. i, owner)),
 			fav = add_w(xml:Init3tButton("fav_" .. i, owner)),
 			name = add_w(xml:InitStatic("name_" .. i, owner)),
 			addr = add_w(xml:InitStatic("addr_" .. i, owner)),
@@ -271,14 +355,18 @@ function create(owner, on_connect, on_close)
 			players = add_w(xml:InitStatic("players_" .. i, owner)),
 			ping = add_w(xml:InitStatic("ping_" .. i, owner)),
 		}
-		ui.rows[i + 1] = r
+		for _,item in ipairs({r.name,r.addr,r.net,r.players,r.ping}) do item:Enable(false) end
+        ui.rows[i + 1] = r
 		owner:Register(r.bg, "lz_srv_row_" .. i)
 		owner:Register(r.fav, "lz_srv_fav_" .. i)
 		owner:AddCallback("lz_srv_row_" .. i, ui_events.BUTTON_CLICKED, function() ui:SelectVisible(i + 1) end, owner)
 		owner:AddCallback("lz_srv_fav_" .. i, ui_events.BUTTON_CLICKED, function() ui:ToggleVisibleFav(i + 1) end, owner)
 	end
 
-	ui.selected_info = add_w(xml:InitStatic("selected_info", owner))
+	ui.empty_state = add_w(xml:InitStatic("empty_state", owner))
+    ui.empty_state:Enable(false)
+    ui.empty_state:TextControl():SetText(tr("browser_empty","No servers found"))
+    ui.selected_info = add_w(xml:InitStatic("selected_info", owner))
 	ui.btn_prev = add_w(xml:Init3tButton("btn_prev", owner))
 	ui.btn_next = add_w(xml:Init3tButton("btn_next", owner))
 	ui.btn_fav = add_w(xml:Init3tButton("btn_fav", owner)); ui.btn_fav:TextControl():SetText(tr("browser_fav_btn", "Favorite"))
@@ -298,7 +386,7 @@ function create(owner, on_connect, on_close)
 	bind(ui.btn_prev, "lz_srv_prev", function() if ui.page > 0 then ui.page = ui.page - 1; ui:Render() end end)
 	bind(ui.btn_next, "lz_srv_next", function() if (ui.page + 1) * ROWS < #ui.filtered then ui.page = ui.page + 1; ui:Render() end end)
 	bind(ui.btn_fav, "lz_srv_toggle_fav", function()
-		if ui.selected_lz then toggle_favorite(ui.selected_lz); ui:Rebuild() end
+		for _,row in ipairs(ui.filtered) do if row.uid==ui.selected_uid then toggle_favorite(row.lz);ui:Rebuild();break end end
 	end)
 	bind(ui.btn_connect, "lz_srv_connect", function() ui:ConnectSelected() end)
 	bind(ui.btn_back, "lz_srv_back", function() ui:Hide() end)
@@ -306,7 +394,8 @@ function create(owner, on_connect, on_close)
 	function ui:Show(current_ip, current_port)
 		self.shown = true
 		self.page = 0
-		self.all_servers, self.seen = build_seed_servers(current_ip, current_port)
+		self.worlds=world_directory()
+        self.all_servers, self.seen = build_seed_servers(current_ip, current_port)
 		for i = 1, #self.widgets do self.widgets[i]:Show(true) end
 		self:Refresh()
 	end
@@ -325,6 +414,9 @@ function create(owner, on_connect, on_close)
 	end
 
 	function ui:Refresh()
+        for _,entry in ipairs(self.all_servers) do
+            if entry.live then entry.live=false;entry.ping=0;entry.unknown_count=true;entry.no_reply=true end
+        end
 		if netcoop_discover_start then pcall(netcoop_discover_start) end
 		self:Rebuild()
 	end
@@ -333,6 +425,7 @@ function create(owner, on_connect, on_close)
 		if not self.shown then return end
 		local q = self.input_search:GetText() or ""
 		local changed = (q ~= self.last_query)
+        if changed then self.page=0 end
 		if netcoop_discover_poll then
 			local ok, raw = pcall(netcoop_discover_poll)
 			if ok and raw and raw ~= "" and parse_discovered(raw, self.all_servers, self.seen) then
@@ -351,14 +444,15 @@ function create(owner, on_connect, on_close)
         end
 		local q = self.input_search:GetText() or ""
 		self.last_query = q
-		self.filtered = filter_servers(self.all_servers, self.tab, q)
+		self.world_list=world_rows(self.all_servers,self.worlds or {})
+        self.filtered = filter_servers(self.world_list, self.tab, q)
 		if self.page * ROWS >= #self.filtered then self.page = 0 end
 		local found = false
 		for i = 1, #self.filtered do
-			if self.filtered[i].lz == self.selected_lz then found = true; break end
+			if self.filtered[i].uid == self.selected_uid then found = true; break end
 		end
 		if not found then
-			self.selected_lz = self.filtered[1] and self.filtered[1].lz or nil
+			self.selected_uid = self.filtered[1] and self.filtered[1].uid or nil
 		end
 		self:Render()
 	end
@@ -367,34 +461,69 @@ function create(owner, on_connect, on_close)
 		if not self.shown then return end
 		self.status:TextControl():SetText(string.format("%s: %s", tr("browser_found", "Found"), tostring(#self.filtered)))
 		local sel_entry = nil
+        local first = self.filtered[self.page * ROWS+1]
+        local found = false
+        for j=1,ROWS do
+            local item = self.filtered[self.page * ROWS+j]
+            if item and item.uid==self.selected_uid then found=true; break end
+        end
+        if first and not found then self.selected_uid=first.uid end
 		for i = 1, ROWS do
 			local r = self.rows[i]
 			local entry = self.filtered[self.page * ROWS + i]
 			if entry then
-				local is_sel = (entry.lz == self.selected_lz)
+				local is_sel = (entry.uid == self.selected_uid)
+                r.name:TextControl():SetTextColor(is_sel and GetARGB(255,255,252,238) or GetARGB(255,207,208,203))
+                r.ping:TextControl():SetTextColor(entry.ping <= 0 and GetARGB(255,154,157,154)
+                    or entry.ping > 150 and GetARGB(255,239,163,122) or GetARGB(255,195,211,183))
 				if is_sel then sel_entry = entry end
 				r.bg:Show(true); r.fav:Show(true); r.name:Show(true); r.addr:Show(true); r.net:Show(true); r.players:Show(true); r.ping:Show(true)
-				r.fav:TextControl():SetText(is_favorite(entry.lz) and "*" or "-")
-				r.name:TextControl():SetText((is_sel and "> " or "") .. entry.name)
+				r.pick:Show(is_sel)
+                local starred=is_favorite(entry.lz)
+                r.star:Show(not starred)
+                r.saved:Show(starred)
+				r.name:TextControl():SetText(entry.name)
 				r.addr:TextControl():SetText(entry.lz)
 				r.net:TextControl():SetText(kind_badge(entry.kind))
-				r.players:TextControl():SetText(tostring(entry.players) .. "/" .. tostring(entry.max_players))
+				r.players:TextControl():SetText(entry.unknown_count and "--" or (tostring(entry.players) .. "/" .. tostring(entry.max_players)))
 				r.ping:TextControl():SetText(entry.ping > 0 and (tostring(entry.ping) .. " ms") or "--")
 			else
-				r.bg:Show(false); r.fav:Show(false); r.name:Show(false); r.addr:Show(false); r.net:Show(false); r.players:Show(false); r.ping:Show(false)
+				r.pick:Show(false); r.star:Show(false); r.saved:Show(false); r.bg:Show(false); r.fav:Show(false); r.name:Show(false); r.addr:Show(false); r.net:Show(false); r.players:Show(false); r.ping:Show(false)
 			end
 		end
-		if sel_entry then
-			self.selected_info:TextControl():SetText(sel_entry.name .. "   |   " .. sel_entry.lz)
+		local pages=math.ceil(#self.filtered/ROWS)
+        self.page_num:TextControl():SetText(pages>1 and ((self.page+1).." / "..pages) or "")
+        self.btn_prev:Show(self.page>0)
+        self.btn_next:Show(self.page+1<pages)
+        self.btn_fav:Show(sel_entry~=nil)
+        self.btn_connect:Show(sel_entry~=nil or resolve_lz_endpoint(self.world_list,self.input_search:GetText() or "")~=nil and self.input_search:GetText()~="")
+        for _,w in pairs(self.fields) do w:Show(sel_entry~=nil) end
+        local ping=sel_entry and sel_entry.ping or 0
+        local bars=ping<=0 and 0 or ping<60 and 4 or ping<110 and 3 or ping<180 and 2 or 1
+        for j,w in ipairs(self.signal) do w:Show(j<=bars) end
+        self.addr_caption:Show(sel_entry~=nil)
+        self.empty_state:Show(#self.filtered == 0)
+        if sel_entry then
+			self.fields.reply:TextControl():SetText(not sel_entry.live and sel_entry.no_reply and (ru and string.char(205,229,242,32,238,242,226,229,242,224) or "No reply") or sel_entry.live and (ru and string.char(209,229,240,226,229,240,32,238,242,226,229,242,232,235) or "Server responded") or (ru and string.char(192,228,240,229,241,32,241,238,245,240,224,237,184,237) or "Saved address"))
+            self.fields.network:TextControl():SetText(kind_badge(sel_entry.kind))
+            self.fields.domain:TextControl():SetText(sel_entry.lz)
+            self.fields.population:TextControl():SetText(sel_entry.unknown_count and "--" or (sel_entry.players.." / "..sel_entry.max_players))
+            self.fields.latency:TextControl():SetText(ping>0 and (ping.." ms") or "--")
+            self.selected_info:TextControl():SetText(sel_entry.name)
+            local fav=tr("browser_fav_btn","Favorite")
+            if is_favorite(sel_entry.lz) then
+                fav=string.find(fav,"[\192-\255]") and string.char(211,225,240,224,242,252,32,232,231,32,232,231,225,240,224,237,237,238,227,238) or "Remove favorite"
+            end
+            self.btn_fav:TextControl():SetText(fav)
 		else
-			self.selected_info:TextControl():SetText(tr("browser_empty", "No servers found"))
+			self.selected_info:TextControl():SetText("")
 		end
 	end
 
 	function ui:SelectVisible(idx)
 		local entry = self.filtered[self.page * ROWS + idx]
 		if not entry then return end
-		self.selected_lz = entry.lz
+		self.selected_uid = entry.uid
 		self:Render()
 	end
 
@@ -408,11 +537,11 @@ function create(owner, on_connect, on_close)
 	function ui:ConnectSelected()
 		local target = nil
 		for i = 1, #self.filtered do
-			if self.filtered[i].lz == self.selected_lz then target = self.filtered[i]; break end
+			if self.filtered[i].uid == self.selected_uid then target = self.filtered[i]; break end
 		end
 		if not target then
 			local q = self.input_search:GetText() or ""
-			if q ~= "" then target = resolve_lz_endpoint(self.all_servers, q) end
+			if q ~= "" then target = resolve_lz_endpoint(self.world_list, q) end
 		end
 		if not target then return end
 		self.shown = false

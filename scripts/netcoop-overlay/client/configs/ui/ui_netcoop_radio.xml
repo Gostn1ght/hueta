@@ -1,20 +1,28 @@
-<?xml version="1.0" encoding="windows-1251"?>
-<!-- Walkie-talkie settings (netcoop_voice_ui). -->
+<?xml version='1.0' encoding='windows-1251'?>
 <w>
-    <frame x="352" y="250" width="320" height="260" stretch="1">
-        <texture a="235" r="22" g="22" b="18">ui_icons_PDA_tooltips</texture>
-    </frame>
-    <title x="368" y="260" width="288" height="30">
-        <text r="218" g="190" b="125" font="letterica18" align="c" vert_align="c"/>
-    </title>
-    <freq x="368" y="296" width="288" height="44">
-        <text r="235" g="225" b="190" font="graffiti32" align="c" vert_align="c"/>
-    </freq>
-    <hint x="368" y="440" width="288" height="30">
-        <text r="160" g="170" b="133" font="letterica16" align="c" vert_align="c" complex_mode="1"/>
-    </hint>
-    <button x="0" y="0" width="64" height="30" stretch="1">
-        <text align="c" vert_align="c" font="letterica16"/>
-        <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
-    </button>
+  <frame x="352" y="250" width="320" height="260" stretch="1">
+    <texture>ui\lz_cordon_dialog</texture>
+  </frame>
+  <title x="368" y="260" width="288" height="30">
+    <text r="229" g="226" b="218" font="graffiti19" align="c" vert_align="c" />
+  </title>
+  <freq x="368" y="296" width="288" height="44">
+    <text r="229" g="226" b="218" font="graffiti32" align="c" vert_align="c" />
+  </freq>
+  <hint x="368" y="440" width="288" height="30">
+    <text r="229" g="226" b="218" font="letterica16" align="c" vert_align="c" complex_mode="1" />
+  </hint>
+  <button x="0" y="0" width="64" height="30" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" />
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+  </button>
 </w>

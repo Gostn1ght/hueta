@@ -1,4 +1,151 @@
-<w><background x="0" y="0" width="1024" height="768" stretch="1"><texture>ui\lz_cordon_sky</texture></background>
-<frame x="0" y="0" width="923" height="676" stretch="1">
-<texture r="11" g="14" b="16" a="229">ui\netcoop_menu_solid</texture>
-<auto_static x="12" y="49" width="899" height="1" stretch="1"><texture r="212" g="208" b="198" a="90">ui\netcoop_menu_solid</texture></auto_static><auto_static x="12" y="570" width="899" height="1" stretch="1"><texture r="212" g="208" b="198" a="90">ui\netcoop_menu_solid</texture></auto_static><auto_static x="345" y="63" width="1" height="499" stretch="1"><texture r="212" g="208" b="198" a="90">ui\netcoop_menu_solid</texture></auto_static><auto_static x="630" y="63" width="1" height="499" stretch="1"><texture r="212" g="208" b="198" a="90">ui\netcoop_menu_solid</texture></auto_static></frame><btn_accept x="12" y="626" width="103" height="34"><text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_apply</text><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color></btn_accept><btn_reset x="120" y="626" width="103" height="34"><text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_reset</text><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color></btn_reset><btn_cancel x="228" y="626" width="103" height="34"><text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_cancel</text><texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color></btn_cancel></w>
+<?xml version='1.0' encoding='windows-1251'?>
+<w>
+  <background x="0" y="0" width="1024" height="768" stretch="1">
+    <texture>ui\lz_cordon_sky</texture>
+    <auto_static stretch="1" x="0" y="0" width="1024" height="768">
+      <texture>ui\lz_cordon_veil</texture>
+    </auto_static>
+  </background>
+  <frame x="0" y="0" width="923" height="676" stretch="1">
+    <auto_static stretch="1" x="605" y="229" width="301" height="1">
+      <texture>ui\lz_cordon_rule</texture>
+    </auto_static>
+    <auto_static stretch="1" x="0" y="118" width="914" height="1">
+      <texture>ui\lz_cordon_rule</texture>
+    </auto_static>
+    <auto_static stretch="1" x="0" y="612" width="914" height="1">
+      <texture>ui\lz_cordon_rule</texture>
+    </auto_static>
+    <auto_static stretch="1" x="0" y="64" width="116" height="2">
+      <texture>ui\lz_cordon_goldline</texture>
+    </auto_static>
+    <auto_static stretch="1" x="605" y="229" width="83" height="2">
+      <texture>ui\lz_cordon_goldline</texture>
+    </auto_static>
+  </frame>
+  <btn_accept x="0" y="622" width="130" height="38">
+    <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_apply</text>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+  </btn_accept>
+  <btn_reset x="139" y="622" width="130" height="38">
+    <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_reset</text>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+  </btn_reset>
+  <btn_cancel x="278" y="622" width="130" height="38">
+    <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_cancel</text>
+    <texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_cordon_ink</texture_h>
+    <texture_t>ui\lz_cordon_ink</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+  </btn_cancel>
+  <page x="0" y="22" width="157" height="42" stretch="1">
+    <text font="graffiti32" align="l" vert_align="c" r="232" g="232" b="232" complex_mode="1" />
+  </page>
+  <section x="606" y="162" width="307" height="45" stretch="1">
+    <text font="graffiti22" align="l" vert_align="c" r="232" g="232" b="232" complex_mode="1" />
+  </section>
+  <tree_1 x="160" y="23" width="758" height="39" stretch="1" always_show_scroll="0" vert_interval="3" top_indent="0" bottom_indent="0" />
+  <tree_2 x="0" y="72" width="920" height="39" stretch="1" always_show_scroll="0" vert_interval="3" top_indent="0" bottom_indent="0" />
+  <tree_3 x="0" y="113" width="920" height="39" stretch="1" always_show_scroll="0" vert_interval="3" top_indent="0" bottom_indent="0" />
+  <tree_item x="0" y="0" width="101" height="37" stretch="1" />
+  <tree_btn x="0" y="0" width="101" height="37" stretch="1">
+    <texture r="255" g="255" b="255" a="255">ui\lz_cordon_nav</texture>
+  </tree_btn>
+  <tree_txt x="4" y="0" width="93" height="37" stretch="1">
+    <text font="letterica18" align="c" vert_align="c" r="232" g="232" b="232" complex_mode="1" />
+  </tree_txt>
+  <caption x="10" y="4" width="270" height="32" stretch="1">
+    <text font="letterica18" align="l" vert_align="c" r="229" g="227" b="217" complex_mode="1" />
+  </caption>
+  <hairline x="10" y="6" width="535" height="1" stretch="1">
+    <texture r="255" g="255" b="255" a="65">ui\netcoop_menu_solid</texture>
+  </hairline>
+  <separator x="10" y="0" width="540" height="16" stretch="1">
+    <auto_static x="0" y="8" width="537" height="1" stretch="1">
+      <texture r="255" g="255" b="255" a="68">ui\netcoop_menu_solid</texture>
+    </auto_static>
+  </separator>
+  <check x="294" y="5" width="21" height="28" stretch="1">
+    <texture r="255" g="255" b="255" a="255">ui\lz_cordon_switch</texture>
+  </check>
+  <track x="292" y="9" width="195" height="16" stretch="1" step="1" />
+  <value x="492" y="4" width="57" height="28" stretch="1">
+    <text font="letterica16" align="c" vert_align="c" r="232" g="230" b="218" complex_mode="1" />
+  </value>
+  <choices x="292" y="7" width="251" height="30" stretch="1" list_length="10">
+    <list_font font="letterica16" r="222" g="221" b="214" />
+    <text_color>
+      <e r="236" g="236" b="236" />
+      <d r="134" g="134" b="134" />
+    </text_color>
+  </choices>
+  <lane x="290" y="2" width="260" height="32" stretch="1">
+    <texture r="0" g="0" b="0" a="0">ui\netcoop_menu_solid</texture>
+  </lane>
+  <slide x="5" y="0" width="544" height="42" stretch="1">
+    </slide>
+  <slide_text x="13" y="0" width="522" height="42" stretch="1">
+    <text font="graffiti19" align="l" vert_align="c" r="232" g="232" b="232" complex_mode="1" />
+  </slide_text>
+  <nav_hover stretch="1" x="0" y="0" width="101" height="37">
+    <texture>ui\lz_cordon_ink</texture>
+  </nav_hover>
+  <scale stretch="1" x="292" y="5" width="195" height="26">
+    <texture>ui\lz_cordon_scale</texture>
+  </scale>
+  <needle stretch="1" x="292" y="7" width="15" height="22">
+    <texture>ui\lz_cordon_needle</texture>
+  </needle>
+  <radio_horz x="292" y="5" width="252" height="40" stretch="1">
+    <btn x="33" y="0" width="18" height="24" stretch="1">
+      <texture>ui\lz_cordon_switch</texture>
+    </btn>
+    <txt x="0" y="25" width="84" height="38" stretch="1">
+      <text complex_mode="1" r="200" g="200" b="200" align="c" vert_align="c" font="letterica16" />
+    </txt>
+  </radio_horz>
+  <radio_vert x="292" y="5" width="272" height="1000" stretch="1">
+    <btn x="0" y="0" width="18" height="24" stretch="1">
+      <texture>ui\lz_cordon_switch</texture>
+    </btn>
+    <txt x="40" y="30" width="200" height="30" stretch="1">
+      <text complex_mode="1" r="200" g="200" b="200" align="l" vert_align="c" font="letterica16" />
+    </txt>
+  </radio_vert>
+  <copy stretch="1" x="606" y="241" width="305" height="277">
+    <text font="letterica18" align="l" vert_align="t" r="188" g="190" b="180" complex_mode="1" />
+  </copy>
+  <readout stretch="1" x="606" y="150" width="305" height="77">
+    <text font="graffiti22" align="l" vert_align="c" r="222" g="219" b="205" complex_mode="1" />
+  </readout>
+  <fill stretch="1" x="299" y="17" width="1" height="2">
+    <texture>ui\lz_cordon_stroke</texture>
+  </fill>
+  <row_light x="2" y="1" width="546" height="37" stretch="1">
+    <texture>ui\lz_cordon_row</texture>
+  </row_light>
+</w>

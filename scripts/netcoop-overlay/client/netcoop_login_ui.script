@@ -167,14 +167,18 @@ function netcoop_login_wnd:__init(owner) super()
     local flat = CScriptXmlInit(); flat:ParseFile("ui_netcoop_flat.xml")
     self.flat_background = flat:InitStatic("background", self)
     self.flat_background:InitTexture(netcoop_menu_theme.background())
-    self.flat_background:SetTextureRect(Frect():set(0, 0, 1920, 1080))
+    if netcoop_menu_theme.background() == "ui\\lz_cordon_sky" then
+            self.flat_background:SetTextureRect(Frect():set(0, 0, 1672, 941))
+        else self.flat_background:SetTextureRect(Frect():set(0, 0, 1920, 1080)) end
+    self.cordon_shade = flat:InitStatic("shade", self)
+    self.cordon_shade:Enable(false)
+    self.cordon_shade:Show(false)
     self.flat_title = flat:InitStatic("title", self)
     self.flat_notice = flat:InitStatic("notice", self)
     self.flat_notice:TextControl():SetText(netcoop_menu_theme.notice())
     self.flat_focus = flat:InitStatic("focus", self)
     self.flat_hint = flat:InitStatic("hint", self)
     local russian = string.byte(tr("enter_zone"), 1) == 194
-    self.flat_hint:TextControl():SetText(russian and "[F]  " .. string.char(194,251,225,240,224,242,252) or "[F]  Select")
     self.flat_labels, self.flat_actions, self.flat_index = {}, {}, 1
     self.flat_buttons = {}
     for _, entry in ipairs({
@@ -186,7 +190,7 @@ function netcoop_login_wnd:__init(owner) super()
         local b = flat:Init3tButton(entry[1], self)
         local label = flat:InitStatic(entry[1] .. "_label", self)
         label:Enable(false)
-        b:TextControl():SetText(entry[2])
+        b:TextControl():SetText("")
         local text = string.upper(entry[2])
         if russian then
             text = text:gsub(".",function(c)
@@ -215,7 +219,9 @@ function netcoop_login_wnd:__init(owner) super()
 	self.account_background = xml:InitStatic("background", self)
     if not self.room_theme then
         self.account_background:InitTexture(netcoop_menu_theme.background())
-        self.account_background:SetTextureRect(Frect():set(0, 0, 1920, 1080))
+        if netcoop_menu_theme.background() == "ui\\lz_cordon_sky" then
+            self.account_background:SetTextureRect(Frect():set(0, 0, 1672, 941))
+        else self.account_background:SetTextureRect(Frect():set(0, 0, 1920, 1080)) end
     end
 
 	local function cap(path, text)
@@ -313,6 +319,7 @@ function netcoop_login_wnd:OpenRoomView(kind, object)
     self.hovered = -1
     if netcoop_preview_hover then netcoop_preview_hover(-1) end
     if self.room_theme then netcoop_preview_focus(object) end
+    self.room_back:SetWndPos(vector2():set(kind=="character" and 70 or 424,kind=="character" and 553 or 669))
     self.room_back:Show(kind ~= "door")
 end
 -- One action at a time: no clicks while a request runs, a view opens or the
@@ -345,23 +352,27 @@ function netcoop_login_wnd:PositionRoomControls()
     local browser_open = self.server_browser and self.server_browser.shown
     local overview = self.mode == "characters" and not self.room_view and not browser_open
     local visible = overview and not self.room_theme
+    self.cordon_shade:Show(not self.room_theme and self.room_view=="character")
     self.flat_title:Show(visible)
-    self.flat_focus:Show(visible)
-    self.flat_hint:Show(visible)
+    self.flat_focus:Show(false)
+    self.flat_hint:Show(false)
     if visible then
         local p = GetCursorPosition()
         if p.x ~= self.flat_x or p.y ~= self.flat_y then
             self.flat_x, self.flat_y = p.x, p.y
+            self.flat_hover, self.flat_keys = nil, false
             for i, button in ipairs(self.flat_buttons) do
                 local at = button:GetWndPos()
-                if p.x >= at.x and p.x < at.x+220 and p.y>=at.y and p.y<at.y+45 then self.flat_index = i; break end
+                if p.x >= at.x and p.x < at.x+220 and p.y>=at.y and p.y<at.y+45 then self.flat_index = i; self.flat_hover = i; break end
             end
         end
-        if self.flat_drawn ~= self.flat_index then
+        self.flat_focus:Show(self.flat_hover ~= nil)
+        if self.flat_drawn ~= self.flat_index or self.oldhover ~= self.flat_hover then
+            self.oldhover = self.flat_hover
             self.flat_drawn = self.flat_index
             self.flat_focus:SetWndPos(self.flat_buttons[self.flat_index]:GetWndPos())
             for i, label in ipairs(self.flat_labels) do
-                label:TextControl():SetTextColor(i == self.flat_index and GetARGB(255,17,17,15) or GetARGB(255,243,240,234))
+                label:TextControl():SetTextColor(i == self.flat_hover and GetARGB(255,17,17,15) or (self.flat_keys and i == self.flat_index and GetARGB(255,230,177,106) or GetARGB(255,243,240,234)))
             end
         end
     end
@@ -964,7 +975,7 @@ function netcoop_login_wnd:ResetCloud()
     local _, addr = read_last(); self.ed_addr:SetText(addr or DEF_ADDR)
     if screen == "verify" or screen == "signed_in" then self.ed_pass:SetText(""); self.ed_pass2:SetText("") end
     self.fields = {}
-    local y = 272
+    local y = (#field_rows(self, screen) >= 4) and 207 or 234
     for _, row in ipairs(field_rows(self, screen)) do
         row[1]:TextControl():SetText(tr(row[3]))
         row[1]:SetWndPos(vector2():set(282, y)); row[2]:SetWndPos(vector2():set(282, y + 24))
@@ -988,15 +999,15 @@ function netcoop_login_wnd:ResetCloud()
         if layout[role] then button:TextControl():SetText(tr(layout[role])) end
     end
     local info = screen == "verify" or screen == "signed_in"
-    local msg_height = info and 130 or (#self.fields >= 4 and 44 or 60)
+    local msg_height = info and 130 or (#self.fields >= 4 and 56 or 72)
     self.msg:SetWndPos(vector2():set(282, y)); self.msg:SetWndSize(vector2():set(460, msg_height))
     y = y + msg_height + 8
     for _, role in ipairs(layout.wide) do
         buttons[role]:SetWndPos(vector2():set(282, y)); buttons[role]:SetWndSize(vector2():set(460, 36))
         y = y + 44
     end
-    self.reset_button:SetWndPos(vector2():set(282, y)); self.reset_button:SetWndSize(vector2():set(274, 30))
-    self.back_button:SetWndPos(vector2():set(632, y)); self.back_button:TextControl():SetText(tr("back"))
+    self.reset_button:SetWndPos(vector2():set(282, y)); self.reset_button:SetWndSize(vector2():set(268, 30))
+    self.back_button:SetWndPos(vector2():set(562, y)); self.back_button:SetWndSize(vector2():set(180, 30)); self.back_button:TextControl():SetText(tr("back"))
     if form then
         local switch = screen == "login" and self.register_tab or self.login_tab
         switch:SetWndPos(vector2():set(282, y + 38));switch:SetWndSize(vector2():set(460, 30))
@@ -1186,6 +1197,7 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
 		if not self.room_theme and self.mode == "characters" and not self.room_view and not self:Busy() then
             if dik == DIK_keys.DIK_UP or dik == DIK_keys.DIK_DOWN then
                 local delta = dik == DIK_keys.DIK_UP and -1 or 1
+                self.flat_hover, self.flat_keys = nil, true
                 self.flat_index = (self.flat_index-1+delta) % #self.flat_actions + 1
                 self:PositionRoomControls()
                 return true
