@@ -73,7 +73,9 @@ function normalize_lz(raw, fallback)
 end
 
 local function infer_net_kind(endpoint)
-	local ip = string.match(endpoint or "", "^([^:]+)") or ""
+	local addr=(endpoint or ""):lower():match("^%s*(.-)%s*$")
+ if addr:match("^%[::1%]") or addr=="::1" or addr:match("^%[fe80:") or addr:match("^%[f[cd]%x%x:") then return "local" end
+ local ip = string.match(addr,"^([^:]+)") or ""
 	if string.sub(ip, 1, 3) == "26." then return "radmin" end
 	local subnet = tonumber(ip:match("^172%.(%d+)%."))
 	if ip:lower() == "localhost" or ip == "0.0.0.0" or (subnet and subnet >= 16 and subnet <= 31) or ip:match("^169%.254%.") then return "local" end
@@ -175,11 +177,8 @@ function filter_servers(all_servers, tab, query)
 	local out = {}
 	for i = 1, #all_servers do
 		local s = all_servers[i]
-		local ok = true
-		if tab == "fav" then ok = is_favorite(s.lz)
-		elseif tab == "radmin" then ok = (s.kind == "radmin" or s.kind == "local")
-		elseif tab == "white" then ok = (s.kind == "white") end
-		if ok and q ~= "" then
+		local ok=s.kind~="local" and infer_net_kind(s.endpoint)~="local" and (tab~="fav" or is_favorite(s.lz))
+        if ok and q ~= "" then
 			local nm = string.lower(s.name or "")
 			local lz = string.lower(s.lz or "")
 			if not string.find(nm, q, 1, true) and not string.find(lz, q, 1, true) then
@@ -304,20 +303,19 @@ function create(owner, on_connect, on_close)
 	ui.status = add_w(xml:InitStatic("status", owner))
 
 	ui.tab_marks = {}
-    for _, name in ipairs({"all","fav","radmin","white"}) do
+    for _, name in ipairs({"all","fav"}) do
         ui.tab_marks[name] = add_w(xml:InitStatic("mark_" .. name, owner))
     end
     ui.tab_all = add_w(xml:Init3tButton("tab_all", owner)); ui.tab_all:TextControl():SetText(tr("browser_tab_all", "All"))
 	ui.tab_fav = add_w(xml:Init3tButton("tab_fav", owner)); ui.tab_fav:TextControl():SetText(tr("browser_tab_fav", "Favorites"))
-	ui.tab_radmin = add_w(xml:Init3tButton("tab_radmin", owner)); ui.tab_radmin:TextControl():SetText(tr("browser_tab_radmin", "Radmin VPN"))
-	ui.tab_white = add_w(xml:Init3tButton("tab_white", owner)); ui.tab_white:TextControl():SetText(tr("browser_tab_white", "Official"))
 	ui.btn_refresh = add_w(xml:Init3tButton("btn_refresh", owner)); ui.btn_refresh:TextControl():SetText(tr("browser_refresh", "Refresh"))
 
 	ui.cap_search = add_w(xml:InitStatic("cap_search", owner)); ui.cap_search:TextControl():SetText(tr("browser_search", "Search / .lz:"))
 	ui.input_search = add_w(xml:InitEditBox("input_search", owner))
 	ui.btn_clear = add_w(xml:Init3tButton("btn_clear_search", owner)); ui.btn_clear:TextControl():SetText(tr("browser_clear", "Clear"))
 
-	local hdrs = {
+	ui.headers={}
+ local hdrs = {
 		{"hdr_name", tr("browser_col_name", "SERVER")},
 		{"hdr_addr", tr("browser_col_addr", "ADDRESS (.LZ)")},
 		{"hdr_net", tr("browser_col_net", "NETWORK")},
@@ -326,7 +324,7 @@ function create(owner, on_connect, on_close)
 	}
 	for _, h in ipairs(hdrs) do
 		local st = add_w(xml:InitStatic(h[1], owner))
-		st:TextControl():SetText(h[2])
+		st:TextControl():SetText(h[2]);ui.headers[h[1]]=st
         if h[1]=="hdr_addr" then ui.addr_caption=st end
 	end
 
@@ -381,8 +379,6 @@ function create(owner, on_connect, on_close)
 	end
 	bind(ui.tab_all, "lz_srv_tab_all", function() ui:SetTab("all") end)
 	bind(ui.tab_fav, "lz_srv_tab_fav", function() ui:SetTab("fav") end)
-	bind(ui.tab_radmin, "lz_srv_tab_radmin", function() ui:SetTab("radmin") end)
-	bind(ui.tab_white, "lz_srv_tab_white", function() ui:SetTab("white") end)
 	bind(ui.btn_refresh, "lz_srv_refresh", function() ui:Refresh() end)
 	bind(ui.btn_clear, "lz_srv_clear", function() ui.input_search:SetText(""); ui:Rebuild() end)
 	bind(ui.btn_prev, "lz_srv_prev", function() if ui.page > 0 then ui.page = ui.page - 1; ui:Render() end end)
@@ -394,6 +390,17 @@ function create(owner, on_connect, on_close)
 	bind(ui.btn_back, "lz_srv_back", function() ui:Hide() end)
 
 	function ui:Show(current_ip, current_port)
+        ru=string.find(tr("browser_title",""),"[\192-\255]")
+        self.title:TextControl():SetText(ru and string.char(194,206,201,210,200,32,194,32,199,206,205,211) or "ENTER THE ZONE")
+        for field,k in pairs({tab_all="browser_tab_all",tab_fav="browser_tab_fav",btn_refresh="browser_refresh",cap_search="browser_search",btn_clear="browser_clear",btn_connect="browser_connect",btn_back="back",empty_state="browser_empty"}) do
+            self[field]:TextControl():SetText(tr(k))
+        end
+        for field,k in pairs({hdr_name="name",hdr_addr="addr",hdr_net="net",hdr_players="players",hdr_ping="ping"}) do
+            self.headers[field]:TextControl():SetText(tr("browser_col_"..k))
+        end
+        for field,k in pairs({cap_network="net",cap_population="players",cap_latency="ping"}) do
+            self.fields[field]:TextControl():SetText(tr("browser_col_"..k))
+        end
 		self.shown = true
 		self.page = 0
 		self.worlds=world_directory()
@@ -410,7 +417,7 @@ function create(owner, on_connect, on_close)
 	end
 
 	function ui:SetTab(tab)
-		self.tab = tab
+		self.tab = tab=="fav" and "fav" or "all"
 		self.page = 0
 		self:Rebuild()
 	end
@@ -441,12 +448,12 @@ function create(owner, on_connect, on_close)
 	end
 
 	function ui:Rebuild()
-        for _, name in ipairs({"all","fav","radmin","white"}) do
+        for _, name in ipairs({"all","fav"}) do
             self.tab_marks[name]:Show(self.tab == name)
         end
 		local q = self.input_search:GetText() or ""
 		self.last_query = q
-		self.world_list=world_rows(self.all_servers,self.worlds or {})
+		self.world_list=filter_servers(world_rows(self.all_servers,self.worlds or {}),"all","")
         self.filtered = filter_servers(self.world_list, self.tab, q)
 		if self.page * ROWS >= #self.filtered then self.page = 0 end
 		local found = false
@@ -498,7 +505,7 @@ function create(owner, on_connect, on_close)
         self.btn_prev:Show(self.page>0)
         self.btn_next:Show(self.page+1<pages)
         self.btn_fav:Show(sel_entry~=nil)
-        self.btn_connect:Show(sel_entry~=nil or resolve_lz_endpoint(self.world_list,self.input_search:GetText() or "")~=nil and self.input_search:GetText()~="")
+        self.btn_connect:Show(sel_entry~=nil or resolve_lz_endpoint(self.filtered,self.input_search:GetText() or "")~=nil and self.input_search:GetText()~="")
         for _,w in pairs(self.fields) do w:Show(sel_entry~=nil) end
         local ping=sel_entry and sel_entry.ping or 0
         local bars=ping<=0 and 0 or ping<60 and 4 or ping<110 and 3 or ping<180 and 2 or 1
@@ -543,7 +550,7 @@ function create(owner, on_connect, on_close)
 		end
 		if not target then
 			local q = self.input_search:GetText() or ""
-			if q ~= "" then target = resolve_lz_endpoint(self.world_list, q) end
+			if q ~= "" then target = resolve_lz_endpoint(self.filtered, q) end
 		end
 		if not target then return end
 		self.shown = false

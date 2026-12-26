@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="st_netcoop_v8_btn_newgame"><text>ВОЙТИ В ЗОНУ</text></string>
+<string id="st_netcoop_v8_btn_ret"><text>ВЕРНУТЬСЯ В ИГРУ</text></string>
+<string id="st_netcoop_v8_btn_options"><text>НАСТРОЙКИ</text></string>
+<string id="st_netcoop_v8_btn_mcm"><text>НАСТРОЙКИ МОДОВ</text></string>
+<string id="st_netcoop_v8_btn_quit_to_mm"><text>ВЫЙТИ В МЕНЮ</text></string>
+<string id="st_netcoop_v8_btn_quit"><text>ВЫЙТИ ИЗ ИГРЫ</text></string>
+<string id="st_netcoop_v8_frame"><text>[ R ]   Сменить кадр</text></string>
+<string id="st_netcoop_v8_choose"><text>[ F ]   Выбрать</text></string>
+<string id="st_netcoop_v8_back"><text>[ Esc ]   Назад</text></string>
+</string_table>

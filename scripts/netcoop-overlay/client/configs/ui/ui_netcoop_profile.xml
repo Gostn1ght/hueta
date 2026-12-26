@@ -24,9 +24,9 @@
   <msg x="264" y="416" width="496" height="42">
     <text r="232" g="120" b="104" font="letterica16" complex_mode="1" />
   </msg>
-  <next x="450" y="486" width="310" height="36">
+  <next x="450" y="486" width="310" height="36" stretch="1">
     <text r="232" g="230" b="222" font="letterica18" align="c" vert_align="c" />
-    <texture_e>ui\lz_cordon_idle</texture_e>
+    <sound_t>ui\lz138_click</sound_t><texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
     <texture_t>ui\lz_cordon_ink</texture_t>
@@ -37,9 +37,9 @@
       <t r="45" g="45" b="45" a="255" />
     </text_color>
   </next>
-  <back x="264" y="486" width="166" height="36">
+  <back x="264" y="486" width="166" height="36" stretch="1">
     <text r="232" g="230" b="222" font="letterica16" align="c" vert_align="c" />
-    <texture_e>ui\lz_cordon_idle</texture_e>
+    <sound_t>ui\lz138_click</sound_t><texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
     <texture_t>ui\lz_cordon_ink</texture_t>

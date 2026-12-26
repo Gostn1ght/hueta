@@ -1,15 +1,15 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <w>
   <background x="0" y="0" width="1024" height="768" stretch="1">
-    <texture x="0" y="0" width="1920" height="1080">ui\lz_cordon_loop</texture>
+    <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_campfire</texture>
     <auto_static x="0" y="0" width="1024" height="768" stretch="1">
       <texture r="0" g="0" b="0" a="22">ui\netcoop_menu_solid</texture>
     </auto_static>
   </background>
-  <title x="38" y="104" width="235" height="124" stretch="1">
+  <title x="56" y="130" width="195" height="99" stretch="1">
     <texture>ui\lz_cordon_logo</texture>
   </title>
-  <focus x="46" y="291" width="220" height="45" stretch="1">
+  <focus x="46" y="291" width="205" height="36" stretch="1">
     <texture>ui\lz_cordon_ink</texture>
   </focus>
   <hint x="40" y="687" width="100" height="30">
@@ -18,10 +18,10 @@
   <notice x="72" y="610" width="880" height="60">
     <text font="letterica16" r="230" g="195" b="135" align="c" vert_align="c" complex_mode="1" />
   </notice>
-  <server_label x="46" y="291" width="220" height="45">
+  <server_label x="46" y="291" width="205" height="36">
     <text font="graffiti22" r="242" g="240" b="233" align="c" vert_align="c" />
   </server_label>
-  <server x="46" y="291" width="220" height="45">
+  <server x="46" y="291" width="205" height="36"><sound_t>ui\lz138_click</sound_t>
     <text font="graffiti22" r="242" g="240" b="233" align="c" vert_align="c" />
     <text_color>
       <e r="0" g="0" b="0" a="0" />
@@ -30,10 +30,10 @@
       <t r="0" g="0" b="0" a="0" />
     </text_color>
   </server>
-  <account_label x="46" y="344" width="220" height="45">
-    <text font="graffiti19" r="242" g="240" b="233" align="c" vert_align="c" />
+  <account_label x="46" y="344" width="205" height="36">
+    <text font="graffiti22" r="242" g="240" b="233" align="c" vert_align="c" />
   </account_label>
-  <account x="46" y="344" width="220" height="45">
+  <account x="46" y="344" width="205" height="36"><sound_t>ui\lz138_click</sound_t>
     <text font="graffiti22" r="242" g="240" b="233" align="c" vert_align="c" />
     <text_color>
       <e r="0" g="0" b="0" a="0" />
@@ -42,10 +42,10 @@
       <t r="0" g="0" b="0" a="0" />
     </text_color>
   </account>
-  <options_label x="46" y="397" width="220" height="45">
+  <options_label x="46" y="397" width="205" height="36">
     <text font="graffiti22" r="242" g="240" b="233" align="c" vert_align="c" />
   </options_label>
-  <options x="46" y="397" width="220" height="45">
+  <options x="46" y="397" width="205" height="36"><sound_t>ui\lz138_click</sound_t>
     <text font="graffiti22" r="242" g="240" b="233" align="c" vert_align="c" />
     <text_color>
       <e r="0" g="0" b="0" a="0" />
@@ -54,10 +54,10 @@
       <t r="0" g="0" b="0" a="0" />
     </text_color>
   </options>
-  <quit_label x="46" y="450" width="220" height="45">
+  <quit_label x="46" y="450" width="205" height="36">
     <text font="graffiti22" r="242" g="240" b="233" align="c" vert_align="c" />
   </quit_label>
-  <quit x="46" y="450" width="220" height="45">
+  <quit x="46" y="450" width="205" height="36"><sound_t>ui\lz138_click</sound_t>
     <text font="graffiti22" r="242" g="240" b="233" align="c" vert_align="c" />
     <text_color>
       <e r="0" g="0" b="0" a="0" />
@@ -69,4 +69,11 @@
   <shade stretch="1" x="0" y="0" width="1024" height="768">
     <texture>ui\lz_cordon_fade</texture>
   </shade>
+<film x="804" y="588" width="169" height="88" stretch="1"><texture>ui\lz138_view1</texture></film>
+<film_line x="804" y="674" width="56" height="2" stretch="1"><texture>ui\lz_cordon_stroke</texture></film_line>
+<short_rule x="614" y="693" width="358" height="1" stretch="1"><texture>ui\lz_cordon_rule</texture></short_rule>
+<next_frame x="804" y="588" width="169" height="88"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></next_frame>
+<next_hint x="841" y="702" width="132" height="34"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></next_hint>
+<go_hint x="37" y="702" width="80" height="34"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></go_hint>
+<language x="119" y="702" width="34" height="34"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></language>
 </w>

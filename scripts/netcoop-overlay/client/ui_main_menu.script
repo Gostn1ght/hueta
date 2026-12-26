@@ -46,13 +46,15 @@ function main_menu:InitControls()
 
     xml:InitStatic					("background", self)
     self.menu_buttons = {}
+    self.v8_names={}
     local names = level.present() and {"btn_ret", "btn_options", "btn_mcm", "btn_quit_to_mm", "btn_quit"}
         or {"btn_newgame", "btn_options", "btn_mcm", "btn_quit"}
     local row = 0
     for _, name in ipairs(names) do
         if name ~= "btn_mcm" then
             local button = xml:Init3tButton("online_" .. name, self)
-            button:SetWndPos(vector2():set(64, 294 + row * 48))
+            button:SetWndPos(vector2():set(51, 279 + row * 41))
+            self.v8_names[button]=name
             self:Register(button, name)
             self.menu_buttons[#self.menu_buttons + 1] = button
             row = row + 1
@@ -65,11 +67,12 @@ function main_menu:InitControls()
 	local _ver = xml:InitStatic		("static_version",self)
 	local mm						= _G.main_menu.get_main_menu()
 	_ver:TextControl():SetTextColor (GetARGB(190, 190, 190, 190))
-	_ver:TextControl():SetText("Lost Zone  /  Multiplayer")
+	self.v8_back=_ver
+    _ver:TextControl():SetText(level.present() and game.translate_string("st_netcoop_v8_back") or "")
 
 	local _disc = xml:InitStatic    ("static_disclaimer",self)
 	_disc:TextControl():SetTextColor(GetARGB(223, 223, 223, 223))
-	_disc:TextControl():SetText("Lost Zone")
+	_disc:Show(false)
 	
 	-- Message Window 
 	self.msg_wnd = xml:InitFrame("msg_wnd:background",self)
@@ -115,7 +118,8 @@ function main_menu:Update()
     if netcoop_login_ui.can_mcm() and not self.mcm_button then
         local xml = CScriptXmlInit(); xml:ParseFile("ui_netcoop_main.xml")
         self.mcm_button = xml:Init3tButton("online_btn_mcm", self)
-        self.mcm_button:SetWndPos(vector2():set(64, 294 + #self.menu_buttons * 48))
+        self.mcm_button:SetWndPos(vector2():set(51, 279 + #self.menu_buttons * 41))
+        self.v8_names[self.mcm_button]="btn_mcm"
         self:Register(self.mcm_button, "btn_mcm")
         self.menu_buttons[#self.menu_buttons + 1] = self.mcm_button
     elseif self.mcm_button then
@@ -133,6 +137,7 @@ function main_menu:Update()
 end 
 
 function main_menu:Show(f)
+    if self.v8_back then self.v8_back:Show(f and level.present()) end
 	for _, button in ipairs(self.menu_buttons or {}) do button:Show(f) end
 end
 
@@ -337,6 +342,10 @@ function main_menu:LoadLastSave()
 end
 
 function main_menu:on_localization_change()
+    if self.v8_back and level.present() then self.v8_back:TextControl():SetText(game.translate_string("st_netcoop_v8_back")) end
+    for _,button in ipairs(self.menu_buttons or {}) do
+        if self.v8_names[button] then button:TextControl():SetText(game.translate_string("st_netcoop_v8_"..self.v8_names[button])) end
+    end
 	self.opt_dlg = nil
 	self.mcm_dlg = nil
 	self.new_game_dlg = nil

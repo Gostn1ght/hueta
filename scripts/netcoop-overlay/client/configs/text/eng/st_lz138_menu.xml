@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="st_netcoop_v8_btn_newgame"><text>ENTER THE ZONE</text></string>
+<string id="st_netcoop_v8_btn_ret"><text>RESUME</text></string>
+<string id="st_netcoop_v8_btn_options"><text>SETTINGS</text></string>
+<string id="st_netcoop_v8_btn_mcm"><text>MOD SETTINGS</text></string>
+<string id="st_netcoop_v8_btn_quit_to_mm"><text>MAIN MENU</text></string>
+<string id="st_netcoop_v8_btn_quit"><text>QUIT GAME</text></string>
+<string id="st_netcoop_v8_frame"><text>[ R ]   Next image</text></string>
+<string id="st_netcoop_v8_choose"><text>[ F ]   Select</text></string>
+<string id="st_netcoop_v8_back"><text>[ Esc ]   Back</text></string>
+</string_table>

@@ -36,6 +36,7 @@ function Widget:AddWindow(w) self.rows=self.rows or {}; self.rows[#self.rows+1]=
 function Widget:OnKeyboard() return false end
 function Widget:Update() end
 function Widget:AttachChild() end
+function Widget:SetTextureColor(v) self.tint=v end
 function Widget:InitTexture() end
 function Widget:SetTextureRect() end
 function Widget:SetStretchTexture() end
@@ -108,7 +109,7 @@ key_bindings={kINVENTORY=9}
 function bind_to_dik(action,index) assert(type(index)=='number','native binding needs both arguments'); return index==0 and 23 or 24 end
 settings_created=0
 function Register_UI(id) assert(id=='UIOptions') end
-ui_options={UIOptions=function()
+ui_options={curr_localization=function() return 'eng' end,UIOptions=function()
  settings_created=settings_created+1
  return setmetatable({background=widget()}, {__index=Widget})
 end}
@@ -675,7 +676,13 @@ flat:ShowRoom()
 assert(flat.mode=='characters' and not flat.room_theme and not flat:Busy())
 assert(#previews==count and not room_model and flat.flat_background.shown)
 assert(flat.flat_buttons[1].shown and flat.flat_buttons[2].shown and not controls.previous.shown)
+assert(flat.gallery[1].shown and flat.home_tools.next_frame.shown)
+flat:NextFrame()
+flat.fade_start=device():time_continual()-1500
+flat:PositionRoomControls()
+assert(flat.gallery[2].shown and not flat.gallery[1].shown)
 flat:ShowServer(); flat:UpdateMenu()
+assert(not flat.gallery[2].shown and not flat.home_tools.next_frame.shown)
 assert(controls.server_panel.shown and not room_model)
 flat:CloseRoomView();flat:PositionRoomControls()
 flat:ShowCharacterView(); assert(flat.mode=='account')
@@ -692,7 +699,7 @@ for theme in ['campfire', 'night']:
     assert(netcoop_menu_theme.background()=='ui\\lz_addon_'..expected_theme)
     local flat=netcoop_login_wnd({HideDialog=function() end,Show=function() end})
     flat:ShowRoom();assert(not room_model and not flat:Busy())
-    if expected_theme=='night' then assert(flat.flat_buttons[1].position.x==44) end
+    if expected_theme=='night' then assert(flat.flat_buttons[1].position.x==51) end
     netcoop_menu_radio.update();for _,sound in ipairs(music_sounds) do assert(not sound.active) end
     """)
 print('Optional campfire/night menus: isolated selection, no 3D, no radio, left night layout PASS')

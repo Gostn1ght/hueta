@@ -22,10 +22,12 @@ with TemporaryDirectory() as tmp:
         assert(is_favorite('clan-rp.lz') == true, 'favorite active')
         local favs = filter_servers(list, 'fav', '')
         assert(#favs == 1 and favs[1].lz == 'clan-rp.lz', 'favorites tab')
-        local rad = filter_servers(list, 'radmin', '')
-        assert(#rad == 2, 'radmin tab')
-        local wht = filter_servers(list, 'white', '')
-        assert(#wht == 1 and wht[1].lz == 'official.lz', 'white-ip tab')
+        assert(#filter_servers(list,'all','')==3)
+        local lan={{kind='local',endpoint='26.4.4.4:5446'},{kind='white',endpoint='192.168.10.5:5446'},{endpoint='[::1]:5446'},{endpoint='127.0.0.1:5446'}}
+        assert(#filter_servers(lan,'all','')==0)
+        local master={id='one',entry='26.1.1.1:5446',name='Lost Zone Test',lz='world.lz'}
+        local grouped=world_rows({{endpoint='a'},{endpoint='b'}},{a=master,b=master})
+        assert(#grouped==1 and grouped[1].name==master.name)
         local found = resolve_lz_endpoint(list, 'official')
         assert(found and found.endpoint == '91.200.10.5:5446', 'resolve .lz domain')
         local searched = filter_servers(list, 'all', 'clan-rp')

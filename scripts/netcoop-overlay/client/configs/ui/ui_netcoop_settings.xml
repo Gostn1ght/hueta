@@ -1,9 +1,12 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <w>
   <background x="0" y="0" width="1024" height="768" stretch="1">
-    <texture x="0" y="0" width="1920" height="1080">ui\lz_cordon_loop</texture>
+    <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_campfire</texture>
     <auto_static stretch="1" x="0" y="0" width="1024" height="768">
       <texture>ui\lz_cordon_veil</texture>
+    </auto_static>
+    <auto_static x="0" y="0" width="1024" height="768" stretch="1">
+      <texture r="4" g="5" b="6" a="175">ui\netcoop_menu_solid</texture>
     </auto_static>
   </background>
   <frame x="0" y="0" width="923" height="676" stretch="1">
@@ -13,7 +16,7 @@
     <auto_static stretch="1" x="0" y="118" width="914" height="1">
       <texture>ui\lz_cordon_rule</texture>
     </auto_static>
-    <auto_static stretch="1" x="0" y="612" width="914" height="1">
+    <auto_static stretch="1" x="0" y="612" width="438" height="1">
       <texture>ui\lz_cordon_rule</texture>
     </auto_static>
     <auto_static stretch="1" x="0" y="64" width="116" height="2">
@@ -23,7 +26,7 @@
       <texture>ui\lz_cordon_goldline</texture>
     </auto_static>
   </frame>
-  <btn_accept x="0" y="622" width="130" height="38">
+  <btn_accept x="0" y="622" width="130" height="38"><sound_t>ui\lz138_click</sound_t>
     <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_apply</text>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
@@ -36,7 +39,7 @@
       <t r="45" g="45" b="45" a="255" />
     </text_color>
   </btn_accept>
-  <btn_reset x="139" y="622" width="130" height="38">
+  <btn_reset x="139" y="622" width="130" height="38"><sound_t>ui\lz138_click</sound_t>
     <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_reset</text>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
@@ -49,7 +52,7 @@
       <t r="45" g="45" b="45" a="255" />
     </text_color>
   </btn_reset>
-  <btn_cancel x="278" y="622" width="130" height="38">
+  <btn_cancel x="278" y="622" width="130" height="38"><sound_t>ui\lz138_click</sound_t>
     <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_cancel</text>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
@@ -82,7 +85,7 @@
     <text font="letterica18" align="l" vert_align="c" r="229" g="227" b="217" complex_mode="1" />
   </caption>
   <hairline x="10" y="6" width="535" height="1" stretch="1">
-    <texture r="255" g="255" b="255" a="65">ui\netcoop_menu_solid</texture>
+    <texture r="255" g="255" b="255" a="15">ui\netcoop_menu_solid</texture>
   </hairline>
   <separator x="10" y="0" width="540" height="16" stretch="1">
     <auto_static x="0" y="8" width="537" height="1" stretch="1">
@@ -145,7 +148,7 @@
   <fill stretch="1" x="299" y="17" width="1" height="2">
     <texture>ui\lz_cordon_stroke</texture>
   </fill>
-  <row_light x="2" y="1" width="546" height="37" stretch="1">
-    <texture>ui\lz_cordon_row</texture>
+  <row_light x="2" y="1" width="281" height="37" stretch="1">
+    <texture>ui\lz_cordon_ink</texture>
   </row_light>
 </w>

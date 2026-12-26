@@ -33,7 +33,7 @@
   <status x="648" y="47" width="322" height="37">
     <text font="letterica16" r="176" g="166" b="148" align="r" vert_align="c" />
   </status>
-  <tab_all x="47" y="96" width="145" height="35" stretch="1">
+  <tab_all x="47" y="96" width="145" height="35" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -46,7 +46,7 @@
     </text_color>
     <text font="letterica18" r="232" g="230" b="222" align="c" vert_align="c" />
   </tab_all>
-  <tab_fav x="197" y="96" width="145" height="35" stretch="1">
+  <tab_fav x="197" y="96" width="145" height="35" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -59,33 +59,9 @@
     </text_color>
     <text font="letterica18" r="232" g="230" b="222" align="c" vert_align="c" />
   </tab_fav>
-  <tab_radmin x="347" y="96" width="145" height="35" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e>
-    <texture_d>ui\lz_cordon_dim</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
-    <text_color>
-      <e r="235" g="235" b="235" a="255" />
-      <d r="138" g="138" b="138" a="255" />
-      <h r="20" g="20" b="20" a="255" />
-      <t r="45" g="45" b="45" a="255" />
-    </text_color>
-    <text font="letterica18" r="232" g="230" b="222" align="c" vert_align="c" />
-  </tab_radmin>
-  <tab_white x="497" y="96" width="145" height="35" stretch="1">
-    <texture_e>ui\lz_cordon_idle</texture_e>
-    <texture_d>ui\lz_cordon_dim</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
-    <text_color>
-      <e r="235" g="235" b="235" a="255" />
-      <d r="138" g="138" b="138" a="255" />
-      <h r="20" g="20" b="20" a="255" />
-      <t r="45" g="45" b="45" a="255" />
-    </text_color>
-    <text font="letterica18" r="232" g="230" b="222" align="c" vert_align="c" />
-  </tab_white>
-  <btn_refresh x="837" y="96" width="135" height="35" stretch="1">
+  
+  
+  <btn_refresh x="837" y="96" width="135" height="35" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -105,7 +81,7 @@
     <text x="8" r="235" g="230" b="218" font="letterica16" vert_align="c" align="l" />
     <texture>ui_inGame2_edit_box_2</texture>
   </input_search>
-  <btn_clear_search x="546" y="151" width="100" height="35" stretch="1">
+  <btn_clear_search x="546" y="151" width="100" height="35" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -464,7 +440,7 @@
   <selected_info x="697" y="325" width="274" height="72">
     <text font="graffiti32" r="246" g="241" b="224" align="l" vert_align="c" complex_mode="1" />
   </selected_info>
-  <btn_prev x="504" y="656" width="39" height="40" stretch="1">
+  <btn_prev x="504" y="656" width="39" height="40" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -477,7 +453,7 @@
     </text_color>
     <text font="letterica16" r="220" g="210" b="190" align="c" vert_align="c">&lt;</text>
   </btn_prev>
-  <btn_next x="605" y="656" width="39" height="40" stretch="1">
+  <btn_next x="605" y="656" width="39" height="40" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -490,7 +466,7 @@
     </text_color>
     <text font="letterica16" r="220" g="210" b="190" align="c" vert_align="c">&gt;</text>
   </btn_next>
-  <btn_fav x="700" y="593" width="266" height="38" stretch="1">
+  <btn_fav x="700" y="593" width="266" height="38" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -503,7 +479,7 @@
     </text_color>
     <text font="letterica16" r="235" g="202" b="128" align="c" vert_align="c" />
   </btn_fav>
-  <btn_connect x="695" y="647" width="278" height="54" stretch="1">
+  <btn_connect x="695" y="647" width="278" height="54" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -516,7 +492,7 @@
     </text_color>
     <text font="graffiti19" r="245" g="228" b="186" align="c" vert_align="c" />
   </btn_connect>
-  <btn_back x="42" y="655" width="98" height="42" stretch="1">
+  <btn_back x="42" y="655" width="98" height="42" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
     <texture_h>ui\lz_cordon_ink</texture_h>
@@ -535,12 +511,8 @@
   <mark_fav x="216" y="132" width="107" height="2" stretch="1">
     <texture>ui\lz_cordon_goldline</texture>
   </mark_fav>
-  <mark_radmin x="366" y="132" width="107" height="2" stretch="1">
-    <texture>ui\lz_cordon_goldline</texture>
-  </mark_radmin>
-  <mark_white x="516" y="132" width="107" height="2" stretch="1">
-    <texture>ui\lz_cordon_goldline</texture>
-  </mark_white>
+  
+  
   <empty_state x="55" y="359" width="584" height="58">
     <text font="graffiti22" align="c" vert_align="c" r="228" g="204" b="157" complex_mode="1" />
   </empty_state>

@@ -180,6 +180,38 @@ function netcoop_login_wnd:__init(owner) super()
     self.flat_hint = flat:InitStatic("hint", self)
     local russian = string.byte(tr("enter_zone"), 1) == 194
     self.flat_language=tr("enter_zone")
+    self.gallery={}
+    self.frame_index=1
+    self.next_frame_at=device():time_continual()+8500
+    for i=1,3 do
+        local pic=flat:InitStatic("film",self)
+        pic:InitTexture("ui\\lz138_view"..i)
+        pic:SetTextureRect(Frect():set(0,0,640,252))
+        pic:Enable(false)
+        pic:Show(false)
+        self.gallery[i]=pic
+    end
+    self.film_line=flat:InitStatic("film_line",self)
+    self.short_rule=flat:InitStatic("short_rule",self)
+    self.home_tools={}
+    for _,pair in ipairs({
+        {"next_frame",function() self:NextFrame() end},
+        {"next_hint",function() self:NextFrame() end},
+        {"go_hint",function() self.flat_actions[self.flat_index]() end},
+        {"language",function()
+            ui_options.lz138_switch()
+            self.opt_dlg=nil
+            self:PositionRoomControls()
+        end}
+    }) do
+        local tool=flat:Init3tButton(pair[1],self)
+        self:Register(tool,"home_"..pair[1])
+        self:Bind("home_"..pair[1],pair[2])
+        self.home_tools[pair[1]]=tool
+        tool:Show(false)
+    end
+    self.short_rule:Show(false)
+    self.film_line:Show(false)
     self.flat_labels, self.flat_actions, self.flat_index = {}, {}, 1
     self.flat_buttons = {}
     for _, entry in ipairs({
@@ -200,8 +232,8 @@ function netcoop_login_wnd:__init(owner) super()
                 return v==184 and string.char(168) or c
             end)
         end
-        local x = netcoop_menu_theme.current()=="night" and 44 or 46
-        local pos=vector2():set(x,291+#self.flat_labels*53)
+        local x = 51
+        local pos=vector2():set(x,279+#self.flat_labels*41)
         b:SetWndPos(pos)
         label:SetWndPos(pos)
         label:TextControl():SetText(text)
@@ -354,17 +386,62 @@ function netcoop_login_wnd:AskQuit()
     self.quit_box:InitMessageBox("message_box_lostzone_quit")
     self.quit_box:ShowDialog(true)
 end
+function netcoop_login_wnd:NextFrame()
+    local t=device():time_continual()
+    self.previous_frame=self.frame_index
+    self.frame_index=self.frame_index%3+1
+    self.fade_start=t
+    self.next_frame_at=t+8500
+end
+function netcoop_login_wnd:Gallery(visible)
+    local t=device():time_continual()
+    if visible~=self.gallery_visible then
+        self.gallery_visible=visible
+        self.film_line:Show(visible)
+        self.short_rule:Show(visible)
+        for _,tool in pairs(self.home_tools) do tool:Show(visible) end
+        if not visible then for _,pic in ipairs(self.gallery) do pic:Show(false) end; return end
+        self.next_frame_at=t+8500
+        self.fade_start=nil
+        self.film_drawn=nil
+    end
+    if not visible then return end
+    if self.gallery_lang~=tr("enter_zone") then
+        self.gallery_lang=tr("enter_zone")
+        self.home_tools.language:TextControl():SetText(ui_options.curr_localization()=="rus" and "EN" or "RU")
+        self.home_tools.go_hint:TextControl():SetText(tr("v8_choose"))
+        self.home_tools.next_hint:TextControl():SetText(tr("v8_frame"))
+    end
+    if t>=self.next_frame_at then self:NextFrame() end
+    if not self.fade_start and self.film_drawn==self.frame_index then return end
+    local f=self.fade_start and math.min(1,math.max(0,(t-self.fade_start)/1400)) or 1
+    f=f*f*(3-2*f)
+    for i,pic in ipairs(self.gallery) do
+        local alpha=0
+        if i==self.frame_index then alpha=(i<(self.previous_frame or 0)) and 1 or f
+        elseif i==self.previous_frame and f<1 then alpha=i<self.frame_index and 1 or 1-f end
+        pic:Show(alpha>0)
+        if alpha>0 then pic:SetTextureColor(GetARGB(math.floor(255*alpha),215,215,215)) end
+    end
+    local from=(self.previous_frame or self.frame_index)-1
+    self.film_line:SetWndPos(vector2():set(804+56*(from+(self.frame_index-1-from)*f),674))
+    if f>=1 then self.fade_start=nil;self.film_drawn=self.frame_index end
+end
 function netcoop_login_wnd:PositionRoomControls()
     local browser_open = self.server_browser and self.server_browser.shown
     local overview = self.mode == "characters" and not self.room_view and not browser_open
-    local visible = overview and not self.room_theme
+    local visible = overview and not self.room_theme and not (self.quit_box and self.quit_box:IsShown())
     self.cordon_shade:Show(not self.room_theme and self.room_view=="character")
     self.flat_title:Show(visible)
+    self:Gallery(visible)
     self.flat_focus:Show(false)
     self.flat_hint:Show(false)
     if visible then
         if self.flat_language~=tr("enter_zone") then
             self.flat_language=tr("enter_zone")
+            for field,key in pairs({cap_email="email",cap_login="account_login",cap_pass="account_password",cap_pass2="password_repeat",cap_addr="server",cap_code="email_code",brand_help="cloud_help",register_tab="registration_tab",login_tab="login_tab",back_button="back"}) do
+                self[field]:TextControl():SetText(tr(key))
+            end
             for j,key in ipairs({"enter_zone","flat_account","settings","flat_quit"}) do
                 local text=tr(key):upper():gsub(".",function(c)
                     local v=c:byte()
@@ -380,7 +457,7 @@ function netcoop_login_wnd:PositionRoomControls()
             self.flat_hover, self.flat_keys = nil, false
             for i, button in ipairs(self.flat_buttons) do
                 local at = button:GetWndPos()
-                if p.x >= at.x and p.x < at.x+220 and p.y>=at.y and p.y<at.y+45 then self.flat_index = i; self.flat_hover = i; break end
+                if p.x >= at.x and p.x < at.x+205 and p.y>=at.y and p.y<at.y+36 then self.flat_index = i; self.flat_hover = i; break end
             end
         end
         self.flat_focus:Show(self.flat_hover ~= nil)
@@ -1212,6 +1289,7 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
 			return CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
 		end
 		if not self.room_theme and self.mode == "characters" and not self.room_view and not self:Busy() then
+            if dik == DIK_keys.DIK_R then play_click();self:NextFrame();return true end
             if dik == DIK_keys.DIK_UP or dik == DIK_keys.DIK_DOWN then
                 local delta = dik == DIK_keys.DIK_UP and -1 or 1
                 self.flat_hover, self.flat_keys = nil, true
@@ -1219,7 +1297,7 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
                 self:PositionRoomControls()
                 return true
             elseif dik == DIK_keys.DIK_F or dik == DIK_keys.DIK_RETURN or dik == DIK_keys.DIK_NUMPADENTER then
-                self.flat_actions[self.flat_index]()
+                play_click();self.flat_actions[self.flat_index]()
                 return true
             end
         end

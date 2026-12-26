@@ -980,6 +980,14 @@ function func_localization()
 		end
 	end
 end
+function lz138_switch()
+ local key="other/localization"
+ local val=curr_localization()=="rus" and "eng" or "rus"
+ opt_temp[key]=val
+ func_localization()
+ set(key,val)
+ opt_temp[key]=nil
+end
 function func_slot_hud()
 	if level.present() then
 		local val = opt_temp["video/hud/show_slots"]
@@ -1423,9 +1431,15 @@ function UIOptions:Update()
         end
     end
     if current ~= self.cordon_hot then
-        if self.cordon_hot then self.cordon_hot.light:Show(false) end
+        if self.cordon_hot then
+            self.cordon_hot.light:Show(false)
+            self.cordon_hot.caption:TextControl():SetTextColor(GetARGB(255,229,227,217))
+        end
         self.cordon_hot = current
-        if current then current.light:Show(true) end
+        if current then
+            current.light:Show(true)
+            current.caption:TextControl():SetTextColor(GetARGB(255,20,20,18))
+        end
     end
     -- Hack to simulate tracing method for TrackBar value changes. TODO: add callback support for CUITrackBar in engine, this is just silly
 	for id,e in pairs(self._Track) do
@@ -1601,6 +1615,7 @@ function UIOptions:Register_Cap(xml, handler, id, hint)
     light:Show(false)
     self.cordon_rows[id] = {area=handler,key=hint or id,light=light}
     self._Cap[id] = self.cordon:InitStatic("caption",handler)
+    self.cordon_rows[id].caption=self._Cap[id]
 	self._Cap[id]:TextControl():SetText( game.translate_string(opt_str .. (hint or id)) )
 	return self._Cap[id]:GetHeight()
 end
