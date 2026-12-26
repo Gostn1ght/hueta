@@ -82,7 +82,7 @@ struct CAI_Stalker:CGameObject{bool alive=true;std::string bone;bool g_Alive()co
  const std::string& aim_bone_id()const{return bone;}void aim_target(Fvector& p,const CGameObject* o){p=o->pos;p.y+=2;}};
 template<class T,class V>T smart_cast(V* p){return dynamic_cast<T>(p);}
 CActor* g_actor=nullptr;
-void aim_target(const char* bone,Fvector& p,const CGameObject* o){assert(std::string(bone)=="bip01_head");p=o->pos;p.y+=1.65f;}
+void aim_target(const char* bone,Fvector& p,const CGameObject* o){assert(std::string(bone)=="bip01_spine2");p=o->pos;p.y+=1.65f;}
 struct CSightManager{CAI_Stalker* m_object;bool aim_target(Fvector&,Fvector&,const CGameObject*)const;};
 ''' + method('src/xrGame/sight_manager_target.cpp','bool CSightManager::aim_target(') + r'''
 int main(){
