@@ -115,6 +115,8 @@ template<class T>using xr_vector=std::vector<T>;
 struct CInventoryOwner {virtual ~CInventoryOwner()=default;virtual void StopTalk(){}};
 struct CGameObject {virtual ~CGameObject()=default;bool destroyed=false;void DestroyObject(){destroyed=true;}};
 struct CActor:CGameObject,CInventoryOwner {bool alive=true;bool g_Alive()const{return alive;}bool IsTalking()const{return false;}CInventoryOwner* GetTalkPartner(){return nullptr;}};
+struct RelationRegistryFixture {void ClearRelations(u16){}};
+RelationRegistryFixture& RELATION_REGISTRY(){static RelationRegistryFixture r;return r;}
 template<class T,class P>T smart_cast(P* object){return dynamic_cast<T>(object);}
 struct xrClientData {};
 struct CSE_Abstract {u16 ID=7;xrClientData* owner=nullptr;std::vector<u16>children;};

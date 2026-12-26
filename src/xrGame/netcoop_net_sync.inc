@@ -78,10 +78,9 @@ void server_physics_update(xrServer* server)
 	if (ready_clients.empty()) return;
 	struct FootContact { Fvector position, direction; };
 	xr_vector<FootContact> feet;
-	feet.reserve(ready_clients.size());
-	for (const auto& client : ready_clients)
+	for (u32 n = 0; n < Level().Objects.o_count(); ++n)
 	{
-		CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(client.second));
+		CActor* actor = smart_cast<CActor*>(Level().Objects.o_get_by_iterator(n));
 		if (!actor || actor->ID() == 0 || !actor->g_Alive() || actor->getDestroy()) continue;
 		const u32 move = actor->MovingState();
 		if (!(move & (mcFwd | mcBack | mcLStrafe | mcRStrafe)) || (move & (mcJump | mcClimb))) continue;
@@ -129,7 +128,8 @@ void server_physics_update(xrServer* server)
 		for (const FootContact& foot : feet)
 		{
 			if (vehicle || projectile || barrel_pushed || (creature && server_corpse_dragging(object))) break;
-			if (holder->Position().distance_to_sqr(foot.position) > 16.f) continue;
+			Fvector coarse; coarse.sub(holder->Position(), foot.position);
+			if (coarse.square_magnitude() > 16.f) continue;
 			for (u16 i = 0; i < count; ++i)
 			{
 				CPhysicsElement* contact_element = holder->PPhysicsShell()->get_ElementByStoreOrder(i);
