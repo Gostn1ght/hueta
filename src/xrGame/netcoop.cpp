@@ -33,6 +33,7 @@
 #include "inventory_space.h"
 #include "xrMessages.h"
 #include "Level.h"
+#include "relation_registry.h"
 #include "Level_Bullet_Manager.h"
 #include "WeaponAmmo.h"
 #include "ParticlesObject.h"
