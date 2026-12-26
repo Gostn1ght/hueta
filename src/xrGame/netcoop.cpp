@@ -17,7 +17,10 @@
 #include <io.h>
 #include "netcoop_storage_policy.h"
 #include <wincrypt.h>
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <winhttp.h>
+#pragma comment(lib, "ws2_32.lib")
 #include <windns.h>
 #include "../3rd party/nlohmann/json.hpp"
 #include "netcoop_world_bridge_worker.h"
@@ -290,6 +293,7 @@ static void call_lua(LPCSTR function, bool ok, u8 role, LPCSTR message)
 
 #include "netcoop_client.inc"
 #include "netcoop_accounts.inc"
+namespace netcoop { static void server_discovery_update(xrServer* server); }
 #include "netcoop_auth.inc"
 #include "netcoop_events.inc"
 #include "netcoop_trade.inc"
@@ -301,4 +305,5 @@ static void call_lua(LPCSTR function, bool ok, u8 role, LPCSTR message)
 #include "netcoop_script_messages.inc"
 #include "netcoop_net_sync.inc"
 #include "netcoop_corpse_drag.inc"
+#include "netcoop_discovery.inc"
 #include "netcoop_rp_anims.inc"

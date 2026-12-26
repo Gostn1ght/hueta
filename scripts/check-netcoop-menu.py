@@ -729,7 +729,7 @@ label_ids={'st_netcoop_'+k for k in ['flat_account','enter_zone','server','setti
 translations={e.attrib['id'].encode('ascii'):e.findtext('text').encode('cp1251') for e in strings if e.attrib['id'] in label_ids}
 raw.globals()[b'game'][b'translate_string']=lambda key:translations.get(key,key)
 window=raw.eval(b'netcoop_login_wnd') (raw.table())
-for i,key in enumerate(['flat_account','enter_zone','server','settings','flat_quit'],1):
+for i,key in enumerate(['enter_zone','flat_account','settings','flat_quit'],1):
     label=window[b'flat_buttons'][i][b'text']
     assert label==translations[('st_netcoop_'+key).encode('ascii')]
     assert label.decode('cp1251').encode('cp1251')==label

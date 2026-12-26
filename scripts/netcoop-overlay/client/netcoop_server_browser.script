@@ -1,0 +1,418 @@
+-- Lost Zone: .lz Server Browser with automatic Radmin VPN / LAN / White-IP discovery,
+-- custom ".lz" domain addresses (hiding raw IPs from players), favorites and search.
+
+local ROWS = 8
+local FAV_FILE = "netcoop_favorites.txt"
+local REG_FILE = "netcoop_servers.txt"
+
+local favorites = {}
+local fav_loaded = false
+
+local function tr(key, fallback)
+	if game and game.translate_string then
+		local v = game.translate_string("st_netcoop_" .. key)
+		if v and v ~= ("st_netcoop_" .. key) then return v end
+	end
+	return fallback or key
+end
+
+local function app_path(name)
+	if getFS then
+		local ok, p = pcall(function() return getFS():update_path("$app_data_root$", name) end)
+		if ok and type(p) == "string" and p ~= "" then return p end
+	end
+	return nil
+end
+
+function load_favorites()
+	if fav_loaded then return favorites end
+	fav_loaded = true
+	favorites = {}
+	local p = app_path(FAV_FILE)
+	if not p then return favorites end
+	local f = io.open(p, "r")
+	if not f then return favorites end
+	for line in f:lines() do
+		local k = string.match(line or "", "^%s*(%S+)%s*$")
+		if k and k ~= "" then favorites[string.lower(k)] = true end
+	end
+	f:close()
+	return favorites
+end
+
+function save_favorites()
+	local p = app_path(FAV_FILE)
+	if not p then return end
+	local f = io.open(p, "w")
+	if not f then return end
+	for k, v in pairs(favorites) do
+		if v then f:write(k .. "\n") end
+	end
+	f:close()
+end
+
+function is_favorite(lz_addr)
+	load_favorites()
+	return lz_addr ~= nil and favorites[string.lower(lz_addr)] == true
+end
+
+function toggle_favorite(lz_addr)
+	if not lz_addr or lz_addr == "" then return false end
+	load_favorites()
+	local key = string.lower(lz_addr)
+	if favorites[key] then favorites[key] = nil else favorites[key] = true end
+	save_favorites()
+	return favorites[key] == true
+end
+
+function normalize_lz(raw, fallback)
+	local s = string.lower(string.match(raw or "", "^%s*(.-)%s*$") or "")
+	if s == "" then return fallback or "zone.lz" end
+	if not string.match(s, "%.lz$") then s = s .. ".lz" end
+	return s
+end
+
+local function infer_net_kind(endpoint)
+	local ip = string.match(endpoint or "", "^([^:]+)") or ""
+	if string.sub(ip, 1, 3) == "26." then return "radmin" end
+	if string.sub(ip, 1, 4) == "127." or string.sub(ip, 1, 8) == "192.168." or string.sub(ip, 1, 3) == "10." then return "local" end
+	return "white"
+end
+
+function build_seed_servers(current_ip, current_port)
+	local list = {}
+	local seen = {}
+	local function add(name, lz, endpoint, kind, players, max_players, ping, map)
+		if not endpoint or endpoint == "" then return end
+		local key = string.lower(endpoint)
+		if seen[key] then return end
+		seen[key] = true
+		list[#list + 1] = {
+			name = name,
+			lz = normalize_lz(lz),
+			endpoint = endpoint,
+			kind = kind or infer_net_kind(endpoint),
+			players = tonumber(players) or 0,
+			max_players = tonumber(max_players) or 64,
+			ping = tonumber(ping) or 0,
+			map = map or "l01_escape",
+		}
+	end
+
+	-- 1. Optional custom directory file (appdata/player/netcoop_servers.txt):
+	--    Format per line: Name|domain.lz|ip:port|white/radmin/local|max_players
+	local p = app_path(REG_FILE)
+	if p then
+		local f = io.open(p, "r")
+		if f then
+			for line in f:lines() do
+				local n, lz, ep, kind, mp = string.match(line or "", "^([^|]+)|([^|]+)|([^|]+)|([^|]*)|?(%d*)$")
+				if n and lz and ep then
+					add(n, lz, ep, (kind ~= "" and kind) or nil, 0, tonumber(mp) or 64, 0, "l01_escape")
+				end
+			end
+			f:close()
+		end
+	end
+
+	-- 2. Active configured server (hidden IP -> clean .lz alias)
+	if current_ip and current_ip ~= "" and current_port and current_port ~= "" then
+		local ep = current_ip .. ":" .. current_port
+		local kind = infer_net_kind(ep)
+		local lz = (kind == "radmin" and "radmin.lz") or (kind == "local" and "local.lz") or "main.lz"
+		local title = (kind == "radmin" and tr("srv_radmin_default", "Lost Zone | Radmin VPN"))
+			or (kind == "local" and tr("srv_local_default", "Lost Zone | Local"))
+			or tr("srv_main_default", "Lost Zone | Official #1")
+		add(title, lz, ep, kind, 0, 64, 0, "l01_escape")
+	end
+
+	return list, seen
+end
+
+function parse_discovered(raw_text, list, seen)
+	if not raw_text or raw_text == "" then return false end
+	local updated = false
+	for line in string.gmatch(raw_text, "[^\r\n]+") do
+		local name, lz, ep, pl, mp, ping, kind, map = string.match(
+			line, "^([^|]+)|([^|]+)|([^|]+)|(%d+)|(%d+)|(%d+)|([^|]+)|(.*)$"
+		)
+		if name and lz and ep then
+			local key = string.lower(ep)
+			local entry = {
+				name = name,
+				lz = normalize_lz(lz),
+				endpoint = ep,
+				kind = kind,
+				players = tonumber(pl) or 0,
+				max_players = tonumber(mp) or 64,
+				ping = tonumber(ping) or 1,
+				map = map or "l01_escape",
+				live = true,
+			}
+			if seen[key] then
+				for i = 1, #list do
+					if string.lower(list[i].endpoint) == key then
+						list[i] = entry
+						break
+					end
+				end
+			else
+				seen[key] = true
+				list[#list + 1] = entry
+			end
+			updated = true
+		end
+	end
+	return updated
+end
+
+function filter_servers(all_servers, tab, query)
+	load_favorites()
+	local q = string.lower(string.match(query or "", "^%s*(.-)%s*$") or "")
+	local out = {}
+	for i = 1, #all_servers do
+		local s = all_servers[i]
+		local ok = true
+		if tab == "fav" then ok = is_favorite(s.lz)
+		elseif tab == "radmin" then ok = (s.kind == "radmin" or s.kind == "local")
+		elseif tab == "white" then ok = (s.kind == "white") end
+		if ok and q ~= "" then
+			local nm = string.lower(s.name or "")
+			local lz = string.lower(s.lz or "")
+			if not string.find(nm, q, 1, true) and not string.find(lz, q, 1, true) then
+				ok = false
+			end
+		end
+		if ok then out[#out + 1] = s end
+	end
+	table.sort(out, function(a, b)
+		local fa, fb = is_favorite(a.lz), is_favorite(b.lz)
+		if fa ~= fb then return fa end
+		if (a.live and true or false) ~= (b.live and true or false) then return a.live == true end
+		return (a.name or "") < (b.name or "")
+	end)
+	return out
+end
+
+function resolve_lz_endpoint(all_servers, query)
+	local q = normalize_lz(query)
+	for i = 1, #all_servers do
+		if string.lower(all_servers[i].lz) == q then
+			return all_servers[i]
+		end
+	end
+	return nil
+end
+
+local function kind_badge(kind)
+	if kind == "radmin" then return "RADMIN" end
+	if kind == "local" then return "LAN" end
+	return "WHITE IP"
+end
+
+function create(owner, on_connect, on_close)
+	local xml = CScriptXmlInit()
+	xml:ParseFile("ui_netcoop_servers.xml")
+	local ui = {
+		owner = owner,
+		on_connect = on_connect,
+		on_close = on_close,
+		shown = false,
+		tab = "all",
+		page = 0,
+		selected_lz = nil,
+		all_servers = {},
+		seen = {},
+		filtered = {},
+		last_query = "",
+		widgets = {},
+	}
+	local function add_w(w) ui.widgets[#ui.widgets + 1] = w; return w end
+
+	ui.panel = add_w(xml:InitStatic("panel", owner))
+	ui.title = add_w(xml:InitStatic("title", owner))
+	ui.title:TextControl():SetText(tr("browser_title", "LOST ZONE  //  SERVERS"))
+	ui.status = add_w(xml:InitStatic("status", owner))
+
+	ui.tab_all = add_w(xml:Init3tButton("tab_all", owner)); ui.tab_all:TextControl():SetText(tr("browser_tab_all", "All"))
+	ui.tab_fav = add_w(xml:Init3tButton("tab_fav", owner)); ui.tab_fav:TextControl():SetText(tr("browser_tab_fav", "Favorites"))
+	ui.tab_radmin = add_w(xml:Init3tButton("tab_radmin", owner)); ui.tab_radmin:TextControl():SetText(tr("browser_tab_radmin", "Radmin VPN"))
+	ui.tab_white = add_w(xml:Init3tButton("tab_white", owner)); ui.tab_white:TextControl():SetText(tr("browser_tab_white", "Official"))
+	ui.btn_refresh = add_w(xml:Init3tButton("btn_refresh", owner)); ui.btn_refresh:TextControl():SetText(tr("browser_refresh", "Refresh"))
+
+	ui.cap_search = add_w(xml:InitStatic("cap_search", owner)); ui.cap_search:TextControl():SetText(tr("browser_search", "Search / .lz:"))
+	ui.input_search = add_w(xml:InitEditBox("input_search", owner))
+	ui.btn_clear = add_w(xml:Init3tButton("btn_clear_search", owner)); ui.btn_clear:TextControl():SetText(tr("browser_clear", "Clear"))
+
+	local hdrs = {
+		{"hdr_name", tr("browser_col_name", "SERVER")},
+		{"hdr_addr", tr("browser_col_addr", "ADDRESS (.LZ)")},
+		{"hdr_net", tr("browser_col_net", "NETWORK")},
+		{"hdr_players", tr("browser_col_players", "PLAYERS")},
+		{"hdr_ping", tr("browser_col_ping", "PING")},
+	}
+	for _, h in ipairs(hdrs) do
+		local st = add_w(xml:InitStatic(h[1], owner))
+		st:TextControl():SetText(h[2])
+	end
+
+	ui.rows = {}
+	for i = 0, ROWS - 1 do
+		local r = {
+			bg = add_w(xml:Init3tButton("row_" .. i, owner)),
+			fav = add_w(xml:Init3tButton("fav_" .. i, owner)),
+			name = add_w(xml:InitStatic("name_" .. i, owner)),
+			addr = add_w(xml:InitStatic("addr_" .. i, owner)),
+			net = add_w(xml:InitStatic("net_" .. i, owner)),
+			players = add_w(xml:InitStatic("players_" .. i, owner)),
+			ping = add_w(xml:InitStatic("ping_" .. i, owner)),
+		}
+		ui.rows[i + 1] = r
+		owner:Register(r.bg, "lz_srv_row_" .. i)
+		owner:Register(r.fav, "lz_srv_fav_" .. i)
+		owner:AddCallback("lz_srv_row_" .. i, ui_events.BUTTON_CLICKED, function() ui:SelectVisible(i + 1) end, owner)
+		owner:AddCallback("lz_srv_fav_" .. i, ui_events.BUTTON_CLICKED, function() ui:ToggleVisibleFav(i + 1) end, owner)
+	end
+
+	ui.selected_info = add_w(xml:InitStatic("selected_info", owner))
+	ui.btn_prev = add_w(xml:Init3tButton("btn_prev", owner))
+	ui.btn_next = add_w(xml:Init3tButton("btn_next", owner))
+	ui.btn_fav = add_w(xml:Init3tButton("btn_fav", owner)); ui.btn_fav:TextControl():SetText(tr("browser_fav_btn", "Favorite"))
+	ui.btn_connect = add_w(xml:Init3tButton("btn_connect", owner)); ui.btn_connect:TextControl():SetText(tr("browser_connect", "Connect"))
+	ui.btn_back = add_w(xml:Init3tButton("btn_back", owner)); ui.btn_back:TextControl():SetText(tr("back", "Back"))
+
+	local function bind(w, id, fn)
+		owner:Register(w, id)
+		owner:AddCallback(id, ui_events.BUTTON_CLICKED, fn, owner)
+	end
+	bind(ui.tab_all, "lz_srv_tab_all", function() ui:SetTab("all") end)
+	bind(ui.tab_fav, "lz_srv_tab_fav", function() ui:SetTab("fav") end)
+	bind(ui.tab_radmin, "lz_srv_tab_radmin", function() ui:SetTab("radmin") end)
+	bind(ui.tab_white, "lz_srv_tab_white", function() ui:SetTab("white") end)
+	bind(ui.btn_refresh, "lz_srv_refresh", function() ui:Refresh() end)
+	bind(ui.btn_clear, "lz_srv_clear", function() ui.input_search:SetText(""); ui:Rebuild() end)
+	bind(ui.btn_prev, "lz_srv_prev", function() if ui.page > 0 then ui.page = ui.page - 1; ui:Render() end end)
+	bind(ui.btn_next, "lz_srv_next", function() if (ui.page + 1) * ROWS < #ui.filtered then ui.page = ui.page + 1; ui:Render() end end)
+	bind(ui.btn_fav, "lz_srv_toggle_fav", function()
+		if ui.selected_lz then toggle_favorite(ui.selected_lz); ui:Rebuild() end
+	end)
+	bind(ui.btn_connect, "lz_srv_connect", function() ui:ConnectSelected() end)
+	bind(ui.btn_back, "lz_srv_back", function() ui:Hide() end)
+
+	function ui:Show(current_ip, current_port)
+		self.shown = true
+		self.page = 0
+		self.all_servers, self.seen = build_seed_servers(current_ip, current_port)
+		for i = 1, #self.widgets do self.widgets[i]:Show(true) end
+		self:Refresh()
+	end
+
+	function ui:Hide()
+		if not self.shown then return end
+		self.shown = false
+		for i = 1, #self.widgets do self.widgets[i]:Show(false) end
+		if self.on_close then self.on_close() end
+	end
+
+	function ui:SetTab(tab)
+		self.tab = tab
+		self.page = 0
+		self:Rebuild()
+	end
+
+	function ui:Refresh()
+		if netcoop_discover_start then pcall(netcoop_discover_start) end
+		self:Rebuild()
+	end
+
+	function ui:Update()
+		if not self.shown then return end
+		local q = self.input_search:GetText() or ""
+		local changed = (q ~= self.last_query)
+		if netcoop_discover_poll then
+			local ok, raw = pcall(netcoop_discover_poll)
+			if ok and raw and raw ~= "" and parse_discovered(raw, self.all_servers, self.seen) then
+				changed = true
+			end
+		end
+		if changed then
+			self.last_query = q
+			self:Rebuild()
+		end
+	end
+
+	function ui:Rebuild()
+		local q = self.input_search:GetText() or ""
+		self.last_query = q
+		self.filtered = filter_servers(self.all_servers, self.tab, q)
+		if self.page * ROWS >= #self.filtered then self.page = 0 end
+		local found = false
+		for i = 1, #self.filtered do
+			if self.filtered[i].lz == self.selected_lz then found = true; break end
+		end
+		if not found then
+			self.selected_lz = self.filtered[1] and self.filtered[1].lz or nil
+		end
+		self:Render()
+	end
+
+	function ui:Render()
+		if not self.shown then return end
+		self.status:TextControl():SetText(string.format("%s: %s", tr("browser_found", "Found"), tostring(#self.filtered)))
+		local sel_entry = nil
+		for i = 1, ROWS do
+			local r = self.rows[i]
+			local entry = self.filtered[self.page * ROWS + i]
+			if entry then
+				local is_sel = (entry.lz == self.selected_lz)
+				if is_sel then sel_entry = entry end
+				r.bg:Show(true); r.fav:Show(true); r.name:Show(true); r.addr:Show(true); r.net:Show(true); r.players:Show(true); r.ping:Show(true)
+				r.fav:TextControl():SetText(is_favorite(entry.lz) and "*" or "-")
+				r.name:TextControl():SetText((is_sel and "> " or "") .. entry.name)
+				r.addr:TextControl():SetText(entry.lz)
+				r.net:TextControl():SetText(kind_badge(entry.kind))
+				r.players:TextControl():SetText(tostring(entry.players) .. "/" .. tostring(entry.max_players))
+				r.ping:TextControl():SetText(entry.ping > 0 and (tostring(entry.ping) .. " ms") or "--")
+			else
+				r.bg:Show(false); r.fav:Show(false); r.name:Show(false); r.addr:Show(false); r.net:Show(false); r.players:Show(false); r.ping:Show(false)
+			end
+		end
+		if sel_entry then
+			self.selected_info:TextControl():SetText(sel_entry.name .. "   |   " .. sel_entry.lz)
+		else
+			self.selected_info:TextControl():SetText(tr("browser_empty", "No servers found"))
+		end
+	end
+
+	function ui:SelectVisible(idx)
+		local entry = self.filtered[self.page * ROWS + idx]
+		if not entry then return end
+		self.selected_lz = entry.lz
+		self:Render()
+	end
+
+	function ui:ToggleVisibleFav(idx)
+		local entry = self.filtered[self.page * ROWS + idx]
+		if not entry then return end
+		toggle_favorite(entry.lz)
+		self:Rebuild()
+	end
+
+	function ui:ConnectSelected()
+		local target = nil
+		for i = 1, #self.filtered do
+			if self.filtered[i].lz == self.selected_lz then target = self.filtered[i]; break end
+		end
+		if not target then
+			local q = self.input_search:GetText() or ""
+			if q ~= "" then target = resolve_lz_endpoint(self.all_servers, q) end
+		end
+		if not target then return end
+		self.shown = false
+		for i = 1, #self.widgets do self.widgets[i]:Show(false) end
+		if self.on_connect then self.on_connect(target) end
+	end
+
+	for i = 1, #ui.widgets do ui.widgets[i]:Show(false) end
+	return ui
+end

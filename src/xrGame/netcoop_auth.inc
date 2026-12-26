@@ -1143,6 +1143,7 @@ void server_frame_update(xrServer* server)
 		admission_departures_update(server);
 		destroy_pending_actors(server);
 		release_disconnected_sessions(server);
+		server_discovery_update(server);
 		characters_restore_update();
 	}
 	server_drop_config_cache();

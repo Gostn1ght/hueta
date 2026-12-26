@@ -1656,4 +1656,64 @@
 	<string id="ui_mm_lst_upq_ultra_performance">
 		<text>Ultra Performance (33%)</text>
 	</string>
+  <string id="st_netcoop_browser_title">
+    <text>LOST ZONE  //  SERVER BROWSER</text>
+  </string>
+  <string id="st_netcoop_browser_tab_all">
+    <text>All Servers</text>
+  </string>
+  <string id="st_netcoop_browser_tab_fav">
+    <text>Favorites</text>
+  </string>
+  <string id="st_netcoop_browser_tab_radmin">
+    <text>Radmin VPN</text>
+  </string>
+  <string id="st_netcoop_browser_tab_white">
+    <text>Official</text>
+  </string>
+  <string id="st_netcoop_browser_refresh">
+    <text>Refresh</text>
+  </string>
+  <string id="st_netcoop_browser_search">
+    <text>Search / .lz:</text>
+  </string>
+  <string id="st_netcoop_browser_clear">
+    <text>Clear</text>
+  </string>
+  <string id="st_netcoop_browser_col_name">
+    <text>SERVER NAME</text>
+  </string>
+  <string id="st_netcoop_browser_col_addr">
+    <text>ADDRESS (.LZ)</text>
+  </string>
+  <string id="st_netcoop_browser_col_net">
+    <text>NETWORK</text>
+  </string>
+  <string id="st_netcoop_browser_col_players">
+    <text>ONLINE</text>
+  </string>
+  <string id="st_netcoop_browser_col_ping">
+    <text>PING</text>
+  </string>
+  <string id="st_netcoop_browser_fav_btn">
+    <text>Favorite</text>
+  </string>
+  <string id="st_netcoop_browser_connect">
+    <text>Connect</text>
+  </string>
+  <string id="st_netcoop_browser_found">
+    <text>Found</text>
+  </string>
+  <string id="st_netcoop_browser_empty">
+    <text>No active servers found</text>
+  </string>
+  <string id="st_netcoop_srv_main_default">
+    <text>Lost Zone - Official #1</text>
+  </string>
+  <string id="st_netcoop_srv_radmin_default">
+    <text>Lost Zone - Radmin VPN</text>
+  </string>
+  <string id="st_netcoop_srv_local_default">
+    <text>Lost Zone - Local</text>
+  </string>
 </string_table>
