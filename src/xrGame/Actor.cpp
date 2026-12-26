@@ -960,6 +960,7 @@ static bool actor_collision_damage_local(CObject* initiator, CObject* contact = 
 
 void CActor::g_Physics(Fvector& _accel, float jump, float dt)
 {
+	netcoop::client_apply_pending_noclip(this);
 	if(m_netcoop_noclip) {
 		if(this==Level().CurrentControlEntity() && netcoop::pure_client()) {
 			auto held=[](EGameActions action) {for(int n=0;n<2;++n){const int dik=get_action_dik(action,n);if(dik && pInput->iGetAsyncKeyState(dik))return true;}return false;};
@@ -2233,7 +2234,8 @@ void CActor::shedule_Update(u32 DT)
 		}
 		else
 		{
-			if (m_pPersonWeLookingAt && pEntityAlive && pEntityAlive->g_Alive() && m_pPersonWeLookingAt->IsTalkEnabled())
+			if (m_pPersonWeLookingAt && pEntityAlive && pEntityAlive->g_Alive() && m_pPersonWeLookingAt->IsTalkEnabled() &&
+				!pEntityAlive->is_relation_enemy(this))
 			{
 				m_sDefaultObjAction = m_sCharacterUseAction;
 			}

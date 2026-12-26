@@ -412,6 +412,16 @@ function install()
 	local before_hit = _G.CActor__BeforeHitCallback
 	_G.CActor__BeforeHitCallback = function(actor, shit, bone_id)
 		if actor and netcoop_admin_god_enabled(actor:id()) then return false end
+		-- Authoritative Psy-Helmet protection against ALL telepathic hits
+		-- (Brain Scorcher, controllers, psy-fields) on dedicated server.
+		if actor and shit and shit.type == hit.telepatic then
+			if actor:object("good_psy_helmet") ~= nil then
+				shit.power = 0
+				return false
+			elseif actor:object("bad_psy_helmet") ~= nil then
+				shit.power = shit.power * 0.35
+			end
+		end
 		-- base-game's actor damage script zeroes the engine hit and takes health
 		-- from db.actor itself; on the server that did not reach the player
 		-- who was hit. The engine applies the hit (with armour) here.
@@ -422,6 +432,17 @@ function install()
 	-- (zzz_sim_squad_scripted_milpda.script:128 throws C++ exception when sim:actor() is unavailable).
 	if sim_squad_scripted and sim_squad_scripted.sim_squad_scripted and sim_squad_scripted.sim_squad_scripted.show then
 		sim_squad_scripted.sim_squad_scripted.show = function() end
+	end
+
+	-- Prevent wounded NPCs from dropping weapons onto the ground on dedicated server
+	-- (z_npc_wounded_animation_fix_mcm defaults handle_weapon to nil when ui_mcm is absent).
+	if z_npc_wounded_animation_fix_mcm then
+		local orig_get_mcm = z_npc_wounded_animation_fix_mcm.get_mcm_config
+		z_npc_wounded_animation_fix_mcm.get_mcm_config = function(key)
+			if key == "handle_weapon" then return 0 end
+			if type(orig_get_mcm) == "function" then return orig_get_mcm(key) end
+			return 0
+		end
 	end
 
 	printf("[Lost Zone] dedicated server compatibility layer installed")
@@ -512,6 +533,7 @@ function capture_character_state(actor)
         state.netcoop_admin = {
             god = netcoop_admin_god_enabled and netcoop_admin_god_enabled(id) or false,
             ammo = netcoop_admin_ammo_enabled and netcoop_admin_ammo_enabled(id) or false,
+            noclip = netcoop_admin_noclip_enabled and netcoop_admin_noclip_enabled(id) or false,
         }
         state.netcoop_faction = netcoop_factions and netcoop_factions.true_faction(actor) or nil
     end
@@ -553,6 +575,7 @@ function restore_character_state(actor, encoded, respawn, item_ids)
     local admin = not new_body and type(state.netcoop_admin) == "table" and state.netcoop_admin or {}
     if netcoop_admin_god_set then netcoop_admin_god_set(id, admin.god == true) end
     if netcoop_admin_ammo_set then netcoop_admin_ammo_set(id, admin.ammo == true) end
+    if netcoop_admin_noclip_set then netcoop_admin_noclip_set(id, admin.noclip == true) end
     restored_players[id] = false -- equipment placement has not been acknowledged yet
 end
 
@@ -569,6 +592,7 @@ function character_ready(actor, new_life)
         player_tasks[id] = task_manager.CRandomTask()
         if netcoop_admin_god_set then netcoop_admin_god_set(id, false) end
         if netcoop_admin_ammo_set then netcoop_admin_ammo_set(id, false) end
+        if netcoop_admin_noclip_set then netcoop_admin_noclip_set(id, false) end
     end
     if new_life and netcoop_factions and netcoop_factions.reset_life then
         if not netcoop_factions.reset_life(actor) then return false end
@@ -576,8 +600,11 @@ function character_ready(actor, new_life)
     restored_players[id], state_sent[id], first_seen[id] = true, nil, nil
     local god = netcoop_admin_god_enabled and netcoop_admin_god_enabled(id) or false
     local ammo = netcoop_admin_ammo_enabled and netcoop_admin_ammo_enabled(id) or false
+    local noclip = netcoop_admin_noclip_enabled and netcoop_admin_noclip_enabled(id) or false
     netcoop_send_to_actor(id, "netcoop_admin_state", (god and "1" or "0") .. "|" .. (ammo and "1" or "0"))
+    if noclip then netcoop_send_to_actor(id, "netcoop_noclip", "1") end
     if netcoop_factions and netcoop_factions.character_ready then netcoop_factions.character_ready(actor) end
+    if netcoop_radar_psy and netcoop_radar_psy.on_player_ready then pcall(netcoop_radar_psy.on_player_ready, actor) end
     if send_player_state then send_player_state(id) end
     if netcoop_survival then netcoop_survival.complete(actor) end
     return true
@@ -1274,10 +1301,18 @@ local function alert_camp_witnesses(victim, attacker)
 			local distance = npc:position():distance_to_sqr(vpos)
 			if distance < 13225 then -- 115m full camp/village awareness
 				on_squad_attacked(id, aid)
+				-- Do NOT call npc:set_relation(game_object.enemy, attacker) afterwards:
+				-- SetRelationType(enemy) overwrites personal goodwill to -1000 (right on the -999
+				-- threshold), so any +1 reputation/community bonus makes the NPC neutral on server!
 				if npc.force_set_goodwill then
-					pcall(npc.force_set_goodwill, npc, -2500, attacker)
+					pcall(npc.force_set_goodwill, npc, -5000, attacker)
 				end
-				npc:set_relation(game_object.enemy, attacker)
+				if npc.make_object_visible_somewhen then
+					pcall(npc.make_object_visible_somewhen, npc, attacker)
+				end
+				if npc.enable_memory_object then
+					pcall(npc.enable_memory_object, npc, attacker, true)
+				end
 			end
 		end
 	end

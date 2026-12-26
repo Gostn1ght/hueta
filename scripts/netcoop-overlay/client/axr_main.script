@@ -441,6 +441,9 @@ function on_game_start()
 		end
 	end
 	if is_pure_client then
+		if netcoop_client_compat and netcoop_client_compat.disable_client_item_mutators then
+			pcall(netcoop_client_compat.disable_client_item_mutators)
+		end
 		pure_client_started = true
 	end
 end

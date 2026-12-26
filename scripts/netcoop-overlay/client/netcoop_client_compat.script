@@ -1191,7 +1191,7 @@ function on_script_message(channel, data)
 				local npc = level.object_by_id(tonumber(sid))
 				if npc and npc:alive() then
 					if npc.force_set_goodwill then pcall(npc.force_set_goodwill, npc, -5000, db.actor) end
-					if npc.set_relation then pcall(npc.set_relation, npc, game_object.enemy, db.actor) end
+					if npc.set_goodwill then pcall(npc.set_goodwill, npc, -3000, db.actor) end
 				end
 			end
 		end
@@ -2070,7 +2070,28 @@ function on_level_reconnect()
 	campfires_near_update()
 end
 
+-- Neutralize client-side GAMMA item mutators that drop money_* or ammo during
+-- CActor::net_Spawn (GE_OWNERSHIP_TAKE) before actor_on_first_update runs.
+function disable_client_item_mutators()
+	if item_money then
+		if UnregisterScriptCallback then
+			if item_money.actor_on_item_take then pcall(UnregisterScriptCallback, "actor_on_item_take", item_money.actor_on_item_take) end
+			if item_money.actor_on_item_use then pcall(UnregisterScriptCallback, "actor_on_item_use", item_money.actor_on_item_use) end
+		end
+		item_money.actor_on_item_take = function() end
+		item_money.actor_on_item_use = function() end
+	end
+	if item_weapon then
+		if UnregisterScriptCallback then
+			if item_weapon.ammo_aggregation then pcall(UnregisterScriptCallback, "actor_on_item_take", item_weapon.ammo_aggregation) end
+		end
+		item_weapon.ammo_aggregation = function() end
+		item_weapon.ammo_aggregation_full = function() end
+	end
+end
+
 function on_game_start()
+	disable_client_item_mutators()
 	install_inventory_keybind_guard()
 	reset_stale_ui(true, true)
 	admin_callbacks_installed = false

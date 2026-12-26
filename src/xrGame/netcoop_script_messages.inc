@@ -4,6 +4,17 @@
 // ---------------------------------------------------------------------------
 // server Lua -> client Lua messages
 // ---------------------------------------------------------------------------
+static int s_client_pending_noclip = -1;
+
+void client_apply_pending_noclip(CActor* actor)
+{
+	if (s_client_pending_noclip < 0 || !actor || !pure_client() || !g_pGameLevel) return;
+	if (actor != Level().CurrentControlEntity()) return;
+	const bool want = client_admin_authorized() && s_client_pending_noclip == 1;
+	s_client_pending_noclip = -1;
+	actor->netcoop_set_noclip(want);
+}
+
 struct CollectLoggedIn
 {
 	xr_vector<ClientID>* ids;
@@ -69,8 +80,10 @@ void client_on_script(NET_Packet& P)
 		return;
 	}
 	if(!xr_strcmp(channel,"netcoop_noclip")) {
+		const bool want = client_admin_authorized() && !xr_strcmp(data,"1");
 		CActor* actor=smart_cast<CActor*>(Level().CurrentControlEntity());
-		if(actor)actor->netcoop_set_noclip(client_admin_authorized() && !xr_strcmp(data,"1"));
+		if(actor) { actor->netcoop_set_noclip(want); s_client_pending_noclip = -1; }
+		else s_client_pending_noclip = want ? 1 : 0;
 		return;
 	}
 	if (!xr_strcmp(channel, "netcoop_actor_faction"))
@@ -105,6 +118,7 @@ void client_on_script(NET_Packet& P)
 		if (!admin) {
 			psActorFlags.set(AF_GODMODE, FALSE);
 			psActorFlags.set(AF_UNLIMITEDAMMO, FALSE);
+			s_client_pending_noclip = -1;
 			if(CActor* actor=smart_cast<CActor*>(Level().CurrentControlEntity()))actor->netcoop_set_noclip(false);
 		}
 		// The admin's debug/spawn menu keys were registered only at login

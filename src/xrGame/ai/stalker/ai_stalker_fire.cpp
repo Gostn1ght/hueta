@@ -227,9 +227,37 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 				if (weapon_shot_effector().IsActive())
 					D = weapon_shot_effector_direction(D);
 				Center(P);
-				P.mad(D, .5f);
+				float forward_offset = .5f;
+				if (const CEntityAlive* enemy = memory().enemy().selected())
+				{
+					const float edist = P.distance_to(enemy->Position());
+					if (edist < 2.5f)
+						forward_offset = _max(0.05f, _min(.5f, (edist - .6f) * .25f));
+				}
+				P.mad(D, forward_offset);
 				P.y += .50f;
 				VERIFY(!fis_zero(D.square_magnitude()));
+			}
+
+			if (g_dedicated_server)
+			{
+				const CEntityAlive* enemy = memory().enemy().selected();
+				if (enemy && enemy->g_Alive())
+				{
+					Fvector target_pt;
+					enemy->Center(target_pt);
+					const float edist = P.distance_to(target_pt);
+					if (edist > 0.1f && edist <= 6.f && (edist <= 3.5f || memory().visual().visible_now(enemy)))
+					{
+						Fvector to_enemy;
+						to_enemy.sub(target_pt, P);
+						if (!fis_zero(to_enemy.square_magnitude()))
+						{
+							to_enemy.normalize();
+							D = weapon_shot_effector().IsActive() ? weapon_shot_effector_direction(to_enemy) : to_enemy;
+						}
+					}
+				}
 			}
 
 			if (sniper_fire_mode())
@@ -458,7 +486,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
 			const float range = witness->Position().distance_to(Position());
 			if (range > 30.f || (range > 8.f && !witness->memory().visual().visible_now(this) &&
 				!witness->memory().visual().visible_now(player_attacker))) continue;
-			RELATION_REGISTRY().ForceSetGoodwill(witness->ID(), player_attacker->ID(), -1000);
+			RELATION_REGISTRY().ForceSetGoodwill(witness->ID(), player_attacker->ID(), -5000);
 			::luabind::functor<void> notify;
 			if (ai().script_engine().functor("netcoop_server_compat.on_squad_attacked", notify))
 				notify(witness->ID(), player_attacker->ID());

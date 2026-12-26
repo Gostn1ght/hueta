@@ -478,6 +478,18 @@ void CScriptGameObject::DropItem(CScriptGameObject* pItem)
 		return;
 	}
 
+	// Lost Zone: living stalkers must never drop their weapon onto the ground via script
+	// (e.g. GAMMA wounded-animation scripts); stow to ruck so they stay armed when healed.
+	if (netcoop::enabled() && !netcoop::pure_client())
+	{
+		CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
+		if (stalker && stalker->g_Alive() && smart_cast<CWeapon*>(item))
+		{
+			stalker->inventory().Ruck(item);
+			return;
+		}
+	}
+
 	NET_Packet P;
 	CGameObject::u_EventGen(P, GE_OWNERSHIP_REJECT, object().ID());
 	P.w_u16(pItem->object().ID());

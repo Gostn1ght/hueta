@@ -1,9 +1,92 @@
 -- Lost Zone: Client-side Psy-Helmet immunity, Sakharov purchase dialog integration,
 -- and Brain Scorcher (l10u_bunker) two-way antennas switch prompt/interaction.
 
+local PSY_MAPS = {
+	l10_radar = 1.0,
+	l10u_bunker = 0.85,
+	l10_red_forest = 0.35,
+	l10_limansk = 0.25,
+	l11_pripyat = 0.30,
+}
+
+local PSY_PP_ID = 2042
 local radar_active = true
 local last_use_tg = 0
+local last_fx_tg = 0
 local sakharov_hooked = false
+local pp_active = false
+local hud_active = false
+local snd_left = nil
+local snd_right = nil
+
+local function stop_psy_fx()
+	if pp_active and level and level.remove_pp_effector then
+		pcall(level.remove_pp_effector, PSY_PP_ID)
+		pp_active = false
+	end
+	if hud_active and get_hud then
+		local hud = get_hud()
+		if hud and hud:GetCustomStatic("cs_psy_danger") then
+			pcall(hud.RemoveCustomStatic, hud, "cs_psy_danger")
+		end
+		hud_active = false
+	end
+	if snd_left and snd_left:playing() then pcall(snd_left.stop, snd_left) end
+	if snd_right and snd_right:playing() then pcall(snd_right.stop, snd_right) end
+end
+
+local function update_psy_fx()
+	local tg = time_global and time_global() or 0
+	if tg < last_fx_tg + 350 then return end
+	last_fx_tg = tg
+	if not (db.actor and db.actor:alive() and radar_active) then
+		stop_psy_fx()
+		return
+	end
+	local lname = level and level.name and level.name() or ""
+	local strength = PSY_MAPS[lname]
+	if not strength then
+		stop_psy_fx()
+		return
+	end
+	if db.actor:object("good_psy_helmet") ~= nil then
+		stop_psy_fx()
+		return
+	end
+	local factor = strength * (db.actor:object("bad_psy_helmet") ~= nil and 0.35 or 1.0)
+	if not pp_active and level and level.add_pp_effector then
+		pcall(level.add_pp_effector, "psy_antenna.ppe", PSY_PP_ID, true)
+		pp_active = true
+	end
+	if pp_active and level and level.set_pp_effector_factor then
+		pcall(level.set_pp_effector_factor, PSY_PP_ID, math.min(0.85, factor * 0.75))
+	end
+	if get_hud then
+		local hud = get_hud()
+		if hud and not hud:GetCustomStatic("cs_psy_danger") then
+			pcall(hud.AddCustomStatic, hud, "cs_psy_danger", true)
+			hud_active = true
+		end
+	end
+	if sound_object then
+		if not snd_left then
+			local ok, s = pcall(sound_object, "anomaly\\brain_scorcher_l")
+			if ok then snd_left = s end
+		end
+		if not snd_right then
+			local ok, s = pcall(sound_object, "anomaly\\brain_scorcher_r")
+			if ok then snd_right = s end
+		end
+		if snd_left and not snd_left:playing() then
+			pcall(snd_left.play, snd_left, db.actor, 0, sound_object.s2d + sound_object.looped)
+		end
+		if snd_right and not snd_right:playing() then
+			pcall(snd_right.play, snd_right, db.actor, 0, sound_object.s2d + sound_object.looped)
+		end
+		if snd_left then snd_left.volume = math.min(0.75, factor * 0.65) end
+		if snd_right then snd_right.volume = math.min(0.75, factor * 0.65) end
+	end
+end
 
 function is_radar_active()
 	return radar_active
@@ -11,6 +94,7 @@ end
 
 function on_state(data)
 	radar_active = (tostring(data) ~= "0")
+	if not radar_active then stop_psy_fx() end
 	if db.actor then
 		if radar_active then
 			if db.actor:has_info("bar_deactivate_radar_done") then
@@ -97,5 +181,7 @@ function on_game_start()
 	if not (netcoop_pure_client and netcoop_pure_client()) then return end
 	RegisterScriptCallback("actor_on_first_update", hook_sakharov_dialogs)
 	RegisterScriptCallback("actor_on_before_hit", on_before_hit)
+	RegisterScriptCallback("actor_on_update", update_psy_fx)
+	RegisterScriptCallback("actor_on_net_destroy", stop_psy_fx)
 	RegisterScriptCallback("on_key_press", on_key_press)
 end

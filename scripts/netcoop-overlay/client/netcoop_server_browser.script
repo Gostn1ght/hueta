@@ -177,7 +177,7 @@ function filter_servers(all_servers, tab, query)
 	local out = {}
 	for i = 1, #all_servers do
 		local s = all_servers[i]
-		local ok=s.kind~="local" and infer_net_kind(s.endpoint)~="local" and (tab~="fav" or is_favorite(s.lz))
+		local ok = (tab ~= "fav" or is_favorite(s.lz))
         if ok and q ~= "" then
 			local nm = string.lower(s.name or "")
 			local lz = string.lower(s.lz or "")
@@ -252,14 +252,32 @@ local function world_directory()
     return worlds
 end
 
+local function parse_host_port(ep)
+    if type(ep) ~= "string" then return nil, nil end
+    local ip, port = ep:match("^(%d+%.%d+%.%d+%.%d+):(%d+)$")
+    return ip, tonumber(port)
+end
+
+local function is_cluster_port(port)
+    return port and port >= 1267 and port <= 1420
+end
+
+local function base_world_name(name)
+    local s = tostring(name or "Lost Zone")
+    s = s:gsub("%s*%[[^%]]+%]%s*$", "")
+    s = s:gsub("%s*%(%s*l%d+[%w_]*%s*%)%s*$", "")
+    s = s:gsub("%s*%-%s*l%d+[%w_]*%s*$", "")
+    s = s:gsub("^%s+", ""):gsub("%s+$", "")
+    return s ~= "" and s or "Lost Zone"
+end
+
 function world_rows(servers,directory)
-    local rows,seen={},{}
+    local rows,seen,counted={},{},{}
+    directory = directory or {}
     for _,source in ipairs(servers) do
-        local world=directory[source.endpoint]
-        if not world then
-            source.uid="endpoint:"..source.endpoint
-            rows[#rows+1]=source
-        else
+        local ep = source.endpoint or ""
+        local world = directory[ep]
+        if world then
             local row=seen[world.id]
             if not row then
                 row={uid="world:"..world.id,name=world.name,lz=world.lz,endpoint=world.entry,
@@ -270,7 +288,59 @@ function world_rows(servers,directory)
             if source.no_reply then row.no_reply=true end
             if source.live then
                 row.live=true
-                if source.ping>0 and (row.ping==0 or source.ping<row.ping) then row.ping=source.ping end
+                if (source.ping or 0)>0 and (row.ping==0 or source.ping<row.ping) then row.ping=source.ping end
+            end
+        else
+            local ip, port = parse_host_port(ep)
+            if ip and is_cluster_port(port) then
+                local wid = "host:" .. ip
+                local row = seen[wid]
+                if not row then
+                    row = {
+                        uid = wid,
+                        name = base_world_name(source.name),
+                        lz = source.lz,
+                        endpoint = ep,
+                        _entry_port = port,
+                        kind = source.kind or infer_net_kind(ep),
+                        ping = source.ping or 0,
+                        players = 0,
+                        max_players = source.max_players or 64,
+                        live = source.live == true,
+                        no_reply = source.no_reply == true,
+                    }
+                    seen[wid] = row
+                    rows[#rows + 1] = row
+                else
+                    -- Prefer primary entry port 1277 (Cordon), otherwise lowest cluster port
+                    local prefer = (port == 1277 and row._entry_port ~= 1277)
+                        or (row._entry_port ~= 1277 and port < row._entry_port)
+                    if prefer then
+                        row.endpoint = ep
+                        row._entry_port = port
+                        row.lz = source.lz or row.lz
+                        row.name = base_world_name(source.name)
+                        row.kind = source.kind or infer_net_kind(ep)
+                    end
+                    if (source.max_players or 0) > (row.max_players or 0) then
+                        row.max_players = source.max_players
+                    end
+                end
+                local ckey = wid .. "|" .. ep
+                if not counted[ckey] then
+                    counted[ckey] = true
+                    row.players = (row.players or 0) + (source.players or 0)
+                end
+                if source.no_reply then row.no_reply = true end
+                if source.live then
+                    row.live = true
+                    if (source.ping or 0) > 0 and (row.ping == 0 or source.ping < row.ping) then
+                        row.ping = source.ping
+                    end
+                end
+            else
+                source.uid="endpoint:"..ep
+                rows[#rows+1]=source
             end
         end
     end
@@ -325,7 +395,6 @@ function create(owner, on_connect, on_close)
 	for _, h in ipairs(hdrs) do
 		local st = add_w(xml:InitStatic(h[1], owner))
 		st:TextControl():SetText(h[2]);ui.headers[h[1]]=st
-        if h[1]=="hdr_addr" then ui.addr_caption=st end
 	end
 
 	local function decor(id)
@@ -334,15 +403,9 @@ function create(owner, on_connect, on_close)
         return item
     end
     ui.page_num=decor("page_num")
-    ui.fields={scene=decor("v9_scene"),reply=decor("reply"),rule=decor("signal_rule")}
-    for _,k in ipairs({"domain","network","population","latency","cap_network","cap_population","cap_latency"}) do
-        ui.fields[k]=decor(k)
-    end
+    ui.reply=decor("reply")
     ui.signal={}
     for j=1,4 do ui.signal[j]=decor("signal_"..(j-1)) end
-    ui.fields.cap_network:TextControl():SetText(tr("browser_col_net","Network"))
-    ui.fields.cap_population:TextControl():SetText(tr("browser_col_players","Players"))
-    ui.fields.cap_latency:TextControl():SetText(tr("browser_col_ping","Ping"))
     ui.rows = {}
 	for i = 0, ROWS - 1 do
 		local r = {
@@ -366,7 +429,6 @@ function create(owner, on_connect, on_close)
 	ui.empty_state = add_w(xml:InitStatic("empty_state", owner))
     ui.empty_state:Enable(false)
     ui.empty_state:TextControl():SetText(tr("browser_empty","No servers found"))
-    ui.selected_info = add_w(xml:InitStatic("selected_info", owner))
 	ui.btn_prev = add_w(xml:Init3tButton("btn_prev", owner))
 	ui.btn_next = add_w(xml:Init3tButton("btn_next", owner))
 	ui.btn_fav = add_w(xml:Init3tButton("btn_fav", owner)); ui.btn_fav:TextControl():SetText(tr("browser_fav_btn", "Favorite"))
@@ -397,9 +459,6 @@ function create(owner, on_connect, on_close)
         end
         for field,k in pairs({hdr_name="name",hdr_addr="addr",hdr_net="net",hdr_players="players",hdr_ping="ping"}) do
             self.headers[field]:TextControl():SetText(tr("browser_col_"..k))
-        end
-        for field,k in pairs({cap_network="net",cap_population="players",cap_latency="ping"}) do
-            self.fields[field]:TextControl():SetText(tr("browser_col_"..k))
         end
 		self.shown = true
 		self.page = 0
@@ -448,9 +507,6 @@ function create(owner, on_connect, on_close)
 	end
 
 	function ui:Rebuild()
-        for _, name in ipairs({"all","fav"}) do
-            self.tab_marks[name]:Show(self.tab == name)
-        end
 		local q = self.input_search:GetText() or ""
 		self.last_query = q
 		self.world_list=filter_servers(world_rows(self.all_servers,self.worlds or {}),"all","")
@@ -467,7 +523,8 @@ function create(owner, on_connect, on_close)
 	end
 
 	function ui:Render()
-		if not self.shown then return end
+        if not self.shown then return end
+        for name,mark in pairs(self.tab_marks) do mark:Show(self.tab==name) end
 		self.status:TextControl():SetText(string.format("%s: %s", tr("browser_found", "Found"), tostring(#self.filtered)))
 		local sel_entry = nil
         local first = self.filtered[self.page * ROWS+1]
@@ -491,7 +548,7 @@ function create(owner, on_connect, on_close)
                 local starred=is_favorite(entry.lz)
                 r.star:Show(not starred)
                 r.saved:Show(starred)
-				r.name:TextControl():SetText(entry.name)
+				r.name:TextControl():SetText(#entry.name>38 and string.sub(entry.name,1,35).."..." or entry.name)
 				r.addr:TextControl():SetText(entry.lz)
 				r.net:TextControl():SetText(kind_badge(entry.kind))
 				r.players:TextControl():SetText(entry.unknown_count and "--" or (tostring(entry.players) .. "/" .. tostring(entry.max_players)))
@@ -506,26 +563,19 @@ function create(owner, on_connect, on_close)
         self.btn_next:Show(self.page+1<pages)
         self.btn_fav:Show(sel_entry~=nil)
         self.btn_connect:Show(sel_entry~=nil or resolve_lz_endpoint(self.filtered,self.input_search:GetText() or "")~=nil and self.input_search:GetText()~="")
-        for _,w in pairs(self.fields) do w:Show(sel_entry~=nil) end
+        self.reply:Show(sel_entry~=nil)
         local ping=sel_entry and sel_entry.ping or 0
         local bars=ping<=0 and 0 or ping<60 and 4 or ping<110 and 3 or ping<180 and 2 or 1
         for j,w in ipairs(self.signal) do w:Show(j<=bars) end
-        self.addr_caption:Show(sel_entry~=nil)
+
         self.empty_state:Show(#self.filtered == 0)
         if sel_entry then
-			self.fields.reply:TextControl():SetText(not sel_entry.live and sel_entry.no_reply and (ru and string.char(205,229,242,32,238,242,226,229,242,224) or "No reply") or sel_entry.live and (ru and string.char(209,229,240,226,229,240,32,238,242,226,229,242,232,235) or "Server responded") or (ru and string.char(192,228,240,229,241,32,241,238,245,240,224,237,184,237) or "Saved address"))
-            self.fields.network:TextControl():SetText(kind_badge(sel_entry.kind))
-            self.fields.domain:TextControl():SetText(sel_entry.lz)
-            self.fields.population:TextControl():SetText(sel_entry.unknown_count and "--" or (sel_entry.players.." / "..sel_entry.max_players))
-            self.fields.latency:TextControl():SetText(ping>0 and (ping.." ms") or "--")
-            self.selected_info:TextControl():SetText(sel_entry.name)
+			self.reply:TextControl():SetText(not sel_entry.live and sel_entry.no_reply and (ru and string.char(205,229,242,32,238,242,226,229,242,224) or "No reply") or sel_entry.live and (ru and string.char(209,229,240,226,229,240,32,238,242,226,229,242,232,235) or "Server responded") or (ru and string.char(192,228,240,229,241,32,241,238,245,240,224,237,184,237) or "Saved address"))
             local fav=tr("browser_fav_btn","Favorite")
             if is_favorite(sel_entry.lz) then
                 fav=string.find(fav,"[\192-\255]") and string.char(211,225,240,224,242,252,32,232,231,32,232,231,225,240,224,237,237,238,227,238) or "Remove favorite"
             end
             self.btn_fav:TextControl():SetText(fav)
-		else
-			self.selected_info:TextControl():SetText("")
 		end
 	end
 

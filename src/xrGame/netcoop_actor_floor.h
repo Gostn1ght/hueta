@@ -16,22 +16,22 @@ constexpr float contact_tolerance=.03f;
 // Empty space, stairs/open drops, passable foliage, convex terrain crests and
 // upward travel stay unchanged. Correction lifts Y only: X/Z never snap back.
 template<class Trace>
-bool clip(Point from, Point target, Point& output, Trace trace)
+bool clip(Point from, Point target, Point& output, Trace trace, float max_probe = .9f, bool allow_non_drop = false)
 {
 	output=target;
 	// Small downward steps accumulate too: skipping each 1-4 mm movement
 	// eventually puts the ray origin below the surface before any large step.
 	const float drop=from.y-target.y;
-	if (!valid(from)||!valid(target)||drop<.00001f) return false;
+	if (!valid(from)||!valid(target)||(!allow_non_drop && drop<.00001f)) return false;
 	const float dx=target.x-from.x, dz=target.z-from.z;
 	const float horiz=std::sqrt(dx*dx+dz*dz);
 	Point start, end;
-	if (horiz>.001f) {
+	if (horiz>.001f || allow_non_drop) {
 		// Any horizontal traversal (walking, slopes, curbs, hitch catch-up):
 		// a chord from origin to target slices through intermediate bumps.
 		// Probe vertically at the destination from a waist-safe clearance
-		// (<= 0.9 m so overhead roofs/bridges never trigger).
-		const float head=std::min(drop+.05f,.9f);
+		// (<= 0.9 m normally so overhead roofs/bridges never trigger; up to max_probe on ACK snaps).
+		const float head=std::min(std::max(drop, 0.f)+(allow_non_drop ? .5f : .05f),max_probe);
 		start={target.x,target.y+head,target.z};
 	} else {
 		start={from.x,from.y+contact_tolerance+.02f,from.z};

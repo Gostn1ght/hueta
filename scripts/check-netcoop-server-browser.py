@@ -23,8 +23,17 @@ with TemporaryDirectory() as tmp:
         local favs = filter_servers(list, 'fav', '')
         assert(#favs == 1 and favs[1].lz == 'clan-rp.lz', 'favorites tab')
         assert(#filter_servers(list,'all','')==3)
-        local lan={{kind='local',endpoint='26.4.4.4:5446'},{kind='white',endpoint='192.168.10.5:5446'},{endpoint='[::1]:5446'},{endpoint='127.0.0.1:5446'}}
-        assert(#filter_servers(lan,'all','')==0)
+        local lan={{name='Local World',lz='local.lz',kind='local',endpoint='127.0.0.1:1277',live=true,players=2,max_players=64},{name='LAN World',lz='lan.lz',kind='local',endpoint='192.168.10.5:1277',live=true,players=1,max_players=64}}
+        assert(#filter_servers(lan,'all','')==2, 'local and LAN servers must be visible in All tab')
+        local cluster = {
+            {name='Lost Zone [l02_garbage]',lz='radmin-1325.lz',endpoint='26.10.20.30:1325',kind='radmin',live=true,players=3,max_players=64,ping=20},
+            {name='Lost Zone [l01_escape]',lz='radmin.lz',endpoint='26.10.20.30:1277',kind='radmin',live=true,players=5,max_players=64,ping=12},
+            {name='Lost Zone [l10_radar]',lz='radmin-1371.lz',endpoint='26.10.20.30:1371',kind='radmin',live=true,players=2,max_players=64,ping=18},
+        }
+        local auto_world = world_rows(cluster, {})
+        assert(#auto_world == 1, 'cluster ports on same host auto-group into one World row')
+        assert(auto_world[1].endpoint == '26.10.20.30:1277', 'entry prefers port 1277')
+        assert(auto_world[1].players == 10 and auto_world[1].ping == 12, 'sums players and keeps best ping')
         local master={id='one',entry='26.1.1.1:5446',name='Lost Zone Test',lz='world.lz'}
         local grouped=world_rows({{endpoint='a'},{endpoint='b'}},{a=master,b=master})
         assert(#grouped==1 and grouped[1].name==master.name)

@@ -1248,12 +1248,27 @@ function network_window()
 	windows.network = windows.network or pdanet_network()
 	return windows.network
 end
+local function needs_access_gate()
+	local n = net()
+	if n.check_idle_lock then n.check_idle_lock() end
+	local v = n.slot_device or {}
+	local setup = (n.locked ~= true) and (n.foreign ~= true) and (v.uid ~= nil) and (v.own == true) and (v.lock == false) and (n.has_lock ~= true)
+	return setup or n.locked == true or (n.foreign == true and not v.hacked)
+end
 function install_navigation_routes()
 	if not network_tab then return end
 	if pda.set_active_subdialog == navigation_setter and pda.resolve_subdialog == navigation_resolver then return end
 	local original = pda.set_active_subdialog
 	local resolve = pda.resolve_subdialog
 	navigation_resolver = function(section)
+		if needs_access_gate() then
+			local view = network_window()
+			refresh_access(view)
+			local menu = ActorMenu and ActorMenu.get_pda_menu and ActorMenu.get_pda_menu() or nil
+			local tabs = menu and menu:GetTabControl()
+			if tabs and tabs:GetActiveId() ~= network_tab then tabs:SetActiveTab(network_tab) end
+			return network_tab
+		end
 		for index, entry in ipairs(network_sections) do
 			if entry[3] == section then
 				network_window():Select(index)
@@ -1266,6 +1281,14 @@ function install_navigation_routes()
 		return resolve and resolve(section) or section
 	end
 	navigation_setter = function(section)
+		if needs_access_gate() then
+			local view = network_window()
+			refresh_access(view)
+			local menu = ActorMenu and ActorMenu.get_pda_menu and ActorMenu.get_pda_menu() or nil
+			local tabs = menu and menu:GetTabControl()
+			if tabs and tabs:GetActiveId() ~= network_tab then tabs:SetActiveTab(network_tab) end
+			return view
+		end
 		if section == network_tab then return network_window() end
 		for index, entry in ipairs(network_sections) do
 			if entry[3] == section then

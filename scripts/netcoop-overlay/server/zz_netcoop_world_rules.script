@@ -89,7 +89,9 @@ local function respawn_once(original, smart, ...)
             -- This section filled once already: it looks full to GAMMA now.
             if (totals[k] or 0) >= section_limit(smart, params) then
                 held[k] = current.num
-                current.num = 1000000
+                -- Keep within u8 range (<= 255) so STATE_Write w_u8 never overflows
+                -- if an exception or save occurs during smart_terrain respawn.
+                current.num = 250
             end
         end
     end

@@ -108,6 +108,7 @@ bool netcoop::actor_floor_clip(CActor* actor,const Fvector& from,const Fvector& 
 {
 	output=target;
 	if (!enabled()||!g_pGameLevel||!actor) return false;
+	const bool is_ack = phase && !xr_strcmp(phase, "ack");
 	netcoop_actor_floor::Point clipped;
 	const bool blocked=netcoop_actor_floor::clip({from.x,from.y,from.z},{target.x,target.y,target.z},clipped,
 		[&](netcoop_actor_floor::Point a,netcoop_actor_floor::Point b,netcoop_actor_floor::Hit& result) {
@@ -127,7 +128,7 @@ bool netcoop::actor_floor_clip(CActor* actor,const Fvector& from,const Fvector& 
 				return true;
 			}
 			return false;
-		});
+		}, is_ack ? 4.0f : .9f, is_ack);
 	if(!blocked)return false;
 	output.set(clipped.x,clipped.y,clipped.z);
 	static xr_map<u16,u32> last_log;const u32 now=real_time_ms();u32& last=last_log[actor->ID()];
@@ -217,14 +218,21 @@ void CActor::net_ImportInputAck(NET_Packet& P)
 	if (m_prediction_error <= ignore_error)
 		return;
 
-	// Converge over a few ACKs without visible jumps; snap only on large errors.
+	// Converge over a few ACKs without visible jumps; snap directly to auth_pos on large errors
+	// so slope height differences never push the player under terrain.
 	Fvector shift;
-	shift.set(error);
-	if (m_prediction_error < snap_error)
-		shift.mul(0.1f);
-
 	Fvector corrected;
-	corrected.add(Position(), shift);
+	if (m_prediction_error >= snap_error)
+	{
+		corrected.set(auth_pos);
+		shift.sub(corrected, Position());
+	}
+	else
+	{
+		shift.set(error);
+		shift.mul(0.1f);
+		corrected.add(Position(), shift);
+	}
 	if (!m_netcoop_noclip) {
 		Fvector safe;
 		if (netcoop::actor_floor_clip(this,Position(),corrected,safe,"ack")) {corrected=safe;shift.sub(corrected,Position());}
@@ -671,14 +679,13 @@ void CActor::netcoop_follow_owner(NET_Packet& P)
 		const float allowed_h = _min((m_netcoop_noclip ? 64.f:12.f) * dt + 1.f, m_netcoop_move_budget);
 		const float allowed_up = (m_netcoop_noclip ? 64.f:8.f) * dt + 1.f;
 		const bool limited = horizontal > allowed_h || delta.y > allowed_up;
-		if (horizontal > allowed_h)
-		{
-			const float k = allowed_h / horizontal;
-			delta.x *= k;
-			delta.z *= k;
-		}
-		if (delta.y > allowed_up)
-			delta.y = allowed_up;
+		float scale = 1.f;
+		if (horizontal > allowed_h && horizontal > EPS_S)
+			scale = _min(scale, allowed_h / horizontal);
+		if (delta.y > allowed_up && delta.y > EPS_S)
+			scale = _min(scale, allowed_up / delta.y);
+		if (scale < 1.f)
+			delta.mul(scale);
 		m_netcoop_move_budget = _max(0.f, m_netcoop_move_budget - _sqrt(delta.x * delta.x + delta.z * delta.z));
 		if (limited)
 			netcoop::metric_owner_step_rejected(position.distance_to(Position()));

@@ -354,6 +354,8 @@ void CSightAction::predict_object_position(bool use_exact_position)
 	if (std::find(objects.begin(), objects.end(), m_object_to_look) == objects.end())
 	{
 		m_vector3d = m_object->sight().object_position();
+		VERIFY(_valid(m_vector3d));
+		execute_position(m_object->eye_matrix.c);
 		return;
 	}
 
@@ -362,8 +364,9 @@ void CSightAction::predict_object_position(bool use_exact_position)
 	else
 		m_vector3d = m_object->sight().object_position();
 
+	const float dist_to_target = m_object->Position().distance_to(m_vector3d);
 	u32 const count = m_object_to_look->ps_Size();
-	if (count > 1)
+	if (count > 1 && dist_to_target > 2.5f)
 	{
 		CObject::SavedPosition const current_position = m_object_to_look->ps_Element(count - 1);
 		VERIFY(Device.dwTimeGlobal >= current_position.dwTime);
@@ -380,7 +383,8 @@ void CSightAction::predict_object_position(bool use_exact_position)
 				offset.y = 0.f;
 				Fvector const velocity = Fvector(offset).div(
 					float(current_position.dwTime - previous_position.dwTime) / 1000.f);
-				float const predict_time = m_object->aim_predict_time(); //*Device.fTimeDelta;
+				const float close_scale = _min(1.f, (dist_to_target - 2.5f) / 4.f);
+				float const predict_time = m_object->aim_predict_time() * close_scale;
 				m_vector3d.mad(velocity, predict_time);
 			}
 		}

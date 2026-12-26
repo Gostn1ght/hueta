@@ -57,7 +57,7 @@ bool CSightManager::aim_target(Fvector& my_position, Fvector& aim_target, const 
 	const CActor* player = smart_cast<const CActor*>(object);
 	if (g_actor == object || (player && player->g_Alive()))
 	{
-		::aim_target("bip01_head", aim_target, object);
+		::aim_target("bip01_spine2", aim_target, object);
 		return (true);
 	}
 
@@ -65,7 +65,7 @@ bool CSightManager::aim_target(Fvector& my_position, Fvector& aim_target, const 
 	{
 		if (stalker->g_Alive())
 		{
-			::aim_target("bip01_head", aim_target, object);
+			::aim_target("bip01_spine2", aim_target, object);
 			return (true);
 		}
 	}

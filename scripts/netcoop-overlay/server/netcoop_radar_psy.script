@@ -75,6 +75,20 @@ local function sync_info_and_broadcast(active)
 	local changed = (radar_active ~= active) or (not broadcasted_once)
 	radar_active = active
 	broadcasted_once = true
+	-- On dedicated server db.actor is nil; update ALife actor (id 0) info portion directly
+	-- so smarts, sound zones, and world logic see bar_deactivate_radar_done!
+	local sim = alife and alife() or nil
+	if sim then
+		if active then
+			if sim.has_info and sim:has_info(0, "bar_deactivate_radar_done") then
+				pcall(sim.disable_info, sim, 0, "bar_deactivate_radar_done")
+			end
+		else
+			if sim.has_info and not sim:has_info(0, "bar_deactivate_radar_done") then
+				pcall(sim.give_info, sim, 0, "bar_deactivate_radar_done")
+			end
+		end
+	end
 	if db.actor then
 		if active then
 			if db.actor:has_info("bar_deactivate_radar_done") then
@@ -98,6 +112,12 @@ local function sync_info_and_broadcast(active)
 		end
 		printf("[Lost Zone][radar] brain_scorcher active=%s on level=%s", tostring(active), tostring(level and level.name and level.name() or "?"))
 	end
+end
+
+function on_player_ready(actor)
+	if not (actor and netcoop_send_to_actor) then return end
+	local payload = radar_active and "1" or "0"
+	pcall(netcoop_send_to_actor, actor:id(), "radar_state", payload)
 end
 
 local function poll_cluster_state()
@@ -277,10 +297,21 @@ local function radar_raid_tick(tg)
 	if not (SIMBOARD and SIMBOARD.squads and SIMBOARD.smarts_by_names) then return end
 
 	local expedition_count = 0
+	local sim = alife and alife() or nil
+	local gg = game_graph and game_graph() or nil
 	for sq_id, _ in pairs(SIMBOARD.squads) do
 		local sq = alife_object and alife_object(sq_id) or nil
 		if sq and sq.player_id and RADAR_BLOCKED_FACTIONS[sq.player_id] then
-			expedition_count = expedition_count + 1
+			local on_radar = true
+			if sim and gg and sq.m_game_vertex_id then
+				local ok_v, v = pcall(gg.vertex, gg, sq.m_game_vertex_id)
+				if ok_v and v then
+					on_radar = (sim:level_name(v:level_id()) == "l10_radar")
+				end
+			end
+			if on_radar then
+				expedition_count = expedition_count + 1
+			end
 		end
 	end
 	if expedition_count >= 6 then return end
@@ -311,14 +342,54 @@ local function radar_raid_tick(tg)
 end
 
 -- Block non-Monolith/non-Zombie human squads on Radar while antennas are active.
-local function on_smart_try_respawn(smart, section, flags)
+-- smart_terrain.script:1644 sends 2 args: (smart, flags) where flags.disabled = true blocks respawn.
+local function on_smart_try_respawn(smart, flags)
 	if not radar_active then return end
+	if type(flags) ~= "table" then return end
 	local lname = level and level.name and level.name() or ""
 	if lname ~= "l10_radar" and lname ~= "l10u_bunker" then return end
-	if not (section and ini_sys and ini_sys:section_exist(section)) then return end
-	local fac = ini_sys:r_string_ex(section, "faction") or ""
-	if RADAR_BLOCKED_FACTIONS[fac] then
-		if type(flags) == "table" then flags.ret_value = false end
+	if not (smart and type(smart.respawn_params) == "table" and ini_sys) then return end
+	local all_blocked = true
+	local any_section = false
+	for _, params in pairs(smart.respawn_params) do
+		local squads = params and params.squads
+		if type(squads) == "table" then
+			for _, sec in ipairs(squads) do
+				if type(sec) == "string" and ini_sys:section_exist(sec) then
+					any_section = true
+					local fac = ini_sys:r_string_ex(sec, "faction") or ""
+					if not RADAR_BLOCKED_FACTIONS[fac] then
+						all_blocked = false
+						break
+					end
+				end
+			end
+		end
+		if not all_blocked then break end
+	end
+	if any_section and all_blocked then
+		flags.disabled = true
+	end
+end
+
+-- Patch Sakharov's server-side dialogs_yantar psy-helmet dialog functions (real Anomaly names)
+-- so 500k/850k RU price and Ecologist goodwill requirement work natively in NPC dialogue.
+local function hook_sakharov_dialogs()
+	if not dialogs_yantar then return end
+	local function check_helmet(cost, req_gw, sec)
+		local a = db.actor
+		if not a then return false end
+		if a:object(sec) then return false end
+		local gw = relation_registry and relation_registry.community_goodwill and relation_registry.community_goodwill("ecolog", a:id()) or 0
+		return a:money() >= cost and gw >= req_gw
+	end
+	dialogs_yantar.actor_can_afford_bad_psi_helmet = function() return check_helmet(BAD_HELMET_COST, BAD_HELMET_GOODWILL, "bad_psy_helmet") end
+	dialogs_yantar.actor_can_afford_good_psi_helmet = function() return check_helmet(GOOD_HELMET_COST, GOOD_HELMET_GOODWILL, "good_psy_helmet") end
+	dialogs_yantar.give_player_bad_psi_helmet = function()
+		if db.actor then command_buy_psy_helmet(db.actor, "bad") end
+	end
+	dialogs_yantar.give_player_good_psi_helmet = function()
+		if db.actor then command_buy_psy_helmet(db.actor, "good") end
 	end
 end
 
@@ -349,6 +420,7 @@ end
 
 function on_game_start()
 	if netcoop_pure_client and netcoop_pure_client() then return end
+	hook_sakharov_dialogs()
 	if AddUniqueCall and not tick_registered then
 		tick_registered = true
 		AddUniqueCall(server_tick)
