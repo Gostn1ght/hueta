@@ -32,7 +32,7 @@ with TemporaryDirectory() as tmp:
         }
         local auto_world = world_rows(cluster, {})
         assert(#auto_world == 1, 'cluster ports on same host auto-group into one World row')
-        assert(auto_world[1].endpoint == '26.10.20.30:1277', 'entry prefers port 1277')
+        assert(auto_world[1].endpoint == '26.10.20.30:5446', 'entry routes through World Master port 5446')
         assert(auto_world[1].players == 10 and auto_world[1].ping == 12, 'sums players and keeps best ping')
         local master={id='one',entry='26.1.1.1:5446',name='Lost Zone Test',lz='world.lz'}
         local grouped=world_rows({{endpoint='a'},{endpoint='b'}},{a=master,b=master})

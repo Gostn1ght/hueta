@@ -259,7 +259,7 @@ local function parse_host_port(ep)
 end
 
 local function is_cluster_port(port)
-    return port and port >= 1267 and port <= 1420
+    return port and (port == 5446 or (port >= 1267 and port <= 1420))
 end
 
 local function base_world_name(name)
@@ -294,15 +294,16 @@ function world_rows(servers,directory)
             local ip, port = parse_host_port(ep)
             if ip and is_cluster_port(port) then
                 local wid = "host:" .. ip
+                local master_ep = ip .. ":5446"
                 local row = seen[wid]
                 if not row then
                     row = {
                         uid = wid,
                         name = base_world_name(source.name),
                         lz = source.lz,
-                        endpoint = ep,
+                        endpoint = master_ep,
                         _entry_port = port,
-                        kind = source.kind or infer_net_kind(ep),
+                        kind = source.kind or infer_net_kind(master_ep),
                         ping = source.ping or 0,
                         players = 0,
                         max_players = source.max_players or 64,
@@ -312,15 +313,14 @@ function world_rows(servers,directory)
                     seen[wid] = row
                     rows[#rows + 1] = row
                 else
-                    -- Prefer primary entry port 1277 (Cordon), otherwise lowest cluster port
-                    local prefer = (port == 1277 and row._entry_port ~= 1277)
-                        or (row._entry_port ~= 1277 and port < row._entry_port)
+                    -- Prefer master (5446) or primary location (1277) metadata; always connect via Master 5446.
+                    local prefer = (port == 5446 and row._entry_port ~= 5446)
+                        or (row._entry_port ~= 5446 and port == 1277 and row._entry_port ~= 1277)
                     if prefer then
-                        row.endpoint = ep
                         row._entry_port = port
                         row.lz = source.lz or row.lz
                         row.name = base_world_name(source.name)
-                        row.kind = source.kind or infer_net_kind(ep)
+                        row.kind = source.kind or infer_net_kind(master_ep)
                     end
                     if (source.max_players or 0) > (row.max_players or 0) then
                         row.max_players = source.max_players

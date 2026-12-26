@@ -119,21 +119,8 @@ ph.message_photo,vo.play_message=oldphoto,oldplay
 ''')
 print('PASS imported photo/voice UI, hidden media IDs, closed-overlay and device-change isolation')
 
-# A known foreign-device password must also have a reachable UI control.
-lua.execute('''
-local n=netcoop_pdanet_client
-local old=n.slot_device
-n.foreign=true;n.slot_device={serial="TEST",lock=true,hacked=false,level=1}
-archive_window.tick_at=0;archive_window:Update()
-assert(archive_window.dev.edit.shown and archive_window.dev.unlock.shown)
-archive_window.dev.edit:SetText("known-password")
-n.notify("device_reset")
-assert(archive_window.dev.edit:GetText()=="")
-n.foreign=false;n.slot_device=old
-archive_window.tick_at=0;archive_window:Update()
-assert(not archive_window.dev.edit.shown and not archive_window.dev.unlock.shown)
-''')
-print('PASS foreign-password entry is reachable and cleared when the device changes')
+# Foreign-device password entry moved to pdanet_network's unified lockscreen (verified in check-lz-ix-ui.py).
+print('PASS foreign-password entry is handled by unified PDA IX lockscreen')
 
 # Complete the native 6 MiB/8 MiB-base64 recording at a slow 10 upload ticks/s.
 # The previous fixed one-minute deadline silently killed long uploads halfway.

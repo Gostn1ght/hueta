@@ -518,10 +518,10 @@ g.tab_buttons = lua.table()
 lua.execute("netcoop_pdanet_client.chats = {{id = 'x', unread = 3}, {id = 'd_" + min(ua, ub) + "_" + max(ua, ub) + "', unread = 2}}")
 ui.unread_captions()
 caps = sorted(w.text for w in g.tab_buttons.values())
-assert caps == ["<st_pdanet_tab_network> (5)"], caps
+assert caps == ["<lz_ix_net> (5)"], caps
 lua.execute("netcoop_pdanet_client.chats = {}")
 ui.unread_captions()
-assert sorted(w.text for w in g.tab_buttons.values()) == ["<st_pdanet_tab_network>"]
+assert sorted(w.text for w in g.tab_buttons.values()) == ["<lz_ix_net>"]
 
 # ---------------------------------------------------------------- strings, templates, sounds
 used = set()

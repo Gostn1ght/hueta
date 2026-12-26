@@ -114,8 +114,14 @@ static void server_discovery_update(xrServer* server)
 
 		const xr_string srv_name = disc_param("-lz_server_name=", "Lost Zone");
 		const xr_string lz_domain = disc_param("-lz_domain=", "zone.lz");
-		const u16 port = disc_server_port();
-		xr_string map_name = (g_pGameLevel && Level().name().size()) ? xr_string(Level().name().c_str()) : xr_string("l01_escape");
+		u16 port = disc_server_port();
+		// Cluster location servers (ports 1267..1420) advertise the World Master entry port (5446)
+		// so players always discover and join ONE unified World via Master instead of individual maps.
+		const bool is_cluster_loc = (port >= 1267 && port <= 1420);
+		if (is_cluster_loc) port = 5446;
+		xr_string map_name = is_cluster_loc
+			? xr_string("world")
+			: ((g_pGameLevel && Level().name().size()) ? xr_string(Level().name().c_str()) : xr_string("l01_escape"));
 		disc_sanitize(map_name, 32);
 
 		char reply[384];
