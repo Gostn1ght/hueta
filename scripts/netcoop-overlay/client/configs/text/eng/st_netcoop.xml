@@ -1656,7 +1656,4 @@
 	<string id="ui_mm_lst_upq_ultra_performance">
 		<text>Ultra Performance (33%)</text>
 	</string>
-	<string id="st_netcoop_dead_title">
-		<text>YOU DIED</text>
-	</string>
 </string_table>

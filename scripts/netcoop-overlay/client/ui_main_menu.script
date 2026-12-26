@@ -44,41 +44,15 @@ function main_menu:InitControls()
     local xml						= CScriptXmlInit()
     xml:ParseFile					("ui_netcoop_main.xml")
 
-    local in_game = level.present()
-    self.background = xml:InitStatic("background", self)
-    if in_game then
-        -- In-game pause menu: no full-screen background; sleek semi-transparent S.T.A.L.K.E.R. panel slightly right of center.
-        if self.background and self.background.Show then self.background:Show(false) end
-        if CUIStatic then
-            self.pause_panel = CUIStatic()
-            if self.pause_panel.SetWndRect then self.pause_panel:SetWndRect(Frect():set(574, 218, 860, 520)) end
-            if self.pause_panel.InitTexture then self.pause_panel:InitTexture("ui_icons_PDA_dialog_frame") end
-            if self.pause_panel.SetStretchTexture then self.pause_panel:SetStretchTexture(true) end
-            if self.pause_panel.SetTextureColor and GetARGB then self.pause_panel:SetTextureColor(GetARGB(175, 255, 255, 255)) end
-            if self.AttachChild then self:AttachChild(self.pause_panel) end
-
-            self.pause_title = CUIStatic()
-            if self.pause_title.SetWndRect then self.pause_title:SetWndRect(Frect():set(594, 232, 840, 266)) end
-            local tc = self.pause_title.TextControl and self.pause_title:TextControl()
-            if tc then
-                if tc.SetText then tc:SetText("LOST ZONE") end
-                if tc.SetFont and GetFontGraffiti32Russian then tc:SetFont(GetFontGraffiti32Russian()) end
-                if tc.SetTextColor and GetARGB then tc:SetTextColor(GetARGB(255, 221, 204, 177)) end
-                if tc.SetTextAlignment then tc:SetTextAlignment(2) end
-            end
-            if self.AttachChild then self:AttachChild(self.pause_title) end
-        end
-    end
+    xml:InitStatic					("background", self)
     self.menu_buttons = {}
-    local names = in_game and {"btn_ret", "btn_options", "btn_mcm", "btn_quit_to_mm", "btn_quit"}
+    local names = level.present() and {"btn_ret", "btn_options", "btn_mcm", "btn_quit_to_mm", "btn_quit"}
         or {"btn_newgame", "btn_options", "btn_mcm", "btn_quit"}
-    local btn_x = in_game and 594 or 64
-    local btn_y0 = in_game and 286 or 294
     local row = 0
     for _, name in ipairs(names) do
         if name ~= "btn_mcm" then
             local button = xml:Init3tButton("online_" .. name, self)
-            button:SetWndPos(vector2():set(btn_x, btn_y0 + row * 48))
+            button:SetWndPos(vector2():set(64, 294 + row * 48))
             self:Register(button, name)
             self.menu_buttons[#self.menu_buttons + 1] = button
             row = row + 1
