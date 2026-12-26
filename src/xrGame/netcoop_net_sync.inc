@@ -1139,6 +1139,31 @@ bool script_admin_ammo_set(u16 actor_id, bool value)
 	return true;
 }
 
+bool script_admin_noclip_enabled(u16 actor_id)
+{
+	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
+	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
+	return actor && actor->m_netcoop_noclip;
+}
+
+bool script_admin_noclip_set(u16 actor_id, bool value)
+{
+	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
+	FindActorOwner find; find.actor_id = actor_id;
+	auto* client = static_cast<xrClientData*>(Level().Server->FindClient(find));
+	auto* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
+	if (!client || client->netcoop_role != role_admin || !actor || !actor->g_Alive() || (value && actor->netcoop_seated()))
+		return false;
+	actor->netcoop_set_noclip(value);
+	return true;
+}
+
+void server_actor_admin_clear(u16 actor_id)
+{
+	s_admin_god_actors.erase(actor_id);
+	s_admin_ammo_actors.erase(actor_id);
+}
+
 bool script_admin_teleport(u16 actor_id, const Fvector& position)
 {
 	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server || !_valid(position)) return false;
@@ -1168,37 +1193,6 @@ bool script_admin_teleport(u16 actor_id, const Fvector& position)
 	return true;
 }
 
-static xr_set<u16> s_admin_noclip_actors;
-
-bool script_admin_noclip_enabled(u16 actor_id)
-{
-	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
-	if (s_admin_noclip_actors.find(actor_id) != s_admin_noclip_actors.end()) return true;
-	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
-	return actor && actor->m_netcoop_noclip;
-}
-
-bool script_admin_noclip_set(u16 actor_id, bool value)
-{
-	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
-	FindActorOwner find; find.actor_id = actor_id;
-	auto* client = static_cast<xrClientData*>(Level().Server->FindClient(find));
-	auto* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
-	if (!client || client->netcoop_role != role_admin || !actor || !actor->g_Alive() || (value && actor->netcoop_seated()))
-		return false;
-	actor->netcoop_set_noclip(value);
-	if (value) s_admin_noclip_actors.insert(actor_id);
-	else s_admin_noclip_actors.erase(actor_id);
-	return true;
-}
-
-void server_actor_admin_clear(u16 actor_id)
-{
-	s_admin_god_actors.erase(actor_id);
-	s_admin_ammo_actors.erase(actor_id);
-	s_admin_noclip_actors.erase(actor_id);
-}
-
 bool script_admin_noclip(u16 actor_id, bool value)
 {
 	if(!enabled() || pure_client() || !g_pGameLevel || !Level().Server)return false;
@@ -1207,8 +1201,6 @@ bool script_admin_noclip(u16 actor_id, bool value)
 	auto* actor=smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
 	if(!client || client->netcoop_role!=role_admin || !actor || !actor->g_Alive() || actor->netcoop_seated() || !server_character_accepts(client,M_NETANOMALY_CMD))return false;
 	actor->netcoop_set_noclip(value);
-	if (value) s_admin_noclip_actors.insert(actor_id);
-	else s_admin_noclip_actors.erase(actor_id);
 	script_send_to_actor(actor_id,"netcoop_noclip",value ? "1":"0");
 	Msg("[diag][admin] actor=%u noclip=%u",actor_id,u32(value));
 	return true;
