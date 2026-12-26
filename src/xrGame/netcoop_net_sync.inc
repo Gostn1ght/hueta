@@ -133,7 +133,7 @@ void server_physics_update(xrServer* server)
 			for (u16 i = 0; i < count; ++i)
 			{
 				CPhysicsElement* contact_element = holder->PPhysicsShell()->get_ElementByStoreOrder(i);
-				CPHSynchronize* sync_item = holder->PHGetSyncItem(i);
+				auto* sync_item = holder->PHGetSyncItem(i);
 				if (!contact_element || !sync_item || contact_element->isFixed()) continue;
 				SPHNetState body; sync_item->get_State(body);
 				Fvector gap; gap.sub(body.position, foot.position);
@@ -165,7 +165,7 @@ void server_physics_update(xrServer* server)
 					{
                     barrel_pushed=barrel;
 						const u16 part = creature ? j : i;
-						CPHSynchronize* part_sync = holder->PHGetSyncItem(part);
+						auto* part_sync = holder->PHGetSyncItem(part);
 						CPhysicsElement* element = holder->PPhysicsShell()->get_ElementByStoreOrder(part);
 						if (!part_sync || !element) continue;
 						SPHNetState state; part_sync->get_State(state);
@@ -190,7 +190,7 @@ void server_physics_update(xrServer* server)
 			// CCustomRocket, not CMissile; all projectiles keep their ballistics.
 			for (u16 i = 0; i < count; ++i)
 			{
-				CPHSynchronize* sync_item = holder->PHGetSyncItem(i);
+				auto* sync_item = holder->PHGetSyncItem(i);
 				CPhysicsElement* elem = holder->PPhysicsShell()->get_ElementByStoreOrder(i);
 				if (!sync_item || !elem) continue;
 				SPHNetState state; sync_item->get_State(state);
