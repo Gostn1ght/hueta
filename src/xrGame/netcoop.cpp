@@ -293,7 +293,7 @@ static void call_lua(LPCSTR function, bool ok, u8 role, LPCSTR message)
 
 #include "netcoop_client.inc"
 #include "netcoop_accounts.inc"
-namespace netcoop { static void server_discovery_update(xrServer* server); }
+static void server_discovery_update(xrServer* server);
 #include "netcoop_auth.inc"
 #include "netcoop_events.inc"
 #include "netcoop_trade.inc"
