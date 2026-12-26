@@ -1291,7 +1291,7 @@ local function witnessed_enemy(npc, enemy)
 		squad_attackers[npc:id()] = nil
 		return false
 	end
-	return (not enemy or enemy:id() == event.id) and npc:position():distance_to_sqr(attacker:position()) < 16900
+	return (not enemy or enemy:id() == event.id) and npc:position():distance_to_sqr(attacker:position()) < 3600
 end
 
 local function install_squad_witnesses()
