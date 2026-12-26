@@ -2,9 +2,8 @@
 <w>
   <background x="0" y="0" width="1024" height="768" stretch="1">
     <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_campfire</texture>
-    <auto_static x="0" y="0" width="1024" height="768" stretch="1">
-      <texture r="0" g="0" b="0" a="22">ui\netcoop_menu_solid</texture>
-    </auto_static>
+    <auto_static stretch="1" x="0" y="0" width="1024" height="768"><texture>ui\lz141_home</texture></auto_static>
+
   </background>
   <title x="56" y="130" width="195" height="99" stretch="1">
     <texture>ui\lz_cordon_logo</texture>
@@ -66,16 +65,16 @@
       <t r="0" g="0" b="0" a="0" />
     </text_color>
   </quit>
-  <shade stretch="1" x="0" y="0" width="1024" height="768">
-    <texture a="151">ui\lz_cordon_fade</texture>
-  </shade>
-<film x="804" y="588" width="169" height="88" stretch="1"><texture>ui\lz138_view1</texture></film>
-<film_line x="804" y="674" width="56" height="2" stretch="1"><texture>ui\lz_cordon_stroke</texture></film_line>
+  <shade stretch="1" x="0" y="0" width="1024" height="768"><texture x="0" y="0" width="640" height="360">ui\lz141_blur</texture><auto_static stretch="1" x="0" y="0" width="1024" height="768"><texture>ui\lz141_panel</texture></auto_static>
+</shade>
+<film x="775" y="568" width="198" height="104" stretch="1"><texture>ui\lz138_view1</texture></film>
+<film_line x="775" y="674" width="66" height="2" stretch="1"><texture>ui\lz_cordon_stroke</texture></film_line>
 <short_rule x="761" y="693" width="211" height="1" stretch="1"><texture>ui\lz_cordon_rule</texture></short_rule>
-<next_frame x="804" y="588" width="169" height="88"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></next_frame>
+<next_frame x="775" y="568" width="198" height="104"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></next_frame>
 <next_hint x="857" y="702" width="116" height="34"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></next_hint>
 <go_hint x="56" y="702" width="68" height="34"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></go_hint>
 <language x="137" y="702" width="70" height="34"><sound_t>ui\lz138_click</sound_t><text font="letterica16" align="c" vert_align="c"/><text_color><e r="224" g="219" b="205"/><h r="242" g="185" b="107"/><t r="255" g="245" b="212"/></text_color></language>
 <v9_f stretch="1" x="34" y="706" width="21" height="26"><texture>ui\lz_cordon_ink</texture><text align="c" vert_align="c" r="19" g="18" b="15" font="letterica16"/></v9_f>
 <v9_r stretch="1" x="836" y="706" width="21" height="26"><texture>ui\lz_cordon_ink</texture><text align="c" vert_align="c" r="19" g="18" b="15" font="letterica16"/></v9_r>
+<word stretch="1" x="0" y="0" width="205" height="36"><texture>ui\lz141_en1</texture></word>
 </w>

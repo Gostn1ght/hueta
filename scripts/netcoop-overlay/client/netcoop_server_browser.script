@@ -299,7 +299,7 @@ function create(owner, on_connect, on_close)
 	ui.panel = add_w(xml:InitStatic("panel", owner))
 	ui.title = add_w(xml:InitStatic("title", owner))
 	local ru=string.find(tr("browser_title",""),"[\192-\255]")
-    ui.title:TextControl():SetText(ru and string.char(194,206,201,210,200,32,194,32,199,206,205,211) or "ENTER THE ZONE")
+    ui.title:InitTexture(ru and "ui\\lz141_ru7" or "ui\\lz141_en7")
 	ui.status = add_w(xml:InitStatic("status", owner))
 
 	ui.tab_marks = {}
@@ -391,7 +391,7 @@ function create(owner, on_connect, on_close)
 
 	function ui:Show(current_ip, current_port)
         ru=string.find(tr("browser_title",""),"[\192-\255]")
-        self.title:TextControl():SetText(ru and string.char(194,206,201,210,200,32,194,32,199,206,205,211) or "ENTER THE ZONE")
+        self.title:InitTexture(ru and "ui\\lz141_ru7" or "ui\\lz141_en7")
         for field,k in pairs({tab_all="browser_tab_all",tab_fav="browser_tab_fav",btn_refresh="browser_refresh",cap_search="browser_search",btn_clear="browser_clear",btn_connect="browser_connect",btn_back="back",empty_state="browser_empty"}) do
             self[field]:TextControl():SetText(tr(k))
         end

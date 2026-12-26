@@ -1322,13 +1322,15 @@ function UIOptions:InitControls()
     self.cordon = skin
     self.cordon_nav = {}
     self.cordon_rows = {}
+    self.first_row=nil
+    self.active_row=nil
     self.cordon_hot = nil
 	
 	self.background 			= skin:InitStatic("background", self)
 	self.dialog					= xml:InitStatic("main", self)
 	
 	skin:InitStatic("frame", self.dialog)
-    skin:InitStatic("page", self.dialog):TextControl():SetText(game.translate_string("st_netcoop_settings"))
+    skin:InitStatic("page", self.dialog):InitTexture(curr_localization()=="rus" and "ui\\lz141_ru5" or "ui\\lz141_en5")
     self.cordon_copy = skin:InitStatic("copy", self.dialog)
     self.cordon_readout = skin:InitStatic("readout", self.dialog)
     self.cordon_section = skin:InitStatic("section", self.dialog)
@@ -1417,10 +1419,17 @@ function UIOptions:Update()
         end
     end
     local current
-    for id, row in pairs(self.cordon_rows) do
-        if row.area:IsCursorOverWindow() then
-            current = row
-            if row == self.cordon_hot then break end
+    local active=self.active_row or self.first_row
+    for id,row in pairs(self.cordon_rows) do
+        if row.area:IsCursorOverWindow() then active=id; break end
+    end
+    self.active_row=active
+    local row=active and self.cordon_rows[active]
+    if row then
+        local id=active
+        current=row
+        if row~=self.cordon_hot then
+
             local title = game.translate_string(opt_str .. row.key)
             local key = opt_str .. id .. "_desc"
             local desc = game.translate_string(key)
@@ -1432,7 +1441,6 @@ function UIOptions:Update()
                 if desc==hint then desc=game.translate_string(row.value and "st_netcoop_v9_cycle" or "st_netcoop_v9_apply") end
             end
             self.cordon_copy:TextControl():SetText(desc)
-            break
         end
     end
     if current ~= self.cordon_hot then
@@ -1479,6 +1487,8 @@ function UIOptions:Reset_opt(curr_tree, path, flags)
 	flags = flags or {}
 	local xml = self.xml
 	self.cordon_rows = {}
+    self.first_row=nil
+    self.active_row=nil
     self.cordon_hot = nil
     self.cordon_readout:TextControl():SetText("")
     self.cordon_copy:TextControl():SetText("")
@@ -1624,6 +1634,7 @@ function UIOptions:Register_Cap(xml, handler, id, hint)
     local light = self.cordon:InitStatic("row_light",handler)
     light:Enable(false)
     light:Show(false)
+    self.first_row=self.first_row or id
     self.cordon_rows[id] = {area=handler,key=hint or id,light=light}
     self._Cap[id] = self.cordon:InitStatic("caption",handler)
     self.cordon_rows[id].caption=self._Cap[id]

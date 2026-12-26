@@ -1,7 +1,8 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <w>
   <panel x="0" y="0" width="1024" height="768" stretch="1">
-    <texture a="180">ui\lz_cordon_air</texture>
+    <texture x="0" y="0" width="640" height="360">ui\lz141_blur</texture><auto_static stretch="1" x="0" y="0" width="1024" height="768"><texture>ui\lz141_panel</texture></auto_static>
+
     <auto_static stretch="1" x="48" y="136" width="928" height="1">
       <texture>ui\lz_cordon_rule</texture>
     </auto_static>
@@ -27,9 +28,8 @@
       <texture>ui\lz_cordon_goldline</texture>
     </auto_static>
   </panel>
-  <title x="48" y="38" width="580" height="55">
-    <text font="graffiti32" r="232" g="230" b="222" align="l" vert_align="c" />
-  </title>
+  <title stretch="1" x="48" y="41" width="193" height="43"><texture>ui\lz141_en7</texture></title>
+
   <status x="648" y="47" width="322" height="37">
     <text font="letterica16" r="176" g="166" b="148" align="r" vert_align="c" />
   </status>
@@ -630,5 +630,5 @@
   <reply x="698" y="286" width="206" height="32" stretch="1">
     <text font="letterica18" align="l" vert_align="c" r="249" g="243" b="223" />
   </reply>
-<v9_scene stretch="1" x="697" y="150" width="274" height="121"><texture a="211">ui\lz138_view1</texture></v9_scene>
+<v9_scene stretch="1" x="697" y="144" width="274" height="139"><texture a="248">ui\lz138_view1</texture></v9_scene>
 </w>

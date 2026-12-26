@@ -221,6 +221,7 @@ function netcoop_login_wnd:__init(owner) super()
     self.film_line:Show(false)
     self.flat_labels, self.flat_actions, self.flat_index = {}, {}, 1
     self.flat_buttons = {}
+    self.words = {}
     for _, entry in ipairs({
         {"server", tr("enter_zone"), function() self:OpenServerBrowser() end},
         {"account", tr("flat_account"), function() self:ShowCharacterView() end},
@@ -243,6 +244,11 @@ function netcoop_login_wnd:__init(owner) super()
         local pos=vector2():set(x,279+#self.flat_labels*41)
         b:SetWndPos(pos)
         label:SetWndPos(pos)
+        local word=flat:InitStatic("word",self)
+        word:SetWndPos(pos)
+        word:Enable(false)
+        word:Show(false)
+        self.words[#self.words+1]=word
         label:TextControl():SetText(text)
         label:Show(false)
         table.insert(self.flat_labels, label)
@@ -428,10 +434,10 @@ function netcoop_login_wnd:Gallery(visible)
         if i==self.frame_index then alpha=(i<(self.previous_frame or 0)) and 1 or f
         elseif i==self.previous_frame and f<1 then alpha=i<self.frame_index and 1 or 1-f end
         pic:Show(alpha>0)
-        if alpha>0 then pic:SetTextureColor(GetARGB(math.floor(255*alpha),215,215,215)) end
+        if alpha>0 then pic:SetTextureColor(GetARGB(math.floor(255*alpha),246,246,246)) end
     end
     local from=(self.previous_frame or self.frame_index)-1
-    self.film_line:SetWndPos(vector2():set(804+56*(from+(self.frame_index-1-from)*f),674))
+    self.film_line:SetWndPos(vector2():set(775+66*(from+(self.frame_index-1-from)*f),674))
     if f>=1 then self.fade_start=nil;self.film_drawn=self.frame_index end
 end
 function netcoop_login_wnd:PositionRoomControls()
@@ -467,17 +473,24 @@ function netcoop_login_wnd:PositionRoomControls()
                 if p.x >= at.x and p.x < at.x+205 and p.y>=at.y and p.y<at.y+36 then self.flat_index = i; self.flat_hover = i; break end
             end
         end
-        self.flat_focus:Show(self.flat_hover ~= nil)
+        local lang=ui_options.curr_localization()=="rus" and "ru" or "en"
+        if lang~=self.word_lang then
+            self.word_lang=lang
+            for i,word in ipairs(self.words) do word:InitTexture("ui\\lz141_"..lang..i) end
+            self.flat_drawn=nil
+        end
+        self.flat_focus:Show(true)
         if self.flat_drawn ~= self.flat_index or self.oldhover ~= self.flat_hover then
             self.oldhover = self.flat_hover
             self.flat_drawn = self.flat_index
             self.flat_focus:SetWndPos(self.flat_buttons[self.flat_index]:GetWndPos())
             for i, label in ipairs(self.flat_labels) do
+                self.words[i]:SetTextureColor(i==self.flat_index and GetARGB(255,17,17,15) or GetARGB(255,242,239,229))
                 label:TextControl():SetTextColor(i == self.flat_hover and GetARGB(255,17,17,15) or (self.flat_keys and i == self.flat_index and GetARGB(255,230,177,106) or GetARGB(255,243,240,234)))
             end
         end
     end
-    for _, label in ipairs(self.flat_labels) do label:Show(visible); label:Enable(false) end
+    for i,label in ipairs(self.flat_labels) do label:Show(false); self.words[i]:Show(visible); self.words[i]:Enable(false) end
     if self.flat_notice then self.flat_notice:Show(not self.room_theme and overview and netcoop_menu_theme.notice() ~= "") end
     if self.flat_background then self.flat_background:Show(not self.room_theme and self.mode ~= "account") end
     for _, b in ipairs(self.flat_buttons or {}) do b:Show(visible); b:Enable(visible and not self:Busy()) end
@@ -791,9 +804,12 @@ function netcoop_login_wnd:ShowCharacters()
         self.v9_id=caption("v9_id")
         self.v9_page=caption("v9_page")
         self.v9_items={}
+        self.item_counts={}
         for i=1,7 do
             local item=caption("v9_item")
             item:SetWndPos(vector2():set(494,146+(i-1)*42))
+            self.item_counts[i]=caption("quantity")
+            self.item_counts[i]:SetWndPos(vector2():set(845,146+(i-1)*42))
             self.v9_items[i]=item
         end
         self.character_name = caption("name")
@@ -882,7 +898,8 @@ function netcoop_login_wnd:InventoryPage(delta)
     self.v9_index=math.min(pages,math.max(1,self.v9_index+delta))
     for i,item in ipairs(self.v9_items) do
         local line=self.v9_list[(self.v9_index-1)*7+i]
-        item:TextControl():SetText(line or (i==1 and tr("v9_empty") or ""))
+        self.item_counts[i]:TextControl():SetText(line and line.count or "")
+        item:TextControl():SetText(line and line.name or (i==1 and tr("v9_empty") or ""))
     end
     self.v9_less:Show(pages>1)
     self.v9_more:Show(pages>1)
@@ -893,7 +910,7 @@ end
 function netcoop_login_wnd:RefreshDossier()
     if not self.v9_title or not self.account_verified then return end
     local preview=self.previews[self.slot] or {}
-    self.v9_title:TextControl():SetText(tr("v9_title"))
+    self.v9_title:InitTexture(ui_options.curr_localization()=="rus" and "ui\\lz141_ru6" or "ui\\lz141_en6")
     self.v9_inventory:TextControl():SetText(tr("v9_inventory"))
     self.v9_id:TextControl():SetText(tr("v9_id"))
     self.v9_call:TextControl():SetText(tr("v9_call"))
@@ -915,8 +932,8 @@ function netcoop_login_wnd:RefreshDossier()
             local id=ini_sys:line_exist(sec,"inv_name") and ini_sys:r_string(sec,"inv_name")
             if id and id~="" then name=game.translate_string(id) end
         end
-        if #name>43 then name=string.sub(name,1,40).."..." end
-        self.v9_list[#self.v9_list+1]=name..(counts[sec]>1 and ("   x"..counts[sec]) or "")
+        if #name>34 then name=string.sub(name,1,31).."..." end
+        self.v9_list[#self.v9_list+1]={name=name,count="x"..counts[sec]}
     end
     self:InventoryPage(0)
 end
