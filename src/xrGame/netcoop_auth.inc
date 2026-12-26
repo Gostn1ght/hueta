@@ -890,7 +890,6 @@ static void destroy_pending_actors(xrServer* server)
 			}
 			RELATION_REGISTRY().ClearRelations(ids[i]);
 			server_release_task_manager(ids[i]);
-			server_actor_admin_clear(ids[i]);
 			actor_object->DestroyObject();
 		}
 		else s_actor_destroy_retry.erase(ids[i]);

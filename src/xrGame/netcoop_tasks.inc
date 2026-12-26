@@ -39,6 +39,7 @@ static void clear_tasks(CGameTaskManager* manager)
 
 static void server_release_task_manager(u16 actor_id)
 {
+	server_actor_admin_clear(actor_id);
 	TaskManagers::iterator it = s_task_managers.find(actor_id);
 	if (it == s_task_managers.end())
 		return;

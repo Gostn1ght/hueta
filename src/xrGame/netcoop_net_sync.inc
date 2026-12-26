@@ -1139,31 +1139,6 @@ bool script_admin_ammo_set(u16 actor_id, bool value)
 	return true;
 }
 
-bool script_admin_noclip_enabled(u16 actor_id)
-{
-	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
-	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
-	return actor && actor->m_netcoop_noclip;
-}
-
-bool script_admin_noclip_set(u16 actor_id, bool value)
-{
-	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
-	FindActorOwner find; find.actor_id = actor_id;
-	auto* client = static_cast<xrClientData*>(Level().Server->FindClient(find));
-	auto* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
-	if (!client || client->netcoop_role != role_admin || !actor || !actor->g_Alive() || (value && actor->netcoop_seated()))
-		return false;
-	actor->netcoop_set_noclip(value);
-	return true;
-}
-
-void server_actor_admin_clear(u16 actor_id)
-{
-	s_admin_god_actors.erase(actor_id);
-	s_admin_ammo_actors.erase(actor_id);
-}
-
 bool script_admin_teleport(u16 actor_id, const Fvector& position)
 {
 	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server || !_valid(position)) return false;
@@ -1237,5 +1212,30 @@ bool script_respawn(u16 actor_id)
 	}
 	Msg("[diag][character] life ended actor=%u; returning to account room",actor_id);
 	return script_send_to_actor(actor_id,"netcoop_life_ended","");
+}
+
+bool script_admin_noclip_enabled(u16 actor_id)
+{
+	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
+	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
+	return actor && actor->m_netcoop_noclip;
+}
+
+bool script_admin_noclip_set(u16 actor_id, bool value)
+{
+	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server) return false;
+	FindActorOwner find; find.actor_id = actor_id;
+	auto* client = static_cast<xrClientData*>(Level().Server->FindClient(find));
+	auto* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
+	if (!client || client->netcoop_role != role_admin || !actor || !actor->g_Alive() || (value && actor->netcoop_seated()))
+		return false;
+	actor->netcoop_set_noclip(value);
+	return true;
+}
+
+void server_actor_admin_clear(u16 actor_id)
+{
+	s_admin_god_actors.erase(actor_id);
+	s_admin_ammo_actors.erase(actor_id);
 }
 } // namespace netcoop
