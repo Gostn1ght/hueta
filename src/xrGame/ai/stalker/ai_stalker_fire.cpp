@@ -213,7 +213,10 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 			if (movement().movement_type() == eMovementTypeStand)
 			{
 				P = eye_matrix.c;
-				D = eye_matrix.k;
+				if (g_dedicated_server)
+					D.setHP(-movement().m_head.current.yaw, -movement().m_head.current.pitch);
+				else
+					D = eye_matrix.k;
 				if (weapon_shot_effector().IsActive())
 					D = weapon_shot_effector_direction(D);
 				VERIFY(!fis_zero(D.square_magnitude()));
@@ -237,7 +240,10 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 	case eBodyStateCrouch:
 		{
 			P = eye_matrix.c;
-			D = eye_matrix.k;
+			if (g_dedicated_server)
+				D.setHP(-movement().m_head.current.yaw, -movement().m_head.current.pitch);
+			else
+				D = eye_matrix.k;
 			if (weapon_shot_effector().IsActive())
 				D = weapon_shot_effector_direction(D);
 

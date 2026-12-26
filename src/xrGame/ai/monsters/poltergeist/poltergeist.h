@@ -46,6 +46,7 @@ class CPoltergeist : public CBaseMonster,
 	float m_current_detection_level;
 	float m_detection_success_level;
 	float m_detection_max_level;
+	u16 m_last_detection_actor_id;
 
 public:
 	bool m_detect_without_sight;

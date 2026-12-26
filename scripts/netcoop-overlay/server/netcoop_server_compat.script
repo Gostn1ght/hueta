@@ -1162,6 +1162,9 @@ local function server_world_loop()
 	end
 	local previous = rawget(db, "actor")
 	if not previous then db.actor = any_player() or level.object_by_id(0) end
+	if zz_netcoop_sandbox and zz_netcoop_sandbox.update then
+		pcall(zz_netcoop_sandbox.update)
+	end
 	local ok, err = pcall(server_world_tick)
 	db.actor = previous
 	if not ok then

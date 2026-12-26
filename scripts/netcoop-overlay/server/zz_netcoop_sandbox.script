@@ -3,7 +3,7 @@
 -- Owner 2026-10-17: GAMMA's ordinary tasks and dialogues are back ("no tasks,
 -- not even the dialogue to take one; the dialogues to talk or ask are gone").
 -- Only story tasks stay blocked: their NPCs are retired.
-local guarded, scan, pending = {}, 1, {}
+local guarded, scan, pending, swept = {}, 1, {}, false
 local cfg
 local function enabled() return netcoop_enabled and netcoop_enabled() end
 local function config()
@@ -13,8 +13,30 @@ end
 local function profile(obj)
     return obj and obj.profile_name and obj:profile_name() or ""
 end
+local function policy_by_name(name)
+    if not name or name == "" then return nil end
+    return config():r_string_ex("legacy_profiles", name)
+end
 local function policy(obj)
-    return config():r_string_ex("legacy_profiles", profile(obj))
+    return policy_by_name(profile(obj))
+end
+function is_blocked_npc_section(sec)
+    if not (enabled() and sec and sec ~= "") then return false end
+    local prof = (ini_sys and ini_sys:section_exist(sec) and ini_sys:r_string_ex(sec, "character_profile")) or sec
+    local p = policy_by_name(prof) or policy_by_name(sec)
+    return p == "remove" or p == "mini"
+end
+function is_blocked_squad_section(squad_sec)
+    if not (enabled() and squad_sec and squad_sec ~= "" and ini_sys and ini_sys:section_exist(squad_sec)) then return false end
+    if ini_sys:r_string_ex(squad_sec, "npc_random") ~= nil then return false end
+    local raw = ini_sys:r_string_ex(squad_sec, "npc")
+    if not raw or raw == "" then return false end
+    local any = false
+    for sec in raw:gmatch("[^,%s]+") do
+        any = true
+        if not is_blocked_npc_section(sec) then return false end
+    end
+    return any
 end
 function mini_profile(obj)
     return config():r_string_ex("mini_profiles", profile(obj))
@@ -56,8 +78,95 @@ local function church_scientist(se)
     return se.position:distance_to_sqr(vector():set(x,y,z)) <= radius * radius
 end
 
+local function entity_key(se)
+    if not se then return nil end
+    if world_entity_key then
+        local k = world_entity_key(se)
+        if k ~= nil then return k end
+    end
+    return se.id
+end
+
+local function purge_story_npc(sim, se)
+    if not (sim and se) then return end
+    local id = se.id
+    local wid = se.world_id and se:world_id() or nil
+    local smart_key = (se_smart_terrain_key and se_smart_terrain_key(se)) or (se.m_smart_terrain_id and se.m_smart_terrain_id ~= 65535 and se.m_smart_terrain_id) or nil
+    if smart_key and alife_object then
+        local smart = alife_object(smart_key)
+        if smart and smart.unregister_npc then
+            pcall(smart.unregister_npc, smart, se)
+        end
+    end
+    local gkey = (se_group_key and se_group_key(se)) or (se.group_id and se.group_id ~= 65535 and se.group_id) or nil
+    local squad = gkey and alife_object and alife_object(gkey) or nil
+    if squad then
+        if wid and squad.unregister_member_world_id then
+            pcall(squad.unregister_member_world_id, squad, wid)
+        elseif id and id < 65535 and squad.unregister_member then
+            pcall(squad.unregister_member, squad, id)
+        end
+    end
+    -- Release child inventory items directly so weapons never drop on the ground.
+    local children = {}
+    local function collect_child(child)
+        if not child or child == se then return false end
+        local matched = false
+        if wid and child.parent_world_id then
+            local ok_p, pwid = pcall(child.parent_world_id, child)
+            if ok_p and pwid and pwid == wid then matched = true end
+        end
+        if not matched and id and id < 65535 and child.parent_id == id then
+            matched = true
+        end
+        if matched then
+            children[#children + 1] = child
+        end
+        return false
+    end
+    if sim.iterate_objects then
+        sim:iterate_objects(collect_child)
+    end
+    for i = 1, #children do
+        local c = children[i]
+        if alife_record then pcall(alife_record, c, false) end
+        if sim.release then
+            pcall(sim.release, sim, c, true)
+        elseif alife_release then
+            pcall(alife_release, c)
+        end
+    end
+    if db and db.storage and id and id < 65535 then
+        db.storage[id] = nil
+    end
+    if alife_record then pcall(alife_record, se, false) end
+    if sim.release then
+        pcall(sim.release, sim, se, true)
+    elseif alife_release then
+        pcall(alife_release, se)
+    end
+    if squad and squad.npc_count and squad:npc_count() == 0 then
+        if SIMBOARD and SIMBOARD.assign_squad_to_smart then
+            pcall(SIMBOARD.assign_squad_to_smart, SIMBOARD, squad, nil)
+        end
+        if SIMBOARD and SIMBOARD.squads then
+            local sk = entity_key(squad)
+            if sk then SIMBOARD.squads[sk] = nil end
+            if squad.id then SIMBOARD.squads[squad.id] = nil end
+        end
+        if squad.hide then pcall(squad.hide, squad) end
+        if alife_record then pcall(alife_record, squad, false) end
+        if sim.release then
+            pcall(sim.release, sim, squad, true)
+        elseif alife_release then
+            pcall(alife_release, squad)
+        end
+    end
+end
+
 local function inspect(se)
     local sim = alife()
+    if not (sim and se) then return end
     if IsStalker and IsStalker(nil,se:clsid()) then
         local p = policy(se)
         local story = get_object_story_id and get_object_story_id(se.id)
@@ -67,10 +176,17 @@ local function inspect(se)
         -- "keep": the church scientist by name (ah_bol_kovalev); the place
         -- rule stays as a fallback for an unnamed copy.
         if p ~= "keep" and not church_scientist(se) and (p == "remove" or p == "mini" or (story and p ~= "trader" and not traded)) then
-            alife_release(se)
+            purge_story_npc(sim, se)
             return
         end
         return
+    end
+    if IsMonster and IsMonster(nil, se:clsid()) then
+        local sec = se.section_name and se:section_name() or ""
+        if policy_by_name(sec) == "remove" then
+            purge_story_npc(sim, se)
+            return
+        end
     end
     if se:clsid() == clsid.inventory_box_s then
         sanitize_cache(se.id)
@@ -123,6 +239,26 @@ function update()
     if netcoop_pure_client and netcoop_pure_client() then return end
     if not alife then return end
     local sim = alife()
+    if not sim then return end
+    -- One-shot startup sweep over all entities (including 64-bit world_id entities)
+    -- so saved worlds purge legacy story NPCs immediately on server boot.
+    if not swept and sim.iterate_objects then
+        swept = true
+        local to_inspect = {}
+        sim:iterate_objects(function(se)
+            if se then
+                if (IsStalker and IsStalker(nil, se:clsid())) or (IsMonster and IsMonster(nil, se:clsid())) then
+                    local k = entity_key(se)
+                    if k ~= nil then to_inspect[#to_inspect + 1] = k end
+                end
+            end
+            return false
+        end)
+        for i = 1, #to_inspect do
+            local se = alife_object and alife_object(to_inspect[i]) or sim:object(to_inspect[i])
+            if se then inspect(se) end
+        end
+    end
     -- Initial pass is bounded across updates; newly registered objects enqueue
     -- separately, so no perpetual 65k scan or item TTL is introduced.
     for _=1,256 do
@@ -131,16 +267,20 @@ function update()
         if se then inspect(se) end
     end
     local count = 0
-    for id in pairs(pending) do
-        pending[id] = nil
-        local se = sim:object(id); if se then inspect(se) end
+    for key in pairs(pending) do
+        pending[key] = nil
+        local se = (alife_object and alife_object(key)) or (type(key) == "number" and sim:object(key))
+        if se then inspect(se) end
         count=count+1; if count >= 64 then break end
     end
 end
-function registered(se) if se and se.id then pending[se.id] = true end end
+function registered(se)
+    local k = entity_key(se)
+    if k ~= nil then pending[k] = true end
+end
 function on_game_start()
     if not enabled() then return end
-    RegisterScriptCallback("on_game_load",function() scan=1; install() end)
+    RegisterScriptCallback("on_game_load",function() scan=1; swept=false; install() end)
     RegisterScriptCallback("server_entity_on_register",registered)
     RegisterScriptCallback("npc_on_net_spawn",configure_trader)
     install()

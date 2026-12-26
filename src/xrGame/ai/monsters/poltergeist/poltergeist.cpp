@@ -19,6 +19,7 @@
 #include "../../../visual_memory_manager.h"
 #include "ActorEffector.h"
 #include "../../../ActorCondition.h"
+#include "../../../netcoop.h"
 
 void SetActorVisibility(u16 who, float value);
 
@@ -31,6 +32,7 @@ CPoltergeist::CPoltergeist()
 	m_flame = 0;
 	m_tele = 0;
 	m_actor_ignore = false;
+	m_last_detection_actor_id = u16(-1);
 }
 
 CPoltergeist::~CPoltergeist()
@@ -174,7 +176,7 @@ bool CPoltergeist::check_work_condition() const
 
 void CPoltergeist::remove_pp_effector()
 {
-	if (m_detection_pp_type_index != 0 && Actor())
+	if (m_detection_pp_type_index != 0 && !g_dedicated_server && Actor() && Actor() == Level().CurrentControlEntity())
 	{
 		RemoveEffector(Actor(), m_detection_pp_type_index);
 		m_detection_pp_type_index = 0;
@@ -193,6 +195,11 @@ void CPoltergeist::update_detection()
 	// calculate detection level and turn on/off post processing effect
 	//-------------------------------------------------------------------
 	Fvector const actor_pos = Actor()->Position();
+	if (Actor()->ID() != m_last_detection_actor_id)
+	{
+		m_last_detection_actor_id = Actor()->ID();
+		m_last_actor_pos = actor_pos;
+	}
 	float const dist2actor = actor_pos.distance_to(Position());
 
 	float const time_passed_sec = float(Device.dwTimeGlobal - m_last_detection_time) / 1000.f;
@@ -225,24 +232,27 @@ void CPoltergeist::update_detection()
 	if (time_passed_sec != 0.f)
 		m_last_actor_pos = actor_pos;
 
-	SetActorVisibility(ID(), get_post_process_factor());
-
-	if (m_current_detection_level > 0.01f && m_detection_pp_effector_name && m_detection_pp_effector_name[0])
+	if (!g_dedicated_server && Actor() == Level().CurrentControlEntity())
 	{
-		if (!m_detection_pp_type_index)
+		SetActorVisibility(ID(), get_post_process_factor());
+
+		if (m_current_detection_level > 0.01f && m_detection_pp_effector_name && m_detection_pp_effector_name[0])
 		{
-			for (m_detection_pp_type_index = (u32)effPoltergeistTeleDetectStartEffect;
-			     Actor()->Cameras().GetPPEffector((EEffectorPPType)m_detection_pp_type_index);
-			     ++m_detection_pp_type_index) { ; }
+			if (!m_detection_pp_type_index)
+			{
+				for (m_detection_pp_type_index = (u32)effPoltergeistTeleDetectStartEffect;
+				     Actor()->Cameras().GetPPEffector((EEffectorPPType)m_detection_pp_type_index);
+				     ++m_detection_pp_type_index) { ; }
 
-			AddEffector(Actor(), m_detection_pp_type_index, m_detection_pp_effector_name,
-			            GET_KOEFF_FUNC(this, &CPoltergeist::get_post_process_factor));
+				AddEffector(Actor(), m_detection_pp_type_index, m_detection_pp_effector_name,
+				            GET_KOEFF_FUNC(this, &CPoltergeist::get_post_process_factor));
+			}
 		}
-	}
-	else if (m_detection_pp_type_index != 0)
-	{
-		RemoveEffector(Actor(), m_detection_pp_type_index);
-		m_detection_pp_type_index = 0;
+		else if (m_detection_pp_type_index != 0)
+		{
+			RemoveEffector(Actor(), m_detection_pp_type_index);
+			m_detection_pp_type_index = 0;
+		}
 	}
 }
 
@@ -281,6 +291,7 @@ void CPoltergeist::reinit()
 	m_height = 0.3f;
 	time_height_updated = 0;
 	m_actor_ignore = false;
+	m_last_detection_actor_id = u16(-1);
 
 	DisableHide();
 }
@@ -323,6 +334,7 @@ void CPoltergeist::renderable_Render()
 
 void CPoltergeist::UpdateCL()
 {
+	netcoop::ServerActorScope netcoop_scope(this);
 	update_detection();
 	inherited::UpdateCL();
 
@@ -330,10 +342,14 @@ void CPoltergeist::UpdateCL()
 
 	ability()->update_frame();
 
-	if (Actor()->memory().visual().visible_now(this) &&
-		Actor()->Position().distance_to(Position()) < 85.f)
+	if (CActor* actor = Actor())
 	{
-		MakeMeCrow();
+		const bool server_near = g_dedicated_server && actor->ID() != 0 && actor->Position().distance_to(Position()) < 85.f;
+		const bool client_seen = !g_dedicated_server && actor->memory().visual().visible_now(this) && actor->Position().distance_to(Position()) < 85.f;
+		if (server_near || client_seen)
+		{
+			MakeMeCrow();
+		}
 	}
 
 	//	Visual()->getVisData().hom_frame = Device.dwFrame;
@@ -348,18 +364,22 @@ void CPoltergeist::ForceFinalAnimation()
 
 void CPoltergeist::shedule_Update(u32 dt)
 {
+	netcoop::ServerActorScope netcoop_scope(this);
 	if (!check_work_condition())
 	{
 		remove_pp_effector();
 	}
 
 	inherited::shedule_Update(dt);
-	CTelekinesis::schedule_update();
-	Energy::schedule_update();
+	if (!(Remote() && netcoop::pure_client()))
+	{
+		CTelekinesis::schedule_update();
+		Energy::schedule_update();
 
-	UpdateHeight();
+		UpdateHeight();
 
-	ability()->update_schedule();
+		ability()->update_schedule();
+	}
 }
 
 
@@ -424,7 +444,7 @@ void CPoltergeist::Hit(SHit* pHDS)
 {
 	ability()->on_hit(pHDS);
 
-	if (pHDS->who == Actor())
+	if (pHDS->who && (pHDS->who == Actor() || smart_cast<CActor*>(pHDS->who)))
 	{
 		m_current_detection_level = m_detection_max_level;
 	}

@@ -618,8 +618,10 @@ void CAI_Stalker::Die(CObject* who)
 			sound().play(eStalkerSoundDie);
 	}
 
-	m_hammer_is_clutched = m_clutched_hammer_enabled && !CObjectHandler::planner()
-	                                                     .m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped)
+	m_hammer_is_clutched = m_clutched_hammer_enabled
+		&& !netcoop_puppet()
+		&& CObjectHandler::planner().initialized()
+		&& !CObjectHandler::planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped)
 		&& !::Random.randI(0, 2);
 
 	inherited::Die(who);
@@ -1377,12 +1379,15 @@ void CAI_Stalker::shedule_Update(u32 DT)
 				netcoop::ProfileScope netcoop_profile(netcoop::prof_ai);
 				animation().play_delayed_callbacks();
 
-				::luabind::functor<bool> funct;
-				float distance = Actor()->Position().distance_to(Position());
-				auto luaObject = lua_game_object();
-				if (luaObject && distance < NPCsLookAtActorMinDistance && ai().script_engine().functor("_G.CNPCBeforeLookAtActor", funct))
+				if (CActor* actor = Actor())
 				{
-					LookAtActorLuaResult = funct(luaObject, distance);
+					::luabind::functor<bool> funct;
+					float distance = actor->Position().distance_to(Position());
+					auto luaObject = lua_game_object();
+					if (luaObject && distance < NPCsLookAtActorMinDistance && ai().script_engine().functor("_G.CNPCBeforeLookAtActor", funct))
+					{
+						LookAtActorLuaResult = funct(luaObject, distance);
+					}
 				}
 
 #ifndef USE_SCHEDULER_IN_AGENT_MANAGER
@@ -1770,6 +1775,7 @@ void aim_target(shared_str const& aim_bone_id, Fvector& result, const CGameObjec
 	u16 bone_id = kinematics->LL_BoneID(aim_bone_id);
 	VERIFY2(bone_id != BI_NONE, make_string("Cannot find bone %s",bone_id));
 
+	kinematics->CalculateBones();
 	Fmatrix const& bone_matrix = kinematics->LL_GetTransform(bone_id);
 	Fmatrix final;
 	final.mul_43(object->XFORM(), bone_matrix);

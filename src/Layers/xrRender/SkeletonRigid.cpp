@@ -39,7 +39,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
 	{
 		bForceExact = TRUE;
 	}
-	else if (g_bootComplete)
+	else if (g_bootComplete && !g_dedicated_server)
 	{
 		if (spatialParent)
 		{

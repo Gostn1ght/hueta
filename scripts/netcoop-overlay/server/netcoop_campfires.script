@@ -66,13 +66,16 @@ local MISSING_CAMPFIRES = {
 		{ 72.08, 0.86, -235.13 },
 	},
 	promzona = {
-		{ 6.25, -26.80, 194.32 },
-		{ 272.34, -28.54, 373.47 },
-		{ 48.37, -47.06, 285.93 },
-		{ -10.55, -27.40, 201.28 },
-		{ -3.60, -27.40, 151.15 },
+		{ 6.25, -26.40, 194.32 },
+		{ 272.34, -28.00, 373.47 },
+		{ 48.37, -46.50, 285.93 },
+		{ -10.55, -26.80, 201.28 },
+		{ -3.60, -26.80, 151.15 },
 		{ 36.54, -28.12, 316.71 },
 		{ 40.30, -32.25, 290.20 },
+		{ -18.94, -22.29, 195.00 },
+		{ -5.88, -23.04, 194.70 },
+		{ 34.27, -24.91, 157.96 },
 	},
 	y04_pole = {
 		{ 25.88, 0.90, 193.71 },
@@ -145,7 +148,10 @@ local function inject_campfire_shape(se)
 		return false
 	end
 	local ok, data = pcall(utils_stpk.get_anom_zone_data, se)
-	if not ok or not data then return false end
+	if not ok or not data then
+		printf("! [Lost Zone][campfire] inject_campfire_shape get_anom_zone_data failed: %s", tostring(data))
+		return false
+	end
 	data.shapes = {
 		[1] = {
 			shtype = 0,
@@ -154,7 +160,10 @@ local function inject_campfire_shape(se)
 			radius = 1.0,
 		},
 	}
-	local ok_set = pcall(utils_stpk.set_anom_zone_data, data, se)
+	local ok_set, err_set = pcall(utils_stpk.set_anom_zone_data, data, se)
+	if not ok_set then
+		printf("! [Lost Zone][campfire] inject_campfire_shape set_anom_zone_data failed: %s", tostring(err_set))
+	end
 	return ok_set
 end
 
@@ -253,9 +262,22 @@ local function release_target(self)
 	self.st.selected_id = nil
 end
 
+local function bootstrap_tick()
+	if netcoop_pure_client and netcoop_pure_client() then return true end
+	local lvl = level and level.name and level.name()
+	if not (lvl and alife and alife() and game_graph and game_graph()) then
+		return false
+	end
+	ensure_missing_campfires()
+	return ensured_level == lvl
+end
+
 function on_game_start()
 	if RegisterScriptCallback then
 		RegisterScriptCallback("actor_on_first_update", on_first_update)
+	end
+	if AddUniqueCall and not (netcoop_pure_client and netcoop_pure_client()) then
+		AddUniqueCall(bootstrap_tick)
 	end
 	if not (axr_turn_on_campfire and axr_turn_on_campfire.eva_turn_on_campfire) then
 		printf("! [Lost Zone][campfire] axr_turn_on_campfire not found: NPCs may still light fires")

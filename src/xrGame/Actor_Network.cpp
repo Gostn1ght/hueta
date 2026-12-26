@@ -707,7 +707,11 @@ void CActor::netcoop_follow_owner(NET_Packet& P)
 		r_model_yaw = angle_normalize(model_yaw);
 		unaffected_r_torso = torso;
 		r_torso = torso;
+		const Fvector cur_pos = Position();
+		XFORM().rotateY(-r_model_yaw);
+		XFORM().c.set(cur_pos);
 	}
+	spatial_move();
 	const u32 prev_posture = mstate_real & (mcCrouch | mcAccel | mcAnyMove | mcSprint | mcJump | mcFall);
 	mstate_real = (mstate_real & 0xffff0000) | u32(move_state);
 	if (_valid(accel))

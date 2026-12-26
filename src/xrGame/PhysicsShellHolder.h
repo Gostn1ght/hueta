@@ -91,6 +91,7 @@ public:
     void netcoop_physics_import(NET_Packet& P);
     u32 netcoop_interpolation_time(u32 interval);
     bool netcoop_physics_buffered() const { return !m_netcoop_physics.empty(); }
+    bool netcoop_physics_matches_shell() { return !m_netcoop_physics.empty() && m_pPhysicsShell && PHGetSyncItemsNumber() == m_netcoop_physics.back().states.size(); }
     bool netcoop_is_debris() const { return m_netcoop_debris; }
     void netcoop_apply_debris_collision();
 	void netcoop_physics_reset();

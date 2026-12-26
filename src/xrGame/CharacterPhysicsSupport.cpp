@@ -704,12 +704,17 @@ void CCharacterPhysicsSupport::in_UpdateCL()
 	// The local death animation / friction controller must not overwrite it.
 	if (netcoop::pure_client() && m_pPhysicsShell && m_EntityAlife.netcoop_physics_buffered())
 	{
-		destroy(m_interactive_motion);
-		DestroyIKController();
-		m_pPhysicsShell->SetRagDoll();
-		m_EntityAlife.netcoop_physics_update();
-		mXFORM.set(m_EntityAlife.XFORM());
-		return;
+		if (!m_EntityAlife.g_Alive() && m_PhysicMovementControl && m_PhysicMovementControl->CharacterExist())
+			m_PhysicMovementControl->DestroyCharacter();
+		if (m_EntityAlife.netcoop_physics_matches_shell())
+		{
+			destroy(m_interactive_motion);
+			DestroyIKController();
+			m_pPhysicsShell->SetRagDoll();
+			m_EntityAlife.netcoop_physics_update();
+			mXFORM.set(m_EntityAlife.XFORM());
+			return;
+		}
 	}
 	if (m_eState == esRemoved)
 	{
@@ -747,11 +752,11 @@ void CCharacterPhysicsSupport::in_UpdateCL()
 
 		m_character_shell_control.UpdateFrictionAndJointResistanse(m_pPhysicsShell);
 	}
-		//else if ( !m_EntityAlife.g_Alive( ) && !m_EntityAlife.use_simplified_visual( ) )
-		//{
-		//ActivateShell( NULL );
-		//m_PhysicMovementControl->DestroyCharacter( );
-		//} 
+	else if (netcoop::pure_client() && !m_EntityAlife.g_Alive() && !m_EntityAlife.use_simplified_visual())
+	{
+		ActivateShell(NULL);
+		m_PhysicMovementControl->DestroyCharacter();
+	}
 	else if (ik_controller())
 	{
 		CFrustum& view_frust = ::Render->ViewBase;
@@ -1569,6 +1574,11 @@ void CCharacterPhysicsSupport::in_Die(bool hit)
 
 	if (hit)
 		in_Hit(m_sv_hit, true);
+	else if (!m_pPhysicsShell && !m_EntityAlife.use_simplified_visual())
+	{
+		ActivateShell(NULL);
+		m_PhysicMovementControl->DestroyCharacter();
+	}
 }
 
 u16 CCharacterPhysicsSupport::PHGetSyncItemsNumber()

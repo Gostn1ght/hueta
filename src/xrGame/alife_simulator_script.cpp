@@ -400,12 +400,15 @@ CSE_ALifeCreatureActor* get_actor(const CALifeSimulator* self)
 
 KNOWN_INFO_VECTOR* registry(const CALifeSimulator* self, const ALife::_OBJECT_ID& id)
 {
-	THROW(self);
+	if (!self)
+		return (0);
 	return (self->registry().get<CInfoPortionRegistry>().object(id, true));
 }
 
 bool has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPCSTR info_id)
 {
+	if (!self || !info_id)
+		return (false);
 	const KNOWN_INFO_VECTOR* known_info = registry(self, id);
 	if (!known_info)
 		return (false);
@@ -418,13 +421,16 @@ bool has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPCSTR i
 
 bool dont_has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPCSTR info_id)
 {
-	THROW(self);
+	if (!self || !info_id)
+		return (true);
 	// absurdly, but only because of scriptwriters needs
 	return (!has_info(self, id, info_id));
 }
 
 void AlifeGiveInfo(const CALifeSimulator *alife, const ALife::_OBJECT_ID &id, LPCSTR info_id)
 {
+	if (!alife || !info_id)
+		return;
 	KNOWN_INFO_VECTOR *known_info = alife->registry().get<CInfoPortionRegistry>().object(id, true);
 	if (!known_info)
 		return;
@@ -439,10 +445,14 @@ void AlifeGiveInfo(const CALifeSimulator *alife, const ALife::_OBJECT_ID &id, LP
 
 void AlifeRemoveInfo(const CALifeSimulator *alife, const ALife::_OBJECT_ID &id, LPCSTR info_id)
 {
+	if (!alife || !info_id)
+		return;
 	KNOWN_INFO_VECTOR	*known_info = alife->registry().get<CInfoPortionRegistry>().object(id, true);
 	if (!known_info)
 		return;
-	known_info->erase(std::find_if(known_info->begin(), known_info->end(), CFindByIDPred(info_id)),known_info->end());
+	KNOWN_INFO_VECTOR::iterator it = std::find_if(known_info->begin(), known_info->end(), CFindByIDPred(info_id));
+	if (it != known_info->end())
+		known_info->erase(it);
 }
 
 //Alundaio: teleport object

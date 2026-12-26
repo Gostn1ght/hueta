@@ -734,9 +734,12 @@ function sim_squad_scripted:create_npc(spawn_smart,pos,lvid,gvid)
 
 	local npcs_list = {}
 	for ind=1,#spawn_sections do
-		local id = self:add_squad_member(spawn_sections[ind], base_spawn_position, base_lvi, base_gvi,ind)
-		if (id) then
-			npcs_list[#npcs_list+1] = id
+		local sec = spawn_sections[ind]
+		if not (netcoop_enabled and netcoop_enabled() and zz_netcoop_sandbox and zz_netcoop_sandbox.is_blocked_npc_section and zz_netcoop_sandbox.is_blocked_npc_section(sec)) then
+			local id = self:add_squad_member(sec, base_spawn_position, base_lvi, base_gvi,ind)
+			if (id) then
+				npcs_list[#npcs_list+1] = id
+			end
 		end
 	end
 	

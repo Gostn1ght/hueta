@@ -20,6 +20,7 @@
 #include "clsid_game.h"
 #include "characterphysicssupport.h"
 #include "weaponmagazined.h"
+#include "netcoop.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -122,7 +123,7 @@ void CStalkerActionDead::execute()
 		if (!item)
 			continue;
 
-		if (I == object().inventory().GetActiveSlot())
+		if (I == object().inventory().GetActiveSlot() && !(netcoop::enabled() && !netcoop::corpse_loot_drops()))
 		{
 			item->SetDropManual(TRUE);
 			continue;

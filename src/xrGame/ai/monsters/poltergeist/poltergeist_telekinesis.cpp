@@ -50,7 +50,7 @@ void CPolterTele::update_schedule()
 {
 	inherited::update_schedule();
 
-	if (!m_object->g_Alive() || m_object->get_actor_ignore())
+	if (!m_object->g_Alive() || m_object->get_actor_ignore() || !Actor())
 		return;
 
 	Fvector const actor_pos = Actor()->Position();
