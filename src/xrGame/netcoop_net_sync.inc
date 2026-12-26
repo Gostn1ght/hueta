@@ -75,11 +75,13 @@ void server_physics_update(xrServer* server)
 	if (tick % 200 == 0)
 		for (auto it = s_physics_sent.begin(); it != s_physics_sent.end();)
 			it = Level().Objects.net_Find(it->first) ? std::next(it) : s_physics_sent.erase(it);
+	if (ready_clients.empty()) return;
 	struct FootContact { Fvector position, direction; };
 	xr_vector<FootContact> feet;
-	for (u32 n = 0; n < Level().Objects.o_count(); ++n)
+	feet.reserve(ready_clients.size());
+	for (const auto& client : ready_clients)
 	{
-		CActor* actor = smart_cast<CActor*>(Level().Objects.o_get_by_iterator(n));
+		CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(client.second));
 		if (!actor || actor->ID() == 0 || !actor->g_Alive() || actor->getDestroy()) continue;
 		const u32 move = actor->MovingState();
 		if (!(move & (mcFwd | mcBack | mcLStrafe | mcRStrafe)) || (move & (mcJump | mcClimb))) continue;
@@ -127,11 +129,13 @@ void server_physics_update(xrServer* server)
 		for (const FootContact& foot : feet)
 		{
 			if (vehicle || projectile || barrel_pushed || (creature && server_corpse_dragging(object))) break;
+			if (holder->Position().distance_to_sqr(foot.position) > 16.f) continue;
 			for (u16 i = 0; i < count; ++i)
 			{
 				CPhysicsElement* contact_element = holder->PPhysicsShell()->get_ElementByStoreOrder(i);
-				if (contact_element->isFixed()) continue;
-				SPHNetState body; holder->PHGetSyncItem(i)->get_State(body);
+				CPHSynchronize* sync_item = holder->PHGetSyncItem(i);
+				if (!contact_element || !sync_item || contact_element->isFixed()) continue;
+				SPHNetState body; sync_item->get_State(body);
 				Fvector gap; gap.sub(body.position, foot.position);
 				// Use the collider surface: the centre of a large crate remains
 				// outside the old 0.6 m threshold while the player touches it.
@@ -161,9 +165,11 @@ void server_physics_update(xrServer* server)
 					{
                     barrel_pushed=barrel;
 						const u16 part = creature ? j : i;
-						SPHNetState state; holder->PHGetSyncItem(part)->get_State(state);
-						const float change = _max(0.f, _min(target, target - state.linear_vel.dotproduct(foot.direction)));
+						CPHSynchronize* part_sync = holder->PHGetSyncItem(part);
 						CPhysicsElement* element = holder->PPhysicsShell()->get_ElementByStoreOrder(part);
+						if (!part_sync || !element) continue;
+						SPHNetState state; part_sync->get_State(state);
+						const float change = _max(0.f, _min(target, target - state.linear_vel.dotproduct(foot.direction)));
 						element->applyImpulse(foot.direction, _min(element->getMass(), 30.f) * change);
 					}
 				}
@@ -184,13 +190,16 @@ void server_physics_update(xrServer* server)
 			// CCustomRocket, not CMissile; all projectiles keep their ballistics.
 			for (u16 i = 0; i < count; ++i)
 			{
-				SPHNetState state; holder->PHGetSyncItem(i)->get_State(state);
+				CPHSynchronize* sync_item = holder->PHGetSyncItem(i);
+				CPhysicsElement* elem = holder->PPhysicsShell()->get_ElementByStoreOrder(i);
+				if (!sync_item || !elem) continue;
+				SPHNetState state; sync_item->get_State(state);
 				Fvector velocity = state.linear_vel;
 				const float speed = velocity.magnitude();
 				if (speed > 12.f)
 				{
 					velocity.mul(12.f / speed);
-					holder->PPhysicsShell()->get_ElementByStoreOrder(i)->set_LinearVel(velocity);
+					elem->set_LinearVel(velocity);
 				}
 			}
 		}
@@ -202,15 +211,38 @@ void server_physics_update(xrServer* server)
 		}
 		else sent.sleeping = false;
 		sent.last = now;
+		// Check if any ready client will actually receive this body on this tick before serializing.
+		bool any_target = !awake;
+		if (!any_target)
+		{
+			struct HasReceiver
+			{
+				xrServer* server; CPhysicsShellHolder* holder; u32 tick; bool* found;
+				void operator()(IClient* client) const
+				{
+					if (*found) return;
+					xrClientData* CL = static_cast<xrClientData*>(client);
+					if (CL == server->GetServerClient() || !CL->flags.bConnected || !CL->gamma_snapshot_ready || !CL->owner) return;
+					const float distance = CL->owner->o_Position.distance_to(holder->Position());
+					const u32 every = distance < 50.f ? 1 : distance < 150.f ? 2 : distance < 300.f ? 5 : 20;
+					if ((tick + holder->ID()) % every == 0 && server->HasSendQueueRoom(CL, 64)) *found = true;
+				}
+			} check_recv = {server, holder, tick, &any_target};
+			server->ForEachClientDo(check_recv);
+			if (!any_target) continue;
+		}
 		NET_Packet P;
 		P.w_begin(M_NETCOOP_PHYSICS);
 		P.w_u16(holder->ID());
 		P.w_u32(Level().timeServer());
 		P.w_u16(count);
+		bool valid_packet = true;
 		for (u16 i = 0; i < count; ++i)
 		{
+			CPHSynchronize* sync_item = holder->PHGetSyncItem(i);
+			if (!sync_item) { valid_packet = false; break; }
 			SPHNetState state;
-			holder->PHGetSyncItem(i)->get_State(state);
+			sync_item->get_State(state);
 			P.w_u8(state.enabled ? 1 : 0);
 			P.w_vec3(state.position);
 			P.w_float(state.quaternion.x);
@@ -219,6 +251,7 @@ void server_physics_update(xrServer* server)
 			P.w_float(state.quaternion.w);
 			P.w_vec3(state.linear_vel);
 		}
+		if (!valid_packet) continue;
 		struct SendPhysics
 		{
 			xrServer* server;
@@ -323,9 +356,10 @@ void server_on_player_death(CObject* victim, CObject* killer)
 {
 	if (!victim || !server_player_copy(victim)) return;
 	if(Character* character=character_tracked_for_save(victim->ID())) {
+		CActor* victim_actor = smart_cast<CActor*>(victim);
 		::luabind::functor<bool> prepare;
-		if(ai().script_engine().functor("netcoop_survival.prepare",prepare)) {
-			try {prepare(smart_cast<CActor*>(victim)->lua_game_object(),int(character->lives_remaining ? character->lives_remaining-1:0));}
+		if(victim_actor && ai().script_engine().functor("netcoop_survival.prepare",prepare)) {
+			try {prepare(victim_actor->lua_game_object(),int(character->lives_remaining ? character->lives_remaining-1:0));}
 			catch(...){Msg("! [diag][survival] death draw pending for actor=%u",victim->ID());}
 		}
 	}
@@ -1161,12 +1195,14 @@ bool script_respawn(u16 actor_id)
 	Character* character=character_load(CL->netcoop_login.c_str(),CL->netcoop_character_slot);
 	if(!character)return false;
 	if(character->lives_remaining) {
+		const u32 lives_left = u32(character->lives_remaining);
+		const ClientID client_id = CL->ID;
 		s_actor_character.erase(actor_id);
 		server_release_task_manager(actor_id);
 		give_to_server(server,CL->owner,0);
 		CL->owner=nullptr;
-		netcoop_respawn_spawn(CL->ID);
-		Msg("[diag][respawn] client=%u corpse=%u lives_remaining=%u",CL->ID.value(),actor_id,u32(character->lives_remaining));
+		netcoop_respawn_spawn(client_id);
+		Msg("[diag][respawn] client=%u corpse=%u lives_remaining=%u",client_id.value(),actor_id,lives_left);
 		return CL->owner!=nullptr;
 	}
 	Msg("[diag][character] life ended actor=%u; returning to account room",actor_id);

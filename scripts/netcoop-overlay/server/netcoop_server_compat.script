@@ -81,6 +81,10 @@ local function isolate_callbacks()
 	local set, unset = am.callback_set, am.callback_unset
 	am.callback_set = function(name, handler)
 		if handler == nil then return set(name, handler) end
+		local disguise = rawget(_G, "gameplay_disguise")
+		if disguise and type(handler) == "function" and getfenv and getfenv(handler) == disguise then
+			return
+		end
         if netcoop_task_context then netcoop_task_context.register_callback(name, handler) end
 		local by_name = wrapped_callbacks[name]
 		if not by_name then
@@ -90,10 +94,6 @@ local function isolate_callbacks()
 		local wrapper = by_name[handler]
 		if not wrapper then
 			wrapper = function(...)
-				-- The shared SP disguise cache has one Actor. Its replacement
-				-- executes the original handlers in isolated per-character closures.
-				local disguise=rawget(_G,"gameplay_disguise")
-				if disguise and type(handler)=="function" and getfenv and getfenv(handler)==disguise then return end
 				local ok, err
 				if type(handler) == "function" then
 					ok, err = pcall(handler, ...)
@@ -216,6 +216,7 @@ function install()
 		_G.__netcoop_release_id_guard = true
 		_G.alife_release_id = function(id)
 			if not id or id == 65535 then return end
+			if alife_object and not alife_object(id) then return end
 			return orig_release_id(id)
 		end
 	end
@@ -1194,9 +1195,15 @@ function update_player_tasks()
 	local psi_ok, psi_err = pcall(netcoop_psi_storm.update_player, a)
 	if not psi_ok then printf("[Lost Zone] psi storm player error: %s", tostring(psi_err)) end
 	server_debug_file()
-	-- Forget managers of players who left.
+	-- Forget managers and stale db.storage entries of players who left.
 	for id in pairs(player_tasks) do
-		if id ~= a:id() and not level.object_by_id(id) then player_tasks[id] = nil end
+		if id ~= a:id() and not level.object_by_id(id) then
+			player_tasks[id] = nil
+			if db.storage[id] then db.storage[id] = nil end
+			if netcoop_npc_combat and netcoop_npc_combat.on_player_leave then
+				pcall(netcoop_npc_combat.on_player_leave, id)
+			end
+		end
 	end
 	task_manager.get_task_manager():update()
 end
@@ -1248,15 +1255,18 @@ end
 local function alert_camp_witnesses(victim, attacker)
 	if not victim or not attacker or attacker:clsid() ~= clsid.script_actor then return end
 	local community = victim:character_community()
-	for id, storage in pairs(db.storage) do
-		local npc = storage.object
-		if npc and id ~= victim:id() and npc:clsid() == clsid.script_stalker and npc:alive()
+	local vpos = victim:position()
+	local vid = victim:id()
+	local aid = attacker:id()
+	for _, id in ipairs(db.OnlineStalkers or {}) do
+		local npc = (id ~= vid) and level.object_by_id(id) or nil
+		if npc and npc:clsid() == clsid.script_stalker and npc:alive()
 			and npc:character_community() == community then
-			local distance = npc:position():distance_to_sqr(victim:position())
-			if distance < 64 or (distance < 900 and (npc:see(victim) or npc:see(attacker))) then
-				on_squad_attacked(id, attacker:id())
+			local distance = npc:position():distance_to_sqr(vpos)
+			if distance < 13225 then -- 115m full camp/village awareness
+				on_squad_attacked(id, aid)
 				if npc.force_set_goodwill then
-					pcall(npc.force_set_goodwill, npc, -2000, attacker)
+					pcall(npc.force_set_goodwill, npc, -2500, attacker)
 				end
 				npc:set_relation(game_object.enemy, attacker)
 			end
@@ -1281,7 +1291,7 @@ local function witnessed_enemy(npc, enemy)
 		squad_attackers[npc:id()] = nil
 		return false
 	end
-	return (not enemy or enemy:id() == event.id) and npc:position():distance_to_sqr(attacker:position()) < 3600
+	return (not enemy or enemy:id() == event.id) and npc:position():distance_to_sqr(attacker:position()) < 16900
 end
 
 local function install_squad_witnesses()
@@ -1400,14 +1410,17 @@ local function count_items(npc)
 	return n
 end
 
-local function with_player_bound(fn, ...)
+local function with_player_bound(fn, target_player, ...)
+	local prev = rawget(db, "actor")
 	local bound_here = false
-	if not rawget(db, "actor") then
+	if target_player and type(target_player) == "userdata" then
+		if prev ~= target_player then bind_actor(target_player); bound_here = true end
+	elseif not prev then
 		local player = any_player()
 		if player then bind_actor(player); bound_here = true end
 	end
-	local ok, err = pcall(fn, ...)
-	if bound_here then bind_actor(nil) end
+	local ok, err = pcall(fn, target_player, ...)
+	if bound_here then bind_actor(prev) end
 	return ok, err
 end
 
@@ -1678,9 +1691,12 @@ local function install_companions()
 					local claimed = companion_recruit_claims[npc:id()]
 					if claimed then return false end
 					companion_recruit_claims[npc:id()] = npc
-                    local actor = db.actor
-                    local login = actor and netcoop_actor_login and netcoop_actor_login(actor:id())
-                    if not login or login == "" then return original(...) end
+					local actor = db.actor
+					local login = actor and netcoop_actor_login and netcoop_actor_login(actor:id())
+					if not login or login == "" then
+						companion_recruit_claims[npc:id()] = nil
+						return original(...)
+					end
                     local create = CreateTimeEvent
 					local queued = false
                     _G.CreateTimeEvent = function(event, key, delay, callback, ...)
@@ -2549,7 +2565,16 @@ local function send_owner_spots()
 	end
 	for actor_id in pairs(sent_spots) do if not online[actor_id] then sent_spots[actor_id] = nil end end
 	for actor_id in pairs(state_sent) do
-		if not online[actor_id] then state_sent[actor_id], first_seen[actor_id], restored_players[actor_id] = nil, nil, nil end
+		if not online[actor_id] then
+			state_sent[actor_id], first_seen[actor_id], restored_players[actor_id] = nil, nil, nil
+			if db.storage[actor_id] then db.storage[actor_id] = nil end
+			for nid, ev in pairs(squad_attackers) do
+				if ev and ev.id == actor_id then squad_attackers[nid] = nil end
+			end
+			if netcoop_npc_combat and netcoop_npc_combat.on_player_leave then
+				pcall(netcoop_npc_combat.on_player_leave, actor_id)
+			end
+		end
 	end
 end
 
@@ -2813,15 +2838,25 @@ function item_action(actor_id, kind, item_id, target_id, action, login)
 	elseif kind == 1 and action == "battery_swap" and target then
 		return battery_swap(item, target)
 	elseif kind == 1 and string.match(action, "^furniture_place ") then
-		return furniture_place(level.object_by_id(actor_id), item, string.sub(action, 17), login or "")
+		local act = level.object_by_id(actor_id)
+		if not act then return "actor not online" end
+		return furniture_place(act, item, string.sub(action, 17), login or "")
 	elseif kind == 1 and string.match(action, "^stash_create") then
-		return stash_create(level.object_by_id(actor_id), item, string.sub(action, 14), login or "")
+		local act = level.object_by_id(actor_id)
+		if not act then return "actor not online" end
+		return stash_create(act, item, string.sub(action, 14), login or "")
 	elseif kind == 1 and action == "backpack_deploy" then
-		return backpack_deploy(level.object_by_id(actor_id), login or "")
+		local act = level.object_by_id(actor_id)
+		if not act then return "actor not online" end
+		return backpack_deploy(act, login or "")
 	elseif kind == 2 and string.match(action, "^mloot_") then
-		return netcoop_mutant_loot.action(level.object_by_id(actor_id), item, action) or "unknown item action"
+		local act = level.object_by_id(actor_id)
+		if not act then return "actor not online" end
+		return netcoop_mutant_loot.action(act, item, action) or "unknown item action"
 	elseif kind == 2 and action == "furniture_pickup" then
-		return furniture_pickup(level.object_by_id(actor_id), item, login or "")
+		local act = level.object_by_id(actor_id)
+		if not act then return "actor not online" end
+		return furniture_pickup(act, item, login or "")
 	elseif kind == 2 and string.sub(action,1,3)=="hf " then
 		return netcoop_furniture.action(actor_id,item,action,login or "")
 	elseif kind == 2 and string.match(action, "^access ") then

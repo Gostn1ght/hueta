@@ -268,7 +268,7 @@ float g_ai_sound_range_cap = -1.f;
 void IGame_Level::SoundEvent_Register(ref_sound_data_ptr S, float range)
 {
 	if (g_ai_sound_range_cap < 0.f)
-		g_ai_sound_range_cap = strstr(Core.Params, "-netcoop") ? 120.f : 0.f;
+		g_ai_sound_range_cap = strstr(Core.Params, "-netcoop") ? 75.f : 0.f;
 	if (!g_bLoaded) return;
 	if (!S) return;
 	if (S->g_object && S->g_object->getDestroy())
@@ -351,7 +351,9 @@ void IGame_Level::SoundEvent_Dispatch()
 				D.source->g_type,
 				D.source->g_userdata,
 
-				D.source->feedback->is_2D() ? Device.vCameraPosition : D.source->feedback->get_params()->position,
+				D.source->feedback->is_2D()
+					? ((g_dedicated_server && D.source->g_object) ? D.source->g_object->Position() : Device.vCameraPosition)
+					: D.source->feedback->get_params()->position,
 				D.power
 			);
 		}

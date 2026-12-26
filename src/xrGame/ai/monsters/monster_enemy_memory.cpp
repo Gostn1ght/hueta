@@ -75,10 +75,15 @@ void CMonsterEnemyMemory::update()
 			{
 				float const xz_dist = monster->Position().distance_to_xz(enemy->Position());
 				float const y_dist = _abs(monster->Position().y - enemy->Position().y);
+				float const max_snd_dist = netcoop::enabled()
+					? _min(monster->get_feel_enemy_who_made_sound_max_distance(), 35.f)
+					: monster->get_feel_enemy_who_made_sound_max_distance();
+				bool const can_locate = !netcoop::enabled() || xz_dist < 18.f || monster->memory().visual().visible_now(enemy);
 
-				if (monster->CCustomMonster::useful(&monster->memory().enemy(), enemy) &&
+				if (can_locate &&
+					monster->CCustomMonster::useful(&monster->memory().enemy(), enemy) &&
 					y_dist < 10 &&
-					xz_dist < monster->get_feel_enemy_who_made_sound_max_distance())
+					xz_dist < max_snd_dist)
 				{
 					add_enemy(enemy);
 
@@ -86,7 +91,7 @@ void CMonsterEnemyMemory::update()
 					if (self_is_dog)
 					{
 						CMonsterSquad* const squad = monster_squad().get_squad(monster);
-						squad->set_home_in_danger();
+						if (squad) squad->set_home_in_danger();
 					}
 				}
 			}
@@ -198,10 +203,16 @@ void CMonsterEnemyMemory::remove_non_actual()
 	{
 		nit = it;
 		++nit;
-		// проверить условия удаления
+		// проверить условия удаления (включая сброс вечного агра, если цель ушла далеко)
+		bool const lost_far = it->first && (
+			monster->Position().distance_to_sqr(it->first->Position()) > 110.f * 110.f ||
+			(monster->Position().distance_to_sqr(it->first->Position()) > 75.f * 75.f &&
+				!monster->memory().visual().visible_now(it->first))
+		);
 		if (!it->first ||
 			!it->first->g_Alive() ||
 			it->first->getDestroy() ||
+			lost_far ||
 			(it->second.time + time_memory < cur_time) ||
 			(it->first->g_Team() == monster->g_Team()) ||
 			!monster->memory().enemy().is_useful(it->first))

@@ -49,8 +49,10 @@ void replicate_mark(CObject* object, u32 element, const Fvector& position,
 
 static void server_marks_update(xrServer* server)
 {
+    if (s_marks.empty()) return;
     const u32 now = Level().timeServer();
     while (!s_marks.empty() && now - s_marks.front().stamp > 600000) s_marks.pop_front();
+    if (s_marks.empty()) return;
     struct SendMarks
     {
         xrServer* server;
@@ -59,6 +61,7 @@ static void server_marks_update(xrServer* server)
             xrClientData* cl = static_cast<xrClientData*>(client);
             if (cl == server->GetServerClient() || !cl->flags.bConnected || !cl->gamma_snapshot_ready || !cl->owner) return;
             u32& cursor = s_mark_cursor[cl->ID.value()];
+            if (cursor == s_mark_sequence) return;
             unsigned sent = 0;
             for (const CoopMark& mark : s_marks)
             {

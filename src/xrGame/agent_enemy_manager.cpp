@@ -671,6 +671,14 @@ struct wounded_predicate
 
 void CAgentEnemyManager::remove_links(CObject* object)
 {
+	m_enemies.erase(
+		std::remove_if(
+			m_enemies.begin(),
+			m_enemies.end(),
+			[object](const CMemberEnemy& e) { return e.m_object == object; }
+		),
+		m_enemies.end()
+	);
 	m_wounded.erase(
 		std::remove_if(
 			m_wounded.begin(),

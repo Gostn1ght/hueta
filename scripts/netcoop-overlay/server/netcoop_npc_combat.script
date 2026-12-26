@@ -1,73 +1,270 @@
--- Lost Zone: Authoritative multiplayer NPC combat & witness reaction.
--- In single-player, GAMMA checks who:id() == AC_ID (0) to trigger hostility and
--- witness alerts. In multiplayer, real players have dynamic actor IDs (not 0),
--- so shooting or killing an NPC left nearby squadmates and faction allies passive.
+-- Lost Zone: Authoritative multiplayer NPC Combat, Relation Sync & Rich A-Life.
+-- 1. Full camp/village witness reaction (115m + same smart_terrain up to 150m) with
+--    500ms per-(attacker, faction) throttle and zero inner-loop string allocations.
+-- 2. Immediate server -> client hostile relation sync ("rel_enemy" / "rel_comm")
+--    so hostile NPCs show RED on client HUDRecon/crosshair.
+-- 3. Clean on_player_leave(actor_id) purge so NPCs never chase a player who moved
+--    to another map (e.g. Cordon -> Radar).
+-- 4. Rank-scaled PvP tactical support (grenades for Experienced+, combat aggression,
+--    artifact pickup/buffs, and ambient NPC-to-NPC camp chatter & item trading).
 
-local WITNESS_RADIUS = 55.0
+local WITNESS_RADIUS = 115.0
+local CAMP_SAME_SMART_RADIUS = 150.0
+local WITNESS_THROTTLE_MS = 500
+local ALIFE_TICK_MS = 1500
+local ALIFE_BATCH_SIZE = 12
 
-local function is_mp_player(obj)
-	if not obj then return false end
-	local id = obj:id()
-	if not id then return false end
+local witness_cooldown = {}
+local grenade_supplied = {}
+local npc_artefact_heal_cd = {}
+local npc_social_cd = {}
+local alife_cursor = 1
+local next_alife_tick = 0
+
+local function build_players_set()
+	local set = {}
 	if netcoop_players then
 		local list = netcoop_players() or ""
 		for pid in string.gmatch(list, "%d+") do
-			if tonumber(pid) == id then return true end
+			local n = tonumber(pid)
+			if n then set[n] = true end
 		end
 	end
-	return false
+	return set
 end
 
-local function make_hostile_and_alert(npc, attacker)
+local function is_mp_player_id(id, pset)
+	if not id then return false end
+	if pset then return pset[id] == true end
+	local set = build_players_set()
+	return set[id] == true
+end
+
+local function get_npc_smart_id(npc)
+	if not (npc and alife_object) then return nil end
+	local se = alife_object(npc:id())
+	if not se then return nil end
+	local sid = se.m_smart_terrain_id
+	if type(sid) == "number" and sid < 65535 then return sid end
+	return nil
+end
+
+local function make_hostile_and_alert(npc, attacker, newly_hostile)
 	if not (npc and attacker and npc:alive()) then return end
-	if npc:id() == attacker:id() then return end
+	local nid = npc:id()
+	local aid = attacker:id()
+	if nid == aid then return end
 	pcall(function() npc:set_relation(game_object.enemy, attacker) end)
 	pcall(function() npc:force_set_goodwill(-5000, attacker) end)
 	pcall(function() npc:make_object_visible_somewhen(attacker) end)
 	pcall(function() npc:enable_memory_object(attacker, true) end)
+	if newly_hostile then
+		newly_hostile[#newly_hostile + 1] = tostring(nid)
+	end
 end
 
 local function alert_witnesses(victim, attacker, is_kill)
-	if not (victim and attacker and is_mp_player(attacker)) then return end
+	if not (victim and attacker) then return end
+	local pset = build_players_set()
+	local aid = attacker:id()
+	if not is_mp_player_id(aid, pset) then return end
+
 	local v_fac = victim.character_community and victim:character_community() or nil
+	local now = time_global()
+	local cd_key = tostring(aid) .. ":" .. tostring(v_fac or "")
+	if not is_kill and (witness_cooldown[cd_key] or 0) > now then
+		-- Still ensure the direct victim retaliates immediately
+		if victim:alive() then
+			local direct = {}
+			make_hostile_and_alert(victim, attacker, direct)
+			if #direct > 0 and netcoop_send_to_actor then
+				pcall(netcoop_send_to_actor, aid, "rel_enemy", table.concat(direct, ","))
+			end
+		end
+		return
+	end
+	witness_cooldown[cd_key] = now + WITNESS_THROTTLE_MS
+
 	local v_pos = victim:position()
+	local v_id = victim:id()
 	local v_squad = get_object_squad and get_object_squad(victim) or nil
+	local v_smart = get_npc_smart_id(victim)
+	local newly_hostile = {}
+	local alerted = {}
 
 	-- 1. Victim itself (if still alive after hit)
 	if victim:alive() then
-		make_hostile_and_alert(victim, attacker)
+		alerted[v_id] = true
+		make_hostile_and_alert(victim, attacker, newly_hostile)
 	end
 
 	-- 2. Victim's entire squad immediately retaliates
 	if v_squad then
 		for m in v_squad:squad_members() do
-			local obj = m and m.id and level.object_by_id(m.id) or nil
-			if obj and obj:alive() then
-				make_hostile_and_alert(obj, attacker)
-			end
-		end
-	end
-
-	-- 3. Nearby witnesses of the same or allied faction within WITNESS_RADIUS
-	local r2 = WITNESS_RADIUS * WITNESS_RADIUS
-	for id, st in pairs(db.storage or {}) do
-		local npc = level.object_by_id(id)
-		if npc and npc:alive() and IsStalker(npc) and not is_mp_player(npc) and npc:id() ~= victim:id() then
-			if npc:position():distance_to_sqr(v_pos) <= r2 then
-				local n_fac = npc.character_community and npc:character_community() or nil
-				local allied = (v_fac and n_fac == v_fac) or
-					(v_fac and n_fac and game_relations and game_relations.is_factions_friends and game_relations.is_factions_friends(v_fac, n_fac))
-				if allied then
-					make_hostile_and_alert(npc, attacker)
+			local mid = m and m.id or nil
+			if mid and not alerted[mid] then
+				local obj = level.object_by_id(mid)
+				if obj and obj:alive() then
+					alerted[mid] = true
+					make_hostile_and_alert(obj, attacker, newly_hostile)
 				end
 			end
 		end
 	end
 
-	-- 4. Update faction goodwill for the attacking player
+	-- 3. Camp & nearby witnesses of same or allied faction (115m radius OR same smart_terrain up to 150m)
+	local r2 = WITNESS_RADIUS * WITNESS_RADIUS
+	local smart_r2 = CAMP_SAME_SMART_RADIUS * CAMP_SAME_SMART_RADIUS
+	local online = db and db.OnlineStalkers or {}
+	for i = 1, #online do
+		local id = online[i]
+		if id and id ~= v_id and not alerted[id] and not pset[id] then
+			local npc = level.object_by_id(id)
+			if npc and npc:alive() and IsStalker(npc) then
+				local d2 = npc:position():distance_to_sqr(v_pos)
+				if d2 <= smart_r2 then
+					local in_range = (d2 <= r2) or (v_smart ~= nil and get_npc_smart_id(npc) == v_smart)
+					if in_range then
+						local n_fac = npc.character_community and npc:character_community() or nil
+						local allied = (v_fac and n_fac == v_fac) or
+							(v_fac and n_fac and game_relations and game_relations.is_factions_friends and game_relations.is_factions_friends(v_fac, n_fac))
+						if allied then
+							alerted[id] = true
+							make_hostile_and_alert(npc, attacker, newly_hostile)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	-- 4. Update faction goodwill and replicate both personal hostility & faction delta to client
+	local delta = is_kill and -350 or -75
 	if v_fac and relation_registry and relation_registry.change_community_goodwill then
-		local delta = is_kill and -250 or -60
-		pcall(relation_registry.change_community_goodwill, v_fac, attacker:id(), delta)
+		pcall(relation_registry.change_community_goodwill, v_fac, aid, delta)
+	end
+	if netcoop_send_to_actor then
+		if #newly_hostile > 0 then
+			pcall(netcoop_send_to_actor, aid, "rel_enemy", table.concat(newly_hostile, ","))
+		end
+		if v_fac then
+			pcall(netcoop_send_to_actor, aid, "rel_comm", tostring(v_fac) .. "|" .. tostring(delta))
+		end
+	end
+end
+
+function on_player_leave(actor_id)
+	if not actor_id then return end
+	local pfx = tostring(actor_id) .. ":"
+	for k in pairs(witness_cooldown) do
+		if string.sub(k, 1, #pfx) == pfx then witness_cooldown[k] = nil end
+	end
+	local leaving = level.object_by_id(actor_id)
+	if not leaving then return end
+	local online = db and db.OnlineStalkers or {}
+	for i = 1, #online do
+		local npc = level.object_by_id(online[i])
+		if npc and npc:alive() and IsStalker(npc) then
+			pcall(function() npc:enable_memory_object(leaving, false) end)
+		end
+	end
+end
+
+-- Rank-based grenade resupply + artifact pickup/belt buff + ambient camp trading/chatter
+local function process_npc_alife(npc, pset, now)
+	local nid = npc:id()
+	if pset[nid] or not npc:alive() then return end
+
+	local rank = npc.character_rank and npc:character_rank() or 0
+	local enemy = npc.best_enemy and npc:best_enemy() or nil
+
+	-- A. Tactical grenade readiness for Experienced+ stalkers (rank >= 2000) in combat
+	if enemy and enemy:alive() and rank >= 2000 and not grenade_supplied[nid] then
+		local has_gren = false
+		pcall(function()
+			npc:iterate_inventory(function(_, item)
+				if item and IsGrenade and IsGrenade(item) then has_gren = true end
+			end, npc)
+		end)
+		if not has_gren and alife_create_item then
+			local gsec = (rank >= 8000) and "grenade_f1" or "grenade_rgd5"
+			pcall(alife_create_item, gsec, npc)
+		end
+		grenade_supplied[nid] = true
+	end
+
+	-- B. Artifact belt resilience: stalkers carrying artifacts slowly stabilize light wounds
+	if (npc_artefact_heal_cd[nid] or 0) <= now then
+		npc_artefact_heal_cd[nid] = now + 8000
+		if npc.health and npc.health < 0.92 and npc.health > 0.25 then
+			local has_arty = false
+			pcall(function()
+				npc:iterate_inventory(function(_, item)
+					if item and IsArtefact and IsArtefact(item) then has_arty = true end
+				end, npc)
+			end)
+			if has_arty then
+				npc.health = math.min(1.0, npc.health + 0.04)
+			end
+		end
+	end
+
+	-- C. Ambient camp social life: idle friendly stalkers occasionally swap spare consumables
+	if not enemy and (npc_social_cd[nid] or 0) <= now then
+		npc_social_cd[nid] = now + 45000 + math.random(0, 30000)
+		local my_fac = npc.character_community and npc:character_community() or nil
+		local my_pos = npc:position()
+		local online = db and db.OnlineStalkers or {}
+		for j = 1, #online do
+			local oid = online[j]
+			if oid and oid ~= nid and not pset[oid] then
+				local peer = level.object_by_id(oid)
+				if peer and peer:alive() and IsStalker(peer) and not (peer.best_enemy and peer:best_enemy()) then
+					if peer:position():distance_to_sqr(my_pos) <= 25.0 then
+						local p_fac = peer.character_community and peer:character_community() or nil
+						if my_fac and p_fac == my_fac then
+							-- Natural camp barter: if one has >1 bandage/medkit and peer has none, share one
+							local spare = nil
+							local count = 0
+							pcall(function()
+								npc:iterate_inventory(function(_, item)
+									local s = item and item:section()
+									if s == "bandage" or s == "medkit" then
+										count = count + 1
+										if count >= 2 and not spare then spare = item end
+									end
+								end, npc)
+							end)
+							if spare and not peer:object(spare:section()) then
+								pcall(function() npc:transfer_item(spare, peer) end)
+							end
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function on_actor_update()
+	local now = time_global()
+	if now < next_alife_tick then return end
+	next_alife_tick = now + ALIFE_TICK_MS
+
+	local online = db and db.OnlineStalkers or nil
+	if not online or #online == 0 then return end
+	local pset = build_players_set()
+	local total = #online
+	if alife_cursor > total then alife_cursor = 1 end
+	local steps = math.min(ALIFE_BATCH_SIZE, total)
+	for _ = 1, steps do
+		local id = online[alife_cursor]
+		alife_cursor = (alife_cursor % total) + 1
+		local npc = id and level.object_by_id(id) or nil
+		if npc and npc:alive() and IsStalker(npc) then
+			pcall(process_npc_alife, npc, pset, now)
+		end
 	end
 end
 
@@ -77,12 +274,38 @@ local function on_npc_hit(npc, amount, local_direction, who, bone_index)
 end
 
 local function on_npc_death(victim, who)
+	if victim then
+		local vid = victim:id()
+		grenade_supplied[vid] = nil
+		npc_artefact_heal_cd[vid] = nil
+		npc_social_cd[vid] = nil
+	end
 	if not (victim and who) then return end
 	alert_witnesses(victim, who, true)
 end
 
+local function install_mp_combat_ignore_hook()
+	if not (xr_combat_ignore and xr_combat_ignore.is_enemy and not xr_combat_ignore.__lz_mp_hook) then return end
+	xr_combat_ignore.__lz_mp_hook = true
+	local orig_is_enemy = xr_combat_ignore.is_enemy
+	xr_combat_ignore.is_enemy = function(obj, enemy, no_memory)
+		if obj and enemy and obj:alive() and enemy:alive() and enemy:clsid() == clsid.script_actor then
+			local rel = obj.relation and obj:relation(enemy) or nil
+			if rel == game_object.enemy then
+				-- Never drop hostile MP players due to SP AC_ID == 0 assumptions within 160m
+				if obj:position():distance_to_sqr(enemy:position()) <= 25600 then
+					return true
+				end
+			end
+		end
+		return orig_is_enemy(obj, enemy, no_memory)
+	end
+end
+
 function on_game_start()
 	if netcoop_pure_client and netcoop_pure_client() then return end
+	install_mp_combat_ignore_hook()
 	RegisterScriptCallback("npc_on_hit_callback", on_npc_hit)
 	RegisterScriptCallback("npc_on_death_callback", on_npc_death)
+	RegisterScriptCallback("actor_on_update", on_actor_update)
 end

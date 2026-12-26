@@ -1184,6 +1184,24 @@ function on_script_message(channel, data)
 		-- Barter between players (netcoop_barter on the server).
 		if netcoop_barter_client then netcoop_barter_client.receive(data) end
 		return
+	elseif channel == "rel_enemy" then
+		-- Authoritative server-to-client hostile NPC sync so HUDRecon shows RED immediately.
+		if db and db.actor then
+			for sid in string.gmatch(data or "", "%d+") do
+				local npc = level.object_by_id(tonumber(sid))
+				if npc and npc:alive() then
+					if npc.force_set_goodwill then pcall(npc.force_set_goodwill, npc, -5000, db.actor) end
+					if npc.set_relation then pcall(npc.set_relation, npc, game_object.enemy, db.actor) end
+				end
+			end
+		end
+		return
+	elseif channel == "rel_comm" then
+		local fac, delta = string.match(data or "", "^([%w_]+)|([%-]?%d+)$")
+		if fac and delta and db and db.actor and relation_registry and relation_registry.change_community_goodwill then
+			pcall(relation_registry.change_community_goodwill, fac, db.actor:id(), tonumber(delta))
+		end
+		return
 	elseif channel == "mutant_loot" then
 		if netcoop_mutant_loot_view then netcoop_mutant_loot_view.receive(data) end
 		return

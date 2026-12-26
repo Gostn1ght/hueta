@@ -327,7 +327,6 @@ void CBaseMonster::update_enemy_accessible_and_at_home_info()
 
 void CBaseMonster::UpdateCL()
 {
-	netcoop::ServerActorScope netcoop_scope(this);
 #ifdef DEBUG
 	if ( Level().CurrentEntity() == this )
 	{
@@ -349,7 +348,8 @@ void CBaseMonster::UpdateCL()
 
 	if (g_Alive())
 	{
-		update_enemy_accessible_and_at_home_info();
+		if (!(Remote() && netcoop::pure_client()))
+			update_enemy_accessible_and_at_home_info();
 		CStepManager::update(false);
 
 		if (!(Remote() && netcoop::pure_client()))
@@ -392,21 +392,24 @@ void CBaseMonster::shedule_Update(u32 dt)
 
 	update_eyes_visibility();
 
-	if (m_anti_aim)
+	if (g_Alive() && !(Remote() && netcoop::pure_client()))
 	{
-		m_anti_aim->update_schedule();
+		if (m_anti_aim)
+		{
+			m_anti_aim->update_schedule();
+		}
+
+		m_psy_aura.update_schedule();
+		m_fire_aura.update_schedule();
+		m_base_aura.update_schedule();
+		m_radiation_aura.update_schedule();
+
+		control().update_schedule();
+
+		Morale.update_schedule(dt);
+
+		m_anomaly_detector->update_schedule();
 	}
-
-	m_psy_aura.update_schedule();
-	m_fire_aura.update_schedule();
-	m_base_aura.update_schedule();
-	m_radiation_aura.update_schedule();
-
-	control().update_schedule();
-
-	Morale.update_schedule(dt);
-
-	m_anomaly_detector->update_schedule();
 
 	m_pPhysics_support->in_shedule_Update(dt);
 

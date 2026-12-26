@@ -119,7 +119,7 @@ BOOL CBulletManager::test_callback(const collide::ray_defs& rd, CObject* object,
 							ahp					= dist_factor*actor->HitProbability() + (1.f-dist_factor)*1.f;
 						}
 #endif
-						const float effective_hit_prob = _max(ahp * hpf, 0.85f);
+						const float effective_hit_prob = _max(ahp * hpf, 0.94f);
 						if (Random.randF(0.f, 1.f) > effective_hit_prob)
 						{
 							bRes = FALSE; // don't hit actor

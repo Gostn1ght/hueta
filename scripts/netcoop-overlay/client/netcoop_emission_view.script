@@ -38,18 +38,16 @@ function receive(data)
     local id, state, seconds, length = string.match(data or "", "^(%d+)|([01])|([%d%.]+)|(%d+)$")
     id, seconds, length = tonumber(id), tonumber(seconds), tonumber(length)
     if not id or seconds > 223 or length ~= 222 or id < sequence then return end
+    if not (db and db.actor) then return end
     install()
     local mgr = surge_manager.get_surge_manager()
     if state == "1" and (id ~= sequence or not active) then
         -- Begin normally at zero, then fast-forward its clock to the shared phase.
-        engine_start(mgr, true)
+        pcall(engine_start, mgr, true)
     elseif state == "0" and active then
-        mgr:end_surge()
-        -- Stock GAMMA end_surge(false) leaves the weather FX recovery tail
-        -- running. Forcing StopWFX here jumps to the cached future weather
-        -- descriptors, cutting the transition when authority ends damage.
+        pcall(mgr.end_surge, mgr)
     end
     sequence, active = id, state == "1"
     received_elapsed, received_at, duration = seconds, time_global(), length
-    if active then mgr:update() end
+    if active then pcall(mgr.update, mgr) end
 end

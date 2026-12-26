@@ -103,13 +103,15 @@ static ISoundVoice* voice_audio() { return ::Sound ? ::Sound->voice() : nullptr;
 static void voice_tip(LPCSTR id)
 {
 	::luabind::functor<void> tip;
-	if (ai().script_engine().functor("netcoop_voice_ui.tip", tip)) tip(id);
+	if (ai().script_engine().functor("netcoop_voice_ui.tip", tip))
+		try { tip(id); } catch (...) {}
 }
 
 static void voice_play(LPCSTR name)
 {
 	::luabind::functor<void> play;
-	if (ai().script_engine().functor("netcoop_voice_ui.play", play)) play(name);
+	if (ai().script_engine().functor("netcoop_voice_ui.play", play))
+		try { play(name); } catch (...) {}
 }
 
 // The walkie-talkie shown in the left hand while the right hand is empty.
@@ -154,7 +156,8 @@ bool client_voice_key(int action, bool pressed)
 		if (action == kWPN_ZOOM)
 		{
 			::luabind::functor<void> open;
-			if (ai().script_engine().functor("netcoop_voice_ui.open_radio", open)) open();
+			if (ai().script_engine().functor("netcoop_voice_ui.open_radio", open))
+				try { open(); } catch (...) {}
 			return true;
 		}
 		if (!s_voice_radio_on) voice_tip("st_voice_radio_off");

@@ -252,6 +252,9 @@ void CEnemyManager::remove_links(CObject* object)
 
 	if (m_selected == object)
 		m_selected = 0;
+
+	if (m_smart_cover_enemy == object)
+		m_smart_cover_enemy = 0;
 }
 
 void CEnemyManager::ignore_monster_threshold(const float& ignore_monster_threshold)

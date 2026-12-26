@@ -481,12 +481,19 @@ end
 ------------------------------------------------------------
 local need_inv_scan = true
 local update_step_seconds = update_step/1000
+local next_npc_check = {}
+local shared_thoughts = {}
 local function npc_on_update(npc)
 	if (not is_enabled) or (not default_comm) or (not db.actor) then
 		return
 	end
 
 	local id = npc:id()
+	local now = time_global()
+	if (next_npc_check[id] or 0) > now then
+		return
+	end
+	next_npc_check[id] = now + 500
 	local npc_squad = get_object_squad(npc)
 	--printf("-NPC Update | id: %s - comm: %s - name: %s", id, comm, npc:character_name())
 
@@ -517,7 +524,7 @@ local function npc_on_update(npc)
 
 		if is_disguised and (not game_relations.is_factions_enemies(curr_comm,comm)) then
 			-- Set up and calculate NPC's suspicion
-			local thoughts_on_actor = {}
+			local thoughts_on_actor = shared_thoughts
 			thoughts_on_actor.active_item = examinate_active_item() -- 0~100
 			thoughts_on_actor.weapon      = examinate_weapon()      -- 0~100
 			thoughts_on_actor.outfit      = examinate_outfit()      -- 0~100

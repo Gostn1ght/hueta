@@ -708,9 +708,16 @@ void CActor::netcoop_follow_owner(NET_Packet& P)
 		unaffected_r_torso = torso;
 		r_torso = torso;
 	}
+	const u32 prev_posture = mstate_real & (mcCrouch | mcAccel | mcAnyMove | mcSprint | mcJump | mcFall);
 	mstate_real = (mstate_real & 0xffff0000) | u32(move_state);
 	if (_valid(accel))
 		NET_SavedAccel = accel;
+	if (g_Alive())
+	{
+		if ((mstate_real & (mcCrouch | mcAccel)) != (prev_posture & (mcCrouch | mcAccel)))
+			set_state_box(mstate_real);
+		g_SetAnimation(mstate_real);
+	}
 }
 
 void CActor::net_Import(NET_Packet& P) // import from server

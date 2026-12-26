@@ -877,17 +877,18 @@ static void destroy_pending_actors(xrServer* server)
             for (auto it = s_cluster_leaving.begin(); it != s_cluster_leaving.end();)
                 if (it->second.actor == ids[i]) it = s_cluster_leaving.erase(it); else ++it;
 			give_to_server(server, server->game->get_entity_from_eid(ids[i]), 0);
-            // A dead body keeps its loot; a moved player's items went along.
-            if (!moved && !restoring && !smart_cast<CActor*>(actor_object)->g_Alive()) continue;
+			// A dead body keeps its loot; a moved player's items went along.
+			CActor* leaving = smart_cast<CActor*>(actor_object);
+			if (!moved && !restoring && leaving && !leaving->g_Alive()) continue;
 			Msg("[Lost Zone] removing Actor %u of a disconnected player", ids[i]);
 			// An NPC still talking to this Actor would keep a dangling partner.
-			CActor* leaving = smart_cast<CActor*>(actor_object);
 			if (leaving && leaving->IsTalking())
 			{
 				if (CInventoryOwner* partner = leaving->GetTalkPartner())
 					partner->StopTalk();
 				leaving->StopTalk();
 			}
+			RELATION_REGISTRY().ClearRelations(ids[i]);
 			server_release_task_manager(ids[i]);
 			actor_object->DestroyObject();
 		}

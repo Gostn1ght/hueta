@@ -522,7 +522,6 @@ void xrServer::SendUpdatesAOI()
 	const bool use_index = strstr(Core.Params, "-netcoop_chunk_index") != nullptr;
 	observers.clear();plan_records.clear();
 	bool overflow=false;
-	if(!use_index && !strstr(Core.Params,"-cpu_serial"))
 	{
 		struct Collect
 		{
@@ -537,9 +536,12 @@ void xrServer::SendUpdatesAOI()
 			}
 		} collect={this,&observers,&overflow};
 		ForEachClientDo(collect);
-		std::sort(observers.begin(),observers.end(),[](const netcoop_world::PlanObserver& a,const netcoop_world::PlanObserver& b){return a.client<b.client;});
 	}
-	const bool plan_inputs=!overflow && observers.size()>=4;
+	if (observers.empty())
+		return;
+	if (!use_index && !strstr(Core.Params, "-cpu_serial"))
+		std::sort(observers.begin(),observers.end(),[](const netcoop_world::PlanObserver& a,const netcoop_world::PlanObserver& b){return a.client<b.client;});
+	const bool plan_inputs=!use_index && !strstr(Core.Params,"-cpu_serial") && !overflow && observers.size()>=4;
 	u32 world_records=0;
 	data.clear();
 	chunks.clear();
@@ -593,7 +595,8 @@ void xrServer::SendUpdatesAOI()
 			(smart_cast<CSE_ALifeItemBolt*>(&Test) != NULL ||
 			 smart_cast<CSE_ALifeItemGrenade*>(&Test) != NULL ||
 			 smart_cast<CSE_ALifeItemExplosive*>(&Test) != NULL);
-		c.full_rate = c.player || airborne_projectile || (&Test == root && smart_cast<CSE_ALifeCreatureAbstract*>(&Test) != NULL);
+		CSE_ALifeCreatureAbstract* creature = (&Test == root) ? smart_cast<CSE_ALifeCreatureAbstract*>(&Test) : nullptr;
+		c.full_rate = c.player || airborne_projectile || (creature != nullptr && creature->g_Alive());
 		c.owner_only = owner_only;
 		c.position = root->o_Position;
 		c.hash=0;c.hash_ready=false;
@@ -752,10 +755,11 @@ void xrServer::SendUpdatesAOI()
 				if(decisions.valid)close_by=(decisions.entries[cursor]&netcoop_world::plan_close)!=0;
 				else
 				{
-				const float d = c.full_rate || c.id == CL->owner->ID ? 0.f : eye.distance_to(c.position);
-				u32 every = c.full_rate ? 1 : d < 50.f ? 1 : d < 150.f ? 2 : d < 300.f ? 4 : 16;
-				// Overload/budget never defer characters, their equipment or nearby objects.
-				close_by = c.full_rate || d < 50.f;
+				const float d = (c.player || c.id == CL->owner->ID) ? 0.f : eye.distance_to(c.position);
+				const bool full_near = c.full_rate && (c.player || d < 150.f);
+				u32 every = full_near ? 1 : c.full_rate ? (d < 300.f ? 2 : 4) : d < 50.f ? 1 : d < 150.f ? 2 : d < 300.f ? 4 : 16;
+				// Overload/budget never defer characters within combat/visual range or nearby objects.
+				close_by = full_near || d < 50.f;
 				if (!close_by) every *= far_scale;
 				if ((server->m_aoi_tick + c.id) % every)
 					continue;

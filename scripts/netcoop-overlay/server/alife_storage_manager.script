@@ -182,7 +182,8 @@ function CALifeStorageManager_before_save(fname)
 	m_data.__wid_version = 7
 	-- save pstor under permanent WorldEntityId so it survives offline/online NetEntityId changes
 	for id,t in pairs(db.storage) do
-		local gkey = (t and t.object and obj_wid_key(t.object)) or id
+		local live_obj = (type(id) == "number" and level.object_by_id(id)) or nil
+		local gkey = (live_obj and obj_wid_key(live_obj)) or id
 		local slot = (gkey and m_data.game_object[gkey]) or m_data.game_object[id]
 		if (slot) then
 			if (t.pstor and not is_empty(t.pstor)) then

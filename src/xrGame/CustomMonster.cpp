@@ -498,7 +498,6 @@ void CCustomMonster::update_sound_player()
 
 void CCustomMonster::UpdateCL()
 {
-	netcoop::ServerActorScope netcoop_scope(this);
 	// Netcoop client: a dead body falls and rolls in this client's own
 	// physics; where it lies is the server's. Move it there when it is more
 	// than 1.5 m off (checked twice a second).

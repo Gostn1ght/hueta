@@ -281,6 +281,7 @@ static void client_cluster_transfer_succeeded(); // netcoop_cluster.inc
 void client_on_auth_result(NET_Packet& P)
 {
 	client_marks_reset();
+	if (P.r_elapsed() < 2) return;
 	const u8 ok = P.r_u8();
 	const u8 role = P.r_u8();
 	string512 message;
@@ -315,9 +316,11 @@ void client_on_auth_result(NET_Packet& P)
         if (read_string(P, names, sizeof(names)))
         {
             ::luabind::functor<void> cache;
-            if (ai().script_engine().functor("netcoop_login_ui.cache_characters", cache)) cache(names);
+            if (ai().script_engine().functor("netcoop_login_ui.cache_characters", cache))
+                try { cache(names); } catch (...) { Msg("! [Lost Zone] cache_characters failed"); }
             char previews[14336];
-            if (P.r_elapsed() && read_string(P, previews, sizeof(previews)) && previews[0] && ai().script_engine().functor("netcoop_login_ui.cache_previews", cache)) cache(previews);
+            if (P.r_elapsed() && read_string(P, previews, sizeof(previews)) && previews[0] && ai().script_engine().functor("netcoop_login_ui.cache_previews", cache))
+                try { cache(previews); } catch (...) { Msg("! [Lost Zone] cache_previews failed"); }
         }
     }
     xr_string storage_reply;
@@ -327,7 +330,8 @@ void client_on_auth_result(NET_Packet& P)
     if (!storage_reply.empty())
     {
         ::luabind::functor<void> callback;
-        if (ai().script_engine().functor("netcoop_login_ui.on_storage_result",callback)) callback(storage_reply.c_str());
+        if (ai().script_engine().functor("netcoop_login_ui.on_storage_result",callback))
+            try { callback(storage_reply.c_str()); } catch (...) { Msg("! [Lost Zone] on_storage_result failed"); }
     }
 }
 
@@ -341,6 +345,7 @@ void client_flush_player_state()
 
 void client_on_trade_result(NET_Packet& P)
 {
+	if (P.r_elapsed() < 1) return;
 	const u8 ok = P.r_u8();
 	string512 message;
 	if (!read_string(P, message, sizeof(message)))
@@ -470,7 +475,7 @@ bool script_preview_model(LPCSTR model, int pose)
     {
         script_preview_clear();
         s_preview_visual = Render->model_Create(model);
-        if (!Render->PrepareUIModel(s_preview_visual)) { script_preview_clear(); return false; }
+        if (!s_preview_visual || !Render->PrepareUIModel(s_preview_visual)) { script_preview_clear(); return false; }
         s_preview_name = model;
     }
     auto k = s_preview_visual->dcast_PKinematicsAnimated();
@@ -591,7 +596,7 @@ void script_preview_draw()
         if (s_preview_seated)
         {
             const u32 now=Device.dwTimeContinual;
-            if(now>=s_preview_idle_change)
+            if(now>=s_preview_idle_change && !s_preview_seated_motions.empty())
             {
                 s_preview_motion=s_preview_seated_motions[preview_random()%s_preview_seated_motions.size()].c_str();
                 const MotionID id=k->ID_Cycle_Safe(s_preview_motion.c_str());

@@ -5790,9 +5790,9 @@ function actor_on_update()
 		end
 	end
 	if cfg.mute_check_interval then
-		cfg.actor_comm  = character_community(db.actor):sub(7)
 		-- Bundle actor comm update into this throttle, but it's unrelated to mute check
 		if (next_mute_check <= time_global()) then
+			cfg.actor_comm  = character_community(db.actor):sub(7)
 			next_mute_check   = get_next_tg_interval(cfg.mute_check_interval)
 			update_mark_vis_ignores()
 		end

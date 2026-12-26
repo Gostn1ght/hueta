@@ -79,6 +79,10 @@ float CAI_Stalker::GetWeaponAccuracy() const
 {
 	float base = PI / 180.f;
 	base *= m_fRankDisperison;
+	// Rank-scaled PvP sharpness: higher-rank stalkers hold tighter groupings like skilled players.
+	const CHARACTER_RANK_VALUE rnk = Rank();
+	const float rank_skill = rnk >= 12000 ? 0.42f : rnk >= 6000 ? 0.58f : rnk >= 2000 ? 0.78f : 1.0f;
+	base *= rank_skill;
 	CWeapon* W = smart_cast<CWeapon*>(inventory().ActiveItem());
 
 	if (!movement().path_completed())
