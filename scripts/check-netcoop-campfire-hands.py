@@ -196,9 +196,9 @@ _get_shaped = function() return shaped end
 srv.execute((root/'server/netcoop_campfires.script').read_text(encoding='utf-8'))
 srv.execute(r'''
 assert(ensure_missing_campfires())
-assert(#_spawned == 6, 'expected 6 newly spawned promzona campfires, got ' .. tostring(#_spawned))
-assert(_get_shaped() == 6)
+assert(#_spawned == 9, 'expected 9 newly spawned promzona campfires, got ' .. tostring(#_spawned))
+assert(_get_shaped() == 9)
 assert(ensure_missing_campfires())
-assert(#_spawned == 6, 'second call must be idempotent')
+assert(#_spawned == 9, 'second call must be idempotent')
 ''')
 print('PASS server missing-campfire recovery spawns missing hearths with fallback lvid/shape and stays idempotent')
