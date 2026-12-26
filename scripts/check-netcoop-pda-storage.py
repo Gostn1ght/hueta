@@ -80,7 +80,12 @@ lua.execute('items[1003].owner=10')
 g.tg+=2500;g.current_server=2;servers[1].update_world()
 assert any(x[1]=='err' and x[2]=='hack interrupted' for x in g.take(11).values())
 lua.execute('items[1003].owner=11')
-cmd(1,11,'pdanet hack');g.tg+=91000;g.current_server=2;servers[1].update_world()
+def sync(pid):
+    dev=last(cmd(1,pid,'pdanet hack'),'device')
+    for _ in range(dev.steps):
+        dev=last(cmd(1,pid,f"pdanet tune {dev.dial} {scope['answer'](dev)}"),'device')
+    assert dev.stage==dev.steps
+sync(11);g.tg+=91000;g.current_server=2;servers[1].update_world()
 assert read('pda_tool','usb1003').left==4
 assert not last(cmd(1,11,'pdanet hello'),'state').foreign
 assert len(last(cmd(1,11,'pdanet notes'),'notes'))==2
@@ -162,7 +167,7 @@ players[10].pda=nil;items[1000].owner=12;items[1003].owner=12
 locked=last(cmd(1,12,'pdanet hello'),'state');assert locked.locked
 assert last(cmd(1,12,'pdanet hack'),'device').hack_total==70000
 assert last(cmd(1,12,'pdanet wipe'),'err')=='not hacked', 'locked owned PDA cannot bypass its password by resetting'
-g.tg+=71000;g.current_server=2;servers[1].update_world()
+sync(12);g.tg+=71000;g.current_server=2;servers[1].update_world()
 st=last(cmd(1,12,'pdanet hello'),'state')
 assert st.uid==locked.uid and not st.has_lock
 assert len(last(cmd(1,12,'pdanet notes'),'notes'))==2

@@ -63,6 +63,9 @@ foreign = false     -- someone else's PDA is in the slot: the tabs show the devi
 dump = nil          -- a hacked PDA's owner's data: { serial, owner, contacts, chats, notes }
 npc = {}            -- an NPC's PDA item id -> { id, serial, level, info, hack_left, hack_total, at }
 has_lock = false    -- the PDA has a password
+idle_locked = false -- locked due to 10-minute inactivity timeout
+local IDLE_LOCK_MS = 600000
+local last_activity_ms = nil
 requests = {}       -- friend requests: list of { uid, name, icon, t } (players who added me)
 chats = {}          -- list of chat summaries (server order is any; sorted here)
 general = {}        -- newest last, at most KEEP
@@ -153,6 +156,7 @@ local function list(t)
 end
 
 local function clear_device()
+ last_error=nil
  me,contacts,chats,requests,general,notes,typing,members={uid="",name="",icon=""},{},{},{},{},{},{},{}
  general_week=nil
  opened,dump,slot_device=nil,nil,nil
@@ -170,11 +174,17 @@ local function replace_content()
  local d=slot_device
  clear_device();slot_device=d
 end
+local npc_window
 local function apply(verb, v)
 	if verb == "state" and type(v) == "table" then
 		if me.uid~="" and v.uid and v.uid~="" and me.uid~=v.uid then replace_content();if netcoop_pda then netcoop_pda.reset() end end
 		me = { uid = v.uid or "", name = v.name or "", icon = v.icon or "" }
 		locked, has_lock = v.locked == true, v.has_lock == true
+		if not locked and not v.foreign then
+			last_error = nil
+			idle_locked = false
+			if time_global then last_activity_ms = time_global() end
+		end
 		if (v.foreign == true) ~= foreign then dump = nil end
 		foreign = v.foreign == true
 		if locked then opened = nil end
@@ -285,6 +295,7 @@ local function apply(verb, v)
 		end
 	elseif verb == "err" then
 		last_error = v
+  if npc_window and npc_window.state=="encrypted" and npc_hack_controls then npc_hack_controls(npc_window) end
 	end
 	changed(verb)
 end
@@ -329,7 +340,36 @@ local function clean(text)
 	text = string.gsub(text or "", "[%c]", " ")
 	return string.sub(text, 1, 400)
 end
-local function send(text) if netcoop_command then netcoop_command("pdanet " .. text) end end
+function touch_activity()
+	if time_global then last_activity_ms = time_global() end
+end
+local function send(text)
+	if text and text ~= "lock" then touch_activity() end
+	if netcoop_command then netcoop_command("pdanet " .. text) end
+end
+function lock_now(is_idle)
+	if locked then return end
+	locked = true
+	idle_locked = is_idle == true
+	send("lock")
+	for _, fn in ipairs(listeners) do pcall(fn, "state") end
+end
+function check_idle_lock()
+	if locked or foreign then return false end
+	local protected = has_lock or (slot_device and slot_device.lock == true)
+	if not protected then return false end
+	if not time_global then return false end
+	local now_ms = time_global()
+	if not last_activity_ms then
+		last_activity_ms = now_ms
+		return false
+	end
+	if now_ms - last_activity_ms >= IDLE_LOCK_MS then
+		lock_now(true)
+		return true
+	end
+	return false
+end
 
 function hello() send("hello") end
 function ask_storage() send("usb_list") end
@@ -339,10 +379,10 @@ function restore(item) send("usb_restore "..tostring(item)) end
 function ask_library() send("library") end
 function add_contact(uid) send("add " .. tostring(uid)) end
 function deny_request(uid) send("deny " .. tostring(uid)) end
-function unlock(password) send("unlock " .. string.gsub(password or "", "[%c|]", "")) end
-function set_password(old, new) send("lockset " .. string.gsub(old or "", "[%c|]", "") .. "|" .. string.gsub(new or "", "[%c|]", "")) end
+function unlock(password) idle_locked = false; touch_activity(); send("unlock " .. string.gsub(password or "", "[%c|]", "")) end
+function set_password(old, new) idle_locked = false; touch_activity(); send("lockset " .. string.gsub(old or "", "[%c|]", "") .. "|" .. string.gsub(new or "", "[%c|]", "")) end
 function remove_contact(uid) send("del " .. tostring(uid)) end
-function hack(item_id) send(item_id and ("hack " .. tostring(item_id)) or "hack") end
+function hack(item_id) last_error=nil; send(item_id and ("hack " .. tostring(item_id)) or "hack") end
 function hack_stop() send("hack_stop") end
 function ask_dump() send("dump") end
 function wipe() send("wipe") end
@@ -503,7 +543,7 @@ end
 -- encrypted PDA gets a hack button, a stash message goes to the server,
 -- which fills the stash and marks it on this player's map.
 ----------------------------------------------------------------------
-local viewing, pending_open, npc_window, open_view = nil, nil, nil, nil
+local viewing, pending_open, open_view
 
 local function keep_info(id, info)
 	local m = alife_storage_manager and alife_storage_manager.get_state()
@@ -525,8 +565,63 @@ local function hack_caption(v)
 	return string.format(tr("st_pdanet_protection"), v.level or 1, "")
 end
 
+local failures={
+ ["hack flash drive required"]="lz_ix_usb", ["hack flash drive exhausted"]="lz_ix_empty",
+ ["dial busy"]="lz_ix_busy", ["hack interrupted"]="st_pdanet_hack_interrupted",
+ ["wrong password"]="st_pdanet_wrong_password", ["pda held"]="st_pdanet_pda_held"
+}
+function dial_error()
+ return failures[last_error] and tr(failures[last_error]) or last_error or ""
+end
+function dial_panel(wnd,v)
+ local p=wnd.ix_receiver
+ if not (v and v.dial) then
+  if p then for _,w in ipairs(p.all) do w:Show(false) end end
+  return
+ end
+ if not p then
+  p={all={},keys={}}
+  wnd.ix_receiver=p
+  local xml=CScriptXmlInit()
+  xml:ParseFile("ui_netcoop_pdanet.xml")
+  local function add(w,x,y,width,height)
+   w:SetWndPos(vector2():set(x,y))
+   w:SetWndSize(vector2():set(width,height))
+   table.insert(p.all,w)
+   return w
+  end
+  add(xml:InitStatic("ix_plate",wnd),160,492,500,164)
+  p.title=add(xml:InitStatic("ix_title",wnd),176,499,468,22)
+  p.prompt=add(xml:InitStatic("ix_label",wnd),176,528,468,24)
+  for i=1,4 do
+   local id="ix_freq_"..i
+   local b=add(xml:Init3tButton("ix_key",wnd),178+(i-1)*118,563,110,38)
+   p.keys[i]=b
+   wnd:Register(b,id)
+   wnd:AddCallback(id,ui_events.BUTTON_CLICKED,function()
+    if p.key then send("tune "..tostring(p.key).." "..i) end
+   end,wnd)
+  end
+  p.note=add(xml:InitStatic("ix_label",wnd),172,608,476,21)
+  add(xml:InitStatic("ix_track",wnd),178,638,464,4)
+  p.fill=add(xml:InitStatic("ix_fill",wnd),178,638,1,4)
+ end
+ for _,w in ipairs(p.all) do w:Show(true) end
+ local active=v.stage<v.steps
+ p.key=active and v.dial or nil
+ p.title:TextControl():SetText(string.format(tr("lz_ix_dial"),v.stage,v.steps,math.ceil((hack_left(v) or 0)/1000)))
+ p.prompt:TextControl():SetText(active and string.format(tr("lz_ix_match"),v.base,v.shift) or tr("lz_ix_wait"))
+ for i,b in ipairs(p.keys) do
+  b:Enable(active)
+  b:TextControl():SetText(active and tostring(v.freq[i]) or " -- ")
+ end
+ p.note:TextControl():SetText(string.format(tr("lz_ix_note"),v.misses))
+ p.fill:SetWndSize(vector2():set(math.max(1,464*v.stage/v.steps),4))
+ p.fill:Show(v.stage>0)
+end
+
 -- The hack button on GAMMA's "access denied" screen of an encrypted PDA.
-local function npc_hack_controls(wnd)
+function npc_hack_controls(wnd)
 	npc_window = wnd
 	local v = viewing and npc[viewing]
 	local on = wnd.state == "encrypted" and v ~= nil
@@ -535,20 +630,22 @@ local function npc_hack_controls(wnd)
 		local xml = CScriptXmlInit()
 		xml:ParseFile("ui_netcoop_pdanet.xml")
 		local b = xml:Init3tButton("button", wnd)
-		b:SetWndPos(vector2():set(392, 430)); b:SetWndSize(vector2():set(240, 30))
+		b:SetWndPos(vector2():set(290, 420)); b:SetWndSize(vector2():set(240, 30))
 		b:TextControl():SetText(tr("st_pdanet_hack"))
 		wnd:Register(b, "netcoop_npc_hack")
 		wnd:AddCallback("netcoop_npc_hack", ui_events.BUTTON_CLICKED, function()
-			if viewing then hack(viewing) end
+			if viewing then if hack_left(npc[viewing]) then hack_stop() else hack(viewing) end end
 		end, wnd)
 		local t = xml:InitStatic("msg_head", wnd)
-		t:SetWndPos(vector2():set(392, 468)); t:SetWndSize(vector2():set(320, 22))
+		t:SetWndPos(vector2():set(250, 457)); t:SetWndSize(vector2():set(320, 22))
 		wnd.netcoop_hack, wnd.netcoop_hack_text = b, t
 	end
-	wnd.netcoop_hack:Show(on and not hack_left(v))
+	dial_panel(wnd,on and v or nil)
+ wnd.netcoop_hack:Show(on)
+ wnd.netcoop_hack:TextControl():SetText(tr(hack_left(v) and "st_pdanet_hack_stop" or "st_pdanet_hack"))
 	wnd.netcoop_hack_text:Show(on)
 	if on then
-		local text = hack_caption(v)
+		local text = hack_left(v) and tr("lz_ix_link") or (failures[last_error] and dial_error() or hack_caption(v))
 		if last_error == "hack interrupted" and not hack_left(v) then text = tr("st_pdanet_hack_interrupted") end
 		wnd.netcoop_hack_text:TextControl():SetText(text)
 	end

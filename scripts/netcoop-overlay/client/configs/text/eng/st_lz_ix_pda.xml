@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="lz_ix_net"><text>Comms</text></string>
+<string id="lz_ix_summary"><text>Summary</text></string>
+<string id="lz_ix_log"><text>Journal</text></string>
+<string id="lz_ix_map"><text>Map</text></string>
+<string id="lz_ix_usb"><text>Insert a hacking USB drive</text></string>
+<string id="lz_ix_empty"><text>USB drive depleted</text></string>
+<string id="lz_ix_busy"><text>Another PDA is active</text></string>
+<string id="lz_ix_dial"><text>SIGNAL SYNC   /   %d of %d      •      %d s</text></string>
+<string id="lz_ix_match"><text>Carrier %d kHz     /     Offset %+d     /     Pick the sum</text></string>
+<string id="lz_ix_note"><text>Misses  %d     /     +5 s per miss     /     One use on success</text></string>
+<string id="lz_ix_wait"><text>Signal acquired. Waiting for access…</text></string>
+<string id="lz_ix_link"><text>Tuning receiver</text></string>
+<string id="lz_ix_sub1"><text>Chats</text></string>
+<string id="lz_ix_sub2"><text>Contacts</text></string>
+<string id="lz_ix_sub3"><text>Radio</text></string>
+<string id="lz_ix_sub4"><text>Gallery</text></string>
+<string id="lz_ix_sub5"><text>Photo</text></string>
+<string id="lz_ix_sub6"><text>Recorder</text></string>
+<string id="lz_ix_sub7"><text>Notes</text></string>
+<string id="lz_ix_sub8"><text>Storage</text></string>
+<string id="lz_ix_sub9"><text>Board</text></string>
+<string id="lz_ix_sub10"><text>Nearby</text></string>
+<string id="lz_ix_open"><text>Unlock</text></string>
+<string id="lz_ix_type"><text>Enter a password without |</text></string>
+<string id="lz_ix_mine"><text>PDA   /   LOCKED</text></string>
+<string id="lz_ix_other"><text>FOREIGN PDA   /   LOCKED</text></string>
+<string id="lz_ix_id"><text>Serial  %s      •      Protection  %d</text></string>
+<string id="lz_ix_pass"><text>Enter PDA password</text></string>
+<string id="lz_ix_only"><text>USB drive required for access</text></string>
+<string id="lz_ix_receiver"><text>Tune the receiver below</text></string>
+<string id="lz_ix_hold"><text>Input locked for %d s</text></string>
+<string id="lz_ix_tries"><text>Attempts left  %d of %d</text></string>
+<string id="lz_ix_setup_head"><text>PDA   /   PASSWORD SETUP</text></string>
+<string id="lz_ix_setup_label"><text>Create a password for your PDA (3-32 characters)</text></string>
+<string id="lz_ix_setup_btn"><text>Create password</text></string>
+<string id="lz_ix_setup_len"><text>Password must be 3-32 characters without |</text></string>
+<string id="lz_ix_idle_locked"><text>Locked after 10 min of inactivity</text></string>
+</string_table>

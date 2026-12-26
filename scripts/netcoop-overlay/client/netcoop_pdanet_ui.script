@@ -4,7 +4,7 @@
 -- and commands: netcoop_pdanet_client.
 -- Fixed rows with paging (like the faction window) instead of scroll lists.
 
-local function tr(id) return game.translate_string(id) end
+local function tr(id) return game.translate_string(id=="st_pdanet_tab_network" and "lz_ix_net" or id) end
 local net = function() return netcoop_pdanet_client end
 local XML = "ui_netcoop_pdanet.xml"
 
@@ -39,7 +39,7 @@ local function base(self, title)
 	self:SetAutoDelete(false)
 	self.xml = CScriptXmlInit()
 	self.xml:ParseFile(XML)
-	self.xml:InitFrame("frame", self)
+	self.xml:InitStatic("frame", self)
 	self.title = self.xml:InitStatic("title", self)
 	text(self.title, tr(title))
 	self.title:Show(false) -- the PDA's tab strip already owns the caption
@@ -48,7 +48,8 @@ local function base(self, title)
 	self.status = self.xml:InitStatic("status", self)
 	self.ids, self.tick_at = 0, 0
 	net().on_change(function(what)
-		if what~="device_reset" then return end
+		if what=="device" or what=="state" or what=="err" then self.tick_at=0 end
+  if what~="device_reset" then return end
 		self.note,self.chat,self.selected,self.viewed,self.confirm=nil,nil,nil,nil,nil
 		self.scroll,self.list_scroll,self.msg_scroll,self.page=0,0,0,0
 		self.saving_new=nil
@@ -66,51 +67,6 @@ local function base(self, title)
 		if self.Fill then self:Fill() end
 	end)
 end
--- The lock screen of a PDA with a password (owner 2026-10-18), made on
--- first use so it is drawn over everything the tab made before.
-local function lock_layer(self)
-	if self.lock then return self.lock end
-	local l = {}
-	l.back = self.xml:InitStatic("layer_back", self)
-	l.back:SetWndPos(vector2():set(36, 110)); l.back:SetWndSize(vector2():set(748, 556))
-	l.title = self.xml:InitStatic("msg_name", self)
-	l.title:SetWndPos(vector2():set(260, 300)); l.title:SetWndSize(vector2():set(300, 24))
-	l.title:TextControl():SetText(tr("st_pdanet_locked"))
-	l.edit = self.xml:InitEditBox("edit", self)
-	l.edit:SetWndPos(vector2():set(260, 334)); l.edit:SetWndSize(vector2():set(300, 32))
-	l.btn = self.xml:Init3tButton("button", self)
-	l.btn:SetWndPos(vector2():set(260, 376)); l.btn:SetWndSize(vector2():set(300, 30))
-	l.btn:TextControl():SetText(tr("st_pdanet_unlock"))
-	self:Register(l.btn, "pda_unlock")
-	self:AddCallback("pda_unlock", ui_events.BUTTON_CLICKED, function()
-		net().unlock(l.edit:GetText()); l.edit:SetText("")
-	end, self)
-	l.err = self.xml:InitStatic("msg_head", self)
-	l.err:SetWndPos(vector2():set(260, 414)); l.err:SetWndSize(vector2():set(300, 22))
-	l.hack=self.xml:Init3tButton("button",self)
-	l.hack:SetWndPos(vector2():set(260,450));l.hack:SetWndSize(vector2():set(300,30))
-	l.hack:TextControl():SetText(tr("st_pdanet_hack_password"))
-	self:Register(l.hack,"pda_hack_password")
-	self:AddCallback("pda_hack_password",ui_events.BUTTON_CLICKED,function()
-		if net().hack_left(net().slot_device) then net().hack_stop() else net().hack() end
-	end,self)
-	self.lock = l
-	return l
-end
-local function show_lock(self)
-	local on = net().locked == true
-	if not on and not self.lock then return end
-	local l = lock_layer(self)
-	for _, w in pairs(l) do w:Show(on) end
-	if on then
-		local e = net().last_error
-		local left=net().hack_left(net().slot_device)
-		local error=(e == "wrong password" and tr("st_pdanet_wrong_password")) or (e == "pda held" and tr("st_pdanet_pda_held")) or e or ""
-		l.err:TextControl():SetText(left and tostring(math.ceil(left/1000)).." s" or tostring(error))
-		l.hack:TextControl():SetText(tr(left and "st_pdanet_hack_stop" or "st_pdanet_hack_password"))
-	end
-end
-
 local show_device -- someone else's PDA in the slot (below)
 
 -- Clock and footer, once a second (CUIScriptWnd:Update of each tab).
@@ -118,7 +74,6 @@ local function tick(self, extra)
 	if time_global() < self.tick_at then return end
 	self.tick_at = time_global() + 1000
 	text(self.clock, net().clock())
-	show_lock(self)
 	show_device(self)
 	if extra then extra() end
 end
@@ -135,7 +90,7 @@ local function button(self, caption, x, y, w, h, fn, template)
 	return b
 end
 local function static(self, name, x, y, w, h)
-	local control = name == "panel" and self.xml:InitFrame(name, self) or self.xml:InitStatic(name, self)
+	local control = self.xml:InitStatic(name, self)
 	return at(control, x, y, w, h)
 end
 -- Original New Way XML geometry and colours, with Lost Zone data/actions.
@@ -318,7 +273,7 @@ local function device_layer(self)
 	end)
 	l.data = button(self, tr("st_pdanet_dump"), 240, 208, 170, 30, function() net().ask_dump() end)
 	l.wipe = button(self, tr("st_pdanet_wipe"), 420, 208, 170, 30, function() net().wipe() end)
-	l.edit=at(self.xml:InitEditBox("edit",self),60,252,440,32)
+	l.edit=at(self.xml:InitEditBox("ix_password",self),60,252,440,32)
 	l.unlock=button(self,tr("st_pdanet_unlock"),512,252,250,32,function() net().unlock(edit_text(l.edit));l.edit:SetText("") end)
 	l.error=static(self,"hint_left",60,292,700,40)
 	for r = 1, DEVICE_ROWS do
@@ -335,7 +290,7 @@ local function device_layer(self)
 end
 
 show_device = function(self)
-	local on = net().foreign == true
+	local on = net().foreign == true and (net().slot_device or {}).hacked==true
 	if not on and not self.dev then return end
 	local l = device_layer(self)
 	for _, w in pairs({ l.back, l.title, l.info, l.progress, l.hack, l.data, l.wipe, l.edit, l.unlock, l.error }) do w:Show(on) end
@@ -352,17 +307,18 @@ show_device = function(self)
 		.. "     " .. (hacked and string.format(tr("st_pdanet_owner"), v.owner or "?") or tr("st_pdanet_owner_hidden")))
 	local progress = ""
 	if hacked then progress = tr("st_pdanet_hacked")
-	elseif left and left > 0 then
+	elseif v.dial then progress=tr("lz_ix_link")
+ elseif left and left > 0 then
 		local total = math.max(1, v.hack_total or 1)
 		progress = string.format(tr("st_pdanet_hacking"), math.floor(100 * (total - left) / total), math.ceil(left / 1000))
 	elseif net().last_error == "hack interrupted" then progress = tr("st_pdanet_hack_interrupted") end
 	text(l.progress, progress)
 	l.hack:Show(not hacked)
-	text(l.hack, tr((left and left > 0) and "st_pdanet_hack_stop" or "st_pdanet_hack"))
+	text(l.hack, tr(left and "st_pdanet_hack_stop" or "st_pdanet_hack"))
 	l.data:Show(hacked); l.wipe:Show(hacked)
 	l.edit:Show(not hacked and v.lock==true);l.unlock:Show(not hacked and v.lock==true)
 	l.error:Show(not hacked)
-	text(l.error,net().last_error=="wrong password" and tr("st_pdanet_wrong_password") or net().last_error or "")
+	text(l.error,left and "" or net().dial_error())
 	device_fill(self)
 end
 
@@ -799,9 +755,9 @@ function pdanet_contacts:__init() super()
 	self.pwdlg.back = static(self, "panel", 160, 250, 500, 260)
 	self.pwdlg.title = static(self, "msg_name", 176, 258, 468, 24)
 	self.pwdlg.l_old = static(self, "msg_head", 176, 290, 468, 20)
-	self.pwdlg.old = at(self.xml:InitEditBox("edit", self), 176, 312, 468, 30)
+	self.pwdlg.old = at(self.xml:InitEditBox("ix_password", self), 176, 312, 468, 30)
 	self.pwdlg.l_new = static(self, "msg_head", 176, 350, 468, 20)
-	self.pwdlg.new = at(self.xml:InitEditBox("edit", self), 176, 372, 468, 30)
+	self.pwdlg.new = at(self.xml:InitEditBox("ix_password", self), 176, 372, 468, 30)
 	self.pwdlg.ok = button(self, tr("st_pdanet_password_save"), 176, 464, 228, 30, function()
 		net().set_password(edit_text(self.pwdlg.old), edit_text(self.pwdlg.new)); self:Password(false)
 	end)
@@ -816,7 +772,7 @@ end
 function pdanet_contacts:Password(on)
 	self.pw_open = on
 	for _, w in pairs(self.pwdlg) do w:Show(on) end
-	if on then self.pwdlg.old:SetText(""); self.pwdlg.new:SetText("") end
+	self.pwdlg.old:SetText(""); self.pwdlg.new:SetText("")
 	self.pwdlg.l_old:Show(on and net().has_lock); self.pwdlg.old:Show(on and net().has_lock)
 end
 function pdanet_contacts:Tasks(on)
@@ -1102,7 +1058,7 @@ function pdanet_soon:Update()
 end
 
 ----------------------------------------------------------------------
--- Six fixed primary tabs; Network tools are always visible in two compact rows.
+-- Six fixed primary tabs; Network tools are always visible in one compact row.
 ----------------------------------------------------------------------
 local windows = {}
 local network_sections = {}
@@ -1116,6 +1072,128 @@ local function window(key, make)
 	end
 end
 
+-- Single input owner for all ten tabs, including the two external pages.
+local function hold_seconds(v)
+ return math.ceil(math.max(0,(v.hold_ms or 0)-math.max(0,time_global()-(v.at or 0)))/1000)
+end
+local function access_screen(parent)
+ local g=CUIScriptWnd()
+ g:SetWndRect(Frect():set(0,0,819,715))
+ g:SetAutoDelete(false)
+ g.xml,g.ids=CScriptXmlInit(),0
+ g.xml:ParseFile(XML)
+ parent:AttachChild(g)
+ static(g,"layer_back",28,53,764,647)
+ static(g,"ix_plate",160,189,500,284)
+ g.head=static(g,"ix_title",184,202,452,28)
+ g.serial=static(g,"ix_label",180,255,460,24)
+ g.label=static(g,"ix_label",180,287,460,23)
+ g.edit=at(g.xml:InitEditBox("ix_password",g),206,316,408,35)
+ g.err=static(g,"ix_label",173,360,474,25)
+ g.submit=button(g,tr("lz_ix_open"),184,403,220,40,function()
+  local v=net().slot_device
+  if not v or v.uid~=g.uid or not g.can_enter then return end
+  if g.setup_mode then
+   local value=g.edit:GetText() or ""
+   if #value<3 or #value>32 or string.find(value,"[%c|]") then text(g.err,tr("lz_ix_setup_len"));return end
+   g.edit:SetText("")
+   net().set_password("", value)
+   return
+  end
+  if hold_seconds(v)>0 or v.dial then return end
+  local value=g.edit:GetText() or ""
+  if value=="" or string.find(value,"[%c|]") then text(g.err,tr("lz_ix_type"));return end
+  g.edit:SetText("")
+  net().unlock(value)
+ end,"ix_key")
+ g.tool=button(g,tr("st_pdanet_hack"),416,403,220,40,function()
+  local v=net().slot_device
+  if not v or v.uid~=g.uid then return end
+  g.edit:SetText("")
+  if net().hack_left(v) then net().hack_stop() else net().hack() end
+ end,"ix_key")
+ net().on_change(function(what)
+  if what=="device_reset" then g.uid=nil;g.edit:SetText("") end
+ end)
+ return g
+end
+local function refresh_access(parent)
+ local n=net()
+ if n.check_idle_lock then n.check_idle_lock() end
+ local v=n.slot_device or {}
+ local setup=(n.locked~=true) and (n.foreign~=true) and (v.uid~=nil) and (v.own==true) and (v.lock==false) and (n.has_lock~=true)
+ local on=setup or n.locked==true or (n.foreign==true and not v.hacked)
+ local g=parent.gate
+ if on and not g then g=access_screen(parent);parent.gate=g end
+ if parent.gated~=on then
+  parent.gated=on
+  parent.nav:Show(not on);parent.nav:Enable(not on)
+  for k,page in pairs(parent.pages) do
+   local active=not on and k==parent.selected
+   page:Enable(active);page:Show(active)
+  end
+  if g then g:Show(on);g:Enable(on);g.edit:SetText("");g.uid=nil;g.cached=nil end
+ end
+ if not on then return end
+ local active=not setup and n.hack_left(v)~=nil
+ local seconds=setup and 0 or hold_seconds(v)
+ local password=setup or n.locked or v.lock==true
+ local can=setup and (v.uid~=nil) or (password and seconds==0 and not active and v.uid~=nil)
+ if g.uid~=v.uid or g.can_enter~=can or g.setup_mode~=setup then g.edit:SetText("") end
+ g.uid,g.can_enter,g.setup_mode=v.uid,can,setup
+ if g.active~=active then
+  g.active=active
+  g.slide=active and time_global() or nil
+ end
+ local offset=0
+ if g.slide then
+  local phase=math.min(1,math.max(0,(time_global()-g.slide)/220))
+  offset=math.floor(22*(1-phase)^3)
+  if phase==1 then g.slide=nil end
+ end
+ if g.offset~=offset then g:SetWndPos(vector2():set(0,offset));g.offset=offset end
+ local err=n.last_error
+ local key=table.concat({tostring(v.uid),tostring(setup),tostring(password),tostring(n.foreign),tostring(n.idle_locked),tostring(v.remaining),tostring(v.at),tostring(active),tostring(can),tostring(seconds),tostring(err),tostring(v.dial),tostring(math.ceil((n.hack_left(v) or 0)/1000))},"/")
+ if g.cached==key then return end
+ g.cached=key
+ if setup then
+  text(g.head,tr("lz_ix_setup_head"))
+  text(g.serial,string.format(tr("lz_ix_id"),v.serial or "----",v.level or 0))
+  g.edit:Show(true);g.edit:Enable(can)
+  g.submit:Show(true);g.submit:Enable(can)
+  at(g.submit,300,403,220,40)
+  text(g.submit,tr("lz_ix_setup_btn"))
+  g.tool:Show(false);g.tool:Enable(false)
+  text(g.label,tr("lz_ix_setup_label"))
+  text(g.err,(err and err~="" and err~="locked") and tostring(err) or "")
+  n.dial_panel(g,nil)
+  return
+ end
+ text(g.head,tr(n.foreign and "lz_ix_other" or "lz_ix_mine"))
+ text(g.serial,string.format(tr("lz_ix_id"),v.serial or "----",v.level or 0))
+ g.edit:Show(password and not active);g.edit:Enable(can)
+ g.submit:Show(password and not active);g.submit:Enable(can)
+ at(g.submit,184,403,220,40)
+ text(g.submit,tr("lz_ix_open"))
+ g.tool:Show(true);g.tool:Enable(v.uid~=nil)
+ at(g.tool,(password and not active) and 416 or 300,403,220,40)
+ text(g.tool,tr(active and "st_pdanet_hack_stop" or "st_pdanet_hack"))
+ local label=active and "lz_ix_link" or (password and "lz_ix_pass" or "lz_ix_only")
+ text(g.label,tr(label))
+ local line=""
+ if active then line=tr("lz_ix_receiver")
+ elseif seconds>0 then line=string.format(tr("lz_ix_hold"),seconds)
+ elseif err and err~="wrong password" and err~="pda held" and err~="locked" and err~="foreign device" then line=n.dial_error()
+ elseif password and v.attempt_limit then
+  local count=(v.hold_ms or 0)>0 and v.attempt_limit or v.remaining
+  line=string.format(tr("lz_ix_tries"),count or v.attempt_limit,v.attempt_limit)
+  if err=="wrong password" and count~=v.attempt_limit then line=tr("st_pdanet_wrong_password").."   /   "..line
+  elseif n.idle_locked then line=tr("lz_ix_idle_locked").."   /   "..line end
+ elseif not password then line=tr("lz_ix_usb")
+ elseif n.idle_locked then line=tr("lz_ix_idle_locked") end
+ text(g.err,line)
+ n.dial_panel(g,v)
+end
 class "pdanet_network" (CUIScriptWnd)
 function pdanet_network:__init() super()
 	self:SetWndRect(Frect():set(0, 0, 1024, 768))
@@ -1131,14 +1209,19 @@ function pdanet_network:__init() super()
 	self.nav.xml:ParseFile(XML)
 	self:AttachChild(self.nav)
 	self.section_buttons = {}
-	for index, section in ipairs(network_sections) do
-		local column, row = (index - 1) % 5, math.floor((index - 1) / 5)
-		self.section_buttons[index] = button(self.nav, tr(section[1]), column * 150, row * 24, 144, 21,
-			function() self:Select(index) end)
-	end
+ local x=0
+ local widths={48,74,72,65,48,80,68,76,108,89}
+ for index,section in ipairs(network_sections) do
+  self.section_buttons[index]=button(self.nav,tr("lz_ix_sub"..index),x,6,widths[index]-2,33,
+   function() self:Select(index) end,"ix_tab")
+  x=x+widths[index]
+ end
 	self:Select(1)
+ refresh_access(self)
 end
 function pdanet_network:Select(index)
+ if self.gated then return end
+	if net().touch_activity then net().touch_activity() end
 	local section = network_sections[index]
 	if not section then return end
 	local page = self.pages[index]
@@ -1158,6 +1241,7 @@ function pdanet_network:Select(index)
 	self.nav:Show(true)
 end
 function pdanet_network:Update()
+ refresh_access(self)
 	CUIScriptWnd.Update(self)
 end
 function network_window()

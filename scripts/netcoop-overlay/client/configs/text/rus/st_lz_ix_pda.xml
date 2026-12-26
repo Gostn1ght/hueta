@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="lz_ix_net"><text>Связь</text></string>
+<string id="lz_ix_summary"><text>Сводка</text></string>
+<string id="lz_ix_log"><text>Журнал</text></string>
+<string id="lz_ix_map"><text>Карта</text></string>
+<string id="lz_ix_usb"><text>Нужна флешка для взлома</text></string>
+<string id="lz_ix_empty"><text>Ресурс флешки исчерпан</text></string>
+<string id="lz_ix_busy"><text>Занято другим КПК</text></string>
+<string id="lz_ix_dial"><text>СИНХРОНИЗАЦИЯ   /   %d из %d      •      %d с</text></string>
+<string id="lz_ix_match"><text>Частота %d кГц     /     Сдвиг %+d     /     Выбери сумму</text></string>
+<string id="lz_ix_note"><text>Ошибок  %d     /     За промах +5 с     /     Расход при успехе</text></string>
+<string id="lz_ix_wait"><text>Сигнал принят. Ожидание доступа…</text></string>
+<string id="lz_ix_link"><text>Идёт настройка частоты</text></string>
+<string id="lz_ix_sub1"><text>Чаты</text></string>
+<string id="lz_ix_sub2"><text>Контакты</text></string>
+<string id="lz_ix_sub3"><text>Эфир</text></string>
+<string id="lz_ix_sub4"><text>Галерея</text></string>
+<string id="lz_ix_sub5"><text>Фото</text></string>
+<string id="lz_ix_sub6"><text>Диктофон</text></string>
+<string id="lz_ix_sub7"><text>Заметки</text></string>
+<string id="lz_ix_sub8"><text>Данные</text></string>
+<string id="lz_ix_sub9"><text>Объявления</text></string>
+<string id="lz_ix_sub10"><text>Рядом</text></string>
+<string id="lz_ix_open"><text>Разблокировать</text></string>
+<string id="lz_ix_type"><text>Введите пароль без символа |</text></string>
+<string id="lz_ix_mine"><text>КПК   /   ДОСТУП ЗАКРЫТ</text></string>
+<string id="lz_ix_other"><text>ЧУЖОЙ КПК   /   ДОСТУП ЗАКРЫТ</text></string>
+<string id="lz_ix_id"><text>Серийный номер  %s      •      Защита  %d</text></string>
+<string id="lz_ix_pass"><text>Введите пароль КПК</text></string>
+<string id="lz_ix_only"><text>Доступ возможен только с флешкой</text></string>
+<string id="lz_ix_receiver"><text>Настройте приёмник ниже</text></string>
+<string id="lz_ix_hold"><text>Ввод заблокирован на %d с</text></string>
+<string id="lz_ix_tries"><text>Осталось попыток  %d из %d</text></string>
+<string id="lz_ix_setup_head"><text>КПК   /   СОЗДАНИЕ ПАРОЛЯ</text></string>
+<string id="lz_ix_setup_label"><text>Придумайте пароль для вашего КПК (3-32 символа)</text></string>
+<string id="lz_ix_setup_btn"><text>Создать пароль</text></string>
+<string id="lz_ix_setup_len"><text>Пароль: от 3 до 32 символов без |</text></string>
+<string id="lz_ix_idle_locked"><text>КПК заблокирован (10 мин бездействия)</text></string>
+</string_table>

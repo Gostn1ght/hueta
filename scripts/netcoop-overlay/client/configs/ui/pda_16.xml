@@ -66,22 +66,22 @@
 	     Network tools, nearby contacts and taskboard are inside the Network page. -->
 	<tab x="132" y="23" width="550" height="27">
 		<button x="0" y="0" width="91" height="27" id="eptTasks" frame_mode="0">
-			<text align="c" vert_align="c" x="0" y="0" font="letterica16">st_pdanet_tab_map</text>
+			<text align="c" vert_align="c" x="0" y="0" font="letterica16">lz_ix_map</text>
             <texture>ui_inGame2_pda_button</texture>
 			<text_color>
-				<t r="255" g="224" b="150"/>
-				<d r="255" g="224" b="150"/>
+				<t r="178" g="212" b="225"/>
+				<d r="178" g="212" b="225"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
 		</button>
 
 		<button x="91" y="0" width="91" height="27" id="eptRanking" frame_mode="0">
-			<text align="c" vert_align="c" x="0" y="0" font="letterica16">pda_btn_ranking</text>
+			<text align="c" vert_align="c" x="0" y="0" font="letterica16">lz_ix_summary</text>
             <texture>ui_inGame2_pda_button</texture>
 			<text_color>
-				<t r="255" g="224" b="150"/>
-				<d r="255" g="224" b="150"/>
+				<t r="178" g="212" b="225"/>
+				<d r="178" g="212" b="225"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
@@ -91,8 +91,8 @@
 			<text align="c" vert_align="c" x="0" y="0" font="letterica16">pda_btn_relations</text>
             <texture>ui_inGame2_pda_button</texture>
 			<text_color>
-				<t r="255" g="224" b="150"/>
-				<d r="255" g="224" b="150"/>
+				<t r="178" g="212" b="225"/>
+				<d r="178" g="212" b="225"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
@@ -102,30 +102,30 @@
 			<text align="c" vert_align="c" x="0" y="0" font="letterica16">pda_btn_encyclopedia</text>
 			<texture>ui_inGame2_pda_button</texture>
 			<text_color>
-				<t r="255" g="224" b="150"/>
-				<d r="255" g="224" b="150"/>
+				<t r="178" g="212" b="225"/>
+				<d r="178" g="212" b="225"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
 		</button>
 
 		<button x="364" y="0" width="91" height="27" id="eptLogs" frame_mode="0">
-			<text align="c" vert_align="c" x="0" y="0" font="letterica16">pda_btn_logs</text>
+			<text align="c" vert_align="c" x="0" y="0" font="letterica16">lz_ix_log</text>
             <texture>ui_inGame2_pda_button</texture>
 			<text_color>
-				<t r="255" g="224" b="150"/>
-				<d r="255" g="224" b="150"/>
+				<t r="178" g="212" b="225"/>
+				<d r="178" g="212" b="225"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
 		</button>
 
 		<button x="455" y="0" width="91" height="27" id="eptNetwork" frame_mode="0">
-			<text align="c" vert_align="c" x="0" y="0" font="letterica16">st_pdanet_tab_network</text>
+			<text align="c" vert_align="c" x="0" y="0" font="letterica16">lz_ix_net</text>
             <texture>ui_inGame2_pda_button</texture>
 			<text_color>
-				<t r="255" g="224" b="150"/>
-				<d r="255" g="224" b="150"/>
+				<t r="178" g="212" b="225"/>
+				<d r="178" g="212" b="225"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>

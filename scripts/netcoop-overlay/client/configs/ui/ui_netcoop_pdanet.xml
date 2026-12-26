@@ -1,15 +1,15 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <w>
   <frame x="28" y="104" width="764" height="596" stretch="1">
-    <texture>ui_icons_PDA_dialog_frame</texture>
+    <texture>ui\lz_ix_base</texture>
   </frame>
   <panel x="0" y="0" width="20" height="20" stretch="1">
-    <texture>ui_icons_PDA_tooltips</texture>
+    <texture>ui\lz_ix_panel</texture>
   </panel>
   <!-- A full-tab cover (lock screen, someone else's PDA): one stretched
        picture; the tiled panel frame drew tens of thousands of quads there. -->
   <layer_back x="0" y="0" width="20" height="20" stretch="1">
-    <texture>ui_icons_PDA_tooltips</texture>
+    <texture>ui\lz_ix_base</texture>
   </layer_back>
   <title x="44" y="100" width="420" height="30">
     <text r="218" g="229" b="235" font="letterica18" align="l" vert_align="c" />
@@ -59,7 +59,11 @@
   </icon>
   <button x="0" y="0" width="10" height="30" stretch="1">
     <text align="c" vert_align="c" font="letterica16" r="208" g="219" b="226" />
-    <texture>ui_inGame2_pda_button</texture>
+    <texture_e>ui\lz_ix_idle</texture_e>
+<texture_h>ui\lz_ix_hover</texture_h>
+<texture_t>ui\lz_ix_down</texture_t>
+<texture_d>ui\lz_ix_idle</texture_d>
+
     <text_color>
       <e r="208" g="219" b="226" />
       <h r="242" g="202" b="116" />
@@ -69,7 +73,11 @@
   </button>
   <row x="0" y="0" width="10" height="30" stretch="1">
     <text align="l" vert_align="c" font="letterica16" r="208" g="219" b="226" x="10" />
-    <texture>ui_inGame2_pda_button</texture>
+    <texture_e>ui\lz_ix_idle</texture_e>
+<texture_h>ui\lz_ix_hover</texture_h>
+<texture_t>ui\lz_ix_down</texture_t>
+<texture_d>ui\lz_ix_idle</texture_d>
+
     <text_color>
       <e r="208" g="219" b="226" />
       <h r="242" g="202" b="116" />
@@ -912,4 +920,41 @@
   <cam_ring x="464" y="336" width="96" height="96" stretch="1">
     <texture>lz_nw_pda_vf_ring</texture>
   </cam_ring>
+<ix_plate x="0" y="0" width="10" height="10" stretch="1"><texture>ui\lz_ix_plate</texture></ix_plate>
+<ix_fill x="0" y="0" width="10" height="10" stretch="1"><texture>ui\lz_ix_fill</texture></ix_fill>
+<ix_track x="0" y="0" width="10" height="10" stretch="1"><texture>ui\lz_ix_track</texture></ix_track>
+<ix_title x="0" y="0" width="10" height="22"><text align="c" vert_align="c" font="letterica16" r="220" g="199" b="149"/></ix_title>
+<ix_label x="0" y="0" width="10" height="22"><text align="c" vert_align="c" font="letterica16" r="195" g="210" b="215"/></ix_label>
+<ix_tab x="0" y="0" width="10" height="30" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="208" g="219" b="226" />
+    <texture_e>ui\lz_ix_idle</texture_e>
+<texture_h>ui\lz_ix_hover</texture_h>
+<texture_t>ui\lz_ix_down</texture_t>
+<texture_d>ui\lz_ix_down</texture_d>
+
+    <text_color>
+      <e r="208" g="219" b="226" />
+      <h r="242" g="202" b="116" />
+      <t r="216" g="168" b="78" />
+      <d r="232" g="232" b="217" />
+    </text_color>
+  </ix_tab>
+<ix_key x="0" y="0" width="10" height="30" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="208" g="219" b="226" />
+    <texture_e>ui\lz_ix_idle</texture_e>
+<texture_h>ui\lz_ix_hover</texture_h>
+<texture_t>ui\lz_ix_down</texture_t>
+<texture_d>ui\lz_ix_idle</texture_d>
+
+    <text_color>
+      <e r="208" g="219" b="226" />
+      <h r="242" g="202" b="116" />
+      <t r="216" g="168" b="78" />
+      <d r="107" g="120" b="127" />
+    </text_color>
+  </ix_key>
+<ix_password x="0" y="0" width="408" height="35" max_symb_count="32" password="1">
+ <text x="10" font="letterica18" complex_mode="0" vert_align="c" r="220" g="227" b="225"/>
+ <texture>ui_inGame2_edit_box_2</texture>
+</ix_password>
 </w>

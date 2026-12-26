@@ -367,9 +367,15 @@ lua.execute('players[9] = {char = "a_1", name = "Bashka", server = 1, pda = 500}
 st = last(cmd(0, 9, "pdanet hello"), "state")
 assert st.locked and len(st.contacts) == 0 and len(st.chats) == 0, "a locked PDA shows nothing"
 assert last(cmd(0, 9, "pdanet notes"), "err") == "locked"
-for _ in range(3):
-    assert last(cmd(0, 9, "pdanet unlock nope"), "err") == "wrong password"
+for remaining in [2,1,0]:
+    response=cmd(0,9,"pdanet unlock nope")
+    assert last(response,"err")=="wrong password"
+    gate=last(response,"device")
+    assert gate.remaining==remaining and gate.attempt_limit==3
+    assert gate.hold_ms==(30000 if remaining==0 else 0)
+
 assert last(cmd(0, 9, "pdanet unlock secret1"), "err") == "pda held", "three wrong tries hold the PDA"
+assert 0 < last(cmd(0,9,"pdanet device"),"device").hold_ms < 30000
 g.tg += 31000
 st = last(cmd(0, 9, "pdanet unlock secret1"), "state")
 assert not st.locked and len(st.contacts) > 0
@@ -414,7 +420,22 @@ cmd(1, 2, f"pdanet msg {cid} text after the PDA was gone")
 dev = last(cmd(0, 3, "pdanet hack"), "device")
 assert dev.hack_total == 40000 and dev.hack_left == 40000
 assert last(cmd(0, 3, "pdanet dump"), "err") == "not hacked"
-got = poll_for(45, [3])[3]
+def answer(v):
+    return next(i for i in range(1,5) if v.freq[i]==v.base+v.shift)
+def solve(v,kind):
+    while v.stage<v.steps:
+        old=v
+        v=last(cmd(0,3,f"pdanet tune {old.dial} {answer(old)}"),kind)
+        assert v.stage==old.stage+1
+        assert not cmd(0,3,f"pdanet tune {old.dial} {answer(old)}")
+    return v
+pre=poll_for(45,[3])[3]
+assert not any(k=="device" and v.hacked for k,v in pre)
+assert last(cmd(0,3,"pdanet dump"),"err")=="not hacked"
+bad=last(cmd(0,3,f"pdanet tune {dev.dial} {answer(dev)%4+1}"),"device")
+assert bad.misses==1 and bad.stage==0 and bad.hack_left==5000
+assert solve(bad,"device").stage==4
+got=poll_for(10,[3])[3]
 assert any(k == "device" and v.hacked and v.owner == "Bashka" for k, v in got), got
 d = last(cmd(0, 3, "pdanet dump"), "dump")
 assert d.serial == serial and d.owner.name == "Bashka" and d.owner.uid == ua
@@ -454,6 +475,10 @@ assert last(cmd(0, 3, "pdanet npc_open 500"), "err") == "no device", "only an NP
 n = last(cmd(0, 3, "pdanet hack 600"), "npc")
 assert n.hack_total == 60000
 assert last(cmd(0, 3, "pdanet npc_stash 600 77 hint"), "err") == "no device", "encrypted: nothing to read"
+cmd(0,3,"pdanet hack_stop")
+assert not cmd(0,3,f"pdanet tune {n.dial} 1")
+n=last(cmd(0,3,"pdanet hack 600"),"npc")
+assert solve(n,"npc").stage==5
 got = poll_for(62, [3])[3]
 assert any(k == "npc" and v.info.state == "default" for k, v in got), "hacked open"
 assert lua.eval("se_vars[600].info.state") == "default", "GAMMA's storage on this server too"

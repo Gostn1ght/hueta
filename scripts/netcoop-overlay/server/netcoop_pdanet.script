@@ -767,8 +767,8 @@ function handlers.pget(id, me, char, args) return fetch(id, me, args, "pda_photo
 -- password makes the owner's PDA slower to hack (Devices below).
 --   pda_lock/<device uid> { salt, hash }
 ----------------------------------------------------------------------
-local unlocked, tries = {}, {} -- entity id -> true / { n, until_ms }
-local LOCK_TRIES, LOCK_HOLD_MS = 3, 30000
+local unlocked, tries, last_active_ms = {}, {}, {} -- entity id -> token / { n, until_ms } / ms
+local LOCK_TRIES, LOCK_HOLD_MS, IDLE_LOCK_MS = 3, 30000, 600000
 
 -- Salted, iterated two-lane polynomial hash (plain arithmetic: no bit library).
 local function lock_hash(salt, password)
@@ -789,7 +789,10 @@ local function unlock_token(char)
 	local lock=lock_of(char)
 	return char..":"..(lock and lock.hash or "")
 end
-local function mark_unlocked(id,char) unlocked[id]=unlock_token(char) end
+local function mark_unlocked(id,char)
+	unlocked[id]=unlock_token(char)
+	last_active_ms[id]=time_global and time_global() or 0
+end
 
 
 function is_locked(id, char)
@@ -799,7 +802,20 @@ function is_locked(id, char)
 	local rec=read("pda_dev",char)
 	local holder=char_of(id)
 	if rec and rec.owner~=holder and rec.hacked and rec.hacked[holder] then return false end
-	return unlocked[id] ~= unlock_token(char)
+	if unlocked[id] ~= unlock_token(char) then return true end
+	if time_global and last_active_ms[id] and (time_global() - last_active_ms[id]) >= IDLE_LOCK_MS then
+		unlocked[id] = nil
+		last_active_ms[id] = nil
+		return true
+	end
+	return false
+end
+
+-- lock: explicitly lock the PDA (e.g. 10-minute client inactivity auto-lock)
+function handlers.lock(id, me, char)
+	unlocked[id] = nil
+	last_active_ms[id] = nil
+	state(id, me)
 end
 
 -- unlock <password>
@@ -813,11 +829,15 @@ function handlers.unlock(id, me, char, args)
 	local t = tries[id]
 	if not t or t.device ~= char then t = { device = char, n = 0, until_ms = 0 } end
 	tries[id] = t
-	if time_global() < t.until_ms then return "pda held" end
+	local function refresh_lock()
+  local holder=char_of(id)
+  send(id,"device",device_view(id,holder,held_device(id,holder)))
+ end
+ if time_global() < t.until_ms then refresh_lock(); return "pda held" end
 	if lock_hash(lock.salt, args or "") ~= lock.hash then
 		t.n = t.n + 1
 		if t.n >= LOCK_TRIES then t.n, t.until_ms = 0, time_global() + LOCK_HOLD_MS end
-		return "wrong password"
+		refresh_lock(); return "wrong password"
 	end
 	t.n = 0
 	local d=held_device(id,char_of(id))
@@ -852,6 +872,7 @@ function handlers.lockset(id, me, char, args)
 	end)
 	if not ok then return "try again" end
 	mark_unlocked(id,char)
+	send(id,"device",device_view(id,character,held_device(id,character)))
 	state(id, read("pda_prof", char) or me)
 end
 
@@ -957,10 +978,26 @@ end
 -- Map/marks adapters call through the script namespace, so export it too.
 getfenv(1).held_device = held_device
 
+-- Lost Zone: tune a field receiver. Only the server advances a stage.
+local dial_id = 0
+local function next_dial(h)
+ dial_id = dial_id % 99999999 + 1
+ h.dial = dial_id
+ h.base = math.random(110, 870)
+ h.shift = math.random(2, 9) * (math.random(2)==1 and 1 or -1)
+ h.answer = math.random(4)
+ h.freq = {}
+ local step = math.random(2, 6)
+ for i=1,4 do h.freq[i] = h.base + h.shift + (i-h.answer)*step end
+end
 local function hack_progress(id, uid, v)
 	local h = hacking[id]
-	if h and h.uid == uid then v.hack_left, v.hack_total = math.max(0, h.done_at - time_global()), h.total end
-	return v
+	if h and h.uid == uid then v.hack_left, v.hack_total = math.max(0, h.done_at - time_global()), h.total
+  v.dial, v.stage, v.steps = h.dial, h.stage, h.steps
+  v.base, v.shift, v.freq = h.base, h.shift, h.freq
+  v.misses = h.misses
+ end
+ return v
 end
 
 -- What the holder sees of his device: its serial; of someone else's also
@@ -969,7 +1006,15 @@ function device_view(id, char, d)
 	if not d then return { none = true } end
 	local r = d.rec
 	local v = { uid = d.uid, item = d.item, serial = r.serial, own = d.own, level = r.level }
-	if d.own and netcoop_store_read("pda_profile_migrated",char)==d.uid then
+	local attempt=tries[id]
+ v.attempt_limit=LOCK_TRIES
+ v.remaining=LOCK_TRIES
+ v.hold_ms=0
+ if attempt and attempt.device==d.uid then
+  v.hold_ms=math.max(0,attempt.until_ms-time_global())
+  v.remaining=v.hold_ms>0 and 0 or LOCK_TRIES-attempt.n
+ end
+ if d.own and netcoop_store_read("pda_profile_migrated",char)==d.uid then
 		local old=read("pda_prof",char)
 		v.legacy_uid=old and old.uid
 	end
@@ -1057,12 +1102,19 @@ end
 -- hack [<NPC PDA item id>]: the PDA in the slot, or an NPC's PDA carried
 local function start_hack(id, char, d, kind)
 	local h = hacking[id]
-	if h and h.uid == d.uid then return end
+	if h then
+  if h.uid == d.uid and h.char == char then return end
+  return "dial busy"
+ end
 	local tool = inventory_tool(id, "lz_pda_hack_usb")
 	if not tool then return "hack flash drive required" end
 	local total = ((HACK_SECONDS[d.rec.level] or 60) + ((d.rec.lock or read("pda_lock",d.uid)) and HACK_LOCK_SECONDS or 0)) * 1000
 	hacking[id] = { uid = d.uid, item = d.item, kind = kind, tool = tool, total = total, done_at = time_global() + total }
-	printf("[Lost Zone] pdanet: %s hacks PDA %s (%s s)", char, d.rec.serial, tostring(total / 1000))
+	h = hacking[id]
+ h.char, h.stage, h.steps, h.misses = char, 0, 2 + (d.rec.level or 1), 0
+ h.expires = h.done_at + 120000
+ next_dial(h)
+ printf("[Lost Zone] pdanet: %s hacks PDA %s (%s s)", char, d.rec.serial, tostring(total / 1000))
 	return nil
 end
 function handlers.hack(id, me, char, args)
@@ -1082,9 +1134,32 @@ function handlers.hack(id, me, char, args)
 	send(id, "device", device_view(id, char, d))
 end
 
-function handlers.hack_stop(id, me, char)
-	hacking[id] = nil
-	send(id, "device", device_view(id, char, held_device(id, char)))
+local function dial_sync(id,char,h)
+ if h.kind=="npc" then
+  local d=npc_device(id,h.item)
+  if d then send(id,"npc",npc_view(id,d)) end
+ else send(id,"device",device_view(id,char,held_device(id,char))) end
+end
+function handlers.tune(id,me,char,args)
+ local key,slot=string.match(args,"^(%d+) ([1-4])$")
+ local h=hacking[id]
+ if not h or h.char~=char or h.stage>=h.steps or not key or tonumber(key)~=h.dial then return end
+ local t=time_global()
+ if t>=h.expires or t<(h.ready or 0) then return end
+ h.ready=t+350
+ if tonumber(slot)==h.answer then
+  h.stage=h.stage+1
+ else
+  h.misses=h.misses+1
+  h.done_at=math.max(t,h.done_at)+5000
+ end
+ next_dial(h)
+ dial_sync(id,char,h)
+end
+function handlers.hack_stop(id,me,char)
+ local h=hacking[id]
+ hacking[id]=nil
+ if h then dial_sync(id,char,h) end
 end
 
 local function clip(text, n)
@@ -1227,23 +1302,25 @@ local function devices_update(id, char, me)
 		if h.kind == "npc" then
 			local item = level.object_by_id(h.item)
 			local parent = item and item:parent()
-			still = parent and parent:id() == id
+			local nd = parent and parent:id()==id and npc_device(id,h.item)
+   still = nd and nd.uid==h.uid and nd.info and nd.info.state=="encrypted"
 		else
-			still = d and d.uid == h.uid
+			still = d and d.uid == h.uid and d.item==h.item and ((d.own and is_locked(id,d.uid)) or (not d.own and not d.rec.hacked[char]))
 		end
 		local actor = level.object_by_id(id)
 		local tool = inventory_tool(id, "lz_pda_hack_usb", h.tool.item)
-		if not still or not (actor and actor:alive()) or not tool or tool.uid ~= h.tool.uid then
+		if char~=h.char or time_global()>=h.expires or not still or not (actor and actor:alive()) or not tool or tool.uid ~= h.tool.uid then
 			hacking[id] = nil
-			send(id, "err", "hack interrupted")
-		elseif time_global() >= h.done_at then
+			dial_sync(id,char,h)
+   send(id, "err", "hack interrupted")
+		elseif h.stage==h.steps and time_global() >= h.done_at then
 			local _, consumed = update("pda_tool", h.tool.uid, function(v)
 				v = v or {left = 5}
 				if v.left <= 0 then return nil end
 				v.left = v.left - 1
 				return v
 			end)
-			if not consumed then hacking[id] = nil; send(id, "err", "hack flash drive exhausted"); return end
+			if not consumed then hacking[id] = nil; dial_sync(id,char,h); send(id, "err", "hack flash drive exhausted"); return end
 			local tool_item=level.object_by_id(h.tool.item)
 			local uses=read("pda_tool",h.tool.uid)
 			if tool_item and tool_item.set_condition and uses then tool_item:set_condition(math.max(0,(uses.left or 0)/5)) end
@@ -1259,7 +1336,7 @@ local function devices_update(id, char, me)
 			else
 				if d and d.own then
 					local old=netcoop_store_read("pda_lock",d.uid) or ""
-					if not netcoop_store_swap("pda_lock",d.uid,old,"") then send(id,"err","try again");return end
+					if not netcoop_store_swap("pda_lock",d.uid,old,"") then dial_sync(id,char,h);send(id,"err","try again");return end
 					device_key[id]=nil
 				else
 					update("pda_dev", h.uid, function(v) if v then v.hacked = v.hacked or {}; v.hacked[char] = now() return v end end)
@@ -1289,7 +1366,7 @@ end
 
 -- Device verbs work whatever the holder's own network is (locked, or
 -- someone else's PDA in the slot).
-local DEVICE_VERBS = { device = true, hack = true, hack_stop = true, dump = true, wipe = true, npc_open = true, npc_stash = true }
+local DEVICE_VERBS = { device = true, hack = true, hack_stop = true, tune = true, dump = true, wipe = true, npc_open = true, npc_stash = true }
 
 -- Flood limit for what other players see (README В«Р»РёРјРёС‚С‹ СЃРѕРѕР±С‰РµРЅРёР№В»): per
 -- player a budget of BURST posts refilled at one per RATE_MS; "aup" parts,
@@ -1347,9 +1424,12 @@ function command(entity_id, args)
 		end
 	end
 	-- a locked PDA answers only its state and the password
-	if verb ~= "hello" and verb ~= "unlock" and verb ~= "lockset" and not DEVICE_VERBS[verb] and is_locked(entity_id, char) then
+	if verb ~= "hello" and verb ~= "unlock" and verb ~= "lockset" and verb ~= "lock" and not DEVICE_VERBS[verb] and is_locked(entity_id, char) then
 		send(entity_id, "err", "locked")
 		return ""
+	end
+	if verb ~= "lock" and unlocked[entity_id] and time_global then
+		last_active_ms[entity_id] = time_global()
 	end
 	local ok, err = pcall(handler, entity_id, me, char, rest or "")
 	if not ok then
