@@ -38,7 +38,6 @@ function receive(data)
     local id, state, seconds, length = string.match(data or "", "^(%d+)|([01])|([%d%.]+)|(%d+)$")
     id, seconds, length = tonumber(id), tonumber(seconds), tonumber(length)
     if not id or seconds > 223 or length ~= 222 or id < sequence then return end
-    if not (db and db.actor) then return end
     install()
     local mgr = surge_manager.get_surge_manager()
     if state == "1" and (id ~= sequence or not active) then
