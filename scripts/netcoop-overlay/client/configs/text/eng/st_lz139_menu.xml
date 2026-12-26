@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="st_netcoop_v9_on"><text>On</text></string>
+<string id="st_netcoop_v9_off"><text>Off</text></string>
+<string id="st_netcoop_v9_cycle"><text>Use the arrows to change the value, then select Apply.</text></string>
+<string id="st_netcoop_v9_apply"><text>Select Apply to save your changes.</text></string>
+<string id="st_netcoop_v9_video_basic_renderer"><text>Choose the graphics renderer. Restart the game to use the new renderer.</text></string>
+<string id="st_netcoop_v9_video_basic_resolution"><text>Choose a resolution that matches your display.</text></string>
+<string id="st_netcoop_v9_video_basic_monitor"><text>Select the display used by the game.</text></string>
+<string id="st_netcoop_v9_video_basic_fov"><text>A wider field of view shows more of your surroundings.</text></string>
+<string id="st_netcoop_v9_video_basic_hud_fov"><text>Adjusts how large your hands and weapon appear.</text></string>
+<string id="st_netcoop_v9_video_basic_screen_mode"><text>Choose fullscreen, windowed or borderless mode.</text></string>
+<string id="st_netcoop_v9_choose"><text>Select</text></string>
+<string id="st_netcoop_v9_frame"><text>Next image</text></string>
+<string id="st_netcoop_v9_title"><text>ACCOUNT</text></string>
+<string id="st_netcoop_v9_inventory"><text>GEAR   /   LAST SNAPSHOT</text></string>
+<string id="st_netcoop_v9_call"><text>CALLSIGN</text></string>
+<string id="st_netcoop_v9_id"><text>LOGIN</text></string>
+<string id="st_netcoop_v9_empty"><text>No saved item data</text></string>
+<string id="st_netcoop_v9_mail"><text>Email</text></string>
+</string_table>

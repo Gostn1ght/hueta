@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <w>
   <panel x="0" y="0" width="1024" height="768" stretch="1">
-    <texture>ui\lz_cordon_air</texture>
+    <texture a="180">ui\lz_cordon_air</texture>
     <auto_static stretch="1" x="48" y="136" width="928" height="1">
       <texture>ui\lz_cordon_rule</texture>
     </auto_static>
@@ -630,4 +630,5 @@
   <reply x="698" y="286" width="206" height="32" stretch="1">
     <text font="letterica18" align="l" vert_align="c" r="249" g="243" b="223" />
   </reply>
+<v9_scene stretch="1" x="697" y="150" width="274" height="121"><texture a="211">ui\lz138_view1</texture></v9_scene>
 </w>

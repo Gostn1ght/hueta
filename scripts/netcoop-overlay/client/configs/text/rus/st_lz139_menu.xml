@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+<string id="st_netcoop_v9_on"><text>Вкл.</text></string>
+<string id="st_netcoop_v9_off"><text>Выкл.</text></string>
+<string id="st_netcoop_v9_cycle"><text>Выберите значение стрелками и нажмите «Применить».</text></string>
+<string id="st_netcoop_v9_apply"><text>Нажмите «Применить», чтобы сохранить изменения.</text></string>
+<string id="st_netcoop_v9_video_basic_renderer"><text>Выберите графический движок. Изменение вступит в силу после перезапуска игры.</text></string>
+<string id="st_netcoop_v9_video_basic_resolution"><text>Выберите разрешение, соответствующее вашему монитору.</text></string>
+<string id="st_netcoop_v9_video_basic_monitor"><text>Выберите монитор для вывода игры.</text></string>
+<string id="st_netcoop_v9_video_basic_fov"><text>Больший угол обзора позволяет видеть больше по сторонам.</text></string>
+<string id="st_netcoop_v9_video_basic_hud_fov"><text>Меняет видимый размер рук и оружия.</text></string>
+<string id="st_netcoop_v9_video_basic_screen_mode"><text>Выберите полноэкранный, оконный или безрамочный режим.</text></string>
+<string id="st_netcoop_v9_choose"><text>Выбрать</text></string>
+<string id="st_netcoop_v9_frame"><text>Следующий кадр</text></string>
+<string id="st_netcoop_v9_title"><text>АККАУНТ</text></string>
+<string id="st_netcoop_v9_inventory"><text>СНАРЯЖЕНИЕ   /   ПОСЛЕДНИЙ СНИМОК</text></string>
+<string id="st_netcoop_v9_call"><text>ПОЗЫВНОЙ</text></string>
+<string id="st_netcoop_v9_id"><text>ЛОГИН</text></string>
+<string id="st_netcoop_v9_empty"><text>Нет сохранённых данных о предметах</text></string>
+<string id="st_netcoop_v9_mail"><text>Почта</text></string>
+</string_table>

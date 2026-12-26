@@ -418,6 +418,12 @@ function install()
 		return true
 	end
 
+	-- Disable client-only military PDA squad mapspot drawing on dedicated server
+	-- (zzz_sim_squad_scripted_milpda.script:128 throws C++ exception when sim:actor() is unavailable).
+	if sim_squad_scripted and sim_squad_scripted.sim_squad_scripted and sim_squad_scripted.sim_squad_scripted.show then
+		sim_squad_scripted.sim_squad_scripted.show = function() end
+	end
+
 	printf("[Lost Zone] dedicated server compatibility layer installed")
 end
 

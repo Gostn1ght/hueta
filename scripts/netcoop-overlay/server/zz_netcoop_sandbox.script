@@ -90,6 +90,7 @@ end
 local function purge_story_npc(sim, se)
     if not (sim and se) then return end
     local id = se.id
+    if id == 0 then return end
     local wid = se.world_id and se:world_id() or nil
     local smart_key = (se_smart_terrain_key and se_smart_terrain_key(se)) or (se.m_smart_terrain_id and se.m_smart_terrain_id ~= 65535 and se.m_smart_terrain_id) or nil
     if smart_key and alife_object then
@@ -109,12 +110,14 @@ local function purge_story_npc(sim, se)
     end
     -- Release child inventory items directly so weapons never drop on the ground.
     local children = {}
+    local wid_s = wid ~= nil and tostring(wid) or nil
     local function collect_child(child)
-        if not child or child == se then return false end
+        if not child or rawequal(child, se) then return false end
+        if id and id < 65535 and child.id == id then return false end
         local matched = false
-        if wid and child.parent_world_id then
+        if wid_s and child.parent_world_id then
             local ok_p, pwid = pcall(child.parent_world_id, child)
-            if ok_p and pwid and pwid == wid then matched = true end
+            if ok_p and pwid ~= nil and tostring(pwid) == wid_s then matched = true end
         end
         if not matched and id and id < 65535 and child.parent_id == id then
             matched = true

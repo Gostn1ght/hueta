@@ -97,7 +97,7 @@ function build_seed_servers(current_ip, current_port)
 			endpoint = endpoint,
 			kind = kind or infer_net_kind(endpoint),
 			players = tonumber(players) or 0,
-			max_players = tonumber(max_players) or 64,
+			unknown_count = true, max_players = tonumber(max_players) or 64,
 			ping = tonumber(ping) or 0,
 			map = map or "l01_escape",
 		}
@@ -334,7 +334,7 @@ function create(owner, on_connect, on_close)
         return item
     end
     ui.page_num=decor("page_num")
-    ui.fields={reply=decor("reply"),rule=decor("signal_rule")}
+    ui.fields={scene=decor("v9_scene"),reply=decor("reply"),rule=decor("signal_rule")}
     for _,k in ipairs({"domain","network","population","latency","cap_network","cap_population","cap_latency"}) do
         ui.fields[k]=decor(k)
     end

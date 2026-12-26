@@ -2,11 +2,8 @@
 <w>
   <background x="0" y="0" width="1024" height="768" stretch="1">
     <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_campfire</texture>
-    <auto_static stretch="1" x="0" y="0" width="1024" height="768">
-      <texture>ui\lz_cordon_veil</texture>
-    </auto_static>
     <auto_static x="0" y="0" width="1024" height="768" stretch="1">
-      <texture r="4" g="5" b="6" a="175">ui\netcoop_menu_solid</texture>
+      <texture r="4" g="6" b="8" a="148">ui\netcoop_menu_solid</texture>
     </auto_static>
   </background>
   <frame x="0" y="0" width="923" height="676" stretch="1">
@@ -81,12 +78,10 @@
   <tree_txt x="4" y="0" width="93" height="37" stretch="1">
     <text font="letterica18" align="c" vert_align="c" r="232" g="232" b="232" complex_mode="1" />
   </tree_txt>
-  <caption x="10" y="4" width="270" height="32" stretch="1">
-    <text font="letterica18" align="l" vert_align="c" r="229" g="227" b="217" complex_mode="1" />
-  </caption>
-  <hairline x="10" y="6" width="535" height="1" stretch="1">
-    <texture r="255" g="255" b="255" a="15">ui\netcoop_menu_solid</texture>
-  </hairline>
+  <caption x="12" y="0" width="262" height="36"><text complex_mode="1" align="l" vert_align="c" r="226" g="223" b="211" font="letterica18"/></caption>
+
+  <hairline stretch="1" x="1" y="0" width="547" height="35"><texture r="0" g="0" b="0" a="90">ui\netcoop_menu_solid</texture></hairline>
+
   <separator x="10" y="0" width="540" height="16" stretch="1">
     <auto_static x="0" y="8" width="537" height="1" stretch="1">
       <texture r="255" g="255" b="255" a="68">ui\netcoop_menu_solid</texture>
@@ -148,7 +143,9 @@
   <fill stretch="1" x="299" y="17" width="1" height="2">
     <texture>ui\lz_cordon_stroke</texture>
   </fill>
-  <row_light x="2" y="1" width="281" height="37" stretch="1">
-    <texture>ui\lz_cordon_ink</texture>
-  </row_light>
+  <row_light stretch="1" x="1" y="0" width="547" height="36"><texture a="255">ui\lz_cordon_ink</texture></row_light>
+
+<v9_prev x="282" y="0" width="32" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t><text align="c" vert_align="c" font="letterica18"/><texture_e>ui\lz_cordon_idle</texture_e><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="222" g="222" b="210"/><h r="15" g="16" b="15"/><t r="15" g="16" b="15"/></text_color></v9_prev>
+<v9_next x="511" y="0" width="32" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t><text align="c" vert_align="c" font="letterica18"/><texture_e>ui\lz_cordon_idle</texture_e><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="222" g="222" b="210"/><h r="15" g="16" b="15"/><t r="15" g="16" b="15"/></text_color></v9_next>
+<v9_value x="314" y="0" width="197" height="36"><text align="c" vert_align="c" r="226" g="223" b="211" font="letterica18"/></v9_value>
 </w>

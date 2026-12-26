@@ -194,6 +194,13 @@ function netcoop_login_wnd:__init(owner) super()
     self.film_line=flat:InitStatic("film_line",self)
     self.short_rule=flat:InitStatic("short_rule",self)
     self.home_tools={}
+    for id,key in pairs({v9_f="F",v9_r="R"}) do
+        local tile=flat:InitStatic(id,self)
+        tile:TextControl():SetText(key)
+        tile:Enable(false)
+        tile:Show(false)
+        self.home_tools[id]=tile
+    end
     for _,pair in ipairs({
         {"next_frame",function() self:NextFrame() end},
         {"next_hint",function() self:NextFrame() end},
@@ -352,7 +359,7 @@ function netcoop_login_wnd:OpenRoomView(kind, object)
     self.hovered = -1
     if netcoop_preview_hover then netcoop_preview_hover(-1) end
     if self.room_theme then netcoop_preview_focus(object) end
-    self.room_back:SetWndPos(vector2():set(kind=="character" and 70 or 424,kind=="character" and 553 or 669))
+    self.room_back:SetWndPos(vector2():set(kind=="character" and 48 or 424,kind=="character" and 680 or 669))
     self.room_back:Show(kind ~= "door")
 end
 -- One action at a time: no clicks while a request runs, a view opens or the
@@ -408,9 +415,9 @@ function netcoop_login_wnd:Gallery(visible)
     if not visible then return end
     if self.gallery_lang~=tr("enter_zone") then
         self.gallery_lang=tr("enter_zone")
-        self.home_tools.language:TextControl():SetText(ui_options.curr_localization()=="rus" and "EN" or "RU")
-        self.home_tools.go_hint:TextControl():SetText(tr("v8_choose"))
-        self.home_tools.next_hint:TextControl():SetText(tr("v8_frame"))
+        self.home_tools.language:TextControl():SetText(ui_options.curr_localization()=="rus" and "RU / EN" or "EN / RU")
+        self.home_tools.go_hint:TextControl():SetText(tr("v9_choose"))
+        self.home_tools.next_hint:TextControl():SetText(tr("v9_frame"))
     end
     if t>=self.next_frame_at then self:NextFrame() end
     if not self.fade_start and self.film_drawn==self.frame_index then return end
@@ -557,6 +564,7 @@ function netcoop_login_wnd:ShowCharacterView()
         return
     end
     if not self.names or not self.names[1] or self.names[1] == "" then return self:ShowProfile(1) end
+    self:RefreshDossier()
     self:OpenRoomView("character", 2)
 end
 function netcoop_login_wnd:ShowRoom()
@@ -775,9 +783,19 @@ function netcoop_login_wnd:ShowCharacters()
         local function caption(path, text)
             local item = xml:InitStatic(path, self.details_panel); item:TextControl():SetText(text or ""); return item
         end
-        caption("title", "LOST ZONE")
+        self.v9_title=caption("title")
         self.account_caption = caption("account")
-        caption("slots_title", tr("characters"))
+        self.v9_inventory=caption("slots_title")
+        self.v9_mail=caption("v9_mail")
+        self.v9_call=caption("v9_call")
+        self.v9_id=caption("v9_id")
+        self.v9_page=caption("v9_page")
+        self.v9_items={}
+        for i=1,7 do
+            local item=caption("v9_item")
+            item:SetWndPos(vector2():set(494,146+(i-1)*42))
+            self.v9_items[i]=item
+        end
         self.character_name = caption("name")
         self.character_info = caption("info")
         self.character_msg = caption("status")
@@ -788,6 +806,8 @@ function netcoop_login_wnd:ShowCharacters()
             local b = xml:Init3tButton(path, self.details_panel); b:TextControl():SetText(text)
             self:Register(b, "char_" .. path); self:Bind("char_" .. path, handler, path == "back"); return b
         end
+        self.v9_less=button("v9_less","<",function() self:InventoryPage(-1) end)
+        self.v9_more=button("v9_more",">",function() self:InventoryPage(1) end)
         self.create_button = button("character_create", tr("create_character"), function()
             self:ShowCharacterView()
         end)
@@ -857,6 +877,49 @@ function netcoop_login_wnd:ShowCharacters()
         self.slot_buttons[i]:TextControl():SetText(string.format("%d   %s", i, self.names[i] and self.names[i] ~= "" and self.names[i] or tr("empty_slot")))
     end
 end
+function netcoop_login_wnd:InventoryPage(delta)
+    local pages=math.max(1,math.ceil(#self.v9_list/7))
+    self.v9_index=math.min(pages,math.max(1,self.v9_index+delta))
+    for i,item in ipairs(self.v9_items) do
+        local line=self.v9_list[(self.v9_index-1)*7+i]
+        item:TextControl():SetText(line or (i==1 and tr("v9_empty") or ""))
+    end
+    self.v9_less:Show(pages>1)
+    self.v9_more:Show(pages>1)
+    self.v9_less:Enable(self.v9_index>1)
+    self.v9_more:Enable(self.v9_index<pages)
+    self.v9_page:TextControl():SetText(pages>1 and self.v9_index.." / "..pages or "")
+end
+function netcoop_login_wnd:RefreshDossier()
+    if not self.v9_title or not self.account_verified then return end
+    local preview=self.previews[self.slot] or {}
+    self.v9_title:TextControl():SetText(tr("v9_title"))
+    self.v9_inventory:TextControl():SetText(tr("v9_inventory"))
+    self.v9_id:TextControl():SetText(tr("v9_id"))
+    self.v9_call:TextControl():SetText(tr("v9_call"))
+    self.account_caption:TextControl():SetText(self.pending_login or "")
+    local email=cloud_enabled() and netcoop_firebase_login_email and netcoop_firebase_login_email() or ""
+    local domain=string.match(email or "","@(.+)$")
+    self.v9_mail:TextControl():SetText(domain and (tr("v9_mail").."   "..string.sub(email,1,1).."***@"..string.sub(domain,1,32)) or "")
+    self.character_badge:Show(not self.room_theme)
+    self.v9_list={}
+    self.v9_index=1
+    local order,counts={},{}
+    for sec in string.gmatch(preview.items or "","[^,]+") do
+        if not counts[sec] then order[#order+1]=sec end
+        counts[sec]=(counts[sec] or 0)+1
+    end
+    for _,sec in ipairs(order) do
+        local name=sec
+        if ini_sys and ini_sys:section_exist(sec) then
+            local id=ini_sys:line_exist(sec,"inv_name") and ini_sys:r_string(sec,"inv_name")
+            if id and id~="" then name=game.translate_string(id) end
+        end
+        if #name>43 then name=string.sub(name,1,40).."..." end
+        self.v9_list[#self.v9_list+1]=name..(counts[sec]>1 and ("   x"..counts[sec]) or "")
+    end
+    self:InventoryPage(0)
+end
 function netcoop_login_wnd:CharacterLimit() return 1 end
 function netcoop_login_wnd:ChangeSlot(delta)
     local limit = self:CharacterLimit()
@@ -865,7 +928,7 @@ function netcoop_login_wnd:ChangeSlot(delta)
     self.create_button:Show(not name or name == "")
     self.character_name:TextControl():SetText(name and name ~= "" and name or tr("create_character"))
     local preview = self.previews[self.slot] or {faction = "stalker", items = ""}
-    self.character_info:TextControl():SetText(string.format("%d / %d   |   %s", self.slot, limit, game.translate_string("st_faction_" .. preview.faction)))
+    self.character_info:TextControl():SetText(preview.faction~="" and game.translate_string("st_faction_" .. preview.faction) or "")
     self.enter:TextControl():SetText(tr(name and name ~= "" and "enter_zone" or "create_character"))
     local description, history = "", ""
     if cloud_enabled() then description = netcoop_draft(self.slot, "description"); history = netcoop_draft(self.slot, "history") end

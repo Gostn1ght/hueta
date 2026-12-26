@@ -224,7 +224,9 @@ end
 
 function hunt_look(hour)
 	local sim = alife()
-	local here = sim and level_of(sim:actor())
+	local ok_a, se_actor = false, nil
+	if sim and sim.actor then ok_a, se_actor = pcall(sim.actor, sim) end
+	local here = (ok_a and se_actor and level_of(se_actor)) or (level and level.name and level.name()) or nil
 	if not here then return 0 end
 	local squads = hunting_squads(here)
 	if #squads == 0 then

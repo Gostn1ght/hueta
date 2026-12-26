@@ -1,33 +1,26 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <w>
   <panel x="0" y="0" width="1024" height="768" />
-  <title x="18" y="0" width="330" height="43">
-    <text r="232" g="230" b="222" font="graffiti32" align="l" vert_align="c" complex_mode="1" />
-  </title>
-  <account x="18" y="53" width="320" height="22">
-    <text r="211" g="211" b="202" font="letterica16" align="l" vert_align="c" complex_mode="1" />
-  </account>
-  <slots_title x="18" y="87" width="320" height="25">
-    <text r="189" g="188" b="175" font="letterica18" align="l" vert_align="c" complex_mode="1" />
-  </slots_title>
-  <name x="18" y="127" width="320" height="40">
-    <text r="245" g="239" b="220" font="graffiti32" align="l" vert_align="c" complex_mode="1" />
-  </name>
-  <info x="18" y="170" width="320" height="22">
-    <text r="211" g="211" b="202" font="letterica16" align="l" vert_align="c" complex_mode="1" />
-  </info>
+  <title x="0" y="0" width="410" height="50"><text align="l" vert_align="c" r="226" g="223" b="211" font="graffiti32"/></title>
+
+  <account x="0" y="394" width="415" height="30"><text align="l" vert_align="c" r="226" g="223" b="211" font="letterica18"/></account>
+
+  <slots_title x="494" y="90" width="399" height="38"><text align="l" vert_align="c" r="230" g="186" b="112" font="graffiti22"/></slots_title>
+
+  <name x="164" y="156" width="306" height="52"><text align="l" vert_align="c" r="226" g="223" b="211" font="graffiti32"/></name>
+
+  <info x="164" y="211" width="295" height="36"><text align="l" vert_align="c" r="226" g="223" b="211" font="letterica18"/></info>
+
   <description x="18" y="193" width="320" height="44">
     <text r="232" g="230" b="222" font="letterica16" align="l" vert_align="c" complex_mode="1" />
   </description>
-  <status x="18" y="249" width="320" height="46">
-    <text r="232" g="230" b="222" font="letterica16" align="l" vert_align="c" complex_mode="1" />
-  </status>
+  <status x="0" y="452" width="460" height="56"><text align="l" vert_align="c" r="226" g="223" b="211" font="letterica16"/></status>
+
   <hint x="0" y="0" width="1" height="1">
     <text r="232" g="230" b="222" font="letterica16" align="l" vert_align="c" complex_mode="1" />
   </hint>
-  <badge x="434" y="168" width="212" height="283" stretch="1">
-    <texture x="0" y="0" width="1086" height="1448">ui\lost_zone_portrait</texture>
-  </badge>
+  <badge stretch="1" x="0" y="95" width="142" height="252"><texture a="255">ui\lost_zone_portrait</texture></badge>
+
   <enter x="0" y="0" width="116" height="28" stretch="1">
     <text r="232" g="230" b="222" font="letterica16" align="c" vert_align="c" complex_mode="1" />
     <sound_t>ui\lz138_click</sound_t><texture_e>ui\lz_cordon_idle</texture_e>
@@ -367,11 +360,9 @@
   <hover_leader x="0" y="0" width="1" height="70" stretch="1">
     <texture r="216" g="210" b="196" a="155">ui\netcoop_menu_solid</texture>
   </hover_leader>
-  <details_panel x="62" y="194" width="356" height="311" stretch="1">
-    <auto_static stretch="1" x="18" y="81" width="300" height="1">
-      <texture>ui\lz_cordon_stroke</texture>
-    </auto_static>
-  </details_panel>
+  <details_panel x="48" y="71" width="928" height="590"><auto_static stretch="1" x="0" y="62" width="310" height="2"><texture a="255">ui\lz_cordon_stroke</texture></auto_static>
+<auto_static stretch="1" x="0" y="515" width="890" height="1"><texture a="255">ui\lz_cordon_rule</texture></auto_static>
+</details_panel>
   <character_create x="18" y="209" width="320" height="28" stretch="1">
     <text r="232" g="230" b="222" font="letterica16" align="l" vert_align="c" complex_mode="1" />
     <sound_t>ui\lz138_click</sound_t><texture_e>ui\lz_cordon_idle</texture_e>
@@ -497,4 +488,11 @@
   <server_status x="20" y="237" width="316" height="90">
     <text r="211" g="211" b="202" font="letterica16" complex_mode="1" />
   </server_status>
+<v9_mail x="0" y="425" width="452" height="28"><text align="l" vert_align="c" r="186" g="181" b="166" font="letterica16"/></v9_mail>
+<v9_item x="494" y="146" width="392" height="34"><text align="l" vert_align="c" r="226" g="223" b="211" font="letterica18"/></v9_item>
+<v9_page x="543" y="453" width="154" height="33"><text align="c" vert_align="c" r="226" g="223" b="211" font="letterica18"/></v9_page>
+<v9_less x="494" y="453" width="46" height="33" stretch="1"><sound_t>ui\lz138_click</sound_t><text align="c" vert_align="c" font="letterica18"/><texture_e>ui\lz_cordon_idle</texture_e><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="222" g="222" b="210"/><h r="15" g="16" b="15"/><t r="15" g="16" b="15"/></text_color></v9_less>
+<v9_more x="701" y="453" width="46" height="33" stretch="1"><sound_t>ui\lz138_click</sound_t><text align="c" vert_align="c" font="letterica18"/><texture_e>ui\lz_cordon_idle</texture_e><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="222" g="222" b="210"/><h r="15" g="16" b="15"/><t r="15" g="16" b="15"/></text_color></v9_more>
+<v9_call x="164" y="119" width="283" height="31"><text align="l" vert_align="c" r="230" g="186" b="112" font="letterica16"/></v9_call>
+<v9_id x="0" y="359" width="280" height="29"><text align="l" vert_align="c" r="230" g="186" b="112" font="letterica16"/></v9_id>
 </w>

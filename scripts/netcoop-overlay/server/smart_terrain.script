@@ -1279,8 +1279,11 @@ function se_smart_terrain:update()
 	end
 	
 	local sim = alife()
-	local se_actor = sim:actor()
-	self.dist_to_actor = self.online and self.position:distance_to(se_actor.position) or math.huge
+	local ok_a, se_actor = pcall(sim.actor, sim)
+	if not ok_a or not se_actor then
+		se_actor = sim and sim:object(0) or nil
+	end
+	self.dist_to_actor = (self.online and se_actor and se_actor.position) and self.position:distance_to(se_actor.position) or math.huge
 	
 	if self.respawn_params ~= nil then
 		self:try_respawn()
