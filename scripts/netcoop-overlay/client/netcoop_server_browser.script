@@ -75,6 +75,8 @@ end
 local function infer_net_kind(endpoint)
 	local ip = string.match(endpoint or "", "^([^:]+)") or ""
 	if string.sub(ip, 1, 3) == "26." then return "radmin" end
+	local subnet = tonumber(ip:match("^172%.(%d+)%."))
+	if ip:lower() == "localhost" or ip == "0.0.0.0" or (subnet and subnet >= 16 and subnet <= 31) or ip:match("^169%.254%.") then return "local" end
 	if string.sub(ip, 1, 4) == "127." or string.sub(ip, 1, 8) == "192.168." or string.sub(ip, 1, 3) == "10." then return "local" end
 	return "white"
 end

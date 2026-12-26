@@ -179,6 +179,7 @@ function netcoop_login_wnd:__init(owner) super()
     self.flat_focus = flat:InitStatic("focus", self)
     self.flat_hint = flat:InitStatic("hint", self)
     local russian = string.byte(tr("enter_zone"), 1) == 194
+    self.flat_language=tr("enter_zone")
     self.flat_labels, self.flat_actions, self.flat_index = {}, {}, 1
     self.flat_buttons = {}
     for _, entry in ipairs({
@@ -341,6 +342,11 @@ function netcoop_login_wnd:AskQuit()
     if not self.quit_box then
         self.quit_box = CUIMessageBoxEx()
         self:Register(self.quit_box, "quit_box")
+        local function dismiss()
+            if self.quit_box:IsShown() then self.quit_box:HideDialog() end
+        end
+        self:AddCallback("quit_box",ui_events.MESSAGE_BOX_NO_CLICKED,dismiss,self)
+        self:AddCallback("quit_box",ui_events.MESSAGE_BOX_CANCEL_CLICKED,dismiss,self)
         self:AddCallback("quit_box", ui_events.MESSAGE_BOX_QUIT_WIN_CLICKED, guard("quit_box", function()
             netcoop_menu_radio.stop(); netcoop_preview_clear(); exec_console_cmd("quit")
         end), self)
@@ -357,6 +363,17 @@ function netcoop_login_wnd:PositionRoomControls()
     self.flat_focus:Show(false)
     self.flat_hint:Show(false)
     if visible then
+        if self.flat_language~=tr("enter_zone") then
+            self.flat_language=tr("enter_zone")
+            for j,key in ipairs({"enter_zone","flat_account","settings","flat_quit"}) do
+                local text=tr(key):upper():gsub(".",function(c)
+                    local v=c:byte()
+                    if v>=224 then return string.char(v-32) end
+                    return v==184 and string.char(168) or c
+                end)
+                self.flat_labels[j]:TextControl():SetText(text)
+            end
+        end
         local p = GetCursorPosition()
         if p.x ~= self.flat_x or p.y ~= self.flat_y then
             self.flat_x, self.flat_y = p.x, p.y

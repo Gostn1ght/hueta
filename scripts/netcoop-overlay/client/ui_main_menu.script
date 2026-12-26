@@ -107,11 +107,15 @@ end
 
 function main_menu:Update()
     if level.present() then netcoop_menu_radio.stop() else netcoop_menu_radio.update() end
-	if netcoop_login_ui.frontend_update(self) then return end
+	if self.confirming then
+        if self.message_box:IsShown() then return end
+        self:EndConfirmation()
+    end
+    if netcoop_login_ui.frontend_update(self) then return end
     if netcoop_login_ui.can_mcm() and not self.mcm_button then
         local xml = CScriptXmlInit(); xml:ParseFile("ui_netcoop_main.xml")
         self.mcm_button = xml:Init3tButton("online_btn_mcm", self)
-        self.mcm_button:SetWndPos(vector2():set(64, 630))
+        self.mcm_button:SetWndPos(vector2():set(64, 294 + #self.menu_buttons * 48))
         self:Register(self.mcm_button, "btn_mcm")
         self.menu_buttons[#self.menu_buttons + 1] = self.mcm_button
     elseif self.mcm_button then
@@ -169,14 +173,26 @@ end
 function main_menu:OnButton_originals_clicked()
 	do return end
 end											   
+function main_menu:EndConfirmation()
+    if not self.confirming then return end
+    self.confirming=false
+    if self.message_box:IsShown() then self.message_box:HideDialog() end
+    self:Show(true)
+end
 function main_menu:OnButton_quit_clicked()
-	self.message_box:InitMessageBox("message_box_quit_windows")
+	if self.confirming then return end
+    self.confirming=true
+    self:Show(false)
+    self.message_box:InitMessageBox("message_box_quit_windows")
 	self.message_box:ShowDialog(true)
 end
 
 function main_menu:OnButton_disconnect_clicked()
 
-	self.message_box:InitMessageBox("message_box_quit_game")
+	if self.confirming then return end
+    self.confirming=true
+    self:Show(false)
+    self.message_box:InitMessageBox("message_box_quit_game")
 
 	if (level.game_id() ~= 1) then
 		self.message_box:SetText("ui_mm_disconnect_message")	-- MultiPlayer
@@ -266,6 +282,7 @@ function main_menu:OnMsgOk()
 end
 
 function main_menu:OnMsgCancel()
+    self:EndConfirmation()
 	self.mbox_mode = 0
 end
 
@@ -279,6 +296,7 @@ function main_menu:OnMsgYes()
 end
 
 function main_menu:OnMsgNo()
+    self:EndConfirmation()
 	self.mbox_mode = 0
 end
 
@@ -332,7 +350,11 @@ function main_menu:Dispatch(cmd, param)  --virtual function
 end
 
 function main_menu:OnKeyboard(dik, keyboard_action)  --virtual function
-	CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
+	if self.confirming then
+        if keyboard_action==ui_events.WINDOW_KEY_PRESSED and dik==DIK_keys.DIK_ESCAPE then self:EndConfirmation() end
+        return true
+    end
+    CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
 	local bind = dik_to_bind(dik)
 
 	SendScriptCallback("main_menu_on_keyboard",dik,keyboard_action,self,level.present())

@@ -8,7 +8,7 @@ function current()
     if file then
         local value = (file:read(64) or ""):match("^%s*(%S+)%s*$")
         file:close()
-        if value == "room" or value == "campfire" or value == "night" then selected = value end
+        if value == "classic" or value == "room" or value == "campfire" or value == "night" then selected = value end
     end
     printf("[Lost Zone][menu] theme=%s", selected)
     return selected

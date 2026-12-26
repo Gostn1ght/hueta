@@ -1660,10 +1660,10 @@
     <text>LOST ZONE  //  СПИСОК СЕРВЕРОВ</text>
   </string>
   <string id="st_netcoop_browser_tab_all">
-    <text>Все серверы</text>
+    <text>Все</text>
   </string>
   <string id="st_netcoop_browser_tab_fav">
-    <text>Избранное</text>
+    <text>Избранные</text>
   </string>
   <string id="st_netcoop_browser_tab_radmin">
     <text>Radmin VPN</text>

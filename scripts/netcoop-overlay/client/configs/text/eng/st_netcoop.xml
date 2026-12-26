@@ -1660,7 +1660,7 @@
     <text>LOST ZONE  //  SERVER BROWSER</text>
   </string>
   <string id="st_netcoop_browser_tab_all">
-    <text>All Servers</text>
+    <text>All</text>
   </string>
   <string id="st_netcoop_browser_tab_fav">
     <text>Favorites</text>
