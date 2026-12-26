@@ -15,6 +15,6 @@
     </hint>
     <button x="0" y="0" width="64" height="30" stretch="1">
         <text align="c" vert_align="c" font="letterica16"/>
-        <texture>ui_button_ordinary</texture>
+        <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
     </button>
 </w>

@@ -44,7 +44,7 @@ local m_floor, m_ceil, s_find, s_gsub 	    =	 math.floor, math.ceil, string.find
 local clr, clamp, round_idp, str_explode 	=	 utils_xml.get_color, clamp, round_idp, str_explode
 local precision                             = 6 -- allowed number of zeros
 local width_factor                          = utils_xml.is_widescreen() and 0.8 or 1
-local clr_o                                 = GetARGB(255, 250, 150, 75)
+local clr_o                                 = GetARGB(255, 248, 231, 197)
 local clr_g1                                = GetARGB(255, 170, 170, 170)
 local clr_g2                                = GetARGB(255, 200, 200, 200)
 local clr_w                                 = GetARGB(255, 255, 255, 255)
@@ -1308,24 +1308,26 @@ function UIOptions:InitControls()
 
 	self.xml = CScriptXmlInit()
 	local xml = self.xml
-	xml:ParseFile				("ui_options.xml")
+	xml:ParseFile                ("ui_options.xml")
+    local skin = CScriptXmlInit()
+    skin:ParseFile("ui_netcoop_settings.xml")
 	
-	self.background 			= xml:InitStatic("background", self)
+	self.background 			= skin:InitStatic("background", self)
 	self.dialog					= xml:InitStatic("main", self)
 	
-	xml:InitStatic("main:frame", self.dialog)
+	skin:InitStatic("frame", self.dialog)
 	
 	-- Buttons
-	self.btn_accept = xml:Init3tButton("main:btn_accept", self.dialog)
+	self.btn_accept = skin:Init3tButton("btn_accept", self.dialog)
 	self:Register(self.btn_accept, "btn_accept")
 	
-	self.btn_reset = xml:Init3tButton("main:btn_reset", self.dialog)
+	self.btn_reset = skin:Init3tButton("btn_reset", self.dialog)
 	self:Register(self.btn_reset, "btn_reset")
 	
 --	self.btn_default = xml:Init3tButton("main:btn_default", self.dialog)
 --	self:Register(self.btn_default, "btn_default")
 	
-	self.btn_cancel = xml:Init3tButton("main:btn_cancel", self.dialog)
+	self.btn_cancel = skin:Init3tButton("btn_cancel", self.dialog)
 	self:Register(self.btn_cancel, "btn_cancel")
 	
 	-- Pending text

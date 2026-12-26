@@ -171,7 +171,11 @@ function netcoop_login_wnd:__init(owner) super()
     self.flat_title = flat:InitStatic("title", self)
     self.flat_notice = flat:InitStatic("notice", self)
     self.flat_notice:TextControl():SetText(netcoop_menu_theme.notice())
-    if netcoop_menu_theme.current() == "night" then self.flat_title:SetWndPos(vector2():set(8, 155)); self.flat_title:SetWndSize(vector2():set(380, 70)) end
+    self.flat_focus = flat:InitStatic("focus", self)
+    self.flat_hint = flat:InitStatic("hint", self)
+    local russian = string.byte(tr("enter_zone"), 1) == 194
+    self.flat_hint:TextControl():SetText(russian and "[F]  " .. string.char(194,251,225,240,224,242,252) or "[F]  Select")
+    self.flat_labels, self.flat_actions, self.flat_index = {}, {}, 1
     self.flat_buttons = {}
     for _, entry in ipairs({
         {"server", tr("enter_zone"), function() self:OpenServerBrowser() end},
@@ -180,11 +184,32 @@ function netcoop_login_wnd:__init(owner) super()
         {"quit", tr("flat_quit"), function() self:AskQuit() end},
     }) do
         local b = flat:Init3tButton(entry[1], self)
-        b:TextControl():SetText(entry[2]); self:Register(b, "flat_" .. entry[1])
+        local label = flat:InitStatic(entry[1] .. "_label", self)
+        label:Enable(false)
+        b:TextControl():SetText(entry[2])
+        local text = string.upper(entry[2])
+        if russian then
+            text = text:gsub(".",function(c)
+                local v=string.byte(c)
+                if v>=224 then return string.char(v-32) end
+                return v==184 and string.char(168) or c
+            end)
+        end
+        local x = netcoop_menu_theme.current()=="night" and 44 or 46
+        local pos=vector2():set(x,291+#self.flat_labels*53)
+        b:SetWndPos(pos)
+        label:SetWndPos(pos)
+        label:TextControl():SetText(text)
+        label:Show(false)
+        table.insert(self.flat_labels, label)
+        table.insert(self.flat_actions, guard("flat key " .. entry[1], entry[3]))
+        self:Register(b, "flat_" .. entry[1])
         self:Bind("flat_" .. entry[1], entry[3]); self.flat_buttons[#self.flat_buttons+1] = b
-        if netcoop_menu_theme.current() == "night" then b:SetWndPos(vector2():set(44, 306 + (#self.flat_buttons-1)*43)) end
+
         b:Show(false)
     end
+    self.flat_focus:Show(false)
+    self.flat_hint:Show(false)
     self.flat_background:Show(not self.room_theme)
     self.flat_title:Show(not self.room_theme)
 	self.account_background = xml:InitStatic("background", self)
@@ -203,7 +228,7 @@ function netcoop_login_wnd:__init(owner) super()
 	self.cap_pass = cap("cap_pass", tr("account_password"))
 	self.cap_email = cap("cap_email", tr("email"))
 	self.cap_addr = cap("cap_addr", tr("server"))
-	self.brand = cap("brand", "LOST ZONE")
+	self.brand = xml:InitStatic("brand", self)
 	self.brand_help = cap("brand_help", tr("cloud_help"))
 
 	self.cap_code = cap("cap_code", tr("email_code"))
@@ -319,10 +344,31 @@ end
 function netcoop_login_wnd:PositionRoomControls()
     local browser_open = self.server_browser and self.server_browser.shown
     local overview = self.mode == "characters" and not self.room_view and not browser_open
-    if self.flat_title then self.flat_title:Show(not self.room_theme and overview) end
+    local visible = overview and not self.room_theme
+    self.flat_title:Show(visible)
+    self.flat_focus:Show(visible)
+    self.flat_hint:Show(visible)
+    if visible then
+        local p = GetCursorPosition()
+        if p.x ~= self.flat_x or p.y ~= self.flat_y then
+            self.flat_x, self.flat_y = p.x, p.y
+            for i, button in ipairs(self.flat_buttons) do
+                local at = button:GetWndPos()
+                if p.x >= at.x and p.x < at.x+220 and p.y>=at.y and p.y<at.y+45 then self.flat_index = i; break end
+            end
+        end
+        if self.flat_drawn ~= self.flat_index then
+            self.flat_drawn = self.flat_index
+            self.flat_focus:SetWndPos(self.flat_buttons[self.flat_index]:GetWndPos())
+            for i, label in ipairs(self.flat_labels) do
+                label:TextControl():SetTextColor(i == self.flat_index and GetARGB(255,17,17,15) or GetARGB(255,243,240,234))
+            end
+        end
+    end
+    for _, label in ipairs(self.flat_labels) do label:Show(visible); label:Enable(false) end
     if self.flat_notice then self.flat_notice:Show(not self.room_theme and overview and netcoop_menu_theme.notice() ~= "") end
     if self.flat_background then self.flat_background:Show(not self.room_theme and self.mode ~= "account") end
-    for _, b in ipairs(self.flat_buttons or {}) do b:Show(not self.room_theme and overview); b:Enable(not self:Busy()) end
+    for _, b in ipairs(self.flat_buttons or {}) do b:Show(visible); b:Enable(visible and not self:Busy()) end
     local shown = self.room_theme and self.mode == "characters" and (not self.room_view or self.room_view == "door")
     for _, arrow in ipairs(self.room_arrows or {}) do arrow:Show(shown); arrow:Enable(not self:Busy()) end
 end
@@ -1137,7 +1183,18 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
 			end
 			return CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
 		end
-		local room = self.room_theme and self.mode == "characters" and not self.room_view
+		if not self.room_theme and self.mode == "characters" and not self.room_view and not self:Busy() then
+            if dik == DIK_keys.DIK_UP or dik == DIK_keys.DIK_DOWN then
+                local delta = dik == DIK_keys.DIK_UP and -1 or 1
+                self.flat_index = (self.flat_index-1+delta) % #self.flat_actions + 1
+                self:PositionRoomControls()
+                return true
+            elseif dik == DIK_keys.DIK_F or dik == DIK_keys.DIK_RETURN or dik == DIK_keys.DIK_NUMPADENTER then
+                self.flat_actions[self.flat_index]()
+                return true
+            end
+        end
+        local room = self.room_theme and self.mode == "characters" and not self.room_view
 		if self.mode == "account" and cloud_enabled() then
 			if dik == DIK_keys.DIK_TAB then self:FocusNextField(); return true end
 			if dik == DIK_keys.MOUSE_1 then self:TrackFieldClick() end

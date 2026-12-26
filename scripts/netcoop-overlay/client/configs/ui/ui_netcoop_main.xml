@@ -2,11 +2,9 @@
 <w>
   <background x="0" y="0" width="1024" height="768">
     <auto_static x="0" y="0" width="1024" height="768" stretch="1">
-      <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_classic</texture>
+      <texture x="0" y="0" width="1920" height="1080">ui\lz_cordon_sky</texture>
     </auto_static>
-    <auto_static x="64" y="80" width="290" height="56">
-      <text r="221" g="204" b="177" font="graffiti32" align="l" vert_align="c" complex_mode="1">LOST ZONE</text>
-    </auto_static>
+    <auto_static x="55" y="100" width="264" height="139" stretch="1"><texture>ui\lz_cordon_logo</texture></auto_static>
   </background>
   <static_version x="14" y="740">
     <text align="l" font="letterica16" r="0" g="0" b="0" complex_mode="0" />
@@ -23,27 +21,27 @@
     </text>
   </msg_wnd>
   <online_btn_newgame x="64" y="294" width="246" height="34">
-    <texture>ui_button_ordinary</texture>
-    <text font="letterica16" r="221" g="204" b="177" align="c" vert_align="c">Войти в Зону</text>
+    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <text font="graffiti19" r="232" g="230" b="222" align="c" vert_align="c">Войти в Зону</text>
   </online_btn_newgame>
   <online_btn_ret x="64" y="294" width="246" height="34">
-    <texture>ui_button_ordinary</texture>
-    <text font="letterica16" r="221" g="204" b="177" align="c" vert_align="c">Вернуться в игру</text>
+    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <text font="graffiti19" r="232" g="230" b="222" align="c" vert_align="c">Вернуться в игру</text>
   </online_btn_ret>
   <online_btn_options x="64" y="294" width="246" height="34">
-    <texture>ui_button_ordinary</texture>
-    <text font="letterica16" r="221" g="204" b="177" align="c" vert_align="c">Настройки</text>
+    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <text font="graffiti19" r="232" g="230" b="222" align="c" vert_align="c">Настройки</text>
   </online_btn_options>
   <online_btn_mcm x="64" y="294" width="246" height="34">
-    <texture>ui_button_ordinary</texture>
-    <text font="letterica16" r="221" g="204" b="177" align="c" vert_align="c">Настройки модов</text>
+    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <text font="graffiti19" r="232" g="230" b="222" align="c" vert_align="c">Настройки модов</text>
   </online_btn_mcm>
   <online_btn_quit_to_mm x="64" y="294" width="246" height="34">
-    <texture>ui_button_ordinary</texture>
-    <text font="letterica16" r="221" g="204" b="177" align="c" vert_align="c">Выйти в меню</text>
+    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <text font="graffiti19" r="232" g="230" b="222" align="c" vert_align="c">Выйти в меню</text>
   </online_btn_quit_to_mm>
   <online_btn_quit x="64" y="294" width="246" height="34">
-    <texture>ui_button_ordinary</texture>
-    <text font="letterica16" r="221" g="204" b="177" align="c" vert_align="c">Выйти из игры</text>
+    <texture_e>ui\lz_cordon_idle</texture_e><texture_d>ui\lz_cordon_dim</texture_d><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="235" g="235" b="235" a="255"/><d r="138" g="138" b="138" a="255"/><h r="20" g="20" b="20" a="255"/><t r="45" g="45" b="45" a="255"/></text_color>
+    <text font="graffiti19" r="232" g="230" b="222" align="c" vert_align="c">Выйти из игры</text>
   </online_btn_quit>
 </w>

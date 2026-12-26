@@ -234,7 +234,11 @@ function create(owner, on_connect, on_close)
 	ui.title:TextControl():SetText(tr("browser_title", "LOST ZONE  //  SERVERS"))
 	ui.status = add_w(xml:InitStatic("status", owner))
 
-	ui.tab_all = add_w(xml:Init3tButton("tab_all", owner)); ui.tab_all:TextControl():SetText(tr("browser_tab_all", "All"))
+	ui.tab_marks = {}
+    for _, name in ipairs({"all","fav","radmin","white"}) do
+        ui.tab_marks[name] = add_w(xml:InitStatic("mark_" .. name, owner))
+    end
+    ui.tab_all = add_w(xml:Init3tButton("tab_all", owner)); ui.tab_all:TextControl():SetText(tr("browser_tab_all", "All"))
 	ui.tab_fav = add_w(xml:Init3tButton("tab_fav", owner)); ui.tab_fav:TextControl():SetText(tr("browser_tab_fav", "Favorites"))
 	ui.tab_radmin = add_w(xml:Init3tButton("tab_radmin", owner)); ui.tab_radmin:TextControl():SetText(tr("browser_tab_radmin", "Radmin VPN"))
 	ui.tab_white = add_w(xml:Init3tButton("tab_white", owner)); ui.tab_white:TextControl():SetText(tr("browser_tab_white", "Official"))
@@ -342,6 +346,9 @@ function create(owner, on_connect, on_close)
 	end
 
 	function ui:Rebuild()
+        for _, name in ipairs({"all","fav","radmin","white"}) do
+            self.tab_marks[name]:Show(self.tab == name)
+        end
 		local q = self.input_search:GetText() or ""
 		self.last_query = q
 		self.filtered = filter_servers(self.all_servers, self.tab, q)
