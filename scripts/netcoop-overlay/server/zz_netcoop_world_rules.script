@@ -283,19 +283,23 @@ local function update_online_smarts()
         if s and s.online and s.update then pcall(s.update, s) end
     end
     smart_queue_idx = limit + 1
+    if db and db.actor and db.actor.has_info and db.actor.give_info_portion then
+        if not db.actor:has_info("story_mode_disabled") then
+            pcall(db.actor.give_info_portion, db.actor, "story_mode_disabled")
+        end
+    end
     return false
 end
 local smart_updates_installed = false
 
 function install()
     if not cooperative() then return end
-    -- Disable single-player story mode squads so story NPCs never spawn and later despawn.
+    -- Disable single-player story mode squads once db.actor is actually online
+    -- (never call has_alife_info during on_game_start before CALifeSimulator exists).
     if db and db.actor and db.actor.has_info and db.actor.give_info_portion then
         if not db.actor:has_info("story_mode_disabled") then
             db.actor:give_info_portion("story_mode_disabled")
         end
-    elseif type(give_info) == "function" and not (type(has_alife_info) == "function" and has_alife_info("story_mode_disabled")) then
-        pcall(give_info, "story_mode_disabled")
     end
     if not smart_updates_installed and AddUniqueCall then
         smart_updates_installed = true

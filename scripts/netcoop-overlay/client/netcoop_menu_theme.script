@@ -24,6 +24,6 @@ function notice()
 end
 function background()
     local name = current()
-    if name == "classic" or name == "room" then return "ui\\lz_cordon_sky" end
+    if name == "classic" or name == "room" then return "ui\\lz_cordon_loop" end
     return "ui\\lz_addon_" .. (name == "room" and "classic" or name)
 end

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='windows-1251'?>
 <w>
   <background x="0" y="0" width="1024" height="768" stretch="1">
-    <texture x="0" y="0" width="1672" height="941">ui\lz_cordon_sky</texture>
+    <texture x="0" y="0" width="1920" height="1080">ui\lz_cordon_loop</texture>
     <auto_static x="0" y="0" width="1024" height="768" stretch="1">
       <texture r="0" g="0" b="0" a="22">ui\netcoop_menu_solid</texture>
     </auto_static>
