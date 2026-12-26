@@ -239,7 +239,7 @@ void server_physics_update(xrServer* server)
 		bool valid_packet = true;
 		for (u16 i = 0; i < count; ++i)
 		{
-			CPHSynchronize* sync_item = holder->PHGetSyncItem(i);
+			auto* sync_item = holder->PHGetSyncItem(i);
 			if (!sync_item) { valid_packet = false; break; }
 			SPHNetState state;
 			sync_item->get_State(state);
