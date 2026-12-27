@@ -270,6 +270,8 @@ void CUIPdaWnd::MouseMovement(float x, float y)
 
 void CUIPdaWnd::Show(bool status)
 {
+	if (m_pKeyboardCapturer)
+		SetKeyboardCapture(m_pKeyboardCapturer, false);
 	inherited::Show(status);
 	if (status)
 	{
@@ -326,6 +328,8 @@ void CUIPdaWnd::SetActiveSubdialog(const shared_str& requested_section)
 	}
 	if (m_pActiveDialog)
 	{
+		if (m_pKeyboardCapturer)
+			SetKeyboardCapture(m_pKeyboardCapturer, false);
 		//if (m_sActiveSection == section) return;
 		if (UIMainPdaFrame->IsChild(m_pActiveDialog))
 			UIMainPdaFrame->DetachChild(m_pActiveDialog);
