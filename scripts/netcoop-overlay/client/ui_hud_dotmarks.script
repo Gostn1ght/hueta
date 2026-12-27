@@ -3907,7 +3907,10 @@ function get_args_for_valid_objects(id)
 	local name 	= obj:name()
 	local _ 	= verbose and vl("get_args_for_valid_objects: %s - clsid %s", nameid(name, id), cls)
 
-	if is_blacklisted(id, cls, sec, kind) then
+	local is_dead_player = (cls == clsid.script_actor or cls == clsid.actor)
+		and (not db.actor or id ~= db.actor:id())
+		and obj.alive and not obj:alive()
+	if (not is_dead_player) and is_blacklisted(id, cls, sec, kind) then
 		_ = verbose and vl("Object matched one or more blacklists: id %s | cls %s | sec %s | kind %s | name %s", cfg.blacklisted_ids[id] and id, cfg.blacklisted_clsids[cls] and cls, cfg.blacklisted_sections[sec] and sec, cfg.blacklisted_kinds[kind] and kind, cfg.blacklisted_names[name] and name)
 		return
 	end
@@ -6109,6 +6112,9 @@ end
 --- @param obj game_object
 function actor_on_item_take(obj)
 	local id = obj and obj:id()
+	if id and cfg.dropped_items then
+		cfg.dropped_items[id] = nil
+	end
 	if get_mark(id) then
 		local _ = debug_dump and dump("Actor just took %s, unregistering scanned object", nameid(obj, id))
 		unregister_scanned_entity(id)
@@ -6120,9 +6126,12 @@ function actor_on_item_drop(obj)
 	if not cfg.game_started then return end
 	local id = obj and obj:id()
 	if not id then return end
-	cfg.dropped_items[id] = obj:name()
-	if cfg.hide_dropped_items and cfg.blacklist_dropped_items then
-		scanned[id] = cfg.dropped_items[id]
+	-- In netcoop MP, always keep DotMarks and pickup prompts visible on player-dropped items.
+	if not (netcoop_pure_client and netcoop_pure_client()) then
+		cfg.dropped_items[id] = obj:name()
+		if cfg.hide_dropped_items and cfg.blacklist_dropped_items then
+			scanned[id] = cfg.dropped_items[id]
+		end
 	end
 	update_all_container_markers()
 end

@@ -156,7 +156,49 @@ local function hook_sakharov_dialogs()
 	end
 end
 
--- Neutralize client-side psy/controller post-process & hit effects when carrying good_psy_helmet.
+local function has_weird_flower_on_belt()
+	local found = false
+	if db.actor and db.actor.iterate_belt then
+		pcall(function()
+			db.actor:iterate_belt(function(owner, obj)
+				if obj and obj:section() == "af_weird_flower" then found = true end
+			end)
+		end)
+	end
+	return found
+end
+
+local function is_weak_psy_source(s_hit)
+	local d = s_hit and s_hit.draftsman or nil
+	-- Self-draftsman hits are Radar Brain Scorcher / northern psy antenna fields -> NO protection.
+	if not d or (db.actor and d:id() == db.actor:id()) then return false end
+	local sec = ""
+	pcall(function() sec = string.lower(tostring(d:section() or "")) end)
+	-- Exclude strong psy mutants (strong controllers, tubemen, burers, poltergeists, bloodsuckers/psysuckers).
+	if string.find(sec, "strong", 1, true)
+		or string.find(sec, "tubeman", 1, true)
+		or string.find(sec, "burer", 1, true)
+		or string.find(sec, "polter", 1, true)
+		or string.find(sec, "bloodsucker", 1, true)
+		or string.find(sec, "psysucker", 1, true)
+		or string.find(sec, "karlik", 1, true)
+	then
+		return false
+	end
+	-- Protect against weak/normal controllers, psy-dogs, phantoms, and weak psy anomalies.
+	if string.find(sec, "controller", 1, true)
+		or string.find(sec, "psy_dog", 1, true)
+		or string.find(sec, "psydog", 1, true)
+		or string.find(sec, "phantom", 1, true)
+		or string.find(sec, "zone_field_psychic_weak", 1, true)
+	then
+		return true
+	end
+	return false
+end
+
+-- Neutralize client-side psy/controller post-process & hit effects when carrying good_psy_helmet,
+-- or attenuate weak psy / weak controllers when wearing af_weird_flower on the belt.
 local function on_before_hit(s_hit, bone_id, flags)
 	if not (s_hit and s_hit.type == hit.telepatic) then return end
 	if has_good_psy_helmet() then
@@ -164,6 +206,8 @@ local function on_before_hit(s_hit, bone_id, flags)
 		if type(flags) == "table" then flags.ret_value = false end
 	elseif has_bad_psy_helmet() then
 		s_hit.power = s_hit.power * 0.35
+	elseif has_weird_flower_on_belt() and is_weak_psy_source(s_hit) then
+		s_hit.power = s_hit.power * 0.20
 	end
 end
 

@@ -178,8 +178,20 @@ function pdanet_general:Send()
 	self.input:SetText("")
 	self.scroll = 0
 end
+local function local_actor_icon()
+	local a = db and db.actor
+	if not a then return "" end
+	local suit = a.item_in_slot and a:item_in_slot(7) or nil
+	local ini = ini_sys or (system_ini and system_ini()) or nil
+	if suit and ini and ini.line_exist and ini:line_exist(suit:section(), "character_portrait") then
+		local p = ini.r_string_ex and ini:r_string_ex(suit:section(), "character_portrait") or ini:r_string(suit:section(), "character_portrait")
+		if p and p ~= "" then return p end
+	end
+	return a.character_icon and a:character_icon() or ""
+end
+
 function pdanet_general:Fill()
-	local list = net().general
+	local list = net().general_feed and net().general_feed() or net().general
 	local last = #list - self.scroll
 	for r = 1, GEN_ROWS do
 		local m = list[last - GEN_ROWS + r]
@@ -189,7 +201,12 @@ function pdanet_general:Fill()
 			text(row.name, net().sender_name(m))
 			text(row.head, net().when_long(m))
 			text(row.body, m.x)
-			icon_texture(row.icon, m.i)
+			local ic = m.i
+			if (not ic or ic == "") and m.own then
+				ic = (net().me and net().me.icon ~= "" and net().me.icon) or local_actor_icon()
+			end
+			icon_texture(row.icon, ic)
+			if fit_portrait then fit_portrait(row.icon, 1) end
 		end
 	end
 	self.anon_btn:SetCheck(self.anon)
@@ -757,7 +774,7 @@ function pdanet_chats:Fill()
 	for _, w in pairs(self.pview) do w:Show(self.viewed ~= nil) end
 	if self.viewed then
 		self.pview.img:Show(tex ~= nil)
-		if tex then self.pview.img:InitTexture(tex) end
+		if tex then self.pview.img:InitTexture(tex); if self.pview.img.SetStretchTexture then self.pview.img:SetStretchTexture(true) end end
 		text(self.pview.info, string.format("%s  %s\n%s", net().sender_name(self.viewed), net().when_short(self.viewed),
 			tex and ph.message_place(self.viewed) or tr("st_pdanet_photo_loading")))
 	end
@@ -781,7 +798,7 @@ function pdanet_chats:Fill()
    at(w.view,474,y,115,20)
    if index==featured then
     at(self.inline,271,y+18+bodyH,math.floor(thumbH*4/3),thumbH)
-    self.inline:InitTexture(thumb)
+    self.inline:InitTexture(thumb); if self.inline.SetStretchTexture then self.inline:SetStretchTexture(true) end
     self.inline:Show(true)
    end
    w.head:Show(true);w.rule:Show(true)
@@ -1134,7 +1151,7 @@ function pdanet_storage:Fill()
   at(self.arc.body,52,188,716,photo and 40 or 330)
   text(self.arc.body,net().when(m).."\n"..(message_body(m) or ""))
   self.arc.img:Show(tex~=nil and tex~=false)
-  if tex then self.arc.img:InitTexture(tex) end
+  if tex then self.arc.img:InitTexture(tex); if self.arc.img.SetStretchTexture then self.arc.img:SetStretchTexture(true) end end
   self.arc.play:Show(m.k=="voice")
  end
  footer(self,net().last_error and tostring(net().last_error) or "")
@@ -1149,7 +1166,7 @@ function pdanet_storage:Archive(chat,msg)
   a.back=static(self,"layer_back",36,110,748,556)
   a.title=static(self,"msg_name",52,132,716,40)
   a.body=static(self,"hint_left",52,188,716,360)
-  a.img=static(self,"photo",88,234,640,330)
+  a.img=static(self,"photo",190,234,440,330)
   a.play=button(self,">",52,532,716,30,function()
    local v=net().storage.view;local m=v and v.message
    if m and m.k=="voice" and netcoop_pdanet_voice then netcoop_pdanet_voice.play_message(m) end

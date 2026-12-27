@@ -196,19 +196,22 @@ end
 function release_foreign_population()
     if not (cooperative() and cluster_mode() and SIMBOARD and SIMBOARD.squads and alife_storage_manager) then return 0 end
     local state = alife_storage_manager.get_state()
-    if state.netcoop_foreign_released then return 0 end
+    if state.netcoop_foreign_released and state.netcoop_foreign_released_v2 then return 0 end
     -- A new world gets its population on the first update: wait for it.
     if SIMBOARD.start_position_filled == false or next(SIMBOARD.squads) == nil then return nil end
     local here, graph, sim = level.name(), game_graph(), alife()
     local companions = axr_companions and axr_companions.companion_squads or {}
     local doomed = {}
-    -- SIMBOARD.squads maps squad id -> true (sim_squad_scripted:on_register).
+    -- SIMBOARD.squads maps squad key (WorldEntityId string or legacy u16) -> true (sim_squad_scripted:on_register).
     for id in pairs(SIMBOARD.squads) do
-        local squad = sim:object(id)
+        local squad = (alife_object and alife_object(id)) or (type(id) == "number" and sim:object(id)) or nil
+        local sid = squad and squad.id or id
         local gv = squad and squad.m_game_vertex_id
         local level_name = gv and sim:level_name(graph:vertex(gv):level_id())
-        if level_name and level_name ~= here and not (get_object_story_id and get_object_story_id(id))
-            and not companions[id] and not (squad.get_script_target and squad:get_script_target()) then
+        if level_name and level_name ~= here
+            and not (get_object_story_id and (get_object_story_id(id) or get_object_story_id(sid)))
+            and not companions[id] and not companions[sid]
+            and not (squad.get_script_target and squad:get_script_target()) then
             doomed[#doomed + 1] = squad
         end
     end
@@ -252,6 +255,7 @@ function release_foreign_population()
         alife_release(squad)
     end
     state.netcoop_foreign_released = true
+    state.netcoop_foreign_released_v2 = true
     printf("[Lost Zone][world] released %s squad(s), %s NPC(s) of other maps: their location servers own them", #doomed, members)
     return #doomed
 end

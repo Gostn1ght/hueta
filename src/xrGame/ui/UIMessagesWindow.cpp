@@ -75,6 +75,15 @@ void CUIMessagesWindow::AddIconedPdaMessage(GAME_NEWS_DATA* news)
 		funct(CUIWindowPItem, &pItem->UITimeText, &pItem->UICaptionText, &pItem->UIMsgText, &pItem->UIIcon, CUIScrollViewPItem);
 	}
 
+	if (news && news->m_type == GAME_NEWS_DATA::eNews)
+	{
+		::luabind::functor<void> on_news;
+		if (ai().script_engine().functor("netcoop_pdanet_client.on_game_news", on_news))
+		{
+			on_news(news->news_caption.c_str(), news->news_text.c_str(), news->texture_name.c_str(), (int)news->m_type);
+		}
+	}
+
 	m_pGameLog->SendMessage(pItem, CHILD_CHANGED_SIZE);
 }
 

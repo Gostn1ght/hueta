@@ -1339,6 +1339,9 @@ void CLevel::OnRender()
 	if (use_reshade)
 		render_reshade_effects();
 
+	if (::Render && !Device.m_SecondViewport.IsSVPFrame() && !Device.m_SecondViewport.isCamReady)
+		::Render->NetcoopPhotoFlushNow();
+
 	HUD().RenderUI();
 
 	ScriptDebugRender();

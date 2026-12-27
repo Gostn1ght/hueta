@@ -64,7 +64,7 @@ bool script_photo_take(LPCSTR name)
 	if (g_dedicated_server || !::Render || !photo_name_ok(name)) return false;
 	string_path path;
 	photo_file(name, path);
-	return ::Render->NetcoopPhotoRequest(path, 640, 360);
+	return ::Render->NetcoopPhotoRequest(path, 800, 450);
 }
 
 bool script_photo_exists(LPCSTR name)

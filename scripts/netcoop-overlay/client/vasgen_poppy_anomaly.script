@@ -725,6 +725,26 @@ local function on_update()
     end
     out_since = nil
 
+    local flower_belt = false
+    if db.actor and db.actor.iterate_belt then
+        pcall(function()
+            db.actor:iterate_belt(function(owner, obj)
+                if obj and obj:section() == "af_weird_flower" then flower_belt = true end
+            end)
+        end)
+    end
+    if flower_belt then
+        deadline = nil
+        dip_t0 = nil
+        drowsy = math.max(0, drowsy - dt / 2500)
+        haze_cur = math.max(0, haze_cur - dt / 2500)
+        set_lids(0)
+        set_haze(haze_cur * HAZE)
+        set_dark(0)
+        if duck > 0 then duck_apply(math.max(0, duck - dt / DUCK_MS)) end
+        return
+    end
+
     if deadline == nil then
         deadline = tg + CYCLE_MS
         dip_next = tg + DIP_EVERY
@@ -807,6 +827,15 @@ end
 -- deadline как раз это и означает: он ставится в тот миг, когда игрок вошёл в
 -- поле и пошёл отсчёт, и снимается, когда вышел.
 function on_comet_hit(data)
+    local flower_belt = false
+    if db.actor and db.actor.iterate_belt then
+        pcall(function()
+            db.actor:iterate_belt(function(owner, obj)
+                if obj and obj:section() == "af_weird_flower" then flower_belt = true end
+            end)
+        end)
+    end
+    if flower_belt then return end
     local pct = tonumber(data) or 50
     local boost = math.max(0.05, math.min(0.22, (pct / 100) * 0.18))
     drowsy = math.min(1.0, drowsy + boost)

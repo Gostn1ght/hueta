@@ -258,4 +258,97 @@
   <string id="lz_nav_all">
     <text>Все задания</text>
   </string>
+  <string id="lz_field_way">
+    <text>Маршрут</text>
+  </string>
+  <string id="lz_field_danger">
+    <text>Враг</text>
+  </string>
+  <string id="lz_field_cache">
+    <text>Боеприпасы</text>
+  </string>
+  <string id="lz_field_camp">
+    <text>Укрытие</text>
+  </string>
+  <string id="lz_field_med">
+    <text>Помощь</text>
+  </string>
+  <string id="lz_field_water">
+    <text>Переправа</text>
+  </string>
+  <string id="lz_field_rad">
+    <text>Радиация</text>
+  </string>
+  <string id="lz_field_artifact">
+    <text>Аномалия</text>
+  </string>
+  <string id="lz_field_trade">
+    <text>Груз</text>
+  </string>
+  <string id="lz_field_repair">
+    <text>Транспорт</text>
+  </string>
+  <string id="lz_field_meet">
+    <text>Сбор</text>
+  </string>
+  <string id="lz_field_exit">
+    <text>Отход</text>
+  </string>
+  <string id="lz_field_map">
+    <text>Карта</text>
+  </string>
+  <string id="lz_field_pen">
+    <text>Перо</text>
+  </string>
+  <string id="lz_field_text">
+    <text>Текст</text>
+  </string>
+  <string id="lz_field_eraser">
+    <text>Ластик</text>
+  </string>
+  <string id="lz_field_chalk">
+    <text>М</text>
+  </string>
+  <string id="lz_field_amber">
+    <text>О</text>
+  </string>
+  <string id="lz_field_green">
+    <text>З</text>
+  </string>
+  <string id="lz_field_red">
+    <text>К</text>
+  </string>
+  <string id="lz_field_width">
+    <text>3 px</text>
+  </string>
+  <string id="lz_field_undo">
+    <text>Отменить</text>
+  </string>
+  <string id="lz_field_redo">
+    <text>Вернуть</text>
+  </string>
+  <string id="lz_field_new">
+    <text>Новая метка</text>
+  </string>
+  <string id="lz_field_label">
+    <text>Надпись</text>
+  </string>
+  <string id="lz_field_edit">
+    <text>Изменить метку</text>
+  </string>
+  <string id="lz_field_cancel">
+    <text>Отмена</text>
+  </string>
+  <string id="lz_field_delete">
+    <text>Удалить</text>
+  </string>
+  <string id="lz_field_place">
+    <text>Поставить</text>
+  </string>
+  <string id="lz_field_save">
+    <text>Сохранить</text>
+  </string>
+  <string id="lz_field_write">
+    <text>Написать</text>
+  </string>
 </string_table>

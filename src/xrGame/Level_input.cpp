@@ -207,6 +207,12 @@ void CLevel::IR_OnKeyboardPress(int key)
 	if (netcoop::client_death_key(key))
 		return;
 	if (netcoop_pda_key(key, WINDOW_KEY_PRESSED)) return;
+	if (netcoop::pure_client() && !g_bDisableAllInput)
+	{
+		::luabind::functor<bool> photo_key;
+		if (ai().script_engine().functor("netcoop_pdanet_photo.consume_key", photo_key) && photo_key(key))
+			return;
+	}
 
 	bool b_ui_exist = (!!CurrentGameUI());
 	// Voice keys (Controls): talking works in poses; a window with a cursor

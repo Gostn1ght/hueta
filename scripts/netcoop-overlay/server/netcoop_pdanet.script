@@ -136,7 +136,17 @@ function profile(id)
 	if not migrate_device(d, character) then return nil end
 	local actor = level.object_by_id(id)
 	local name = actor and actor:character_name() or character
-	local icon = actor and actor.character_icon and actor:character_icon() or ""
+	local icon = ""
+	if actor then
+		local suit = actor.item_in_slot and actor:item_in_slot(7) or nil
+		local ini = ini_sys or (system_ini and system_ini()) or nil
+		if suit and ini and ini.line_exist and ini:line_exist(suit:section(), "character_portrait") then
+			icon = ini.r_string_ex and ini:r_string_ex(suit:section(), "character_portrait") or ini:r_string(suit:section(), "character_portrait") or ""
+		end
+		if icon == "" and actor.character_icon then
+			icon = actor:character_icon() or ""
+		end
+	end
 	local p = update("pda_prof", d.uid, function(p)
 		p = p or {}
 		local changed = false
@@ -324,7 +334,14 @@ local function shown(me, msgs, from)
 	local out = {}
 	for _, m in ipairs(msgs or {}) do
 		if m.s > (from or 0) then
-			local who = m.f ~= "" and view(me, m.f) or { uid = "" }
+			local who
+			if m.f == "" then
+				who = { uid = "" }
+			elseif m.f == me.uid then
+				who = { uid = me.uid, name = me.name, icon = me.icon }
+			else
+				who = view(me, m.f)
+			end
 			out[#out + 1] = { s = m.s, f = m.f, n = who.name, i = who.icon, k = m.k, x = m.x, d = m.d, t = m.t, g = m.g, own = m.f == me.uid }
 		end
 	end

@@ -238,11 +238,19 @@ local function zoom_step()
 	if overlay then overlay:Fill() end
 end
 
-local function on_key(dik)
-	if not mode then return end
-	if dik == DIK_keys.MOUSE_1 then shoot()
-	elseif dik == DIK_keys.MOUSE_2 then zoom_step()
-	elseif dik == DIK_keys.DIK_E or dik == DIK_keys.DIK_ESCAPE then leave() end
+function consume_key(dik)
+	if not mode then return false end
+	if dik == DIK_keys.MOUSE_1 then
+		shoot()
+		return true
+	elseif dik == DIK_keys.MOUSE_2 then
+		zoom_step()
+		return true
+	elseif dik == DIK_keys.DIK_E or dik == DIK_keys.DIK_ESCAPE then
+		leave()
+		return true
+	end
+	return false
 end
 
 local function camera_update()
@@ -377,6 +385,10 @@ end
 
 local function on_destroy() if mode then leave() end end
 
+local function on_key(dik)
+	return consume_key(dik)
+end
+
 function on_game_start()
 	if not (netcoop_pure_client and netcoop_pure_client()) then return end
 	RegisterScriptCallback("actor_on_update", update)
@@ -414,7 +426,7 @@ function pdanet_photo_tab:Fill()
 	u.text(self.count, string.format(tr("st_pdanet_photo_count"), #photos))
 	self.last:Show(p ~= nil)
 	if p then
-		self.last:InitTexture(texture(file_name(p)))
+		self.last:InitTexture(texture(file_name(p))); if self.last.SetStretchTexture then self.last:SetStretchTexture(true) end
 		u.text(self.caption, string.format(tr("st_pdanet_photo_caption"), when(p), place(p.level), size_text(p.bytes)))
 	else
 		u.text(self.caption, tr("st_pdanet_photo_none"))
@@ -442,7 +454,7 @@ function pdanet_gallery:__init() super()
 			local x, y = 42 + (c - 1) * 154, 156 + (r - 1) * 110
 			local cell = {}
 			cell.btn = u.button(self, "", x, y, 148, 104, function() self:Pick(self.page * PER_PAGE + k) end, "row")
-			cell.img = u.static(self, "photo", x + 4, y + 4, 140, 79)
+			cell.img = u.static(self, "photo", x + 22, y + 4, 104, 78)
 			cell.img:Enable(false)
 			cell.date = u.static(self, "msg_head", x + 4, y + 84, 140, 18)
 			cell.date:Enable(false)
@@ -457,7 +469,7 @@ function pdanet_gallery:__init() super()
 	-- preview
 	u.layout(self, "nw_gallery:prev_frame", "Frame")
 	self.prev = u.layout(self, "nw_gallery:prev_image", nil, 520, 150)
-	self.info = u.static(self, "hint_left", 530, 308, 244, 200)
+	self.info = u.static(self, "hint_left", 530, 356, 244, 156)
 	self.open_btn = u.button(self, tr("st_pdanet_photo_open"), 520, 530, 264, 28, function() self:View(true) end)
 	self.send_btn = u.button(self, tr("st_pdanet_rec_send"), 520, 564, 128, 26, function()
 		local o = netcoop_pdanet_client.opened
@@ -492,6 +504,7 @@ function pdanet_gallery:Step(d)
 	load()
 	if not self.selected then return end
 	self.selected = math.max(1, math.min(#photos, self.selected + d))
+	self.page = math.floor((self.selected-1)/PER_PAGE)
 	self:View(true)
 end
 function pdanet_gallery:View(on)
@@ -501,6 +514,7 @@ end
 function pdanet_gallery:Fill()
 	load()
 	local u = self.u
+	if self.viewing and not (self.selected and photos[self.selected]) then self.viewing = false end
 	local pages = math.max(1, math.ceil(#photos / PER_PAGE))
 	if self.page >= pages then self.page = pages - 1 end
 	for k = 1, PER_PAGE do
@@ -509,7 +523,7 @@ function pdanet_gallery:Fill()
 		local cell = self.cells[k]
 		for _, w in pairs(cell) do w:Show(p ~= nil and not self.viewing) end
 		if p then
-			cell.img:InitTexture(texture(file_name(p)))
+			cell.img:InitTexture(texture(file_name(p))); if cell.img.SetStretchTexture then cell.img:SetStretchTexture(true) end
 			u.text(cell.date, (self.selected == i and "> " or "") .. when(p))
 		end
 	end
@@ -517,9 +531,11 @@ function pdanet_gallery:Fill()
 	u.text(self.empty, tr("st_pdanet_gallery_empty"))
 	u.text(self.count, string.format(tr("st_pdanet_photo_count"), #photos))
 	local p = self.selected and photos[self.selected]
+	if not p then self.viewing = false end
+	self.info:Show(not self.viewing)
 	self.prev:Show(p ~= nil and not self.viewing)
 	if p then
-		self.prev:InitTexture(texture(file_name(p)))
+		self.prev:InitTexture(texture(file_name(p))); if self.prev.SetStretchTexture then self.prev:SetStretchTexture(true) end
 		u.text(self.info, string.format(tr("st_pdanet_photo_caption"), when(p), place(p.level), size_text(p.bytes)))
 	else
 		u.text(self.info, tr("st_pdanet_gallery_nopick"))
@@ -528,10 +544,10 @@ function pdanet_gallery:Fill()
 	-- Background camera/page controls cannot receive clicks through a full photo.
 	for _, w in ipairs({ self.page_prev, self.page_next, self.camera_btn, self.count }) do w:Show(not self.viewing) end
 	-- the full view covers the tab
-	if self.viewing and not p then self.viewing = false end
+	
 	for _, w in pairs(self.view) do w:Show(self.viewing) end
 	if self.viewing then
-		self.view.img:InitTexture(texture(file_name(p)))
+		self.view.img:InitTexture(texture(file_name(p))); if self.view.img.SetStretchTexture then self.view.img:SetStretchTexture(true) end
 		u.text(self.view.info, string.format("%d / %d     %s     %s     %s", self.selected, #photos, when(p), place(p.level), size_text(p.bytes)))
 	end
 	local up = uploading()

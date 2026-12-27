@@ -694,6 +694,11 @@ bool CRender::NetcoopPhotoRequest(LPCSTR path, u32 width, u32 height)
 	return true;
 }
 
+void CRender::NetcoopPhotoFlushNow()
+{
+	NetcoopPhotoFlush();
+}
+
 void NetcoopPhotoFlush()
 {
 	if (!s_netcoop_photo.pending) return;
@@ -726,7 +731,12 @@ void NetcoopPhotoFlush()
 
 	if (FAILED(HW.pDevice->CreateTexture2D(&desc, NULL, &resized))) goto done;
 #ifdef USE_DX11
-	if (FAILED(D3DX11LoadTextureFromTexture(HW.pContext, src, NULL, resized))) goto done;
+	{
+		D3DX11_TEXTURE_LOAD_INFO info;
+		info.Filter = D3DX11_FILTER_TRIANGLE;
+		info.MipFilter = D3DX11_FILTER_TRIANGLE;
+		if (FAILED(D3DX11LoadTextureFromTexture(HW.pContext, src, &info, resized))) goto done;
+	}
 #else
 	if (FAILED(D3DX10LoadTextureFromTexture(src, NULL, resized))) goto done;
 #endif
@@ -750,10 +760,29 @@ void NetcoopPhotoFlush()
 		if (FAILED(staging->Map(0, D3D_MAP_READ, 0, &mapped))) goto done;
 #endif
 		pixels.resize(w * h);
+		static u8 s_photo_lut[256];
+		static bool s_photo_lut_ready = false;
+		if (!s_photo_lut_ready)
+		{
+			for (int i = 0; i < 256; ++i)
+			{
+				float v = powf(float(i) / 255.0f, 0.85f) * 1.06f;
+				if (v > 1.0f) v = 1.0f;
+				s_photo_lut[i] = u8(v * 255.0f + 0.5f);
+			}
+			s_photo_lut_ready = true;
+		}
 		for (u32 y = 0; y < h; ++y)
 		{
 			const u32* row = (const u32*)((const u8*)mapped.pData + y * mapped.RowPitch);
-			for (u32 x = 0; x < w; ++x) pixels[y * w + x] = row[x] | 0xff000000u;
+			for (u32 x = 0; x < w; ++x)
+			{
+				const u32 px = row[x];
+				const u32 r = s_photo_lut[px & 0xffu];
+				const u32 g = s_photo_lut[(px >> 8) & 0xffu];
+				const u32 b = s_photo_lut[(px >> 16) & 0xffu];
+				pixels[y * w + x] = 0xff000000u | (b << 16) | (g << 8) | r;
+			}
 		}
 #ifdef USE_DX11
 		HW.pContext->Unmap(staging, 0);

@@ -1,0 +1,488 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<w>
+  <back x="0" y="0" width="456" height="450" stretch="1">
+    <texture>ui\lz_ix_base</texture>
+  </back>
+  <title x="16" y="10" width="424" height="32">
+    <text r="211" g="211" b="207" font="letterica18" align="l" vert_align="c" />
+  </title>
+  <pin_way x="16" y="52" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_way>
+  <sel_way x="16" y="52" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_way>
+  <ico_way x="54" y="57" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_way</texture>
+  </ico_way>
+  <txt_way x="17" y="95" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_way>
+  <pin_danger x="123" y="52" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_danger>
+  <sel_danger x="123" y="52" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_danger>
+  <ico_danger x="161" y="57" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_danger</texture>
+  </ico_danger>
+  <txt_danger x="124" y="95" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_danger>
+  <pin_cache x="230" y="52" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_cache>
+  <sel_cache x="230" y="52" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_cache>
+  <ico_cache x="268" y="57" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_cache</texture>
+  </ico_cache>
+  <txt_cache x="231" y="95" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_cache>
+  <pin_camp x="337" y="52" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_camp>
+  <sel_camp x="337" y="52" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_camp>
+  <ico_camp x="375" y="57" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_camp</texture>
+  </ico_camp>
+  <txt_camp x="338" y="95" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_camp>
+  <pin_med x="16" y="134" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_med>
+  <sel_med x="16" y="134" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_med>
+  <ico_med x="54" y="139" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_med</texture>
+  </ico_med>
+  <txt_med x="17" y="177" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_med>
+  <pin_water x="123" y="134" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_water>
+  <sel_water x="123" y="134" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_water>
+  <ico_water x="161" y="139" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_water</texture>
+  </ico_water>
+  <txt_water x="124" y="177" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_water>
+  <pin_rad x="230" y="134" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_rad>
+  <sel_rad x="230" y="134" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_rad>
+  <ico_rad x="268" y="139" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_rad</texture>
+  </ico_rad>
+  <txt_rad x="231" y="177" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_rad>
+  <pin_artifact x="337" y="134" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_artifact>
+  <sel_artifact x="337" y="134" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_artifact>
+  <ico_artifact x="375" y="139" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_artifact</texture>
+  </ico_artifact>
+  <txt_artifact x="338" y="177" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_artifact>
+  <pin_trade x="16" y="216" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_trade>
+  <sel_trade x="16" y="216" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_trade>
+  <ico_trade x="54" y="221" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_trade</texture>
+  </ico_trade>
+  <txt_trade x="17" y="259" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_trade>
+  <pin_repair x="123" y="216" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_repair>
+  <sel_repair x="123" y="216" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_repair>
+  <ico_repair x="161" y="221" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_repair</texture>
+  </ico_repair>
+  <txt_repair x="124" y="259" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_repair>
+  <pin_meet x="230" y="216" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_meet>
+  <sel_meet x="230" y="216" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_meet>
+  <ico_meet x="268" y="221" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_meet</texture>
+  </ico_meet>
+  <txt_meet x="231" y="259" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_meet>
+  <pin_exit x="337" y="216" width="103" height="78" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </pin_exit>
+  <sel_exit x="337" y="216" width="103" height="78" stretch="1">
+    <texture>ui\lz_fd_sand</texture>
+  </sel_exit>
+  <ico_exit x="375" y="221" width="27" height="36" stretch="1">
+    <texture>ui\lz_pin_exit</texture>
+  </ico_exit>
+  <txt_exit x="338" y="259" width="101" height="28">
+    <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
+  </txt_exit>
+  <caption x="16" y="308" width="424" height="42" max_symb_count="60">
+    <text x="8" font="letterica16" complex_mode="0" vert_align="c" r="211" g="211" b="207" />
+    <texture>ui_inGame2_edit_box_2</texture>
+  </caption>
+  <cancel x="16" y="378" width="136" height="42" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </cancel>
+  <delete x="160" y="378" width="136" height="42" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </delete>
+  <accept x="304" y="378" width="136" height="42" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </accept>
+  <tool_bg x="0" y="0" width="748" height="48" stretch="1">
+    <texture>ui\lz_ix_base</texture>
+  </tool_bg>
+  <tool_map x="5" y="5" width="78" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_map>
+  <tool_pen x="86" y="5" width="68" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_pen>
+  <tool_text x="157" y="5" width="68" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_text>
+  <tool_eraser x="228" y="5" width="79" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_eraser>
+  <tool_chalk x="310" y="5" width="34" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_chalk>
+  <tool_amber x="347" y="5" width="34" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_amber>
+  <tool_green x="384" y="5" width="34" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_green>
+  <tool_red x="421" y="5" width="34" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_red>
+  <tool_width x="458" y="5" width="57" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_width>
+  <tool_undo x="518" y="5" width="102" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_undo>
+  <tool_redo x="623" y="5" width="110" height="38" stretch="1">
+    <text align="c" vert_align="c" font="letterica16" r="211" g="211" b="207" />
+    <sound_t>ui\lz138_click</sound_t>
+    <texture_e>ui\lz_ix_idle</texture_e>
+    <texture_h>ui\lz_ix_hover</texture_h>
+    <texture_t>ui\lz_ix_down</texture_t>
+    <texture_d>ui\lz_ix_idle</texture_d>
+    <text_color>
+      <e r="211" g="211" b="207" />
+      <h r="198" g="183" b="131" />
+      <t r="198" g="183" b="131" />
+      <d r="211" g="211" b="207" />
+    </text_color>
+  </tool_redo>
+</w>

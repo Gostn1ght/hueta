@@ -414,6 +414,23 @@ function depart(roll)
     if #candidates == 0 then return "nobody" end
     local squad = candidates[math.floor(roll() * #candidates) + 1]
     local target = targets[math.floor(roll() * #targets) + 1]
+    -- Prevent out-of-region factions (e.g. Duty/Freedom/Monolith) from transiting into maps with no compatible smarts (like Cordon).
+    if squad.player_id and SIMBOARD and SIMBOARD.smarts_by_names and next(SIMBOARD.smarts_by_names) ~= nil then
+        local map_has_smarts = false
+        local faction_ok = false
+        local fac = squad.player_id
+        for _, smart in pairs(SIMBOARD.smarts_by_names) do
+            if level_of(smart) == target then
+                map_has_smarts = true
+                local props = smart.props
+                if props and ((tonumber(props[fac]) or 0) > 0 or (tonumber(props.all) or 0) > 0 or (tonumber(props.all_stalker) or 0) > 0) then
+                    faction_ok = true
+                    break
+                end
+            end
+        end
+        if map_has_smarts and not faction_ok then return "faction_not_allowed_on_target" end
+    end
     local ok, record = pcall(capture, squad, target)
     if not ok then return "capture held: " .. tostring(record) end
     local wire, err = serialize(record)

@@ -1,0 +1,71 @@
+-- Host creates a separate CUIScriptWnd for each panel and controls its lifetime.
+local function GetARGB(a,r,g,b) return a*16777216+r*65536+g*256+b end
+local function tr(n) return game.translate_string("lz_field_"..n) end
+local function xml_new()
+ local x=CScriptXmlInit()
+ x:ParseFile("ui_lz_field.xml")
+ return x
+end
+local function bind(host,x,id,label,fn,compact)
+ local b=x:Init3tButton(id,host)
+ b:TextControl():SetText(label)
+ if compact then b:SetWndPos(vector2():set(b:GetWndPos().x,126)) end
+ host:Register(b,id)
+ host:AddCallback(id,ui_events.BUTTON_CLICKED,fn,host)
+ return b
+end
+function picker(host,opts,submit)
+ local x=xml_new()
+ local state={icon=opts.icon or "lz_way",cells={}}
+ local label=opts.label_only
+ host:SetWndSize(vector2():set(456,label and 198 or 450))
+ local back=x:InitStatic("back",host)
+ if label then back:SetWndSize(vector2():set(456,198)) end
+ x:InitStatic("title",host):TextControl():SetText(tr(label and "label" or opts.edit and "edit" or "new"))
+ function state.select(key)
+  state.icon=key
+  for id,cell in pairs(state.cells) do
+   cell.sel:Show(id==key)
+   cell.txt:TextControl():SetTextColor(id==key and GetARGB(255,24,23,20) or GetARGB(255,224,210,187))
+  end
+ end
+ if not label then
+  for n in string.gmatch("way danger cache camp med water rad artifact trade repair meet exit","%S+") do
+   local key="lz_"..n
+   bind(host,x,"pin_"..n,"",function() state.select(key) end)
+   local cell={sel=x:InitStatic("sel_"..n,host),ico=x:InitStatic("ico_"..n,host),txt=x:InitStatic("txt_"..n,host)}
+   for _,w in pairs(cell) do w:Enable(false) end
+   cell.txt:TextControl():SetText(tr(n))
+   state.cells[key]=cell
+  end
+  state.select(state.cells[state.icon] and state.icon or "lz_way")
+ end
+ local input=x:InitEditBox("caption",host)
+ if label then input:SetWndPos(vector2():set(16,56)) end
+ input:SetText(opts.text or "")
+ bind(host,x,"cancel",tr("cancel"),function() submit("cancel") end,label)
+ if opts.edit then bind(host,x,"delete",tr("delete"),function() submit("delete") end,label) end
+ bind(host,x,"accept",tr(opts.edit and "save" or label and "write" or "place"),function()
+  local caption=input:GetText() or ""
+  if label and not caption:find("%S") then return end
+  local icon=nil
+  if not label then icon=state.icon end
+  submit("save",icon,caption)
+ end,label)
+ return state
+end
+function toolbar(host,action)
+ local x=xml_new()
+ host:SetWndSize(vector2():set(748,48))
+ x:InitStatic("tool_bg",host)
+ local buttons={}
+ local colors={chalk={255,245,216},amber={255,180,111},green={174,224,182},red={243,138,115}}
+ for name in string.gmatch("map pen text eraser chalk amber green red width undo redo","%S+") do
+  local key=name
+  local b=bind(host,x,"tool_"..key,tr(key),function() action(key) end)
+  local rgb=colors[key]
+  if rgb then b:TextControl():SetTextColor(GetARGB(255,rgb[1],rgb[2],rgb[3])) end
+  buttons[key]=b
+ end
+ return buttons
+end

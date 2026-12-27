@@ -258,4 +258,97 @@
   <string id="lz_nav_all">
     <text>All tasks</text>
   </string>
+  <string id="lz_field_way">
+    <text>Route</text>
+  </string>
+  <string id="lz_field_danger">
+    <text>Enemy</text>
+  </string>
+  <string id="lz_field_cache">
+    <text>Ammo</text>
+  </string>
+  <string id="lz_field_camp">
+    <text>Shelter</text>
+  </string>
+  <string id="lz_field_med">
+    <text>Help</text>
+  </string>
+  <string id="lz_field_water">
+    <text>Crossing</text>
+  </string>
+  <string id="lz_field_rad">
+    <text>Radiation</text>
+  </string>
+  <string id="lz_field_artifact">
+    <text>Anomaly</text>
+  </string>
+  <string id="lz_field_trade">
+    <text>Cargo</text>
+  </string>
+  <string id="lz_field_repair">
+    <text>Vehicle</text>
+  </string>
+  <string id="lz_field_meet">
+    <text>Rally</text>
+  </string>
+  <string id="lz_field_exit">
+    <text>Exit</text>
+  </string>
+  <string id="lz_field_map">
+    <text>Map</text>
+  </string>
+  <string id="lz_field_pen">
+    <text>Pen</text>
+  </string>
+  <string id="lz_field_text">
+    <text>Text</text>
+  </string>
+  <string id="lz_field_eraser">
+    <text>Eraser</text>
+  </string>
+  <string id="lz_field_chalk">
+    <text>W</text>
+  </string>
+  <string id="lz_field_amber">
+    <text>A</text>
+  </string>
+  <string id="lz_field_green">
+    <text>G</text>
+  </string>
+  <string id="lz_field_red">
+    <text>R</text>
+  </string>
+  <string id="lz_field_width">
+    <text>3 px</text>
+  </string>
+  <string id="lz_field_undo">
+    <text>Undo</text>
+  </string>
+  <string id="lz_field_redo">
+    <text>Redo</text>
+  </string>
+  <string id="lz_field_new">
+    <text>New marker</text>
+  </string>
+  <string id="lz_field_label">
+    <text>Label</text>
+  </string>
+  <string id="lz_field_edit">
+    <text>Edit marker</text>
+  </string>
+  <string id="lz_field_cancel">
+    <text>Cancel</text>
+  </string>
+  <string id="lz_field_delete">
+    <text>Delete</text>
+  </string>
+  <string id="lz_field_place">
+    <text>Place</text>
+  </string>
+  <string id="lz_field_save">
+    <text>Save</text>
+  </string>
+  <string id="lz_field_write">
+    <text>Write</text>
+  </string>
 </string_table>

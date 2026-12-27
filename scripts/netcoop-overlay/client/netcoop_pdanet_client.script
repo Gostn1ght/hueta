@@ -69,6 +69,9 @@ local last_activity_ms = nil
 requests = {}       -- friend requests: list of { uid, name, icon, t } (players who added me)
 chats = {}          -- list of chat summaries (server order is any; sorted here)
 general = {}        -- newest last, at most KEEP
+local news_feed = {} -- client-local NPC & world event news mirrored into Efir
+local news_seq = 0
+local in_pda_tip = false
 local general_week
 opened = nil        -- { id, summary, msgs }
 typing = {}         -- chat id -> { uid, until }
@@ -97,8 +100,61 @@ end
 local function news(title, body, icon)
 	local a = db and db.actor
 	if not (a and equipped()) then return end
+	in_pda_tip = true
 	pcall(function() a:give_game_news(title, body, icon or "ui_inGame2_PD_Lider", 0, 6000) end)
+	in_pda_tip = false
 	if xr_sound and xr_sound.set_sound_play then pcall(xr_sound.set_sound_play, a:id(), "pda_tips") end
+end
+
+local function cur_game_minutes()
+	if not (level and level.get_time_minutes) then return nil end
+	local ok, mins = pcall(function()
+		local y, mo, d, h, m = game.get_game_time():get(0, 0, 0, 0, 0, 0, 0)
+		local ts = os.time({ year = y, month = mo, day = d, hour = h, min = m, sec = 0 })
+		return math.floor((ts - 1325376000) / 60)
+	end)
+	return ok and mins or nil
+end
+
+-- Mirror incoming NPC / dynamic world news into Efir (since eptLogs is now Journal/Lore).
+function on_game_news(caption, body, texture, ntype)
+	if in_pda_tip then return end
+	local cap = tostring(caption or "")
+	local txt = tostring(body or "")
+	if cap == "" and txt == "" then return end
+	if game and game.translate_string then
+		if cap ~= "" then cap = game.translate_string(cap) end
+		if txt ~= "" then txt = game.translate_string(txt) end
+	end
+	news_seq = news_seq + 1
+	news_feed[#news_feed + 1] = {
+		s = 0,
+		seq = news_seq,
+		f = "news",
+		n = cap ~= "" and cap or "Zone",
+		x = txt,
+		i = tostring(texture or ""),
+		g = cur_game_minutes(),
+		t = os.time(),
+		own = false,
+	}
+	while #news_feed > 80 do table.remove(news_feed, 1) end
+	notify("general")
+end
+
+function general_feed()
+	if #news_feed == 0 then return general end
+	local out = {}
+	for i = 1, #general do out[#out + 1] = general[i] end
+	for i = 1, #news_feed do out[#out + 1] = news_feed[i] end
+	table.sort(out, function(a, b)
+		local ta, tb = a.t or 0, b.t or 0
+		if ta ~= tb then return ta < tb end
+		local sa, sb = (a.s or 0), (b.s or 0)
+		if sa ~= sb then return sa < sb end
+		return (a.seq or 0) < (b.seq or 0)
+	end)
+	return out
 end
 
 local function update_map_friends()

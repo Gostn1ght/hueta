@@ -346,6 +346,7 @@ public:
 	// Lost Zone PDA photo: the next presented frame, resized, into a DDS file
 	// (full path). Taken before Present; false when the renderer cannot.
 	virtual bool NetcoopPhotoRequest(LPCSTR path, u32 width, u32 height) { return false; }
+	virtual void NetcoopPhotoFlushNow() {}
 
 	// Occlusion culling
 	virtual BOOL occ_visible(vis_data& V) = 0;

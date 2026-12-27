@@ -1140,8 +1140,9 @@ local function try_spawn_faction(orig_spawn, smart)
             tt = r
         end
     end
-    -- random stalkers
-    if  smr_stalkers_mcm.get_config("random_stalkers")
+    -- random stalkers (disabled in netcoop so out-of-region factions like Duty/Freedom/Monolith do not spawn on Cordon)
+    if  not (netcoop_enabled and netcoop_enabled())
+        and smr_stalkers_mcm.get_config("random_stalkers")
         and (random(1,100) <= smr_stalkers_mcm.get_config("random_stalkers_chance"))
         -- only replace common squads with random stalkers
         and (ini_sys:r_bool_ex(orig_spawn, "common"))
@@ -1210,7 +1211,7 @@ function smr_handle_spawn(orig_spawn, smart)
         -- only replace common squads
         and ini_sys:r_bool_ex(orig_spawn,"common")
         -- skip bases
-        and (not smr_civil_war.smart_is_base(smart))
+        and (not smr_civil_war.smart_is_base(smart:name()))
     then
         local t = get_zombie_spawn_table()
         local tt = t[random(#t)]
