@@ -677,11 +677,11 @@ jobs:
             lostzone-build.binlog
           if-no-files-found: ignore
           retention-days: 2
-      # The second renderer the owner keeps (2026-10-20, doc 151): "DX8" = R1,
-      # static lighting. Built after the DX11 package so a failure here never
-      # holds the DX11 release; shared libraries are reused from the DX11 build.
+      # DX8 (R1) renderer kept in repository for reference, but disabled in CI builds
+      # per owner decision (2026-12-27): do not compile or package DX8 in future releases.
       - name: Build DX8 (R1) client
         id: dx8
+        if: false
         continue-on-error: true
         shell: pwsh
         run: |
@@ -701,7 +701,7 @@ jobs:
           path: dx8-package
           retention-days: 2
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: false
         continue-on-error: true
         with:
           name: LostZone-DX8-build-log
