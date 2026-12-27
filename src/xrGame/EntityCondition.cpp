@@ -14,6 +14,7 @@
 #include "object_broker.h"
 #include "ActorHelmet.h"
 #include "ActorBackpack.h"
+#include "Actor.h"
 #include "netcoop.h"
 
 // demonized: add lua callback before hit but after calculations
@@ -184,6 +185,14 @@ CEntityCondition::SConditionChangeV& CEntityCondition::change_v()
 void CEntityCondition::ChangeHealth(const float value)
 {
 	VERIFY(_valid(value));
+	if (value < 0.0f)
+	{
+		if (CActor* actor = smart_cast<CActor*>(m_object))
+		{
+			if (GodMode(actor))
+				return;
+		}
+	}
 	m_fDeltaHealth += (CanBeHarmed() || (value > 0)) ? value : 0;
 }
 
@@ -194,11 +203,27 @@ void CEntityCondition::ChangePower(const float value)
 
 void CEntityCondition::ChangeRadiation(const float value)
 {
+	if (value > 0.0f)
+	{
+		if (CActor* actor = smart_cast<CActor*>(m_object))
+		{
+			if (GodMode(actor))
+				return;
+		}
+	}
 	m_fDeltaRadiation += value;
 }
 
 void CEntityCondition::ChangePsyHealth(const float value)
 {
+	if (value < 0.0f)
+	{
+		if (CActor* actor = smart_cast<CActor*>(m_object))
+		{
+			if (GodMode(actor))
+				return;
+		}
+	}
 	m_fDeltaPsyHealth += value;
 }
 

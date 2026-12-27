@@ -34,6 +34,11 @@ void CPHSimpleCharacter::UpdateDynamicDamage(dContact* c, u16 obj_material_idx, 
 	dReal c_vel;
 	dMass m;
 	dBodyGetMass(b, &m);
+	// Fixed replica bodies (FixBody uses fix_mass_param = 1e8) have huge mass;
+	// tiny solver velocities would otherwise yield 0.5 * 1e8 * v^2 impact damage
+	// when walking up to or standing on a stationary car or prop.
+	if (m.mass >= 1e7f)
+		return;
 
 	const dReal* obj_vel = dBodyGetLinearVel(b);
 	const dReal* norm = c->geom.normal;

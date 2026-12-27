@@ -2132,6 +2132,32 @@ function disable_client_item_mutators()
 		game_statistics.check_for_reputation_change = function() end
 		game_statistics.increment_reputation = function() end
 	end
+	-- Pure client has no ALife, so utils_catspaw_text.bestname(id) always returned "unknown"
+	-- for items, containers and NPCs in DotMarks. Resolve live client object names instead.
+	if utils_catspaw_text and type(utils_catspaw_text.bestname) == "function" and not utils_catspaw_text.__lz_client_bestname then
+		utils_catspaw_text.__lz_client_bestname = true
+		local orig_bestname = utils_catspaw_text.bestname
+		utils_catspaw_text.bestname = function(id)
+			local res = orig_bestname(id)
+			if res and res ~= "" and res ~= "unknown" then return res end
+			local obj = id and level and level.object_by_id and level.object_by_id(id) or nil
+			if not obj then return res end
+			if obj.character_name then
+				local ok, cname = pcall(obj.character_name, obj)
+				if ok and cname and cname ~= "" then return cname end
+			end
+			if obj.section and ini_sys then
+				local sec = obj:section()
+				local inv = sec and ini_sys:r_string_ex(sec, "inv_name") or nil
+				if inv and inv ~= "" and game and game.translate_string then
+					return game.translate_string(inv)
+				elseif sec and sec ~= "" and game and game.translate_string then
+					return game.translate_string(sec)
+				end
+			end
+			return res
+		end
+	end
 end
 
 function on_game_start()

@@ -1033,8 +1033,9 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
 		{
 			ICollisionDamageInfo* di = mctrl->CollisionDamageInfo();
 			VERIFY(di);
-			bool b_hit_initiated = di->GetAndResetInitiated();
+			bool b_hit_initiated = mctrl->gcontact_Initiated;
             CObject* initiator = mctrl->gcontact_Initiator ? mctrl->gcontact_Initiator : di->DamageInitiator();
+			CObject* collided = mctrl->gcontact_Object ? mctrl->gcontact_Object : di->CollisionObject();
 			Fvector hdir;
 			di->HitDir(hdir);
 			SetHitInfo(initiator, NULL, 0, Fvector().set(0, 0, 0), hdir);
@@ -1043,7 +1044,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
             // even when a car is parked. Moving vehicles hit players once on
             // the authority (vehicle_run_over), never from replica impulses.
             if (Level().CurrentControlEntity() == this &&
-                actor_collision_damage_local(initiator, di->CollisionObject()))
+                actor_collision_damage_local(initiator, collided))
 			{
 				SHit HDS = SHit(mctrl->gcontact_HealthLost,
 				                //.								0.0f,

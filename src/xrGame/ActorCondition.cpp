@@ -226,7 +226,19 @@ void CActorCondition::UpdateCondition()
 		UpdateBoosters();
 	}
 
-	if (GodMode(m_object)) return;
+	if (GodMode(m_object))
+	{
+		// Keep psy health full and clear any lingering psy-health PPE while in godmode.
+		m_fPsyHealth = m_fPsyHealthMax;
+		m_fDeltaPsyHealth = 0.0f;
+		if (local_view_actor)
+		{
+			CEffectorPP* ppe = object().Cameras().GetPPEffector((EEffectorPPType)effPsyHealth);
+			if (ppe)
+				RemoveEffector(m_object, effPsyHealth);
+		}
+		return;
+	}
 	if (!object().g_Alive()) return;
 	if (!object().Local() && m_object != Level().CurrentViewEntity() &&
 		!netcoop::server_player_copy(&object())) return;

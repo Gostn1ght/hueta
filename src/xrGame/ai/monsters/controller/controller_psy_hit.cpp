@@ -56,6 +56,9 @@ bool CControllerPsyHit::check_start_conditions()
 	if (m_man->is_captured_pure())
 		return false;
 
+	if (!Actor() || GodMode(Actor()))
+		return false;
+
 	if (Actor()->Cameras().GetCamEffector(eCEControllerPsyHit))
 		return false;
 

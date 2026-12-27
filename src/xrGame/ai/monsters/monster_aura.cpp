@@ -137,7 +137,8 @@ bool monster_aura::check_work_condition() const
 
 	return m_enabled &&
 		Actor() &&
-		Actor()->g_Alive();
+		Actor()->g_Alive() &&
+		!GodMode(Actor());
 }
 
 void monster_aura::remove_pp_effector()

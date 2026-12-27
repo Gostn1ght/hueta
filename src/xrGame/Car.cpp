@@ -495,6 +495,19 @@ void CCar::ActorObstacleCallback(bool& do_colide, bool bo1, dContact& c, SGameMt
 	// Keep normal walking/standing contacts (depth <= 5 cm) solid.
 	dxGeomUserData* other = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
 	if (!other || !PHIsShellHolderLive(other->ph_ref_object) || !other->ph_ref_object->IsActor()) return;
+	// Remote player copies are kinematically repositioned on the server each
+	// tick (SetPosition). Letting their capsule physically depenetrate the
+	// dynamic car shell when jumping on a roof/hood launches the chassis and
+	// stretches the Hinge2 wheel suspension apart. Clients already collide
+	// locally against the fixed replica and ride via netcoop_actor_platform.
+	if (CObject* obj = smart_cast<CObject*>(other->ph_ref_object))
+	{
+		if (netcoop::server_player_copy(obj))
+		{
+			do_colide = false;
+			return;
+		}
+	}
 	if (c.geom.depth <= 0.05f) return;
 	c.geom.depth = _min(c.geom.depth, 0.02f);
 	c.surface.mode |= dContactSoftERP | dContactSoftCFM;

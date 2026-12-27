@@ -66,6 +66,8 @@ CPHMovementControl::CPHMovementControl(CObject* parent)
 	m_fGroundDelayFactor = 1.f;
 	gcontact_HealthLost = 0;
     gcontact_Initiator = nullptr;
+	gcontact_Object = nullptr;
+	gcontact_Initiated = false;
 
 	fContactSpeed = 0.f;
 	fAirControlParam = 0.f;
@@ -178,8 +180,15 @@ void CPHMovementControl::UpdateCollisionDamage()
 	gcontact_HealthLost = 0;
 	gcontact_Power = 0;
     gcontact_Initiator = nullptr;
-	const ICollisionDamageInfo* di = m_character->CollisionDamageInfo();
+	gcontact_Object = nullptr;
+	gcontact_Initiated = false;
+	ICollisionDamageInfo* di = m_character->CollisionDamageInfo();
 	fContactSpeed = di->ContactVelocity();
+	// Snapshot collision metadata before m_character->Reinit() clears m_obj_id
+	// and is_initiated at the end of Calculate().
+	gcontact_Object = di->CollisionObject();
+	gcontact_Initiator = di->DamageInitiator();
+	gcontact_Initiated = di->GetAndResetInitiated();
 
 	if (block_damage_step_end != u64(-1))
 	{

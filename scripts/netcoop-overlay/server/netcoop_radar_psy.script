@@ -264,17 +264,20 @@ local function psy_field_tick(tg)
 
 	for i = 1, #actors do
 		local a = actors[i]
-		local prot = psy_protection_factor(a)
-		if prot < 0.99 then
-			local dmg = 0.095 * strength * (1.0 - prot)
-			if dmg > 0.002 then
-				local h = hit()
-				h.draftsman = a
-				h.type = hit.telepatic
-				h.direction = vector():set(0, 1, 0)
-				h.impulse = 0
-				h.power = dmg
-				pcall(function() a:hit(h) end)
+		local is_god = netcoop_admin_god_enabled and netcoop_admin_god_enabled(a:id())
+		if not is_god then
+			local prot = psy_protection_factor(a)
+			if prot < 0.99 then
+				local dmg = 0.095 * strength * (1.0 - prot)
+				if dmg > 0.002 then
+					local h = hit()
+					h.draftsman = a
+					h.type = hit.telepatic
+					h.direction = vector():set(0, 1, 0)
+					h.impulse = 0
+					h.power = dmg
+					pcall(function() a:hit(h) end)
+				end
 			end
 		end
 	end

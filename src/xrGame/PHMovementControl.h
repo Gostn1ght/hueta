@@ -153,6 +153,8 @@ public:
 	float gcontact_Power; // Насколько сильно ударились
 	float gcontact_HealthLost; // Скоко здоровья потеряли
     CObject* gcontact_Initiator; // Кто инициатор удара
+	CObject* gcontact_Object; // С каким объектом столкнулись (сохраняется до Reinit)
+	bool gcontact_Initiated;
 
 public:
 	void AllocateCharacterObject(CharacterType type);

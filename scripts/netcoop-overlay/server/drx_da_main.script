@@ -2068,7 +2068,7 @@ anomalies_near_actor_functions = {
 	-- Radar, negative psy aura
 	zone_mine_radar = function(anomaly, actor, distance_to_sqr, radius_sqr)
 		local h = hit()
-		h.power = level_environment.is_actor_immune() and 0 or (1 - distance_to_sqr / radius_sqr) * 0.004
+		h.power = netcoop_aura_immune(actor) and 0 or (1 - distance_to_sqr / radius_sqr) * 0.004
 		if h.power > 0 then
 			h.type = hit.telepatic
 			h.impulse = 0

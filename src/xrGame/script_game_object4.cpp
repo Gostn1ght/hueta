@@ -451,6 +451,11 @@ void CScriptGameObject::SetHealthEx(float hp)
 	CEntity* obj = smart_cast<CEntity*>(&object());
 	if (!obj) return;
 	clamp(hp, -0.01f, 1.0f);
+	if (CActor* actor = smart_cast<CActor*>(obj))
+	{
+		if (GodMode(actor) && hp < actor->GetfHealth())
+			return;
+	}
 	obj->SetfHealth(hp);
 }
 

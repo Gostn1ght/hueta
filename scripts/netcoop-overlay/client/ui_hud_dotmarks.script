@@ -4006,6 +4006,24 @@ function setup_pri_interact_prompt(mark, args)
 	local int_text  = trimmed_prompt(get_quickhelp_text())
 	local verb 		= mark.verb_primary
 
+	local resolved_name = mark.name
+	if (not resolved_name or resolved_name == "" or resolved_name == "unknown") and mark.id then
+		local live_obj = level.object_by_id(mark.id)
+		if live_obj then
+			if mark.is_stalker and live_obj.character_name then
+				resolved_name = live_obj:character_name() or resolved_name
+			elseif live_obj.section then
+				local sec = live_obj:section()
+				local inv = sec and ini_sys and ini_sys:r_string_ex(sec, "inv_name") or nil
+				if inv and inv ~= "" then
+					resolved_name = gts(inv)
+				elseif sec and sec ~= "" then
+					resolved_name = gts(sec)
+				end
+			end
+		end
+	end
+
 	if mark.is_pickup then
 		if mark.physics_obj then
 			int_text = get_physpickup_action_text(mark)
@@ -4013,30 +4031,26 @@ function setup_pri_interact_prompt(mark, args)
 			int_text = nil
 		end
 		if not int_text then
-			int_text = string.format("%s %s", gts(verb or "st_alti_take"), (mark.money or mark.name))
+			int_text = string.format("%s %s", gts(verb or "st_alti_take"), (mark.money or resolved_name or ""))
 		end
 	elseif mark.is_stalker and mark.is_alive then
 		local npc_obj = mark.id and level.object_by_id(mark.id) or nil
 		if npc_obj and db and db.actor and npc_obj.relation and npc_obj:relation(db.actor) == game_object.enemy then
 			int_text = nil
 		else
-			local disp_name = mark.name
-			if (not disp_name or disp_name == "" or disp_name == "unknown") and npc_obj and npc_obj.character_name then
-				disp_name = npc_obj:character_name() or disp_name
-			end
-			int_text = string.format("%s %s", gts(verb or "st_alti_speak"), disp_name or "")
+			int_text = string.format("%s %s", gts(verb or "st_alti_speak"), resolved_name or "")
 		end
 	elseif mark.is_door then
 		int_text = int_text or trimmed_prompt(gts("car_character_use"))
 	elseif mark.is_container then
-		int_text = string.format("%s %s", gts(verb or "st_alti_search"), mark.name)
+		int_text = string.format("%s %s", gts(verb or "st_alti_search"), resolved_name or "")
 	elseif (mark.is_npc and not mark.is_alive) then
 		int_text = gts("st_body_loot")
 	elseif mark.hf_workshop then
 		int_text = nil
 	end
 
-	args.name 		= mark.name or args.name or nil
+	args.name 		= resolved_name or args.name or nil
 	args.text   	= int_text
 	args.bind 		= bind_text
 	args.func		= args and args.func_exec_pri or (function() end)

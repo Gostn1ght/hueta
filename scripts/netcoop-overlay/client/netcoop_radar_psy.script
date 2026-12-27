@@ -35,7 +35,24 @@ local function stop_psy_fx()
 	if snd_right and snd_right:playing() then pcall(snd_right.stop, snd_right) end
 end
 
+local function client_god_enabled()
+	local ok, val = pcall(function()
+		return get_console and get_console():get_bool("g_god")
+	end)
+	return ok and val == true
+end
+
 local function update_psy_fx()
+	if client_god_enabled() then
+		if arszi_psy and arszi_psy.get_psy_health and arszi_psy.set_psy_health then
+			local ok, cur = pcall(arszi_psy.get_psy_health)
+			if ok and type(cur) == "number" and cur < 0.99 then
+				pcall(arszi_psy.set_psy_health, 1.0)
+			end
+		end
+		stop_psy_fx()
+		return
+	end
 	local tg = time_global and time_global() or 0
 	if tg < last_fx_tg + 350 then return end
 	last_fx_tg = tg

@@ -30,6 +30,7 @@
 #include "Torch.h"
 #include "PDA.h"
 #include "Actor.h"
+#include "Car.h"
 #include "../xrPhysics/ExtendedGeom.h"
 
 //#include "phactivationshape.h"
@@ -814,6 +815,14 @@ void CPhysicsShellHolder::netcoop_physics_update()
 				m_netcoop_physics.push_front(std::move(seed));
 		}
 		for (u16 i = 0; i < PHGetSyncItemsNumber(); ++i) shell->get_ElementByStoreOrder(i)->Fix();
+		// Deactivate ODE joints on pure-client fixed replicas: leaving Hinge2
+		// wheel/door joints active between equal 1e8-mass fixed bodies makes
+		// the ODE solver violently wrench wheels away from the chassis on turns.
+		for (u16 j = 0; j < shell->get_JointsNumber(); ++j)
+		{
+			if (CPhysicsJoint* joint = shell->get_JointByStoreOrder(j))
+				joint->Deactivate();
+		}
 		shell->EnableCollision();
 		// A replica stands where the server puts it. Touching the ground or
 		// small, ragdoll and animated bodies here only made contacts: a fixed
@@ -861,16 +870,61 @@ void CPhysicsShellHolder::netcoop_physics_update()
 	const s32 late=s32(time-last.stamp);
 	const u32 horizon=_min(250u,_max(150u,interval*2));
 	const float predict=ballistic && late>0 ? float(_min(late,s32(horizon)))*.001f:0.f;
+	const bool car_local_children = smart_cast<CCar*>(this) != nullptr && first.states.size() > 1;
+	Fmatrix car_inv_a = Fidentity;
+	Fmatrix car_inv_b = Fidentity;
+	Fmatrix car_root_interp = Fidentity;
+	Fquaternion car_inv_qa;
+	Fquaternion car_inv_qb;
+	Fquaternion car_root_q;
+	if (car_local_children)
+	{
+		car_inv_a.rotation(first.states[0].quaternion);
+		car_inv_a.translate_over(first.states[0].position);
+		car_inv_a.invert();
+		car_inv_b.rotation(last.states[0].quaternion);
+		car_inv_b.translate_over(last.states[0].position);
+		car_inv_b.invert();
+		car_inv_qa.inverse(first.states[0].quaternion);
+		car_inv_qb.inverse(last.states[0].quaternion);
+	}
 	for (u16 i = 0; i < first.states.size(); ++i)
 	{
 		SPHNetState state = first.states[i];
 		const auto& a = first.states[i]; const auto& b = last.states[i];
 		const float seconds = _max(0.f, float(span) / 1000.f);
-		state.position.set(
-		    netcoop_physics_coordinate(a.position.x,b.position.x,a.linear_vel.x,b.linear_vel.x,seconds,factor),
-		    netcoop_physics_height(a.position.y,b.position.y,a.linear_vel.y,b.linear_vel.y,seconds,factor,gravity),
-		    netcoop_physics_coordinate(a.position.z,b.position.z,a.linear_vel.z,b.linear_vel.z,seconds,factor));
-		state.quaternion.slerp(first.states[i].quaternion, last.states[i].quaternion, factor);
+		if (car_local_children && i > 0)
+		{
+			// Interpolate wheels and doors in chassis-local space so turning
+			// arcs and world-axis Hermite tangent clamps never pull wheels out
+			// of their wheel wells.
+			Fvector local_pa, local_pb, local_p;
+			car_inv_a.transform_tiny(local_pa, a.position);
+			car_inv_b.transform_tiny(local_pb, b.position);
+			local_p.lerp(local_pa, local_pb, factor);
+			car_root_interp.transform_tiny(state.position, local_p);
+
+			Fquaternion local_qa, local_qb, local_q;
+			local_qa.mul(car_inv_qa, a.quaternion);
+			local_qb.mul(car_inv_qb, b.quaternion);
+			local_q.slerp(local_qa, local_qb, factor);
+			state.quaternion.mul(car_root_q, local_q);
+			state.quaternion.normalize();
+		}
+		else
+		{
+			state.position.set(
+			    netcoop_physics_coordinate(a.position.x,b.position.x,a.linear_vel.x,b.linear_vel.x,seconds,factor),
+			    netcoop_physics_height(a.position.y,b.position.y,a.linear_vel.y,b.linear_vel.y,seconds,factor,gravity),
+			    netcoop_physics_coordinate(a.position.z,b.position.z,a.linear_vel.z,b.linear_vel.z,seconds,factor));
+			state.quaternion.slerp(first.states[i].quaternion, last.states[i].quaternion, factor);
+			if (car_local_children && i == 0)
+			{
+				car_root_q = state.quaternion;
+				car_root_interp.rotation(state.quaternion);
+				car_root_interp.translate_over(state.position);
+			}
+		}
 		if(predict>0.f && b.enabled && b.linear_vel.square_magnitude()<2000.f*2000.f) {
 			// A 100 ms server frame must not freeze an airborne grenade at
 			// every packet. Predict a short physical segment, stopping at static
