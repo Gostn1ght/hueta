@@ -164,34 +164,42 @@ void RELATION_REGISTRY::SetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL goodwil
 void RELATION_REGISTRY::ForceSetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL goodwill)
 {
 	RELATION_DATA& relation_data = relation_registry().registry().objects(from);
-	if (!ai().get_alife())
-		return;
 
-	CSE_ALifeTraderAbstract* from_obj = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(from));
-	CSE_ALifeTraderAbstract* to_obj = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(to));
-
+	CHARACTER_COMMUNITY_INDEX from_community = NO_COMMUNITY_INDEX;
 	CHARACTER_COMMUNITY_INDEX to_community = NO_COMMUNITY_INDEX;
-	if (to_obj)
+
+	if (ai().get_alife())
 	{
-		to_community = to_obj->Community();
+		if (CSE_ALifeTraderAbstract* from_obj = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(from)))
+			from_community = from_obj->Community();
+		if (CSE_ALifeTraderAbstract* to_obj = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(to)))
+			to_community = to_obj->Community();
 	}
-	else if (g_pGameLevel)
+	if (g_pGameLevel)
 	{
-		// MP player actors are spawned without ALife control (m_bALifeControl = false),
-		// so resolve their community from the live CInventoryOwner instead of aborting.
-		if (CInventoryOwner* live_to = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(to)))
-			to_community = live_to->Community();
+		// On pure netcoop clients (no ALife) and for MP player actors (m_bALifeControl = false),
+		// resolve communities from live CInventoryOwner instances so ForceSetGoodwill works!
+		if (from_community == NO_COMMUNITY_INDEX)
+		{
+			if (CInventoryOwner* live_from = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(from)))
+				from_community = live_from->Community();
+		}
+		if (to_community == NO_COMMUNITY_INDEX)
+		{
+			if (CInventoryOwner* live_to = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(to)))
+				to_community = live_to->Community();
+		}
 	}
 
-	if (!from_obj || to_community == NO_COMMUNITY_INDEX)
+	if (from_community == NO_COMMUNITY_INDEX || to_community == NO_COMMUNITY_INDEX)
 	{
 		ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
 		                                "RELATION_REGISTRY::ForceSetGoodwill  : cannot convert obj to CSE_ALifeTraderAbstract!");
 		return;
 	}
-	CHARACTER_GOODWILL community_to_obj_goodwill = GetCommunityGoodwill(from_obj->Community(), to);
+	CHARACTER_GOODWILL community_to_obj_goodwill = GetCommunityGoodwill(from_community, to);
 	CHARACTER_GOODWILL community_to_community_goodwill = GetCommunityRelation(
-		from_obj->Community(), to_community);
+		from_community, to_community);
 
 	relation_data.personal[to].SetGoodwill(goodwill - community_to_obj_goodwill - community_to_community_goodwill);
 }

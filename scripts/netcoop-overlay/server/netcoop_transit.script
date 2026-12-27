@@ -217,6 +217,18 @@ local function players_near(pos, radius)
 	return false
 end
 
+local UNDERGROUND_DESTS = {
+	l10u_bunker = true,
+	l03u_agr_underground = true,
+	l04u_labx18 = true,
+	l08u_brainlab = true,
+	labx8 = true,
+	l12u_sarcofag = true,
+	l12u_control_monolith = true,
+	l13u_warlab = true,
+	jupiter_underground = true,
+}
+
 -- Level changers of this map, by the map they lead to.
 local function changers()
 	local here, out = level.name(), {}
@@ -225,7 +237,7 @@ local function changers()
 		local class = se and se:clsid()
 		if class and (class == clsid.level_changer_s or class == clsid.level_changer) and level_of(se) == here then
 			local data = utils_stpk.get_level_changer_data(se)
-			if data and data.dest_level_name and data.dest_level_name ~= "" then
+			if data and data.dest_level_name and data.dest_level_name ~= "" and not UNDERGROUND_DESTS[data.dest_level_name] then
 				out[data.dest_level_name] = out[data.dest_level_name] or se
 			end
 		end

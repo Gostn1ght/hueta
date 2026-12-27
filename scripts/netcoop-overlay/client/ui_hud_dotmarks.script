@@ -693,8 +693,13 @@ function update_mark_stalker_health(mark, obj)
 		end
 
 		mark.is_wounded = xr_wounded.is_wounded(obj) or nil
-		mark.is_enemy   = mark.comm and game_relations.is_factions_enemies(cfg.actor_comm, mark.comm)
-		mark.is_mute    = not obj:is_talk_enabled()
+		local a_comm = cfg.actor_comm
+		if (not a_comm or a_comm == "") and db and db.actor and db.actor.character_community then
+			a_comm = string.gsub(tostring(db.actor:character_community() or ""), "^actor_", "")
+		end
+		local rel_enemy = (db and db.actor and obj.relation and obj:relation(db.actor) == game_object.enemy) or false
+		mark.is_enemy   = rel_enemy or (mark.comm and a_comm and a_comm ~= "" and game_relations.is_factions_enemies(a_comm, mark.comm)) or false
+		mark.is_mute    = (not obj:is_talk_enabled()) or rel_enemy
 		mark.hidden     = (mark.hidden and mark.is_mute) or (mark.is_enemy and not mark.is_wounded)
 		--dump("%s is %s NPC | enemy %s | wounded %s was %s | mute %s", mark.name, mark.comm, mark.is_enemy, mark.is_wounded, mark.was_wounded, mark.is_mute)
 		if mark.is_wounded then
@@ -4011,7 +4016,16 @@ function setup_pri_interact_prompt(mark, args)
 			int_text = string.format("%s %s", gts(verb or "st_alti_take"), (mark.money or mark.name))
 		end
 	elseif mark.is_stalker and mark.is_alive then
-		int_text = string.format("%s %s", gts(verb or "st_alti_speak"), mark.name)
+		local npc_obj = mark.id and level.object_by_id(mark.id) or nil
+		if npc_obj and db and db.actor and npc_obj.relation and npc_obj:relation(db.actor) == game_object.enemy then
+			int_text = nil
+		else
+			local disp_name = mark.name
+			if (not disp_name or disp_name == "" or disp_name == "unknown") and npc_obj and npc_obj.character_name then
+				disp_name = npc_obj:character_name() or disp_name
+			end
+			int_text = string.format("%s %s", gts(verb or "st_alti_speak"), disp_name or "")
+		end
 	elseif mark.is_door then
 		int_text = int_text or trimmed_prompt(gts("car_character_use"))
 	elseif mark.is_container then

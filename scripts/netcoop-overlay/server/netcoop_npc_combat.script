@@ -265,6 +265,42 @@ local function process_npc_alife(npc, pset, now)
 	end
 end
 
+local next_rel_sync = 0
+local last_rel_sent = {}
+
+local function sync_hostile_npcs_to_players(online, pset, now)
+	if not netcoop_send_to_actor or now < next_rel_sync then return end
+	next_rel_sync = now + 2500
+	for pid in pairs(pset) do
+		local player = level.object_by_id(pid)
+		if player and player:alive() then
+			local ppos = player:position()
+			local enemies = {}
+			for i = 1, #online do
+				local id = online[i]
+				if id and not pset[id] then
+					local npc = level.object_by_id(id)
+					if npc and npc:alive() and IsStalker(npc) and npc:position():distance_to_sqr(ppos) <= 25600 then
+						local is_en = (npc.relation and npc:relation(player) == game_object.enemy)
+						if not is_en and npc.best_enemy then
+							local be = npc:best_enemy()
+							if be and be:id() == pid then is_en = true end
+						end
+						if is_en then enemies[#enemies + 1] = tostring(id) end
+					end
+				end
+			end
+			if #enemies > 0 then
+				local payload = table.concat(enemies, ",")
+				if last_rel_sent[pid] ~= payload then
+					last_rel_sent[pid] = payload
+					pcall(netcoop_send_to_actor, pid, "rel_enemy", payload)
+				end
+			end
+		end
+	end
+end
+
 local function on_actor_update()
 	local now = time_global()
 	if now < next_alife_tick then return end
@@ -273,6 +309,7 @@ local function on_actor_update()
 	local online = db and db.OnlineStalkers or nil
 	if not online or #online == 0 then return end
 	local pset = build_players_set()
+	pcall(sync_hostile_npcs_to_players, online, pset, now)
 	local total = #online
 	if alife_cursor > total then alife_cursor = 1 end
 	local steps = math.min(ALIFE_BATCH_SIZE, total)

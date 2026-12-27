@@ -454,14 +454,15 @@ void CInventoryOwner::SetCommunity(CHARACTER_COMMUNITY_INDEX new_community)
 
 	// A netcoop client has no ALife; community, rank and reputation are the server's.
 	if (!ai().get_alife()) return;
-	CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), false);
-	if (!e_entity) return;
 
 	CharacterInfo().SetCommunity(new_community);
 	if (EA->g_Alive())
 	{
 		EA->ChangeTeam(CharacterInfo().Community().team(), EA->g_Squad(), EA->g_Group());
 	}
+
+	CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), false);
+	if (!e_entity) return;
 
 	CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(e_entity);
 	if (!trader) return;

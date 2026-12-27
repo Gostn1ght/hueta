@@ -1339,6 +1339,7 @@ local function alert_camp_witnesses(victim, attacker)
 	local vpos = victim:position()
 	local vid = victim:id()
 	local aid = attacker:id()
+	local newly_hostile = {}
 	for _, id in ipairs(db.OnlineStalkers or {}) do
 		local npc = (id ~= vid) and level.object_by_id(id) or nil
 		if npc and npc:clsid() == clsid.script_stalker and npc:alive()
@@ -1358,8 +1359,12 @@ local function alert_camp_witnesses(victim, attacker)
 				if npc.enable_memory_object then
 					pcall(npc.enable_memory_object, npc, attacker, true)
 				end
+				newly_hostile[#newly_hostile + 1] = tostring(id)
 			end
 		end
+	end
+	if #newly_hostile > 0 and netcoop_send_to_actor then
+		pcall(netcoop_send_to_actor, aid, "rel_enemy", table.concat(newly_hostile, ","))
 	end
 end
 
