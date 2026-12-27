@@ -694,13 +694,6 @@ bool CRender::NetcoopPhotoRequest(LPCSTR path, u32 width, u32 height)
 	return true;
 }
 
-void NetcoopPhotoFlush();
-
-void CRender::NetcoopPhotoFlushNow()
-{
-	NetcoopPhotoFlush();
-}
-
 void NetcoopPhotoFlush()
 {
 	if (!s_netcoop_photo.pending) return;
@@ -828,6 +821,11 @@ done:
 	_RELEASE(staging);
 	_RELEASE(resized);
 	_RELEASE(src);
+}
+
+void CRender::NetcoopPhotoFlushNow()
+{
+	NetcoopPhotoFlush();
 }
 #else //DX
 // Antglobes: Export Screenshot Func + variable resolution & encoding
