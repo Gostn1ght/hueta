@@ -1322,6 +1322,7 @@ function UIOptions:InitControls()
     self.cordon = skin
     self.cordon_nav = {}
     self.cordon_rows = {}
+    self.field_edit=false
     self.first_row=nil
     self.active_row=nil
     self.cordon_hot = nil
@@ -1357,7 +1358,7 @@ function UIOptions:InitControls()
 	self.bl = {}
 	
 	-- Options showcase
-	self.scroll_opt = xml:InitScrollView("main:scroll", self.dialog)
+	self.scroll_opt = skin:InitScrollView("field_scroll", self.dialog)
 	
 	-- Presets
 	self.preset_cap = xml:InitStatic("main:cap_preset", self.dialog)
@@ -1372,8 +1373,8 @@ function UIOptions:InitControls()
 	
 	-- Hint Window
 	self.scroll_opt:SetWndPos(vector2():set(0,157))
-    self.scroll_opt:SetWndSize(vector2():set(573,445))
-    self.pending:SetWndPos(vector2():set(451,624))
+    self.scroll_opt:SetWndSize(vector2():set(515,445))
+    self.pending:SetWndPos(vector2():set(540,638))
     self.preset_cap:SetWndPos(vector2():set(603,536))
     self.preset:SetWndPos(vector2():set(697,536))
     self.hint_wnd = utils_ui.UIHint(self)
@@ -1391,14 +1392,45 @@ function UIOptions:InitCallBacks()
 	--self:AddCallback("mb", ui_events.MESSAGE_BOX_NO_CLICKED, self.On_Discard,self)
 end
 
+local field_ticks={}
+local tick_at
+function field_sound(slider)
+    local now=time_global()
+    if slider and tick_at and now>=tick_at and now-tick_at<90 then return end
+    if slider then tick_at=now end
+    pcall(function()
+        local key=slider and "dial" or "button"
+        local snd=field_ticks[key] or sound_object(slider and "interface\\inv_button" or "ui\\lz138_click")
+        field_ticks[key]=snd
+        snd:play(nil,0,sound_object.s2d)
+        if slider then snd.volume=0.16;snd.frequency=1.38 end
+    end)
+end
 local function cordon_dial(e,v,value)
     if not e.needle or v.max <= v.min then return end
     local f = math.max(0,math.min(1,(value-v.min)/(v.max-v.min)))
     if v.invert then f = 1-f end
     e.fill:Show(f>0)
-    e.fill:SetWndSize(vector2():set(math.max(1,180*f),2))
-    e.needle:SetWndPos(vector2():set(292+180*f,7))
+    e.fill:SetWndSize(vector2():set(math.max(1,181*f),2))
+    e.needle:SetWndPos(vector2():set(233.5+181*f,10))
 end
+local function field_highlight(row,on)
+    if not row then return end
+    local color=on and GetARGB(255,22,22,20) or GetARGB(255,226,223,211)
+    row.light:Show(on)
+    row.caption:TextControl():SetTextColor(color)
+    if row.value then
+        row.value:TextControl():SetTextColor(color)
+        row.v9_prev:SetTextureColor(color)
+        row.v9_next:SetTextureColor(color)
+    elseif row.dial then
+        row.dial.scale:InitTexture(on and "ui\\lz_field_dial" or "ui\\lz_cordon_scale")
+        row.dial.fill:SetTextureColor(color)
+        row.dial.needle:SetTextureColor(color)
+        row.dial.txt:SetTextColor(color)
+    end
+end
+
 function UIOptions:Update()
 	CUIScriptWnd.Update(self)
 
@@ -1412,6 +1444,7 @@ function UIOptions:Update()
                 labels.last = hover
                 for i, label in ipairs(labels) do
                     labels.hover[i]:Show(i == hover)
+                    labels.rules[i]:Show(buttons[i]:GetCheck() and i~=hover)
                     label:SetTextColor(i == hover and GetARGB(255,17,17,15) or
                         (buttons[i]:GetCheck() and GetARGB(255,233,180,109) or GetARGB(255,224,222,215)))
                 end
@@ -1444,29 +1477,19 @@ function UIOptions:Update()
         end
     end
     if current ~= self.cordon_hot then
-        if self.cordon_hot then
-            self.cordon_hot.light:Show(false)
-            if self.cordon_hot.value then
-                for _,k in ipairs({"value","v9_prev","v9_next"}) do self.cordon_hot[k]:TextControl():SetTextColor(GetARGB(255,226,223,211)) end
-            end
-            self.cordon_hot.caption:TextControl():SetTextColor(GetARGB(255,229,227,217))
-        end
-        self.cordon_hot = current
-        if current then
-            current.light:Show(true)
-            if current.value then
-                for _,k in ipairs({"value","v9_prev","v9_next"}) do current[k]:TextControl():SetTextColor(GetARGB(255,20,20,18)) end
-            end
-            current.caption:TextControl():SetTextColor(GetARGB(255,20,20,18))
-        end
+        field_highlight(self.cordon_hot,false)
+        self.cordon_hot=current
+        field_highlight(current,true)
     end
     -- Hack to simulate tracing method for TrackBar value changes. TODO: add callback support for CUITrackBar in engine, this is just silly
 	for id,e in pairs(self._Track) do
-		if e.ctrl:IsCursorOverWindow() then
+		if e.ctrl:IsCursorOverWindow() or e.tracking then
+            e.tracking=e.ctrl:IsCursorOverWindow()
 			local v = self:GetOption(id)
 			local value = round_idp(e.ctrl:GetFValue(), v.prec or precision)
 			if (value ~= e.value) then
 				e.value = value
+                field_sound(true)
                 cordon_dial(e,v,value)
 				self:Callback_Track(e.txt, e.path, e.opt, v, value)
 				return
@@ -1487,6 +1510,7 @@ function UIOptions:Reset_opt(curr_tree, path, flags)
 	flags = flags or {}
 	local xml = self.xml
 	self.cordon_rows = {}
+    self.field_edit=false
     self.first_row=nil
     self.active_row=nil
     self.cordon_hot = nil
@@ -1522,7 +1546,10 @@ function UIOptions:Reset_opt(curr_tree, path, flags)
 			opt:SaveBackupValues("key_binding")
 		end
 		if (path == "control/keybind") then
-			self.dlg_controls:Show(true)
+			self.cordon_section:Show(false)
+            self.dlg_controls:SetWndPos(vector2():set(161,135))
+            self.dlg_controls:SetWndSize(vector2():set(573,486))
+            self.dlg_controls:Show(true)
 			self.Keybinds_Shown = true
 		else
 			self.dlg_controls:Show(false)
@@ -1604,7 +1631,7 @@ function UIOptions:Reset_opt(curr_tree, path, flags)
 					
 				end
 				
-				_st:SetWndSize(vector2():set(_st:GetWidth(), _h + 10))
+				_st:SetWndSize(vector2():set(489, _h + 10))
 				self.scroll_opt:AddWindow(_st, true)
 				_st:SetAutoDelete(true)
 			end
@@ -1638,7 +1665,7 @@ function UIOptions:Register_Cap(xml, handler, id, hint)
     self.cordon_rows[id] = {area=handler,key=hint or id,light=light}
     self._Cap[id] = self.cordon:InitStatic("caption",handler)
     self.cordon_rows[id].caption=self._Cap[id]
-    light:SetWndSize(vector2():set(280,36))
+    light:SetWndSize(vector2():set(232,41))
 	self._Cap[id]:TextControl():SetText( game.translate_string(opt_str .. (hint or id)) )
 	return self._Cap[id]:GetHeight()
 end
@@ -1703,7 +1730,8 @@ end
 
 function UIOptions:Register_Title(xml, handler, v)
 	local title = xml:InitTextWnd("elements:title_" .. (v.align or "l"), handler)
-	title:SetText( game.translate_string(v.text) )
+	title:SetWndSize(vector2():set(460,50))
+    title:SetText( game.translate_string(v.text) )
 	title:AdjustHeightToText()
 	title:SetWndSize(vector2():set(title:GetWidth(), title:GetHeight() + 20))
 	if v.clr and v.clr[4] then
@@ -1714,7 +1742,12 @@ end
 
 function UIOptions:Register_Desc(xml, handler, v)
 	local desc = xml:InitTextWnd("elements:desc", handler)
-	desc:SetText( game.translate_string(v.text) )
+	desc:SetWndSize(vector2():set(465,50))
+    local text=game.translate_string(v.text)
+    if curr_localization()=="rus" and v.text=="ui_mm_hint_gunfire_volume" then
+        text="\195\240\238\236\234\238\241\242\252 \226\251\241\242\240\229\235\238\226 \236\238\230\237\238 \232\231\236\229\237\232\242\252 \226 \237\224\241\242\240\238\233\234\224\245 \236\238\228\238\226 \226 \240\224\231\228\229\235\229 \171\199\226\243\234\232 / \206\240\243\230\232\229\187."
+    end
+    desc:SetText(text)
 	desc:AdjustHeightToText()
 	desc:SetWndSize(vector2():set(desc:GetWidth(), desc:GetHeight() + 20))
 	if v.clr and v.clr[4] then
@@ -1736,7 +1769,7 @@ function UIOptions:V9Picker(xml,handler,path,opt,v,flags,kind)
  local row=self.cordon_rows[s_gsub(id,_opt_,"_")]
  local label=self.cordon:InitStatic("v9_value",handler)
  row.value=label
- row.light:SetWndSize(vector2():set(547,36))
+ row.light:SetWndSize(vector2():set(489,41))
  local function draw()
   local item=content[index]
   local raw=item[2] or tostring(item[1])
@@ -1750,9 +1783,11 @@ function UIOptions:V9Picker(xml,handler,path,opt,v,flags,kind)
   local delta=direction
   local key=delta<0 and "v9_prev" or "v9_next"
   local button=self.cordon:Init3tButton(key,handler)
-  button:TextControl():SetText(delta<0 and "<" or ">")
+  local arrow=self.cordon:InitStatic(key.."_arrow",handler)
+  arrow:Enable(false)
+  row[key]=arrow
   button:Enable(#content>1)
-  row[key]=button
+
   self:Register(button,token..key)
   self:AddCallback(token..key,ui_events.BUTTON_CLICKED,function()
    index=(index-1+delta)%#content+1
@@ -1829,7 +1864,10 @@ function UIOptions:Register_Input(xml, handler, path, opt, v, flags)
 	end
 	
 	-- Create control
+	self.field_edit=true
 	local ctrl = xml:InitEditBox("elements:input",handler)
+    ctrl:SetWndPos(vector2():set(236,5))
+    ctrl:SetWndSize(vector2():set(248,30))
 	if (ctrl:GetHeight() > h) then
 		h = ctrl:GetHeight()
 	end
@@ -1890,7 +1928,11 @@ function UIOptions:Register_Track(xml, handler, path, opt, v, flags)
 		h = self._Track[id].ctrl:GetHeight()
 	end
 	
-	self.cordon:InitStatic("scale",handler):Enable(false)
+	local row=self.cordon_rows[s_gsub(id,_opt_,"_")]
+    row.light:SetWndSize(vector2():set(489,41))
+    row.dial=self._Track[id]
+    row.dial.scale=self.cordon:InitStatic("scale",handler)
+    row.dial.scale:Enable(false)
     self._Track[id].fill = self.cordon:InitStatic("fill",handler)
     self._Track[id].fill:Enable(false)
     self._Track[id].needle = self.cordon:InitStatic("needle",handler)
@@ -1932,7 +1974,10 @@ function UIOptions:Register_Radio(xml,handler,path,opt,v,typ,flags)
 end
 function UIOptions:Register_BtnAll(xml, handler, path, opt, v, flags)
 	local ctrl = xml:Init3tButton("elements:btn_all",handler)
-	xml:InitStatic("elements:cap_all",handler)
+	local cap=xml:InitStatic("elements:cap_all",handler)
+    ctrl:SetWndPos(vector2():set(171,8))
+    cap:SetWndPos(vector2():set(171,8))
+    self._Cap[s_gsub(cc(path,opt),_opt_,"_")]:SetWndSize(vector2():set(156,41))
 	
 	local id_ctrl = self:Stacker(path, opt, v)
 	
@@ -2082,13 +2127,14 @@ function UIOptions:Register_Tree(tr, path, group, idx)
 		end
 		
 		self.bl[tr][path] = {}
-        self.cordon_nav[self.bl[tr][path]] = {hover={}, view=self.tree[tr][path]}
+        if tr==1 then self.field_categories=group;self.field_buttons=self.bl[tr][path] end
+        self.cordon_nav[self.bl[tr][path]] = {hover={}, rules={}, view=self.tree[tr][path]}
 		
 		-- Fill tree
 		for i=1,#group do
 			local parent = self.tree[tr][path]
             local per = math.min(#group, tr == 1 and 7 or 8)
-            local width = math.floor((tr == 1 and 758 or 920)/per)
+            local width = math.floor((tr == 1 and 707 or 920)/per)
             local _st = self.cordon:InitStatic("tree_item", parent)
             _st:SetWndPos(vector2():set(((i-1)%per)*width,math.floor((i-1)/per)*38))
             _st:SetWndSize(vector2():set(width,37))
@@ -2097,7 +2143,12 @@ function UIOptions:Register_Tree(tr, path, group, idx)
 			self.bl[tr][path][i] = self.cordon:InitCheck("tree_btn", _st)
 			self.bl[tr][path][i]:SetCheck(false)
 			
-			local mark = self.cordon:InitStatic("nav_hover", _st)
+			local rule=self.cordon:InitStatic("field_rule",_st)
+            rule:SetWndPos(vector2():set(math.floor((width-66)/2),35))
+            rule:Enable(false)
+            rule:Show(false)
+            self.cordon_nav[self.bl[tr][path]].rules[i]=rule
+            local mark = self.cordon:InitStatic("nav_hover", _st)
             mark:Enable(false)
             mark:Show(false)
             self.cordon_nav[self.bl[tr][path]].hover[i] = mark
@@ -2105,7 +2156,15 @@ function UIOptions:Register_Tree(tr, path, group, idx)
 			txt:SetText( game.translate_string(opt_str_menu .. group[i].id) )
 			txt:SetTextColor( clr_tree[tr] )
             txt:Enable(false)
-            self.cordon_nav[self.bl[tr][path]][i] = txt
+            if tr==1 and #group==7 and (curr_localization()=="rus" or curr_localization()=="eng") then
+                local word=self.cordon:InitStatic("field_tab",_st)
+                word:InitTexture("ui\\lz_field_"..(curr_localization()=="rus" and "ru" or "en")..i)
+                word:Enable(false)
+                txt:Show(false)
+                self.cordon_nav[self.bl[tr][path]][i]={SetTextColor=function(_,color) word:SetTextureColor(color) end}
+            else
+                self.cordon_nav[self.bl[tr][path]][i] = txt
+            end
 			
 			self.bl[tr][path][i]:SetWndSize(vector2():set(width,37))
             txt:SetWndSize(vector2():set(width-8,37))
@@ -2133,7 +2192,8 @@ end
 function UIOptions:Callback_Tree(tr, path, group, ctrl, i)
 	print_dbg("-Callback_Tree | tr: %s - path: %s - index: %s", tr, path, i)
 	
-	local labels = self.cordon_nav[ctrl]
+	if tr==1 then self.field_category=i end
+    local labels = self.cordon_nav[ctrl]
     labels.last = nil
     for j, caption in ipairs(labels) do
         caption:SetTextColor(j == i and GetARGB(255,233,180,109) or GetARGB(255,224,222,215))
@@ -2163,16 +2223,18 @@ function UIOptions:Callback_Tree(tr, path, group, ctrl, i)
             for depth=1,tr do
                 for _, view in pairs(self.tree[depth]) do
                     if view:IsShown() then
-                        view:SetWndPos(vector2():set(depth==1 and 160 or 0,y))
+                        view:SetWndPos(vector2():set(depth==1 and 180 or 0,y))
                         y = y + view:GetHeight()+5
                     end
                 end
             end
-            y = math.max(144,y+6)
+            y = math.max(120,y+6)
             self.scroll_opt:SetWndPos(vector2():set(0,y))
-            self.scroll_opt:SetWndSize(vector2():set(573,603-y))
+            self.scroll_opt:SetWndSize(vector2():set(515,626-y))
+            self.field_keys=path=="control/keybind"
         end
         self:Reset_opt(group, path)
+        self.scroll_opt:Show(not self.field_keys)
 		
 		self.cordon_section:TextControl():SetText(game.translate_string(opt_str_menu .. group.id))
         -- Caching current options
@@ -2583,7 +2645,26 @@ function UIOptions:OnKeyboard(dik, keyboard_action)
 		local bind = dik_to_bind(dik)
 		if keyboard_action == ui_events.WINDOW_KEY_PRESSED then
 		
-			if dik == DIK_keys.DIK_ESCAPE then
+			if not self.field_edit and self.field_categories and not (self.dlg_controls and self.dlg_controls:IsShown()) then
+                if dik==DIK_keys.DIK_Q or dik==DIK_keys.DIK_E then
+                    local i=(self.field_category-1+(dik==DIK_keys.DIK_Q and -1 or 1))%#self.field_categories+1
+                    local group=self.field_categories[i]
+                    self.field_buttons[i]:SetCheck(true)
+                    field_sound(false)
+                    self:Callback_Tree(1,group.id,group,self.field_buttons,i)
+                    return true
+                elseif dik==DIK_keys.DIK_F and self.btn_accept:IsEnabled() then
+                    field_sound(false)
+                    self:OnButton_Accept()
+                    return true
+                elseif dik==DIK_keys.DIK_R and self.btn_reset:IsEnabled() then
+                    field_sound(false)
+                    self:OnButton_Reset()
+                    return true
+                end
+            end
+            if dik == DIK_keys.DIK_ESCAPE then
+				field_sound(false)
 				self:OnButton_Cancel()
 			end
 
@@ -2615,9 +2696,8 @@ function opt_controls:InitControls(x, y, xml, handler)
 
 --	self.bk = xml:InitFrame("frame", self)
 
-	xml:InitFrameLine	("tab_controls:cap_keyboardsetup",		self)
-	xml:InitFrameLine	("tab_controls:cap_keyboardsetup",		self)
-	xml:InitKeyBinding	("tab_controls:key_binding",			self)
+	handler.cordon:InitFrameLine("tab_controls:cap_keyboardsetup",self)
+    handler.cordon:InitKeyBinding("tab_controls:key_binding",self)
 end
 
 function trader_cond(x)

@@ -47,6 +47,7 @@ function main_menu:InitControls()
     xml:InitStatic					("background", self)
     self.menu_buttons = {}
     self.v8_names={}
+    self.field_words={}
     local names = level.present() and {"btn_ret", "btn_options", "btn_mcm", "btn_quit_to_mm", "btn_quit"}
         or {"btn_newgame", "btn_options", "btn_mcm", "btn_quit"}
     local row = 0
@@ -55,6 +56,7 @@ function main_menu:InitControls()
             local button = xml:Init3tButton("online_" .. name, self)
             button:SetWndPos(vector2():set(51, 279 + row * 41))
             self.v8_names[button]=name
+            self:FieldLabel(xml,button,name)
             self:Register(button, name)
             self.menu_buttons[#self.menu_buttons + 1] = button
             row = row + 1
@@ -108,6 +110,19 @@ function main_menu:InitCallBacks()
 	self:AddCallback("self",	ui_events.MAIN_MENU_RELOADED, self.OnMenuReloaded, self)
 end
 
+local field_ids={btn_newgame=1,btn_options=3,btn_quit=4,btn_ret=5,btn_quit_to_mm=6,btn_mcm=7}
+function main_menu:FieldLabel(xml,button,name)
+    local word=xml:InitStatic("field_word",self)
+    word:SetWndPos(button:GetWndPos())
+    word:Enable(false)
+    self.field_words[button]=word
+    self:FieldLanguage(button,name)
+end
+function main_menu:FieldLanguage(button,name)
+    button:TextControl():SetText("")
+    local lang=ui_options.curr_localization()=="rus" and "ru" or "en"
+    self.field_words[button]:InitTexture("ui\\lz_field_menu_"..lang..field_ids[name])
+end
 function main_menu:Update()
     if level.present() then netcoop_menu_radio.stop() else netcoop_menu_radio.update() end
 	if self.confirming then
@@ -120,10 +135,15 @@ function main_menu:Update()
         self.mcm_button = xml:Init3tButton("online_btn_mcm", self)
         self.mcm_button:SetWndPos(vector2():set(51, 279 + #self.menu_buttons * 41))
         self.v8_names[self.mcm_button]="btn_mcm"
+        self:FieldLabel(xml,self.mcm_button,"btn_mcm")
         self:Register(self.mcm_button, "btn_mcm")
         self.menu_buttons[#self.menu_buttons + 1] = self.mcm_button
     elseif self.mcm_button then
-        self.mcm_button:Show(netcoop_login_ui.can_mcm())
+        self.mcm_button:Show(netcoop_login_ui.can_mcm() and not self.field_hidden)
+    end
+    for button,word in pairs(self.field_words) do
+        word:Show(button:IsShown())
+        word:SetTextureColor(button:IsCursorOverWindow() and GetARGB(255,17,17,15) or GetARGB(255,242,239,229))
     end
 	CUIScriptWnd.Update(self)
 	-- Warning messages timer 
@@ -138,7 +158,11 @@ end
 
 function main_menu:Show(f)
     if self.v8_back then self.v8_back:Show(f and level.present()) end
-	for _, button in ipairs(self.menu_buttons or {}) do button:Show(f) end
+	self.field_hidden=not f
+    for _, button in ipairs(self.menu_buttons or {}) do
+        button:Show(f)
+        self.field_words[button]:Show(f)
+    end
 end
 
 
@@ -344,7 +368,7 @@ end
 function main_menu:on_localization_change()
     if self.v8_back and level.present() then self.v8_back:TextControl():SetText(game.translate_string("st_netcoop_v8_back")) end
     for _,button in ipairs(self.menu_buttons or {}) do
-        if self.v8_names[button] then button:TextControl():SetText(game.translate_string("st_netcoop_v8_"..self.v8_names[button])) end
+        if self.v8_names[button] then self:FieldLanguage(button,self.v8_names[button]) end
     end
 	self.opt_dlg = nil
 	self.mcm_dlg = nil
@@ -360,7 +384,7 @@ end
 
 function main_menu:OnKeyboard(dik, keyboard_action)  --virtual function
 	if self.confirming then
-        if keyboard_action==ui_events.WINDOW_KEY_PRESSED and dik==DIK_keys.DIK_ESCAPE then self:EndConfirmation() end
+        if keyboard_action==ui_events.WINDOW_KEY_PRESSED and dik==DIK_keys.DIK_ESCAPE then ui_options.field_sound(false);self:EndConfirmation() end
         return true
     end
     CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
@@ -372,7 +396,7 @@ function main_menu:OnKeyboard(dik, keyboard_action)  --virtual function
 		if (level.present()) then 
 			if (dik == DIK_keys.DIK_ESCAPE) then
 				if (db.actor and db.actor:alive()) or (IsGameTypeSingle() ~= true) then
-					self:OnButton_return_game()
+					ui_options.field_sound(false);self:OnButton_return_game()
 				end
 				return true
 			elseif (bind == key_bindings.kQUICK_SAVE) then

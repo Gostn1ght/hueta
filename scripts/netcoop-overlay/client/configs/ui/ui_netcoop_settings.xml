@@ -3,28 +3,24 @@
   <background x="0" y="0" width="1024" height="768" stretch="1"><texture x="0" y="0" width="640" height="360">ui\lz141_blur</texture><auto_static stretch="1" x="0" y="0" width="1024" height="768"><texture>ui\lz141_panel</texture></auto_static>
 </background>
   <frame x="0" y="0" width="923" height="676" stretch="1">
-    <auto_static stretch="1" x="587" y="198" width="301" height="1">
+    <auto_static stretch="1" x="535" y="189" width="380" height="1">
       <texture>ui\lz_cordon_rule</texture>
     </auto_static>
-    <auto_static stretch="1" x="0" y="118" width="914" height="1">
-      <texture>ui\lz_cordon_rule</texture>
-    </auto_static>
-    <auto_static stretch="1" x="0" y="612" width="391" height="1">
-      <texture>ui\lz_cordon_rule</texture>
-    </auto_static>
-    <auto_static stretch="1" x="0" y="64" width="72" height="1">
+    <auto_static stretch="1" x="535" y="189" width="97" height="2">
       <texture>ui\lz_cordon_goldline</texture>
     </auto_static>
-    <auto_static stretch="1" x="587" y="198" width="83" height="2">
-      <texture>ui\lz_cordon_goldline</texture>
-    </auto_static>
-  </frame>
-  <btn_accept x="0" y="622" width="130" height="38"><sound_t>ui\lz138_click</sound_t>
-    <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_apply</text>
+    <auto_static stretch="1" x="156" y="34" width="19" height="27"><texture>ui\lz_cap_q</texture></auto_static>
+    <auto_static stretch="1" x="895" y="34" width="19" height="27"><texture>ui\lz_cap_e</texture></auto_static>
+    <auto_static stretch="1" x="0" y="642" width="19" height="27"><texture>ui\lz_cap_f</texture></auto_static>
+    <auto_static stretch="1" x="149" y="642" width="19" height="27"><texture>ui\lz_cap_r</texture></auto_static>
+    <auto_static stretch="1" x="298" y="642" width="28" height="27"><texture>ui\lz_cap_esc</texture></auto_static>
+    </frame>
+  <btn_accept x="22" y="636" width="110" height="39"><sound_t>ui\lz138_click</sound_t>
+    <text x="7" font="letterica16" r="242" g="240" b="233" align="l" vert_align="c">ui_mm_apply</text>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -32,12 +28,12 @@
       <t r="45" g="45" b="45" a="255" />
     </text_color>
   </btn_accept>
-  <btn_reset x="139" y="622" width="130" height="38"><sound_t>ui\lz138_click</sound_t>
-    <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_reset</text>
+  <btn_reset x="171" y="636" width="110" height="39"><sound_t>ui\lz138_click</sound_t>
+    <text x="7" font="letterica16" r="242" g="240" b="233" align="l" vert_align="c">ui_mm_reset</text>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -45,12 +41,12 @@
       <t r="45" g="45" b="45" a="255" />
     </text_color>
   </btn_reset>
-  <btn_cancel x="278" y="622" width="130" height="38"><sound_t>ui\lz138_click</sound_t>
-    <text font="letterica16" r="242" g="240" b="233" align="c" vert_align="c">ui_mm_cancel</text>
+  <btn_cancel x="329" y="636" width="110" height="39"><sound_t>ui\lz138_click</sound_t>
+    <text x="7" font="letterica16" r="242" g="240" b="233" align="l" vert_align="c">ui_mm_cancel</text>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_dim</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -58,35 +54,35 @@
       <t r="45" g="45" b="45" a="255" />
     </text_color>
   </btn_cancel>
-  <page stretch="1" x="0" y="20" width="155" height="35"><texture>ui\lz141_en5</texture></page>
+  <page stretch="1" x="0" y="25" width="144" height="34"><texture>ui\lz141_en5</texture></page>
 
-  <section x="587" y="143" width="307" height="45" stretch="1">
+  <section x="535" y="128" width="377" height="45" stretch="1">
     <text font="graffiti22" align="l" vert_align="c" r="232" g="232" b="232" complex_mode="1" />
   </section>
-  <tree_1 x="160" y="23" width="758" height="39" stretch="1" always_show_scroll="0" vert_interval="3" top_indent="0" bottom_indent="0" />
+  <tree_1 x="180" y="28" width="707" height="39" stretch="1" always_show_scroll="0" vert_interval="3" top_indent="0" bottom_indent="0" />
   <tree_2 x="0" y="72" width="920" height="39" stretch="1" always_show_scroll="0" vert_interval="3" top_indent="0" bottom_indent="0" />
   <tree_3 x="0" y="113" width="920" height="39" stretch="1" always_show_scroll="0" vert_interval="3" top_indent="0" bottom_indent="0" />
   <tree_item x="0" y="0" width="101" height="37" stretch="1" />
-  <tree_btn x="0" y="0" width="101" height="37" stretch="1">
-    <texture r="255" g="255" b="255" a="255">ui\lz_cordon_nav</texture>
+  <tree_btn x="0" y="0" width="101" height="37" stretch="1"><sound_t>ui\lz138_click</sound_t>
+    <texture r="255" g="255" b="255" a="255">ui\lz_field_blank</texture>
   </tree_btn>
   <tree_txt x="4" y="0" width="93" height="37" stretch="1">
     <text font="letterica18" align="c" vert_align="c" r="232" g="232" b="232" complex_mode="1" />
   </tree_txt>
-  <caption x="12" y="0" width="262" height="36"><text complex_mode="1" align="l" vert_align="c" r="226" g="223" b="211" font="letterica18"/></caption>
+  <caption x="11" y="0" width="218" height="41"><text complex_mode="1" align="l" vert_align="c" r="226" g="223" b="211" font="letterica18" /></caption>
 
-  <hairline stretch="1" x="1" y="0" width="547" height="35"><texture r="0" g="0" b="0" a="138">ui\netcoop_menu_solid</texture></hairline>
+  <hairline stretch="1" x="0" y="0" width="489" height="41"><texture r="8" g="9" b="10" a="255">ui\netcoop_menu_solid</texture></hairline>
 
-  <separator x="10" y="0" width="540" height="16" stretch="1">
-    <auto_static x="0" y="8" width="537" height="1" stretch="1">
+  <separator x="0" y="0" width="489" height="16" stretch="1">
+    <auto_static x="0" y="8" width="489" height="1" stretch="1">
       <texture r="255" g="255" b="255" a="68">ui\netcoop_menu_solid</texture>
     </auto_static>
   </separator>
   <check x="294" y="5" width="21" height="28" stretch="1">
     <texture r="255" g="255" b="255" a="255">ui\lz_cordon_switch</texture>
   </check>
-  <track x="292" y="9" width="195" height="16" stretch="1" step="1" />
-  <value x="492" y="4" width="57" height="28" stretch="1">
+  <track x="234" y="12" width="195" height="16" stretch="1" step="1" />
+  <value x="432" y="7" width="56" height="28" stretch="1">
     <text font="letterica16" align="c" vert_align="c" r="232" g="230" b="218" complex_mode="1" />
   </value>
   <choices x="292" y="7" width="251" height="30" stretch="1" list_length="10">
@@ -96,21 +92,21 @@
       <d r="134" g="134" b="134" />
     </text_color>
   </choices>
-  <lane x="290" y="2" width="260" height="32" stretch="1">
+  <lane x="234" y="2" width="251" height="32" stretch="1">
     <texture r="0" g="0" b="0" a="0">ui\netcoop_menu_solid</texture>
   </lane>
-  <slide x="5" y="0" width="544" height="42" stretch="1">
+  <slide x="0" y="0" width="489" height="42" stretch="1">
     </slide>
-  <slide_text x="13" y="0" width="522" height="42" stretch="1">
+  <slide_text x="11" y="0" width="476" height="42" stretch="1">
     <text font="graffiti19" align="l" vert_align="c" r="232" g="232" b="232" complex_mode="1" />
   </slide_text>
   <nav_hover stretch="1" x="0" y="0" width="101" height="37">
-    <texture>ui\lz_cordon_ink</texture>
+    <texture>ui\lz_field_paint</texture>
   </nav_hover>
-  <scale stretch="1" x="292" y="5" width="195" height="26">
+  <scale stretch="1" x="234" y="8" width="195" height="26">
     <texture>ui\lz_cordon_scale</texture>
   </scale>
-  <needle stretch="1" x="292" y="7" width="15" height="22">
+  <needle stretch="1" x="234" y="10" width="15" height="22">
     <texture>ui\lz_cordon_needle</texture>
   </needle>
   <radio_horz x="292" y="5" width="252" height="40" stretch="1">
@@ -129,18 +125,76 @@
       <text complex_mode="1" r="200" g="200" b="200" align="l" vert_align="c" font="letterica16" />
     </txt>
   </radio_vert>
-  <copy stretch="1" x="587" y="209" width="326" height="277">
+  <copy stretch="1" x="535" y="201" width="377" height="277">
     <text font="letterica18" align="l" vert_align="t" r="188" g="190" b="180" complex_mode="1" />
   </copy>
-  <readout stretch="1" x="587" y="130" width="326" height="66">
+  <readout stretch="1" x="535" y="128" width="377" height="66">
     <text font="graffiti22" align="l" vert_align="c" r="222" g="219" b="205" complex_mode="1" />
   </readout>
-  <fill stretch="1" x="299" y="17" width="1" height="2">
+  <fill stretch="1" x="241" y="20" width="1" height="2">
     <texture>ui\lz_cordon_stroke</texture>
   </fill>
-  <row_light stretch="1" x="1" y="0" width="547" height="36"><texture a="255">ui\lz_cordon_ink</texture></row_light>
+  <row_light stretch="1" x="0" y="0" width="489" height="41"><texture a="255">ui\lz_field_paper</texture></row_light>
 
-<v9_prev x="282" y="0" width="32" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t><text align="c" vert_align="c" font="letterica18"/><texture_e>ui\lz_cordon_idle</texture_e><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="222" g="222" b="210"/><h r="15" g="16" b="15"/><t r="15" g="16" b="15"/></text_color></v9_prev>
-<v9_next x="511" y="0" width="32" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t><text align="c" vert_align="c" font="letterica18"/><texture_e>ui\lz_cordon_idle</texture_e><texture_h>ui\lz_cordon_ink</texture_h><texture_t>ui\lz_cordon_ink</texture_t><text_color><e r="222" g="222" b="210"/><h r="15" g="16" b="15"/><t r="15" g="16" b="15"/></text_color></v9_next>
-<v9_value x="314" y="0" width="197" height="36"><text align="c" vert_align="c" r="226" g="223" b="211" font="letterica18"/></v9_value>
+<v9_prev x="247" y="0" width="29" height="41" stretch="1"><sound_t>ui\lz138_click</sound_t><text align="c" vert_align="c" font="letterica18" /><texture_e>ui\lz_cordon_idle</texture_e><texture_h>ui\lz_cordon_idle</texture_h><texture_t>ui\lz_cordon_idle</texture_t><text_color><e r="222" g="222" b="210" /><h r="15" g="16" b="15" /><t r="15" g="16" b="15" /></text_color></v9_prev>
+<v9_next x="460" y="0" width="29" height="41" stretch="1"><sound_t>ui\lz138_click</sound_t><text align="c" vert_align="c" font="letterica18" /><texture_e>ui\lz_cordon_idle</texture_e><texture_h>ui\lz_cordon_idle</texture_h><texture_t>ui\lz_cordon_idle</texture_t><text_color><e r="222" g="222" b="210" /><h r="15" g="16" b="15" /><t r="15" g="16" b="15" /></text_color></v9_next>
+<v9_value x="276" y="0" width="184" height="41"><text align="c" vert_align="c" r="226" g="223" b="211" font="letterica18" /></v9_value>
+<field_tab stretch="1" x="0" y="0" width="101" height="37"><texture>ui\lz_field_en1</texture></field_tab>
+  <v9_prev_arrow stretch="1" x="256" y="10" width="10" height="21"><texture>ui\lz_field_left</texture></v9_prev_arrow>
+  <v9_next_arrow stretch="1" x="469" y="10" width="10" height="21"><texture>ui\lz_field_right</texture></v9_next_arrow>
+  <tab_controls>
+        <cap_keyboardsetup x="0" y="0" width="573" height="15">
+            <texture a="150">ui_inGame2_servers_list_button</texture>
+            <auto_static x="8" y="0" width="108" height="15">
+                <text r="170" g="170" b="170" font="letterica16" vert_align="c">ui_mm_keyboard_setup</text>
+            </auto_static>
+        </cap_keyboardsetup>
+
+        <key_binding x="0" y="20" width="573" height="465">
+            <header_1 x="0" y="0" width="216" height="15">
+                <texture a="150">ui_inGame2_servers_list_button</texture>
+                <auto_static x="2" y="0" width="176" height="15">
+                    <text r="170" g="170" b="170" font="arial_14" x="2" y="1" align="l" vert_align="c" complex_mode="0">ui_mm_action</text>
+                </auto_static>
+            </header_1>
+            <header_2 x="216" y="0" width="178" height="15">
+                <texture a="150">ui_inGame2_servers_list_button</texture>
+                <auto_static x="2" y="0" width="178" height="15">
+                    <text r="170" g="170" b="170" font="arial_14" x="2" y="1" align="l" vert_align="c" complex_mode="0">ui_mm_key</text>
+                </auto_static>
+            </header_2>
+            <auto_frameline x="394" y="0" width="114" height="15">
+                <texture>ui_inGame2_servers_list_button</texture>
+            </auto_frameline>
+            <header_3 x="394" y="0" width="178" height="15">
+                <texture a="150">ui_inGame2_empty_frameline_15</texture>
+                <auto_static x="2" y="0" width="178" height="15">
+                    <text r="170" g="170" b="170" font="arial_14" x="2" y="1" align="l" vert_align="c" complex_mode="0">ui_mm_alternative</text>
+                </auto_static>
+            </header_3>
+
+            <frame x="0" y="16" width="573" height="447">
+                <texture>ui_inGame2_servers_list_frame</texture>
+            </frame>
+
+            <scroll_view x="2" y="17" width="573" height="447" always_show_scroll="1" vert_interval="3">
+                <item_group x="0" y="0" width="160" height="40">
+                    <text r="250" g="150" b="75" font="letterica18" vert_align="b" />
+                </item_group>
+
+                <item_key x="0" y="0" width="573" height="18">
+                    <text r="170" g="170" b="170" font="letterica16" />
+                </item_key>
+            </scroll_view>
+        </key_binding>
+    </tab_controls><field_rule stretch="1" x="0" y="35" width="66" height="1"><texture>ui\lz_field_paper</texture></field_rule><field_scroll right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" x="0" y="120" width="515" height="506" />
+<ctrl_lighting x="246" y="469" width="532" height="202" stretch="1">
+ <frame x="0" y="0" width="532" height="202" stretch="1"><texture r="8" g="9" b="10" a="238">ui\netcoop_menu_solid</texture></frame>
+ <cap_main x="20" y="7" width="490" height="38"><text r="238" g="233" b="217" font="letterica18" align="l" vert_align="c">ui_mm_video_basic_lighting</text></cap_main>
+ <scroll x="20" y="53" width="492" height="142" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="3" always_show_scroll="0"/>
+ <st x="0" y="0" width="489" height="41" stretch="1"><texture r="8" g="9" b="10" a="255">ui\netcoop_menu_solid</texture></st>
+ <cap x="9" y="0" width="215" height="41"><text r="226" g="223" b="211" font="letterica18" align="l" vert_align="c"/></cap>
+ <track x="234" y="12" width="195" height="16" stretch="1" step="0.1"/>
+ <num x="432" y="7" width="56" height="28"><text r="242" g="195" b="128" align="c" vert_align="c" font="letterica16"/></num>
+</ctrl_lighting>
 </w>

@@ -450,6 +450,7 @@ contacts.SendTask(contacts)
 assert any(" task <st_task_find>" in c for c in g.commands.values())
 
 # One top-level tab; nested tools keep their windows and ownership.
+lua.execute("netcoop_pdanet_client.has_lock = true")
 hub = ui.network_window()
 assert lua.eval('function(a,b) return a==b end')(g.pda.set_active_subdialog('eptNetwork'), hub), 'Network route exists before actor_on_first_update'
 assert len(hub.section_buttons) == 10 and hub.selected == 1
@@ -457,7 +458,7 @@ assert hub.nav.IsShown(hub.nav), 'Nested CUIDialogWnd starts hidden; showing the
 nav_rects=[]
 for widget in hub.section_buttons.values():
     rect=(hub.nav.x+widget.x,hub.nav.y+widget.y,widget.width,widget.height)
-    assert 36<=rect[0] and rect[0]+rect[2]<=784 and 52<=rect[1] and rect[1]+rect[3]<=104
+    assert 28<=rect[0] and rect[0]+rect[2]<=784 and 52<=rect[1] and rect[1]+rect[3]<=104
     nav_rects.append(rect)
 def overlaps(a,b):
     return a[0]<b[0]+b[2] and b[0]<a[0]+a[2] and a[1]<b[1]+b[3] and b[1]<a[1]+a[3]

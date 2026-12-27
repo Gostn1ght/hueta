@@ -2,12 +2,12 @@
 <w>
   <background x="0" y="0" width="1024" height="768">
     <auto_static x="0" y="0" width="1024" height="768" stretch="1">
-      <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_campfire</texture>
+      <texture x="0" y="0" width="640" height="360">ui\lz141_blur</texture>
     </auto_static>
-    <auto_static x="56" y="130" width="195" height="99" stretch="1">
+    <auto_static x="49" y="126" width="209" height="106" stretch="1">
       <texture>ui\lz_cordon_logo</texture>
     </auto_static>
-    <auto_static x="614" y="693" width="358" height="1" stretch="1"><texture>ui\lz_cordon_rule</texture></auto_static>
+    <auto_static x="41" y="693" width="188" height="1" stretch="1"><texture>ui\lz_cordon_rule</texture></auto_static>
   </background>
   <static_version x="41" y="702" width="205" height="34">
     <text align="l" font="letterica16" r="0" g="0" b="0" complex_mode="0" />
@@ -26,8 +26,8 @@
   <online_btn_newgame x="51" y="279" width="205" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_idle</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -39,8 +39,8 @@
   <online_btn_ret x="51" y="279" width="205" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_idle</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -52,8 +52,8 @@
   <online_btn_options x="51" y="279" width="205" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_idle</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -65,8 +65,8 @@
   <online_btn_mcm x="51" y="279" width="205" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_idle</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -78,8 +78,8 @@
   <online_btn_quit_to_mm x="51" y="279" width="205" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_idle</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -91,8 +91,8 @@
   <online_btn_quit x="51" y="279" width="205" height="36" stretch="1"><sound_t>ui\lz138_click</sound_t>
     <texture_e>ui\lz_cordon_idle</texture_e>
     <texture_d>ui\lz_cordon_idle</texture_d>
-    <texture_h>ui\lz_cordon_ink</texture_h>
-    <texture_t>ui\lz_cordon_ink</texture_t>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
     <text_color>
       <e r="235" g="235" b="235" a="255" />
       <d r="138" g="138" b="138" a="255" />
@@ -101,4 +101,5 @@
     </text_color>
     <text font="graffiti22" r="232" g="230" b="222" align="c" vert_align="c">st_netcoop_v8_btn_quit</text>
   </online_btn_quit>
-</w>
+<field_word stretch="1" x="51" y="279" width="205" height="36"><texture>ui\lz_field_menu_en1</texture></field_word>
+  </w>

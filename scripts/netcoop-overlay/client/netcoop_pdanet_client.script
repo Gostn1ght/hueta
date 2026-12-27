@@ -160,6 +160,7 @@ local function clear_device()
  me,contacts,chats,requests,general,notes,typing,members={uid="",name="",icon=""},{},{},{},{},{},{},{}
  general_week=nil
  opened,dump,slot_device=nil,nil,nil
+ state_ready_uid=nil
  locked,has_lock,foreign=false,false,false
  storage,library={tools={},archive={}},{photos={},records={},settings={}}
  told_requests,parts={},{}
@@ -179,7 +180,8 @@ local function apply(verb, v)
 	if verb == "state" and type(v) == "table" then
 		if me.uid~="" and v.uid and v.uid~="" and me.uid~=v.uid then replace_content();if netcoop_pda then netcoop_pda.reset() end end
 		me = { uid = v.uid or "", name = v.name or "", icon = v.icon or "" }
-		locked, has_lock = v.locked == true, v.has_lock == true
+		state_ready_uid=slot_device and slot_device.uid
+        locked, has_lock = v.locked == true, v.has_lock == true
 		if not locked and not v.foreign then
 			last_error = nil
 			idle_locked = false
@@ -279,7 +281,7 @@ local function apply(verb, v)
 		if v.kind=="audio" and netcoop_pdanet_voice and netcoop_pdanet_voice.on_stored then netcoop_pdanet_voice.on_stored(v) end
 	elseif verb == "device" and type(v) == "table" then
 		v.at = time_global()
-		if not (slot_device and slot_device.serial == v.serial) then dump = nil end
+		if not (slot_device and slot_device.serial == v.serial) then dump = nil;state_ready_uid=nil end
 		slot_device = not v.none and v or nil
 	elseif verb == "dump" and type(v) == "table" then
 		dump = v
@@ -595,7 +597,7 @@ function dial_panel(wnd,v)
   p.prompt=add(xml:InitStatic("ix_label",wnd),176,528,468,24)
   for i=1,4 do
    local id="ix_freq_"..i
-   local b=add(xml:Init3tButton("ix_key",wnd),178+(i-1)*118,563,110,38)
+   local b=add(xml:Init3tButton("ix_freq",wnd),178+(i-1)*118,563,110,38)
    p.keys[i]=b
    wnd:Register(b,id)
    wnd:AddCallback(id,ui_events.BUTTON_CLICKED,function()
@@ -629,7 +631,7 @@ function npc_hack_controls(wnd)
 		if not on then return end
 		local xml = CScriptXmlInit()
 		xml:ParseFile("ui_netcoop_pdanet.xml")
-		local b = xml:Init3tButton("button", wnd)
+		local b = xml:Init3tButton("ix_npc", wnd)
 		b:SetWndPos(vector2():set(290, 420)); b:SetWndSize(vector2():set(240, 30))
 		b:TextControl():SetText(tr("st_pdanet_hack"))
 		wnd:Register(b, "netcoop_npc_hack")
@@ -709,6 +711,7 @@ end
 local function on_first_update() hello(); ask_notes(); ask_library() end
 local next_device_check=0
 local function device_update()
+ if netcoop_login_ui and netcoop_login_ui.sample_field then netcoop_login_ui.sample_field() end
  local held=db and db.actor and db.actor:item_in_slot(8)
  local id=held and held:id() or 0
  if id~=physical_id then

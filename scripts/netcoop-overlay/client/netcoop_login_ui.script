@@ -196,7 +196,7 @@ function netcoop_login_wnd:__init(owner) super()
     self.home_tools={}
     for id,key in pairs({v9_f="F",v9_r="R"}) do
         local tile=flat:InitStatic(id,self)
-        tile:TextControl():SetText(key)
+        tile:TextControl():SetText("")
         tile:Enable(false)
         tile:Show(false)
         self.home_tools[id]=tile
@@ -205,11 +205,6 @@ function netcoop_login_wnd:__init(owner) super()
         {"next_frame",function() self:NextFrame() end},
         {"next_hint",function() self:NextFrame() end},
         {"go_hint",function() self.flat_actions[self.flat_index]() end},
-        {"language",function()
-            ui_options.lz138_switch()
-            self.opt_dlg=nil
-            self:PositionRoomControls()
-        end}
     }) do
         local tool=flat:Init3tButton(pair[1],self)
         self:Register(tool,"home_"..pair[1])
@@ -264,10 +259,8 @@ function netcoop_login_wnd:__init(owner) super()
     self.flat_title:Show(not self.room_theme)
 	self.account_background = xml:InitStatic("background", self)
     if not self.room_theme then
-        self.account_background:InitTexture(netcoop_menu_theme.background())
-        if netcoop_menu_theme.background() == "ui\\lz_cordon_sky" then
-            self.account_background:SetTextureRect(Frect():set(0, 0, 1672, 941))
-        else self.account_background:SetTextureRect(Frect():set(0, 0, 1920, 1080)) end
+        self.account_background:InitTexture("ui\\lz141_blur")
+        self.account_background:SetTextureRect(Frect():set(0,0,640,360))
     end
 
 	local function cap(path, text)
@@ -421,7 +414,6 @@ function netcoop_login_wnd:Gallery(visible)
     if not visible then return end
     if self.gallery_lang~=tr("enter_zone") then
         self.gallery_lang=tr("enter_zone")
-        self.home_tools.language:TextControl():SetText(ui_options.curr_localization()=="rus" and "RU / EN" or "EN / RU")
         self.home_tools.go_hint:TextControl():SetText(tr("v9_choose"))
         self.home_tools.next_hint:TextControl():SetText(tr("v9_frame"))
     end
@@ -476,16 +468,18 @@ function netcoop_login_wnd:PositionRoomControls()
         local lang=ui_options.curr_localization()=="rus" and "ru" or "en"
         if lang~=self.word_lang then
             self.word_lang=lang
-            for i,word in ipairs(self.words) do word:InitTexture("ui\\lz141_"..lang..i) end
+            for i,word in ipairs(self.words) do word:InitTexture("ui\\lz_field_menu_"..lang..i) end
             self.flat_drawn=nil
         end
-        self.flat_focus:Show(true)
+        local focused=self.flat_keys or self.flat_hover~=nil
+        self.flat_focus:Show(focused)
+        if self.field_focus~=focused then self.flat_drawn=nil;self.field_focus=focused end
         if self.flat_drawn ~= self.flat_index or self.oldhover ~= self.flat_hover then
             self.oldhover = self.flat_hover
             self.flat_drawn = self.flat_index
             self.flat_focus:SetWndPos(self.flat_buttons[self.flat_index]:GetWndPos())
             for i, label in ipairs(self.flat_labels) do
-                self.words[i]:SetTextureColor(i==self.flat_index and GetARGB(255,17,17,15) or GetARGB(255,242,239,229))
+                self.words[i]:SetTextureColor(focused and i==self.flat_index and GetARGB(255,17,17,15) or GetARGB(255,242,239,229))
                 label:TextControl():SetTextColor(i == self.flat_hover and GetARGB(255,17,17,15) or (self.flat_keys and i == self.flat_index and GetARGB(255,230,177,106) or GetARGB(255,243,240,234)))
             end
         end
@@ -765,6 +759,51 @@ end
 
 local BASE_MODEL = "actors\\stalker_neutral\\stalker_neutral_1.ogf"
 local function preview_cache_path(login, addr) return character_cache_path(login, addr) .. ".preview" end
+local function status_file()
+    local login,addr=read_last()
+    if login and addr then return character_cache_path(login,addr)..".field" end
+end
+local function read_field()
+    local path=status_file()
+    local file=path and io.open(path,"r")
+    local data={}
+    if file then
+        for line in file:lines() do data[#data+1]=line end
+        file:close()
+    end
+    return data
+end
+local last_sample
+function sample_field()
+    local now=time_global()
+    if not last_sample or now<last_sample then last_sample=now;return end
+    if now-last_sample<10000 then return end
+    local dt=math.min(now-last_sample,10000)
+    last_sample=now
+    local actor=db.actor
+    if not actor or not actor:alive() or device():is_paused() then return end
+    local path=status_file()
+    if not path then return end
+    local data=read_field()
+    local function safe(fn)
+        local ok,value=pcall(fn)
+        if ok and value~=nil then return tostring(value) end
+        return "-"
+    end
+    local icon=safe(function()
+        local suit=actor:item_in_slot(7)
+        local ini=system_ini()
+        if suit and ini:line_exist(suit:section(),"character_portrait") then
+            return ini:r_string(suit:section(),"character_portrait")
+        end
+        return actor:character_icon()
+    end)
+    local values={tostring((tonumber(data[1]) or 0)+dt),safe(function() return actor:rank() end),
+        safe(function() return actor:reputation() end),safe(function() return actor:money() end),
+        safe(function() return level.name() end),icon}
+    local file=io.open(path,"w")
+    if file then file:write(table.concat(values,"\n"));file:close() end
+end
 function cache_previews(data)
     local login, addr = read_last()
     if not login or not addr then return end
@@ -821,6 +860,16 @@ function netcoop_login_wnd:ShowCharacters()
         local function button(path, text, handler)
             local b = xml:Init3tButton(path, self.details_panel); b:TextControl():SetText(text)
             self:Register(b, "char_" .. path); self:Bind("char_" .. path, handler, path == "back"); return b
+        end
+        self.field_pages={}
+        self.field_stats={}
+        self.field_mark=xml:InitStatic("field_mark",self.details_panel)
+        self.field_mark:Enable(false)
+        for i=1,4 do
+            local page=i
+            self.field_pages[i]=button("field_page"..i,"",function() self:DossierPage(page) end)
+            self.field_stats[i]=caption("field_stat"..i)
+            if i==4 then for j=5,6 do self.field_stats[j]=caption("field_stat"..j) end end
         end
         self.v9_less=button("v9_less","<",function() self:InventoryPage(-1) end)
         self.v9_more=button("v9_more",">",function() self:InventoryPage(1) end)
@@ -935,7 +984,40 @@ function netcoop_login_wnd:RefreshDossier()
         if #name>34 then name=string.sub(name,1,31).."..." end
         self.v9_list[#self.v9_list+1]={name=name,count="x"..counts[sec]}
     end
+    self:DossierPage(1)
+end
+
+function netcoop_login_wnd:DossierPage(index)
+    local ru=ui_options.curr_localization()=="rus"
+    local tabs=ru and {"\207\229\240\241\238\237\224\230","\200\237\226\229\237\242\224\240\252","\200\241\242\238\240\232\255","\207\238\247\242\224 \232 \226\245\238\228"} or {"Character","Inventory","History","Email and login"}
+    for i,button in ipairs(self.field_pages) do button:TextControl():SetText(tabs[i]) end
+    self.field_mark:SetWndPos(vector2():set(262+(index-1)*170,50))
+    self.v9_inventory:TextControl():SetText(index==2 and tr("v9_inventory") or tabs[index])
+    self.character_description:Show(index==3)
+    for _,field in ipairs({self.account_caption,self.v9_mail,self.v9_id}) do field:Show(index==4) end
     self:InventoryPage(0)
+    for i,item in ipairs(self.v9_items) do
+        item:Show(index==2)
+        self.item_counts[i]:Show(index==2)
+    end
+    self.v9_page:Show(index==2)
+    if index~=2 then self.v9_less:Show(false); self.v9_more:Show(false) end
+    local data=read_field()
+    local minutes=math.floor((tonumber(data[1]) or 0)/60000)
+    local duration=data[1] and string.format("%02d:%02d",math.floor(minutes/60),minutes%60) or "-"
+    local location=data[5] or "-"
+    if location~="-" then location=game.translate_string(location) end
+    local icon=data[6]
+    if not icon or not icon:match("^ui_[%w_]+$") then icon="ui_d_neutral_1" end
+    self.character_badge:InitTexture(icon)
+    local stats={duration,data[2] or "-",data[3] or "-",data[4] or "-",location,tostring(#self.v9_list)}
+    local labels=ru and {"\194 \232\227\240\229 (\247:\236\232\237)","\208\224\237\227","\208\229\239\243\242\224\246\232\255","\193\224\235\224\237\241, \240\243\225.","\203\238\234\224\246\232\255","\194\232\228\238\226 \239\240\229\228\236\229\242\238\226"}
+        or {"Playtime (h:mm)","Rank","Reputation","Balance, RUB","Location","Item types"}
+    for i,field in ipairs(self.field_stats) do
+        field:Show(index==1)
+        field:TextControl():SetText(labels[i].."     "..stats[i])
+    end
+    self.room_back:TextControl():SetText(tr("back"))
 end
 function netcoop_login_wnd:CharacterLimit() return 1 end
 function netcoop_login_wnd:ChangeSlot(delta)
@@ -1363,7 +1445,7 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
 	if keyboard_action == ui_events.WINDOW_KEY_PRESSED then
 		if self.server_browser and self.server_browser.shown then
 			if dik == DIK_keys.DIK_ESCAPE then
-				self.server_browser:Hide()
+				play_click();self.server_browser:Hide()
 				return true
 			end
 			return CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
@@ -1372,7 +1454,7 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
             if dik == DIK_keys.DIK_R then play_click();self:NextFrame();return true end
             if dik == DIK_keys.DIK_UP or dik == DIK_keys.DIK_DOWN then
                 local delta = dik == DIK_keys.DIK_UP and -1 or 1
-                self.flat_hover, self.flat_keys = nil, true
+                play_click();self.flat_hover, self.flat_keys = nil, true
                 self.flat_index = (self.flat_index-1+delta) % #self.flat_actions + 1
                 self:PositionRoomControls()
                 return true
@@ -1383,7 +1465,7 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
         end
         local room = self.room_theme and self.mode == "characters" and not self.room_view
 		if self.mode == "account" and cloud_enabled() then
-			if dik == DIK_keys.DIK_TAB then self:FocusNextField(); return true end
+			if dik == DIK_keys.DIK_TAB then play_click();self:FocusNextField(); return true end
 			if dik == DIK_keys.MOUSE_1 then self:TrackFieldClick() end
 		end
 		if self.mode == "characters" and self.room_view == "door" and dik == DIK_keys.MOUSE_1 and (self.hovered or -1) == 4 then
@@ -1410,12 +1492,12 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
 		end
 		if dik == DIK_keys.DIK_ESCAPE then
 			printf("[Lost Zone][menu] key Esc")
-			guard("key Esc", self.OnBack)(self)
+			play_click();guard("key Esc", self.OnBack)(self)
 			return true
 		elseif dik == DIK_keys.DIK_RETURN or dik == DIK_keys.DIK_NUMPADENTER then
 			if self:Busy() then return true end
 			printf("[Lost Zone][menu] key Enter")
-			guard("key Enter", function()
+			play_click();guard("key Enter", function()
 				if self.mode == "characters" then
 					if not self.room_theme and not self.room_view then self:ShowCharacterView()
                     elseif self.server_panel:IsShown() then self:SelectCharacter(self.slot)

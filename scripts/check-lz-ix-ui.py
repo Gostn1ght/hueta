@@ -67,7 +67,7 @@ local right=0
 for i,b in ipairs(wnd.section_buttons) do
  assert(b.pos.x>=right)
  right=b.pos.x+b.size.x
- assert(right<=748)
+ assert(right<=784)
  wnd.nav["b"..i]()
  assert(wnd.selected==i and not b.enabled)
  for k,page in pairs(wnd.pages) do assert(page.visible==(i==k)) end

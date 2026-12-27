@@ -67,10 +67,13 @@
 	<tab x="132" y="23" width="550" height="27">
 		<button x="0" y="0" width="91" height="27" id="eptTasks" frame_mode="0">
 			<text align="c" vert_align="c" x="0" y="0" font="letterica16">lz_ix_map</text>
-            <texture>ui_inGame2_pda_button</texture>
+            <texture_e>ui\lz_ix_idle</texture_e>
+            <texture_t>ui\lz_ix_down</texture_t>
+            <texture_h>ui\lz_ix_hover</texture_h>
+            <sound_t>ui\lz138_click</sound_t>
 			<text_color>
-				<t r="178" g="212" b="225"/>
-				<d r="178" g="212" b="225"/>
+				<t r="248" g="223" b="173"/>
+				<d r="248" g="223" b="173"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
@@ -78,10 +81,13 @@
 
 		<button x="91" y="0" width="91" height="27" id="eptRanking" frame_mode="0">
 			<text align="c" vert_align="c" x="0" y="0" font="letterica16">lz_ix_summary</text>
-            <texture>ui_inGame2_pda_button</texture>
+            <texture_e>ui\lz_ix_idle</texture_e>
+            <texture_t>ui\lz_ix_down</texture_t>
+            <texture_h>ui\lz_ix_hover</texture_h>
+            <sound_t>ui\lz138_click</sound_t>
 			<text_color>
-				<t r="178" g="212" b="225"/>
-				<d r="178" g="212" b="225"/>
+				<t r="248" g="223" b="173"/>
+				<d r="248" g="223" b="173"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
@@ -89,10 +95,13 @@
 
 		<button x="182" y="0" width="91" height="27" id="eptRelations" frame_mode="0">
 			<text align="c" vert_align="c" x="0" y="0" font="letterica16">pda_btn_relations</text>
-            <texture>ui_inGame2_pda_button</texture>
+            <texture_e>ui\lz_ix_idle</texture_e>
+            <texture_t>ui\lz_ix_down</texture_t>
+            <texture_h>ui\lz_ix_hover</texture_h>
+            <sound_t>ui\lz138_click</sound_t>
 			<text_color>
-				<t r="178" g="212" b="225"/>
-				<d r="178" g="212" b="225"/>
+				<t r="248" g="223" b="173"/>
+				<d r="248" g="223" b="173"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
@@ -100,10 +109,13 @@
 
 		<button x="273" y="0" width="91" height="27" id="eptEncyclopedia" frame_mode="0">
 			<text align="c" vert_align="c" x="0" y="0" font="letterica16">pda_btn_encyclopedia</text>
-			<texture>ui_inGame2_pda_button</texture>
+			<texture_e>ui\lz_ix_idle</texture_e>
+            <texture_t>ui\lz_ix_down</texture_t>
+            <texture_h>ui\lz_ix_hover</texture_h>
+            <sound_t>ui\lz138_click</sound_t>
 			<text_color>
-				<t r="178" g="212" b="225"/>
-				<d r="178" g="212" b="225"/>
+				<t r="248" g="223" b="173"/>
+				<d r="248" g="223" b="173"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
@@ -111,10 +123,13 @@
 
 		<button x="364" y="0" width="91" height="27" id="eptLogs" frame_mode="0">
 			<text align="c" vert_align="c" x="0" y="0" font="letterica16">lz_ix_log</text>
-            <texture>ui_inGame2_pda_button</texture>
+            <texture_e>ui\lz_ix_idle</texture_e>
+            <texture_t>ui\lz_ix_down</texture_t>
+            <texture_h>ui\lz_ix_hover</texture_h>
+            <sound_t>ui\lz138_click</sound_t>
 			<text_color>
-				<t r="178" g="212" b="225"/>
-				<d r="178" g="212" b="225"/>
+				<t r="248" g="223" b="173"/>
+				<d r="248" g="223" b="173"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
@@ -122,10 +137,13 @@
 
 		<button x="455" y="0" width="91" height="27" id="eptNetwork" frame_mode="0">
 			<text align="c" vert_align="c" x="0" y="0" font="letterica16">lz_ix_net</text>
-            <texture>ui_inGame2_pda_button</texture>
+            <texture_e>ui\lz_ix_idle</texture_e>
+            <texture_t>ui\lz_ix_down</texture_t>
+            <texture_h>ui\lz_ix_hover</texture_h>
+            <sound_t>ui\lz138_click</sound_t>
 			<text_color>
-				<t r="178" g="212" b="225"/>
-				<d r="178" g="212" b="225"/>
+				<t r="248" g="223" b="173"/>
+				<d r="248" g="223" b="173"/>
 				<e r="195" g="200" b="205"/>
 				<h r="255" g="255" b="255"/>
 			</text_color>
