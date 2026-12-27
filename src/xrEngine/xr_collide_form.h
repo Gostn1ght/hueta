@@ -152,6 +152,7 @@ public:
 	DEFINE_VECTOR(SElement, ElementVec, ElementVecIt);
 private:
 	u64 vis_mask;
+	IRenderVisual* cached_visual = nullptr;
 	ElementVec elements;
 
 	u32 dwFrame; // The model itself

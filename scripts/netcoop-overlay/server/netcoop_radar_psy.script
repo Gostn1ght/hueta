@@ -183,20 +183,13 @@ function command_radar_switch(actor, args, is_admin)
 	end
 
 	if radar_active then
-		-- Turning OFF requires NO key.
 		persist_cluster_state(false, actor:character_name())
 		if news_manager and news_manager.send_tip then
 			pcall(news_manager.send_tip, actor, game.translate_string("st_lz_radar_turned_off"), nil, "ecolog", 8000)
 		end
 		return "* Brain Scorcher antennas turned OFF across all locations"
 	else
-		-- Turning ON requires the admin-spawnable Radar access key.
-		if not actor:object(ADMIN_KEY_SEC) then
-			if news_manager and news_manager.send_tip then
-				pcall(news_manager.send_tip, actor, game.translate_string("st_lz_radar_need_key"), nil, "ecolog", 6000)
-			end
-			return "! radar access key (lz_radar_admin_key) required to re-enable antennas"
-		end
+		-- Any player who reaches the X-19 console can turn the antennas back ON (no key required).
 		persist_cluster_state(true, actor:character_name())
 		if news_manager and news_manager.send_tip then
 			pcall(news_manager.send_tip, actor, game.translate_string("st_lz_radar_turned_on"), nil, "monolith", 8000)

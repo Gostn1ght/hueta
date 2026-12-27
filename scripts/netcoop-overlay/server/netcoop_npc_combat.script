@@ -69,6 +69,24 @@ local function alert_witnesses(victim, attacker, is_kill)
 	local aid = attacker:id()
 	if not is_mp_player_id(aid, pset) then return end
 
+	-- If the victim was already an enemy of this player (hostile faction or attacker),
+	-- do NOT penalize community goodwill or turn neutral camp witnesses hostile.
+	local was_enemy = false
+	if victim.relation then
+		local ok_r, rel = pcall(victim.relation, victim, attacker)
+		if ok_r and rel == game_object.enemy then was_enemy = true end
+	end
+	if was_enemy then
+		if victim:alive() then
+			local direct = {}
+			make_hostile_and_alert(victim, attacker, direct)
+			if #direct > 0 and netcoop_send_to_actor then
+				pcall(netcoop_send_to_actor, aid, "rel_enemy", table.concat(direct, ","))
+			end
+		end
+		return
+	end
+
 	local v_fac = victim.character_community and victim:character_community() or nil
 	local now = time_global()
 	local cd_key = tostring(aid) .. ":" .. tostring(v_fac or "")

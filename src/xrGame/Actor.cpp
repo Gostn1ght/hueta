@@ -2228,14 +2228,18 @@ void CActor::shedule_Update(u32 DT)
 		m_pVehicleWeLookingAt = smart_cast<CHolderCustom*>(game_object);
 		CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);
 
-		if (m_pUsableObject && m_pUsableObject->tip_text())
+		const bool hostile_alive_npc = m_pPersonWeLookingAt && pEntityAlive && pEntityAlive->g_Alive() && pEntityAlive->is_relation_enemy(this);
+		if (hostile_alive_npc)
+		{
+			// Never show talk/use prompt for living hostile NPCs.
+		}
+		else if (m_pUsableObject && m_pUsableObject->tip_text())
 		{
 			m_sDefaultObjAction = CStringTable().translate(m_pUsableObject->tip_text());
 		}
 		else
 		{
-			if (m_pPersonWeLookingAt && pEntityAlive && pEntityAlive->g_Alive() && m_pPersonWeLookingAt->IsTalkEnabled() &&
-				!pEntityAlive->is_relation_enemy(this))
+			if (m_pPersonWeLookingAt && pEntityAlive && pEntityAlive->g_Alive() && m_pPersonWeLookingAt->IsTalkEnabled())
 			{
 				m_sDefaultObjAction = m_sCharacterUseAction;
 			}

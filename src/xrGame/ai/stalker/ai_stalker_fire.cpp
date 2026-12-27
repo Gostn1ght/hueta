@@ -231,13 +231,19 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 				if (const CEntityAlive* enemy = memory().enemy().selected())
 				{
 					const float edist = P.distance_to(enemy->Position());
-					if (edist < 2.5f)
-						forward_offset = _max(0.05f, _min(.5f, (edist - .6f) * .25f));
+					if (edist < 1.8f)
+						forward_offset = 0.f;
+					else if (edist < 3.0f)
+						forward_offset = _min(.5f, (edist - 1.8f) * .4f);
 				}
-				P.mad(D, forward_offset);
-				P.y += .50f;
+				if (forward_offset > 0.f)
+					P.mad(D, forward_offset);
+				P.y += .45f;
 				VERIFY(!fis_zero(D.square_magnitude()));
 			}
+
+			if (sniper_fire_mode())
+				D.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
 
 			if (g_dedicated_server)
 			{
@@ -247,7 +253,7 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 					Fvector target_pt;
 					enemy->Center(target_pt);
 					const float edist = P.distance_to(target_pt);
-					if (edist > 0.1f && edist <= 6.f && (edist <= 3.5f || memory().visual().visible_now(enemy)))
+					if (edist > 0.05f && edist <= 8.f && (edist <= 4.5f || memory().visual().visible_now(enemy)))
 					{
 						Fvector to_enemy;
 						to_enemy.sub(target_pt, P);
@@ -259,9 +265,6 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 					}
 				}
 			}
-
-			if (sniper_fire_mode())
-				D.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
 
 			return;
 		}
@@ -279,6 +282,27 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 
 			if (sniper_fire_mode())
 				D.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
+
+			if (g_dedicated_server)
+			{
+				const CEntityAlive* enemy = memory().enemy().selected();
+				if (enemy && enemy->g_Alive())
+				{
+					Fvector target_pt;
+					enemy->Center(target_pt);
+					const float edist = P.distance_to(target_pt);
+					if (edist > 0.05f && edist <= 8.f && (edist <= 4.5f || memory().visual().visible_now(enemy)))
+					{
+						Fvector to_enemy;
+						to_enemy.sub(target_pt, P);
+						if (!fis_zero(to_enemy.square_magnitude()))
+						{
+							to_enemy.normalize();
+							D = weapon_shot_effector().IsActive() ? weapon_shot_effector_direction(to_enemy) : to_enemy;
+						}
+					}
+				}
+			}
 
 			return;
 		}

@@ -826,7 +826,9 @@ BOOL CBulletManager::firetrace_callback(collide::rq_result& result, LPVOID param
 	if (fis_zero(bullet.speed))
 		return (FALSE);
 
-	if (fis_zero(data.collide_time))
+	// At point-blank range, parabolic collide_time can underflow to 0.0f when a bullet
+	// touches a target's bone OBB immediately; never drop hits on another dynamic object.
+	if (fis_zero(data.collide_time) && (!result.O || result.O->ID() == bullet.parent_id))
 		return (TRUE);
 
 	//статический объект

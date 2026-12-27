@@ -150,6 +150,42 @@ local function on_before_hit(s_hit, bone_id, flags)
 	end
 end
 
+local switch_prompt_shown = false
+
+local function update_x19_switch_prompt()
+	if not (db.actor and db.actor:alive() and level and level.name and level.name() == "l10u_bunker") then
+		if switch_prompt_shown and get_hud then
+			local hud = get_hud()
+			if hud and hud:GetCustomStatic("main_task") then
+				-- leave untouched if owned elsewhere
+			end
+			switch_prompt_shown = false
+		end
+		return
+	end
+	local target = level.get_target_obj and level.get_target_obj() or nil
+	local console_pos = vector():set(6.5, -9.2, 16.5)
+	local near = db.actor:position():distance_to(console_pos) <= 3.2
+	local sw = nil
+	if target then
+		local nm = string.lower(tostring(target:name() or ""))
+		if string.find(nm, "primary_switcher", 1, true) or string.find(nm, "bun_switcher", 1, true) or string.find(nm, "radar_switch", 1, true) then
+			sw = target
+			near = true
+		end
+	end
+	if sw and sw.set_tip_text then
+		pcall(sw.set_tip_text, sw, radar_active and "st_lz_radar_switch_off" or "st_lz_radar_switch_on")
+	end
+	if near and not switch_prompt_shown and actor_menu and actor_menu.set_msg then
+		local tip = game and game.translate_string and game.translate_string(radar_active and "st_lz_radar_switch_off" or "st_lz_radar_switch_on") or "[F] Brain Scorcher"
+		pcall(actor_menu.set_msg, 1, tip, 2)
+		switch_prompt_shown = true
+	elseif not near then
+		switch_prompt_shown = false
+	end
+end
+
 local function on_key_press(key)
 	if not (db.actor and db.actor:alive()) then return end
 	if not (level and level.name and level.name() == "l10u_bunker") then return end
@@ -159,10 +195,12 @@ local function on_key_press(key)
 
 	local target = level.get_target_obj and level.get_target_obj() or nil
 	local near_console = false
+	local sw_obj = nil
 	if target then
 		local nm = string.lower(tostring(target:name() or ""))
 		if string.find(nm, "primary_switcher", 1, true) or string.find(nm, "bun_switcher", 1, true) or string.find(nm, "radar_switch", 1, true) then
 			near_console = true
+			sw_obj = target
 		end
 	end
 	if not near_console then
@@ -173,6 +211,14 @@ local function on_key_press(key)
 	end
 	if near_console and netcoop_command then
 		last_use_tg = tg
+		switch_prompt_shown = false
+		if sound_object then
+			local ok, s = pcall(sound_object, "device\\metal_small_close_start")
+			if ok and s then pcall(s.play, s, db.actor, 0, sound_object.s2d) end
+		end
+		if sw_obj and sw_obj.play_cycle then
+			pcall(sw_obj.play_cycle, sw_obj, radar_active and "off" or "on", true)
+		end
 		netcoop_command("radar_switch")
 	end
 end
@@ -182,6 +228,7 @@ function on_game_start()
 	RegisterScriptCallback("actor_on_first_update", hook_sakharov_dialogs)
 	RegisterScriptCallback("actor_on_before_hit", on_before_hit)
 	RegisterScriptCallback("actor_on_update", update_psy_fx)
+	RegisterScriptCallback("actor_on_update", update_x19_switch_prompt)
 	RegisterScriptCallback("actor_on_net_destroy", stop_psy_fx)
 	RegisterScriptCallback("on_key_press", on_key_press)
 end

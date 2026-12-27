@@ -309,6 +309,28 @@ function install()
 				return orig_alife_create(sec, pos, lid, gid, id, state)
 			end
 		end
+		local orig_alife_create_item = rawget(_G, "alife_create_item")
+		if type(orig_alife_create_item) == "function" then
+			_G.alife_create_item = function(section, obj, t)
+				local sim = alife and alife()
+				if type(section) == "string" and obj and type(obj) == "userdata"
+					and type(obj.id) ~= "function" and obj.id == 65535 and obj.world_id
+					and sim and sim.create_with_parent_world_id then
+					local pwid = obj:world_id()
+					if pwid and pwid ~= "" then
+						local se = sim:create_with_parent_world_id(section, obj.position, obj.m_level_vertex_id, obj.m_game_vertex_id, pwid)
+						if se and type(t) == "table" and t.cond and utils_stpk and utils_stpk.get_item_data and utils_stpk.set_item_data then
+							pcall(function()
+								local d = utils_stpk.get_item_data(se)
+								if d then d.condition = t.cond; utils_stpk.set_item_data(d, se) end
+							end)
+						end
+						return se
+					end
+				end
+				return orig_alife_create_item(section, obj, t)
+			end
+		end
 		_G.alife_first_update = function()
 			local sim = alife and alife()
 			if sim and sim.object_count then
@@ -320,6 +342,12 @@ function install()
 			return obj_id and alife_object(obj_id) or nil
 		end
 		_G.get_story_object = function(story_id)
+			-- Dedicated server: xr_meet and logic scripts ask for get_story_object("actor")
+			-- to look at the player. Return the bound live player (db.actor) instead of the
+			-- hidden anchor Actor ID 0 at map origin!
+			if story_id == "actor" and db and db.actor then
+				return db.actor
+			end
 			local obj_id = story_objects and story_objects.object_id_by_story_id and story_objects.object_id_by_story_id[story_id]
 			if not obj_id then return nil end
 			if type(obj_id) == "number" then
@@ -443,6 +471,21 @@ function install()
 			if type(orig_get_mcm) == "function" then return orig_get_mcm(key) end
 			return 0
 		end
+	end
+
+	-- Disable SP grok_killing_friends_reduces_goodwill on dedicated server: it hardcodes
+	-- draftsman:id() == 0 so self-defense is never recorded and killing attackers deducts -300 rep.
+	if grok_killing_friends_reduces_goodwill then
+		if UnregisterScriptCallback then
+			if grok_killing_friends_reduces_goodwill.npc_on_before_hit then
+				pcall(UnregisterScriptCallback, "npc_on_before_hit", grok_killing_friends_reduces_goodwill.npc_on_before_hit)
+			end
+			if grok_killing_friends_reduces_goodwill.npc_on_death_callback then
+				pcall(UnregisterScriptCallback, "npc_on_death_callback", grok_killing_friends_reduces_goodwill.npc_on_death_callback)
+			end
+		end
+		grok_killing_friends_reduces_goodwill.npc_on_before_hit = function() end
+		grok_killing_friends_reduces_goodwill.npc_on_death_callback = function() end
 	end
 
 	printf("[Lost Zone] dedicated server compatibility layer installed")
@@ -1290,6 +1333,8 @@ end
 
 local function alert_camp_witnesses(victim, attacker)
 	if not victim or not attacker or attacker:clsid() ~= clsid.script_actor then return end
+	-- Never turn peaceful/neutral camp witnesses hostile when the player fights an existing enemy.
+	if victim.relation and victim:relation(attacker) == game_object.enemy then return end
 	local community = victim:character_community()
 	local vpos = victim:position()
 	local vid = victim:id()

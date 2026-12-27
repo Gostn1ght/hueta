@@ -931,8 +931,12 @@ void server_on_item_action(xrServer* server, xrClientData* CL, NET_Packet& P)
 			!(smart_cast<CInventoryBox*>(object) && box_anchor_within_reach(item, actor->Position()))) failure = "too far away";
 		else if (!strncmp(action, "mrepair ", 8) || !strncmp(action, "mupgrade ", 9))
 		{
+			// Anomaly/GAMMA comments out <mechanic_mode>1</mechanic_mode> on all named technicians
+			// (Furgon/Xenotech, Azot, Cardan, Mangun, etc.); Lua netcoop_workshop.mechanic validates
+			// inventory_upgrades.can_upgrade_item and service_role(npc) == "mechanic".
 			const auto* mechanic = smart_cast<CInventoryOwner*>(object);
-			if (!mechanic || !mechanic->SpecificCharacter().upgrade_mechanic())
+			const auto* alive_npc = smart_cast<CEntityAlive*>(object);
+			if (!mechanic || !alive_npc || !alive_npc->g_Alive())
 				failure = "this is not a mechanic";
 		}
 	}

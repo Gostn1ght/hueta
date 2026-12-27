@@ -133,9 +133,10 @@ void CCF_Skeleton::BuildState()
 	K->CalculateBones();
 	const Fmatrix& L2W = owner->XFORM();
 
-	if (vis_mask != K->LL_GetBonesVisible())
+	if (vis_mask != K->LL_GetBonesVisible() || cached_visual != pVisual)
 	{
 		vis_mask = K->LL_GetBonesVisible();
+		cached_visual = pVisual;
 		elements.clear_not_free();
 		bv_box.set(pVisual->getVisData().box);
 		bv_box.getsphere(bv_sphere.P, bv_sphere.R);

@@ -2088,6 +2088,12 @@ function disable_client_item_mutators()
 		item_weapon.ammo_aggregation = function() end
 		item_weapon.ammo_aggregation_full = function() end
 	end
+	-- Reputation is server-authoritative; suppress SP client game_statistics reputation alerts
+	-- (prevents false "Репутация ухудшилась" during technician dialogues or mutant/enemy kills).
+	if game_statistics then
+		game_statistics.check_for_reputation_change = function() end
+		game_statistics.increment_reputation = function() end
+	end
 end
 
 function on_game_start()

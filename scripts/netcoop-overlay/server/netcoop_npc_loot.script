@@ -68,7 +68,9 @@ local function on_get(npc, corpse, item, lootable)
 	CreateTimeEvent("netcoop_npc_loot", tostring(id), 0, settle, id)
 end
 
--- "not near the actor": within the option's distance of any living player
+-- "not near the actor": within the option's distance of any living player.
+-- Cap gather interruption radius so a player standing nearby watching does not
+-- perpetually abort an NPC's pickup_crouch animation.
 function near_player(obj)
 	local dist = tonumber(ui_options and ui_options.get("gameplay/general/npc_loot_distance"))
 	if not (dist and dist > 0 and obj) then return false end
@@ -76,6 +78,16 @@ function near_player(obj)
 	for id in string.gmatch(netcoop_players and netcoop_players() or "", "%d+") do
 		local p = level.object_by_id(tonumber(id))
 		if p and p:alive() and p:position():distance_to(pos) < dist then return true end
+	end
+	return false
+end
+
+local function near_player_gather(obj)
+	if not obj then return false end
+	local pos = obj:position()
+	for id in string.gmatch(netcoop_players and netcoop_players() or "", "%d+") do
+		local p = level.object_by_id(tonumber(id))
+		if p and p:alive() and p:position():distance_to(pos) < 1.5 then return true end
 	end
 	return false
 end
@@ -245,6 +257,35 @@ function hook_gather(m)
 		flush(create)
 		return release(se, ...)
 	end
+	if type(m.gather_item) == "function" then
+		local orig_gather = m.gather_item
+		m.gather_item = function(npc)
+			if not npc then return end
+			local st = db.storage[npc:id()]
+			local gi = st and st.gather_items
+			local prev_actor = db.actor
+			if not prev_actor then db.actor = npc end
+			local ok, err = pcall(orig_gather, npc)
+			if not prev_actor then db.actor = nil end
+			if not ok then
+				printf("[Lost Zone][loot] gather_item error: %s", tostring(err))
+			end
+			-- Always clear selected_id after an attempt so the NPC never stays stuck in pickup_crouch.
+			if gi and gi.selected_id then
+				local itm = level.object_by_id(gi.selected_id)
+				if not itm or itm:parent() then
+					gi.selected_id = nil
+				end
+			end
+		end
+		local animations = state_mgr_animation_list and state_mgr_animation_list.animations
+		local anim = animations and animations["pickup_crouch"]
+		for _, sequence in pairs(anim and anim.into or {}) do
+			for _, command in ipairs(sequence) do
+				if type(command) == "table" and command.f == orig_gather then command.f = m.gather_item end
+			end
+		end
+	end
 end
 
 function on_game_start()
@@ -252,7 +293,7 @@ function on_game_start()
 	RegisterScriptCallback("npc_on_get_all_from_corpse", on_get)
 	hook_corpses(xr_corpse_detection)
 	if xr_gather_items then
-		xr_gather_items.near_actor = near_player
+		xr_gather_items.near_actor = near_player_gather
 		hook_gather(xr_gather_items)
 	end
 end

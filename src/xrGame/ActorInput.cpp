@@ -652,7 +652,8 @@ void CActor::ActorUse()
 
 			if (pEntityAliveWeLookingAt->g_Alive())
 			{
-				TryToTalk();
+				if (!pEntityAliveWeLookingAt->is_relation_enemy(this))
+					TryToTalk();
 			}
 			else if (!bCaptured)
 			{

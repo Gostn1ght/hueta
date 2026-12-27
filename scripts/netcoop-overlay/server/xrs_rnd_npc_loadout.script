@@ -142,8 +142,11 @@ function on_creation(se_npc)
 		return
 	end
 	
-	-- Get NPC info
-	local squad = se_npc.group_id and se_npc.group_id ~= 65535 and alife_object(se_npc.group_id)
+	-- Get NPC info (support Stage B 64-bit offline world_id group lookup)
+	local gkey = se_group_key and se_group_key(se_npc)
+		or (se_npc.group_id and se_npc.group_id ~= 65535 and se_npc.group_id)
+		or nil
+	local squad = gkey and alife_object(gkey)
 	local player_id = squad and squad.player_id
 	local squad_name = squad and squad:section_name() or "na"
 	local comm = se_npc:community()
