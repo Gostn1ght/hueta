@@ -694,6 +694,8 @@ bool CRender::NetcoopPhotoRequest(LPCSTR path, u32 width, u32 height)
 	return true;
 }
 
+void NetcoopPhotoFlush();
+
 void CRender::NetcoopPhotoFlushNow()
 {
 	NetcoopPhotoFlush();
