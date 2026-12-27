@@ -59,8 +59,8 @@ struct MapWnd{void ViewActor(){}};
 struct TaskWnd:CUIWindow{MapWnd m;bool IsShown()const{return false;}void ShowMapLegend(bool){}void ShowMapTools(){}bool ToggleMapTools(){return false;}void Switch_ShowMapLegend(){}MapWnd* GetMapWnd(){return &m;}void FocusPdaTask(){}void TogglePdaTasks(){}};
 struct Edit:CUIWindow {std::vector<int> keys;bool OnKeyboardAction(int key,EUIMessages e)override{keys.push_back(key);return e!=WINDOW_KEY_OTHER;}};
 struct CPda{int actions=0;bool Action(EGameActions,int){++actions;return true;}} item;
-CPda* active=&item;
-struct Inventory{CPda* ActiveItem(){return active;}} inventory;
+CPda* active_item=&item;
+struct Inventory{CPda* ActiveItem(){return active_item;}} inventory;
 struct ActorType{Inventory& inventory(){return ::inventory;}} actor;
 ActorType* Actor(){return &actor;}
 template<class T,class V>T smart_cast(V* p){return static_cast<T>(p);}
@@ -74,7 +74,7 @@ int main(){
  assert(edit.keys.size()==12 && item.actions==0 && p.shown);
  p.shown=false;assert(!p.OnKeyboardAction(30,WINDOW_KEY_PRESSED)&&edit.keys.size()==12);
  p.shown=true;p.m_pKeyboardCapturer=nullptr;assert(p.OnKeyboardAction(3,WINDOW_KEY_PRESSED)&&item.actions==1);
- active=nullptr;assert(!p.OnKeyboardAction(30,WINDOW_KEY_RELEASED));
+ active_item=nullptr;assert(!p.OnKeyboardAction(30,WINDOW_KEY_RELEASED));
  psActorFlags.three=false;assert(p.OnKeyboardAction(1,WINDOW_KEY_PRESSED)&&!p.shown);
  p.shown=true;assert(!p.OnKeyboardAction(2,WINDOW_KEY_PRESSED)&&!p.shown);
 }
