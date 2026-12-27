@@ -23,9 +23,19 @@ source=r'''
 #include <cassert>
 #include <cstdio>
 #include <initializer_list>
+#include <string>
 enum EUIMessages {WINDOW_KEY_PRESSED,WINDOW_KEY_RELEASED,WINDOW_KEY_HOLD};
 enum EGameActions {kQUIT,kINVENTORY,kACTIVE_JOBS,kRELOAD,kJUMP,kUSE};
-constexpr int DIK_ESCAPE=1,MOUSE_1=337,MOUSE_8=344,CMD_START=1,CMD_STOP=0,AF_3D_PDA=1;
+constexpr int DIK_ESCAPE=1,DIK_TAB=15,DIK_Q=16,DIK_E=18,DIK_R=19,DIK_F=33,DIK_G=34,DIK_K=37,DIK_L=38,DIK_C=46,DIK_V=47,MOUSE_1=337,MOUSE_8=344,CMD_START=1,CMD_STOP=0,AF_3D_PDA=1;
+struct shared_str{std::string s;shared_str(const char* p=""):s(p?p:""){}bool operator==(const char* p)const{return s==(p?p:"");}bool operator!=(const char* p)const{return !(*this==p);}};
+namespace luabind{template<class T>struct functor{bool operator()(int)const{return false;}};}
+struct ScriptEngine{template<class T>bool functor(const char*,T&)const{return false;}};
+struct AI{ScriptEngine se;ScriptEngine& script_engine(){return se;}} ai_stub;
+AI& ai(){return ai_stub;}
+struct CUITabButton{bool IsEnabled()const{return true;}};
+struct TabCtrl{bool IsShown()const{return false;}bool IsEnabled()const{return false;}shared_str GetActiveId()const{return "";}CUITabButton* GetButtonById(const shared_str&)const{return nullptr;}void SetActiveTab(const shared_str&){}};
+struct MapWnd{void ViewActor(){}};
+struct TaskWnd{MapWnd m;bool IsShown()const{return false;}void ShowMapLegend(bool){}void ShowMapTools(){}bool ToggleMapTools(){return false;}void Switch_ShowMapLegend(){}MapWnd* GetMapWnd(){return &m;}void FocusPdaTask(){}void TogglePdaTasks(){}};
 bool pure=true,g_bDisableAllInput=false,ui_present=true,accept=false;
 unsigned raw=0,item=0,press=0,release=0,hold=0,closed=0,cleanup=0;
 bool jump_latched=false,pickup_latched=false;
@@ -42,6 +52,7 @@ struct Flags {bool test(int){return true;}} psActorFlags;
 struct Base {bool OnKeyboardAction(int,EUIMessages){++raw;return accept;}};
 struct CUIPdaWnd:Base {
  using inherited=Base;bool shown=true,enabled=true,captured=false;
+ TabCtrl* UITabControl=nullptr;TaskWnd* pUITaskWnd=nullptr;TaskWnd* m_pActiveDialog=nullptr;
  bool StopAnyMove();bool m_pKeyboardCapturer=false;bool IsShown(){return shown;}bool IsEnabled(){return enabled;}
  void HideDialog(){++closed;}bool OnKeyboardAction(int,EUIMessages);
 } window,other;
