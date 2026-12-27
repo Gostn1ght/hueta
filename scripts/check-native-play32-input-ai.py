@@ -37,16 +37,26 @@ int main(){
 '''
 pda=r'''
 #include <cassert>
+#include <string>
 #include <vector>
 using u16=unsigned short;
 enum EUIMessages{WINDOW_KEY_PRESSED,WINDOW_KEY_RELEASED,WINDOW_KEY_OTHER};
 enum EGameActions{kQUIT=1,kINVENTORY=2,kACTIVE_JOBS=3,kOTHER=4};
-constexpr int AF_3D_PDA=1,CMD_START=1,CMD_STOP=2,DIK_ESCAPE=1,MOUSE_1=337,MOUSE_8=344;
+constexpr int AF_3D_PDA=1,CMD_START=1,CMD_STOP=2,DIK_ESCAPE=1,DIK_TAB=15,DIK_Q=16,DIK_E=18,DIK_R=19,DIK_F=33,DIK_G=34,DIK_K=37,DIK_L=38,DIK_C=46,DIK_V=47,MOUSE_1=337,MOUSE_8=344;
+struct shared_str{std::string s;shared_str(const char* p=""):s(p?p:""){}bool operator==(const char* p)const{return s==(p?p:"");}bool operator!=(const char* p)const{return !(*this==p);}};
+namespace luabind{template<class T>struct functor{bool operator()(int)const{return false;}};}
+struct ScriptEngine{template<class T>bool functor(const char*,T&)const{return false;}};
+struct AI{ScriptEngine se;ScriptEngine& script_engine(){return se;}} ai_stub;
+AI& ai(){return ai_stub;}
+struct CUITabButton{bool IsEnabled()const{return true;}};
+struct TabCtrl{bool IsShown()const{return false;}bool IsEnabled()const{return false;}shared_str GetActiveId()const{return "";}CUITabButton* GetButtonById(const shared_str&)const{return nullptr;}void SetActiveTab(const shared_str&){}};
 namespace netcoop {bool pure_client(){return false;}}
 struct Flags{bool three=true;bool test(int){return three;}}psActorFlags;
 EGameActions get_binded_action(int key){return key==1?kQUIT:key==2?kINVENTORY:key==3?kACTIVE_JOBS:kOTHER;}
 struct CUIWindow{virtual ~CUIWindow()=default;int calls=0;CUIWindow* m_pKeyboardCapturer=nullptr;
  virtual bool OnKeyboardAction(int key,EUIMessages e){++calls;if(m_pKeyboardCapturer)return m_pKeyboardCapturer->OnKeyboardAction(key,e);return false;}};
+struct MapWnd{void ViewActor(){}};
+struct TaskWnd:CUIWindow{MapWnd m;bool IsShown()const{return false;}void ShowMapLegend(bool){}void ShowMapTools(){}bool ToggleMapTools(){return false;}void Switch_ShowMapLegend(){}MapWnd* GetMapWnd(){return &m;}void FocusPdaTask(){}void TogglePdaTasks(){}};
 struct Edit:CUIWindow {std::vector<int> keys;bool OnKeyboardAction(int key,EUIMessages e)override{keys.push_back(key);return e!=WINDOW_KEY_OTHER;}};
 struct CPda{int actions=0;bool Action(EGameActions,int){++actions;return true;}} item;
 CPda* active=&item;
@@ -54,7 +64,7 @@ struct Inventory{CPda* ActiveItem(){return active;}} inventory;
 struct ActorType{Inventory& inventory(){return ::inventory;}} actor;
 ActorType* Actor(){return &actor;}
 template<class T,class V>T smart_cast(V* p){return static_cast<T>(p);}
-struct CUIPdaWnd:CUIWindow{using inherited=CUIWindow;bool shown=true;bool IsShown(){return shown;}void HideDialog(){shown=false;}
+struct CUIPdaWnd:CUIWindow{using inherited=CUIWindow;bool shown=true;TabCtrl* UITabControl=nullptr;TaskWnd* pUITaskWnd=nullptr;CUIWindow* m_pActiveDialog=nullptr;bool IsShown(){return shown;}void HideDialog(){shown=false;}
  bool OnKeyboardAction(int,EUIMessages)override;};
 ''' + method('src/xrGame/ui/UIPdaWnd.cpp','bool CUIPdaWnd::OnKeyboardAction(') + r'''
 int main(){
