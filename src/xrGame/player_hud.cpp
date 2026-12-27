@@ -1675,6 +1675,17 @@ u32 player_hud::script_anim_play(u8 hand, LPCSTR section, LPCSTR anm_name, bool 
 		script_anim_item_model->dcast_PKinematics()->CalculateBones_Invalidate();
 	}
 
+	// Smoothly interrupt an active weapon reload (e.g. shotgun tri-state reload)
+	// when a left-hand or two-hand scripted action (item pickup, door, etc.) starts.
+	if ((hand == 1 || hand == 2) && m_attached_items[0] && m_attached_items[0]->m_parent_hud_item)
+	{
+		if (CWeapon* pWpn = smart_cast<CWeapon*>(m_attached_items[0]->m_parent_hud_item))
+		{
+			if (pWpn->GetState() == CWeapon::eReload)
+				pWpn->AbortReload(true);
+		}
+	}
+
 	play_blend(this, (hand == 2 ? 0 : hand == 0 ? 2 : 1), M.mid, bMixIn, speed, true);
 
 	const CMotionDef* md;

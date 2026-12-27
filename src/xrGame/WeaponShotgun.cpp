@@ -61,8 +61,8 @@ bool CWeaponShotgun::Action(u16 cmd, u32 flags)
 	if (inherited::Action(cmd, flags)) return true;
 
 	if (m_bTriStateReload && GetState() == eReload &&
-		cmd == kWPN_FIRE && flags & CMD_START &&
-		m_sub_state == eSubstateReloadInProcess || m_sub_state == eSubstateReloadInProcessEmptyEnd) //остановить перезарядку
+		cmd == kWPN_FIRE && (flags & CMD_START) &&
+		(m_sub_state == eSubstateReloadInProcess || m_sub_state == eSubstateReloadInProcessEmptyEnd)) //остановить перезарядку
 	{
 		AddCartridge(1);
 		m_sub_state = eSubstateReloadEnd;
@@ -133,8 +133,40 @@ void CWeaponShotgun::TriStateReload()
 	SwitchState(eReload);
 }
 
+bool CWeaponShotgun::AbortReload(bool bImmediate)
+{
+	if (GetState() != eReload)
+		return false;
+	if (!m_bTriStateReload)
+		return inherited::AbortReload(bImmediate);
+
+	m_sounds.StopSound("sndOpen");
+	m_sounds.StopSound("sndAddCartridge");
+	if (bImmediate || m_sub_state == eSubstateReloadBegin)
+	{
+		BeginReloadWasEmpty = false;
+		m_sub_state = eSubstateReloadBegin;
+		SetPending(FALSE);
+		SwitchState(eIdle);
+		return true;
+	}
+	if (m_sub_state != eSubstateReloadEnd)
+	{
+		m_sub_state = eSubstateReloadEnd;
+		SwitchState(eReload);
+	}
+	return true;
+}
+
 void CWeaponShotgun::OnStateSwitch(u32 S, u32 oldState)
 {
+	if (m_bTriStateReload && oldState == eReload && S != eReload)
+	{
+		BeginReloadWasEmpty = false;
+		m_sub_state = eSubstateReloadBegin;
+		m_sounds.StopSound("sndOpen");
+		m_sounds.StopSound("sndAddCartridge");
+	}
 	if (!m_bTriStateReload || S != eReload)
 	{
 		inherited::OnStateSwitch(S, oldState);
@@ -214,9 +246,9 @@ void CWeaponShotgun::PlayAnimCloseWeapon()
 	VERIFY(GetState()==eReload);
 
 	if (BeginReloadWasEmpty && HudAnimationExist("anm_close_empty"))
-		PlayHUDMotion("anm_close_empty", FALSE, this, GetState());
+		PlayHUDMotion("anm_close_empty", TRUE, this, GetState());
 	else
-		PlayHUDMotion("anm_close", FALSE, this, GetState());
+		PlayHUDMotion("anm_close", TRUE, this, GetState());
 }
 
 bool CWeaponShotgun::HaveCartridgeInInventory(u8 cnt)

@@ -17,6 +17,7 @@ public:
 	virtual void net_Import(NET_Packet& P);
 
 	virtual void Reload();
+	virtual bool AbortReload(bool bImmediate = false);
 	virtual void switch2_Fire();
 	void switch2_StartReload();
 	void switch2_AddCartgidge();

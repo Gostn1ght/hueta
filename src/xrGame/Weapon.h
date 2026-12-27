@@ -360,6 +360,8 @@ public:
 		m_BriefInfo_CalcFrame = 0;
 	}
 
+	virtual bool AbortReload(bool bImmediate = false) { return false; }
+
 	u8 GetAddonsState() const
 	{
 		return m_flagsAddOnState;

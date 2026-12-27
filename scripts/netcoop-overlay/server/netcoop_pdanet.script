@@ -1030,6 +1030,74 @@ function device_view(id, char, d)
 	return v
 end
 
+local NPC_INTEL_BY_FACTION = {
+	stalker  = { "Отметил аномальное поле к северу — после выброса там часто лежит артефакт.", "Слышал от ребят на базе: тропа через балку чиста, можно нести хабар.", "Припрятал часть запасов на чёрный день, главное не забыть ориентир." },
+	bandit   = { "Фраер с хабаром прошёл мимо блокпоста, надо перехватить у дороги.", "Пахан велел не светиться у деревни, менты и сталкеры там злые.", "Скинул лишний ствол и патроны в нычку, заберу ночью." },
+	renegade = { "Болота кишат тварями, сидим тихо на вышке и ждём добычу.", "Отжали рюкзак у одиночки, внутри был детектор и пара аптечек.", "Никому не доверять — даже свои сдадут за пачку патронов." },
+	dolg     = { "Доклад: замечена стая мутантов в секторе, требуется зачистка.", "Патруль на подступах усилен, посторонних без пропуска не пускать.", "Снаряжение проверено, боекомплект пополнен, выдвигаемся на точку." },
+	freedom  = { "Барьер держится, но со стороны Радара опять лезут фанатики.", "Отличный улов на этой неделе — пара редких артов и тихая смена.", "Передай ребятам на базе, что маршрут через склады свободен." },
+	killer   = { "Контракт подтверждён. Цель часто появляется в промзоне под вечер.", "Заказчик оплатил аванс, забираем данные и уходим без лишнего шума.", "Точка эвакуации изменена, держим связь только по шифрованному каналу." },
+	army     = { "Приказ командования: усилить периметр, нарушителей задерживать на месте.", "Вертушка сбросила ящики с БК, забрать до темноты.", "Радиообмен нестабилен из-за пси-помех с северного направления." },
+	ecolog   = { "Замеры пси-излучения превышают норму — без откалиброванного шлема вход запрещён.", "Образцы тканей мутантов готовы к отправке в мобильный бункер.", "Зафиксирована редкая аномальная активность, координаты внесены в журнал." },
+	csky     = { "Наблюдатели сообщают о смещении аномалий после последнего выброса.", "Проверили старые тайники на болотах — часть ещё не тронута.", "Связь с группой разведки прервалась у насосной станции." },
+	monolith = { "Братья, неверные приближаются к антеннам. Защищайте Монолит до последнего.", "Патрули выдвинуты на северные подступы. Никто не пройдёт.", "Выжигатель должен работать вечно. Исполняйте волю Монолита." },
+	greh     = { "Грешники ступили на запретную землю — пусть пожнут плоды своей гордыни.", "Скрытые тропы под землёй открыты лишь посвящённым.", "Хранить молчание, ждать знака в глубинах." },
+	isg      = { "Разведданные собраны. Продолжаем скрытное наблюдение за периметром.", "Контакт с местными группировками свести к минимуму.", "Шифр обновлён. Все отчёты передавать на резервную частоту." },
+}
+
+local NPC_RANK_INTEL = {
+	novice       = "Запись новичка: держусь поближе к кострам, патронов в обрез.",
+	trainee      = "Запись стажёра: пора обновить броню и накопить на нормальный детектор.",
+	experienced  = "Запись опытного: проверил пару переходов, на севере стало жарче.",
+	professional = "Запись профи: редкие артефакты лучше искать сразу после выброса.",
+	veteran      = "Запись ветерана: в лабораториях и у Радара без хорошей защиты делать нечего.",
+	expert       = "Запись эксперта: в закрытых секторах замечены тяжёлые отряды и редкий хабар.",
+	master       = "Запись мастера: зашифрованные координаты и частоты сохранены в памяти ПДА.",
+	legend       = "Запись легенды Зоны: немногие возвращались с севера, но хабар там бесценен.",
+}
+
+local function build_random_npc_info(item_id, section, npc)
+	local comm = "stalker"
+	local name = "Сталкер"
+	local rank = "experienced"
+	if npc then
+		pcall(function()
+			if npc.character_community then comm = tostring(npc:character_community() or comm) end
+			if npc.character_name then name = tostring(npc:character_name() or name) end
+			if ranks and ranks.get_obj_rank_name then rank = tostring(ranks.get_obj_rank_name(npc) or rank) end
+		end)
+	else
+		local pool_f = { "stalker", "bandit", "dolg", "freedom", "killer", "army", "ecolog", "csky", "monolith" }
+		comm = pool_f[math.random(#pool_f)]
+		local pool_r = section == "itm_pda_rare" and { "expert", "master", "legend" }
+			or section == "itm_pda_uncommon" and { "experienced", "professional", "veteran" }
+			or { "novice", "trainee", "experienced" }
+		rank = pool_r[math.random(#pool_r)]
+	end
+	local fpool = NPC_INTEL_BY_FACTION[comm] or NPC_INTEL_BY_FACTION.stalker
+	local msg_count = (rank == "expert" or rank == "master" or rank == "legend") and 3
+		or (rank == "experienced" or rank == "professional" or rank == "veteran") and 2 or 1
+	local msgs = {}
+	local used = {}
+	for _ = 1, msg_count do
+		local idx = math.random(#fpool)
+		if not used[idx] then
+			used[idx] = true
+			msgs[#msgs + 1] = { text = fpool[idx], sender = name, time = os.time and os.time() or 0 }
+		end
+	end
+	local rnote = NPC_RANK_INTEL[rank]
+	if rnote then
+		msgs[#msgs + 1] = { text = rnote, sender = name, time = os.time and os.time() or 0 }
+	end
+	return {
+		state = "encrypted",
+		locked = true,
+		contact = { name = name, comm = comm, rank = rank },
+		msg = msgs,
+	}
+end
+
 -- GAMMA's messages of an NPC's PDA: the record that travels between the
 -- servers, merged with this server's GAMMA storage (a technician's unlock,
 -- a stash already read here). Stash messages get the stash's name and
@@ -1038,7 +1106,16 @@ local function npc_info(item_id, uid)
 	local here = se_load_var(item_id, nil, "info")
 	local info = read("pda_npc", uid)
 	if not info then info = here end
-	if type(info) ~= "table" then return nil end
+	if type(info) ~= "table" then
+		local item = item_id and level.object_by_id(item_id)
+		if item and npc_pda(item:section()) then
+			info = build_random_npc_info(item_id, item:section(), nil)
+			se_save_var(item_id, nil, "info", info)
+			update("pda_npc", uid, function() return info end)
+		else
+			return nil
+		end
+	end
 	if type(here) == "table" and here.state == "default" then info.state = "default" end
 	for i, m in ipairs(info.msg or {}) do
 		local h = type(here) == "table" and here.msg and here.msg[i]
@@ -1527,5 +1604,70 @@ function update_world()
 	end
 	for id, u in pairs(uploads) do
 		if time_global() - u.at > 60000 then uploads[id] = nil end -- abandoned upload
+	end
+end
+
+-- Server-side hook: ensure NPC PDAs are password-locked ("encrypted"), carry random
+-- faction/rank-dependent intel, and drop probabilistically (not on every NPC corpse).
+local npc_pda_hooks_installed = false
+
+local function on_npc_death_pda_roll(npc)
+	if not (npc and IsStalker and IsStalker(npc)) then return end
+	local comm = npc.character_community and npc:character_community() or ""
+	local rank = ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(npc) or "experienced"
+	local chance = 0.35
+	if comm == "zombied" then chance = 0
+	elseif rank == "novice" or rank == "trainee" then chance = 0.25
+	elseif rank == "expert" or rank == "master" or rank == "legend" then chance = 0.45 end
+
+	local pdas = {}
+	if npc.iterate_inventory then
+		npc:iterate_inventory(function(_, item)
+			if item and npc_pda(item:section()) then
+				pdas[#pdas + 1] = item
+			end
+		end, npc)
+	end
+	if #pdas == 0 then return end
+	local keep_one = (chance > 0) and (math.random() <= chance)
+	for i = 1, #pdas do
+		local pda_obj = pdas[i]
+		if keep_one and i == 1 then
+			local uid = item_uid(pda_obj)
+			local info = build_random_npc_info(pda_obj:id(), pda_obj:section(), npc)
+			se_save_var(pda_obj:id(), nil, "info", info)
+			if uid then update("pda_npc", uid, function() return info end) end
+		else
+			local se = alife_object and alife_object(pda_obj:id())
+			if se and alife_release then pcall(alife_release, se) end
+		end
+	end
+end
+
+function on_game_start()
+	if netcoop_pure_client and netcoop_pure_client() then return end
+	if npc_pda_hooks_installed then return end
+	npc_pda_hooks_installed = true
+	if ui_pda_npc_tab and type(ui_pda_npc_tab.register_pda) == "function" then
+		local orig_reg = ui_pda_npc_tab.register_pda
+		ui_pda_npc_tab.register_pda = function(npc, sec, id)
+			pcall(orig_reg, npc, sec, id)
+			local info = se_load_var(id, nil, "info")
+			local gen = build_random_npc_info(id, sec, npc)
+			if type(info) == "table" then
+				info.state = "encrypted"
+				info.locked = true
+				info.msg = info.msg or {}
+				for _, m in ipairs(gen.msg or {}) do
+					info.msg[#info.msg + 1] = m
+				end
+			else
+				info = gen
+			end
+			se_save_var(id, nil, "info", info)
+		end
+	end
+	if RegisterScriptCallback then
+		RegisterScriptCallback("npc_on_death_callback", on_npc_death_pda_roll)
 	end
 end

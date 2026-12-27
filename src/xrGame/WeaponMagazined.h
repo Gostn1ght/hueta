@@ -150,6 +150,7 @@ public:
 	}
 
 	virtual float GetFireDispersion(float cartridge_k, bool for_crosshair = false);
+	virtual bool AbortReload(bool bImmediate = false);
 
 protected:
 	//максимальный размер очереди, которой можно стрельнуть

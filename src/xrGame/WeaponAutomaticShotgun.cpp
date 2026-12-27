@@ -63,7 +63,7 @@ bool CWeaponAutomaticShotgun::Action(u16 cmd, u32 flags)
 
 	if (m_bTriStateReload && GetState() == eReload &&
         ClickInterruptFlag && // ver
-		m_sub_state == eSubstateReloadInProcess || m_sub_state == eSubstateReloadInProcessEmptyEnd) //постановить перезагрузку
+		(m_sub_state == eSubstateReloadInProcess || m_sub_state == eSubstateReloadInProcessEmptyEnd)) //постановить перезагрузку
 	{	
 		AddCartridge(1);
 		m_sub_state = eSubstateReloadEnd;
@@ -145,8 +145,44 @@ void CWeaponAutomaticShotgun::TriStateReload()
 	SwitchState(eReload);
 }
 
+bool CWeaponAutomaticShotgun::AbortReload(bool bImmediate)
+{
+	if (GetState() != eReload)
+		return false;
+	if (!m_bTriStateReload)
+		return inherited::AbortReload(bImmediate);
+
+	m_sounds.StopSound("sndOpen");
+	m_sounds.StopSound("sndAddCartridge");
+	if (bImmediate || m_sub_state == eSubstateReloadBegin)
+	{
+		BeginReloadWasEmpty = false;
+		m_sub_state = eSubstateReloadBegin;
+		ClickInterruptFlag = false;
+		MotionMarked = false;
+		SetPending(FALSE);
+		SwitchState(eIdle);
+		return true;
+	}
+	if (m_sub_state != eSubstateReloadEnd)
+	{
+		m_sub_state = eSubstateReloadEnd;
+		SwitchState(eReload);
+	}
+	return true;
+}
+
 void CWeaponAutomaticShotgun::OnStateSwitch(u32 S, u32 oldState)
 {
+	if (m_bTriStateReload && oldState == eReload && S != eReload)
+	{
+		BeginReloadWasEmpty = false;
+		m_sub_state = eSubstateReloadBegin;
+		ClickInterruptFlag = false;
+		MotionMarked = false;
+		m_sounds.StopSound("sndOpen");
+		m_sounds.StopSound("sndAddCartridge");
+	}
 	if (!m_bTriStateReload || S != eReload)
 	{
 		inherited::OnStateSwitch(S, oldState);
@@ -250,9 +286,9 @@ void CWeaponAutomaticShotgun::PlayAnimCloseWeapon()
     ClickInterruptFlag = false; // ver
 
 	if (BeginReloadWasEmpty && HudAnimationExist("anm_close_empty"))
-		PlayHUDMotion("anm_close_empty", FALSE, this, GetState());
+		PlayHUDMotion("anm_close_empty", TRUE, this, GetState());
 	else
-		PlayHUDMotion("anm_close", FALSE, this, GetState());
+		PlayHUDMotion("anm_close", TRUE, this, GetState());
 }
 
 bool CWeaponAutomaticShotgun::HaveCartridgeInInventory(u8 cnt)

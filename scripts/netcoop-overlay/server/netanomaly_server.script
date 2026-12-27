@@ -40,9 +40,17 @@ local function use_door(entity_id, args)
 	local obj = server_actor(entity_id)
 	local id = tonumber(string.match(args, "^%d+$"))
 	local door = id and id >= 0 and id < 65535 and level.object_by_id(id)
-	if not (obj and obj:alive() and db.actor and db.actor:id() == entity_id and
-		door and db.level_doors and db.level_doors[id]) then return end
+	if not (obj and obj:alive() and db.actor and db.actor:id() == entity_id and door) then return end
 	if obj:position():distance_to(door:position()) > DOOR_REACH then return end
+	-- Code-lock doors / wall keypads (ph_code): open numpad on the requesting client.
+	local st = db.storage and db.storage[id]
+	if st and st.active_scheme == "ph_code" and st.ph_code then
+		if netcoop_send_to_actor then
+			netcoop_send_to_actor(entity_id, "codelock", tostring(id))
+		end
+		return
+	end
+	if not (db.level_doors and db.level_doors[id]) then return end
 	-- Placed doors keep the same owner/granted-access policy as other furniture.
 	local login=netcoop_actor_login and netcoop_actor_login(entity_id) or ""
 	if netcoop_server_compat and not netcoop_server_compat.can_access(id,login) then return end
@@ -52,6 +60,25 @@ local function use_door(entity_id, args)
 	if not door:use(obj) then return end
 	if netcoop_broadcast then
 		netcoop_broadcast("netcoop_consumption", string.format("%d|255|%s|anim_door_open", entity_id, obj:name()))
+	end
+end
+
+local function use_codelock(entity_id, args)
+	local obj = server_actor(entity_id)
+	local id_s, code = string.match(args or "", "^(%d+)%s+(%S+)$")
+	local id = tonumber(id_s)
+	local phys = id and id >= 0 and id < 65535 and level.object_by_id(id)
+	if not (obj and obj:alive() and db.actor and db.actor:id() == entity_id and phys and code) then return end
+	if obj:position():distance_to(phys:position()) > (DOOR_REACH + 1.0) then return end
+	local st = db.storage and db.storage[id]
+	if not (st and st.active_scheme == "ph_code" and st.ph_code) then return end
+	local matched = (st.ph_code.code and tonumber(code) == st.ph_code.code)
+		or (type(st.ph_code.on_check_code) == "table" and st.ph_code.on_check_code[code] ~= nil)
+	if xr_logic and xr_logic.issue_event then
+		pcall(xr_logic.issue_event, phys, st.ph_code, "OnNumberReceive", code)
+	end
+	if matched and netcoop_send_to_actor then
+		netcoop_send_to_actor(entity_id, "codelock_ok", tostring(id))
 	end
 end
 
@@ -260,6 +287,10 @@ function on_client_command(cid, name, entity_id, text, role)
 	end
 	if cmd == "door" then
 		use_door(entity_id, args)
+		return ""
+	end
+	if cmd == "codelock" then
+		use_codelock(entity_id, args)
 		return ""
 	end
 	if cmd == "companion_move" then

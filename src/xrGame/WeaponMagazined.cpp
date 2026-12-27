@@ -1152,10 +1152,35 @@ void CWeaponMagazined::switch2_Reload()
 	SetPending(TRUE);
 }
 
+bool CWeaponMagazined::AbortReload(bool /*bImmediate*/)
+{
+	if (GetState() != eReload)
+		return false;
+
+	m_needReload = false;
+	m_set_next_ammoType_on_reload = undefined_ammo_type;
+	m_sounds.StopSound("sndReload");
+	m_sounds.StopSound("sndReloadEmpty");
+	m_sounds.StopSound("sndReloadMisfire");
+	m_sounds.StopSound("sndReloadActor");
+	m_sounds.StopSound("sndReloadEmptyActor");
+	m_sounds.StopSound("sndReloadMisfireActor");
+	SetPending(FALSE);
+	SwitchState(eIdle);
+	return true;
+}
+
 void CWeaponMagazined::switch2_Hiding()
 {
 	OnZoomOut();
 	CWeapon::FireEnd();
+	m_needReload = false;
+	m_sounds.StopSound("sndReload");
+	m_sounds.StopSound("sndReloadEmpty");
+	m_sounds.StopSound("sndReloadMisfire");
+	m_sounds.StopSound("sndReloadActor");
+	m_sounds.StopSound("sndReloadEmptyActor");
+	m_sounds.StopSound("sndReloadMisfireActor");
 
 	if (m_sounds_enabled)
 	{

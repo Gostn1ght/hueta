@@ -970,6 +970,19 @@ local function is_door(obj)
 		or string.find(visual, "gate", 1, true)) ~= nil
 end
 
+local function is_codelock_candidate(obj)
+	if not obj then return false end
+	local class = obj:clsid()
+	if class ~= clsid.obj_physic and class ~= clsid.obj_phys_destroyable then return false end
+	local ok, ini = pcall(function() return obj:spawn_ini() end)
+	if ok and ini and ini.section_exist and ini:section_exist("logic") then
+		return true
+	end
+	local nm = string.lower(tostring(obj.name and obj:name() or ""))
+	return (string.find(nm, "codelock", 1, true) or string.find(nm, "code_lock", 1, true)
+		or string.find(nm, "codedoor", 1, true) or string.find(nm, "numpad", 1, true)) ~= nil
+end
+
 local function door_key(dik)
 	if not db.actor or not netcoop_command then return end
 	local now = time_global()
@@ -978,10 +991,11 @@ local function door_key(dik)
 	local ok, use = pcall(bind_to_dik, key_bindings.kUSE)
 	if not ok or dik ~= use or level.get_target_dist() > DOOR_REACH then return end
 	local target = level.get_target_obj()
-	if not is_door(target) then return end
+	local door = is_door(target)
+	if not door and not is_codelock_candidate(target) then return end
 	door_next = time_global() + DOOR_EVERY
 	netcoop_command("door " .. target:id())
-	if nw_hands_ready("anim_door_open_hud") then
+	if door and nw_hands_ready("anim_door_open_hud") then
 		game.play_hud_motion(1, "anim_door_open_hud", "anm_ea_show", true, 1)
 	end
 end
@@ -1204,6 +1218,30 @@ function on_script_message(channel, data)
 		return
 	elseif channel == "mutant_loot" then
 		if netcoop_mutant_loot_view then netcoop_mutant_loot_view.receive(data) end
+		return
+	elseif channel == "codelock" then
+		local id = tonumber(data)
+		if id and ui_numpad and ui_numpad.start then
+			local owner = {
+				OnNumberReceive = function(_, text)
+					if text and text ~= "" and netcoop_command then
+						netcoop_command(string.format("codelock %d %s", id, tostring(text)))
+					end
+				end
+			}
+			if ui_numpad.GUI then ui_numpad.GUI.owner = owner end
+			pcall(ui_numpad.start, owner)
+			if ui_numpad.GUI then ui_numpad.GUI.owner = owner end
+		end
+		return
+	elseif channel == "codelock_ok" then
+		if ui_numpad and ui_numpad.GUI and ui_numpad.GUI.IsShown and ui_numpad.GUI:IsShown() then
+			pcall(function()
+				if ui_numpad.GUI.st then ui_numpad.GUI.st:TextControl():SetText("") end
+				ui_numpad.GUI:HideDialog()
+				if Unregister_UI then Unregister_UI("UINumpad") end
+			end)
+		end
 		return
 	elseif channel == "battle" then
 		-- A real offline fight on this map (server, doc 43 K10).

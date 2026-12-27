@@ -80,10 +80,20 @@ function install()
 		if liz_fdda_redone_mutant_skinning and lam2 and lam2.add_action and liz_fdda_redone_mutant_skinning.get_template_action_mutant_skin then
 			local skin_en = not (liz_fdda_redone_mcm and liz_fdda_redone_mcm.get_config) or (liz_fdda_redone_mcm.get_config("skinning/enable") ~= false)
 			if skin_en then
+				-- Unregister FDDA's actor_on_item_take hook immediately so arriving server-spawned
+				-- mutant parts do not queue a SECOND skinning animation on top of this one.
+				if UnregisterScriptCallback and liz_fdda_redone_mutant_skinning.actor_on_item_take then
+					pcall(UnregisterScriptCallback, "actor_on_item_take", liz_fdda_redone_mutant_skinning.actor_on_item_take)
+				end
+				if uni_anim_knives then uni_anim_knives.force_quick = true end
 				local ok_act, act = pcall(liz_fdda_redone_mutant_skinning.get_template_action_mutant_skin, self.obj)
 				if ok_act and act then
-					-- Knife wear is already applied on the server in netcoop_mutant_loot.script.
-					act.on_exit = nil
+					-- Knife wear is applied on the server, but we MUST still release the camera lock.
+					act.on_exit = function()
+						if db.actor and db.actor.actor_stop_look_at_point then
+							pcall(db.actor.actor_stop_look_at_point, db.actor)
+						end
+					end
 					pcall(lam2.add_action, act)
 					played_fdda = true
 				end
