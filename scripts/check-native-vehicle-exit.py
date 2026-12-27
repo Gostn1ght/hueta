@@ -42,13 +42,15 @@ struct Fbox {
 struct VisualData {Fbox box;};
 struct Model {VisualData data;VisualData& getVisData(){return data;}};
 struct CObject {
+ virtual ~CObject()=default;
  Model model;Fmatrix pose;bool destroyed=false;
  bool getDestroy(){return destroyed;}Model* Visual(){return &model;}
  Fmatrix& XFORM(){return pose;}Fvector& Position(){return pose.c;}
 };
 struct Flags {int flags=0;bool test(int f){return (flags&f)!=0;}};
 struct SGameMtl {enum{flActorObstacle=1};::Flags Flags;};
-struct Holder {bool actor=false,live=true;bool IsActor(){return actor;}};
+struct Holder {virtual ~Holder()=default;bool actor=false,live=true;bool IsActor(){return actor;}};
+template<class T,class U>T smart_cast(U* p){return dynamic_cast<T>(p);}
 struct dxGeomUserData {Holder* ph_ref_object=nullptr;};
 dxGeomUserData* retrieveGeomUserData(void* p){return static_cast<dxGeomUserData*>(p);}
 bool PHIsShellHolderLive(Holder* h){return h&&h->live;}
@@ -57,7 +59,7 @@ struct dContact {
  struct{void* g1=nullptr;void* g2=nullptr;float depth=.8f;}geom;
  struct{int mode=0;float soft_erp=.2f,soft_cfm=.00001f,mu=1.f,bounce=.5f;}surface;
 };
-namespace netcoop{bool active=true;bool enabled(){return active;}bool pure_client(){return false;}}
+namespace netcoop{bool active=true;bool enabled(){return active;}bool pure_client(){return false;}bool server_player_copy(CObject*){return false;}}
 struct CCar:CObject {static void ActorObstacleCallback(bool&,bool,dContact&,SGameMtl*,SGameMtl*);};
 namespace collide {struct rq_result{float range=0;};enum{rqtStatic=1};}
 struct Space {

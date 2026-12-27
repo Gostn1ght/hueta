@@ -15,22 +15,23 @@ def method(file,signature):
 prefix=method('ActorCondition.cpp','void CActorCondition::UpdateCondition()').split('\n\tfloat base_weight')[0]
 condition=r'''
 #include <cassert>
-struct CActor {bool local=false,alive=true,known=true;unsigned id=1;unsigned ID(){return id;}bool Local(){return local;}bool g_Alive(){return alive;}};
+struct CEffectorCam{};enum ECamEffectorType{effAlcohol};
+struct CEffectorPP{};enum EEffectorPPType{effPsyHealth};
+struct Camera{CEffectorCam* GetCamEffector(ECamEffectorType){return nullptr;}CEffectorPP* GetPPEffector(EEffectorPPType){return nullptr;}};
+struct CActor {Camera camera;Camera& Cameras(){return camera;}bool local=false,alive=true,known=true;unsigned id=1;unsigned ID(){return id;}bool Local(){return local;}bool g_Alive(){return alive;}};
 CActor* bound=nullptr;CActor* g_actor=nullptr;bool g_dedicated_server=true,restoring=false,authority=true,god=false;
 namespace netcoop {
 bool server_character_restoring(unsigned){return restoring;}
 bool server_player_copy(CActor* actor){return authority&&actor->known;}
 struct ServerVictimScope{CActor* before;ServerVictimScope(CActor* actor):before(bound){bound=actor;}~ServerVictimScope(){bound=before;}};
 }
-struct CEffectorCam{};enum ECamEffectorType{effAlcohol};
-struct Camera{CEffectorCam* GetCamEffector(ECamEffectorType){return nullptr;}};
 struct View {CActor* CurrentViewEntity(){return nullptr;}};View view;View& Level(){return view;}
 struct Flags {bool test(int){return false;}}psActorFlags;enum{AF_GODMODE_RT};
 bool GodMode(CActor*){return god;}void RemoveEffector(CActor*,int){}
 template<class T>void clamp(T& v,T lo,T hi){if(v<lo)v=lo;if(v>hi)v=hi;}
 struct Base {float health=1,delta=-.25f;unsigned calls=0;void UpdateCondition(){health+=delta;delta=0;++calls;}};
 struct CActorCondition:Base {
- using inherited=Base;CActor* m_object;float m_fV_AlcoholSleep=0,m_fV_Alcohol=0,m_fAlcohol=0,m_fDeltaTime=.1f;
+ using inherited=Base;CActor* m_object;float m_fV_AlcoholSleep=0,m_fV_Alcohol=0,m_fAlcohol=0,m_fDeltaTime=.1f,m_fPsyHealth=1,m_fPsyHealthMax=1,m_fDeltaPsyHealth=0;
  bool IsSleeping(){return false;}CActor& object(){return *m_object;}
  struct ActorView{Camera camera;Camera& Cameras(){return camera;}} actor_view;
  ActorView* Actor(){return &actor_view;}void UpdateSatiety(){}void UpdateBoosters(){}void UpdateCondition();
