@@ -26,6 +26,8 @@ private:
 
 	CUIFrameWindow* m_background;
 	CUIStatic* m_center_background;
+	CUIStatic* m_taskCount = nullptr;
+	shared_str m_taskLabel;
 	CUIStatic* m_right_bottom_background;
 
 	CUIMapWnd* m_pMapWnd;
@@ -36,6 +38,7 @@ private:
 	u32 m_actual_frame;
 
 	CUI3tButton* m_btn_focus;
+	CUI3tButton* m_keyStrip = nullptr;
 
 	CUICheckButton* m_cbTreasures;
 	CUICheckButton* m_cbQuestNpcs;
@@ -49,6 +52,7 @@ private:
 	UITaskListWnd* m_task_wnd;
 	bool m_task_wnd_show;
 	UIMapLegend* m_map_legend_wnd;
+	bool m_openLegendOnShow = false;
 
 public:
 	UIHint* hint_wnd;
@@ -68,6 +72,11 @@ public:
 	void ReloadTaskInfo();
 	void ShowMapLegend(bool status);
 	void Switch_ShowMapLegend();
+	bool ToggleMapTools();
+	void ShowMapTools();
+	void xr_stdcall OnMapTools(CUIWindow*, void*) { ToggleMapTools(); }
+	void TogglePdaTasks() { OnShowTaskListWnd(nullptr, nullptr); }
+	void FocusPdaTask() { OnTask1DbClicked(nullptr, nullptr); }
 
 	bool IsTreasuresEnabled() { return m_bTreasuresEnabled; };
 	bool IsQuestNpcsEnabled() { return m_bQuestNpcsEnabled; };

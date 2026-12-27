@@ -21,6 +21,15 @@ end
 local function text(w, s) w:TextControl():SetText(s or "") end
 local function edit_text(e) return e and e:GetText() or "" end
 
+local function fit_portrait(st,aspect)
+ if not st.GetTextureRect then return end
+ local r=st:GetTextureRect()
+ if not r then return end
+ local w,h=r.x2-r.x1,r.y2-r.y1
+ if w<=0 or h<=0 then return end
+ local dx,dy=math.max(0,(w-h*aspect)/2),math.max(0,(h-w/aspect)/2)
+ st:SetTextureRect(Frect():set(r.x1+dx,r.y1+dy,r.x2-dx,r.y2-dy))
+end
 local function icon_texture(st, icon)
 	if icon and icon ~= "" then st:InitTexture(icon) else st:InitTexture("ui\\ui_noise") end
 end
@@ -80,7 +89,7 @@ end
 local function footer(self, prefix)
 	text(self.status, (prefix and prefix ~= "" and (prefix .. "     ") or "") .. my_line())
 end
-local button_sizes={["100x26"]=true,["100x30"]=true,["110x26"]=true,["110x30"]=true,["124x22"]=true,["140x36"]=true,["161x22"]=true,["162x22"]=true,["170x30"]=true,["196x30"]=true,["196x40"]=true,["196x52"]=true,["220x28"]=true,["220x40"]=true,["228x30"]=true,["230x36"]=true,["232x28"]=true,["240x26"]=true,["244x28"]=true,["250x32"]=true,["276x30"]=true,["28x30"]=true,["288x28"]=true,["30x26"]=true,["30x30"]=true,["304x28"]=true,["364x26"]=true,["40x22"]=true,["408x30"]=true,["468x30"]=true,["48x28"]=true,["700x30"]=true,["716x30"]=true,["720x28"]=true,["720x32"]=true}
+local button_sizes={["36x27"]=true,["187x28"]=true,["186x28"]=true,["126x22"]=true,["23x26"]=true,["40x20"]=true,["115x20"]=true,["146x26"]=true,["177x26"]=true,["20x30"]=true,["116x28"]=true,["60x28"]=true,["128x26"]=true,["264x28"]=true,["52x26"]=true,["148x104"]=true,["216x30"]=true,["14x22"]=true,["40x30"]=true,["420x36"]=true,["224x36"]=true,["100x26"]=true,["100x30"]=true,["110x26"]=true,["110x30"]=true,["124x22"]=true,["140x36"]=true,["161x22"]=true,["162x22"]=true,["170x30"]=true,["196x30"]=true,["196x40"]=true,["196x52"]=true,["220x28"]=true,["220x40"]=true,["228x30"]=true,["230x36"]=true,["232x28"]=true,["240x26"]=true,["244x28"]=true,["250x32"]=true,["276x30"]=true,["28x30"]=true,["288x28"]=true,["30x26"]=true,["30x30"]=true,["304x28"]=true,["364x26"]=true,["40x22"]=true,["408x30"]=true,["468x30"]=true,["48x28"]=true,["700x30"]=true,["716x30"]=true,["720x28"]=true,["720x32"]=true}
 local function button(self, caption, x, y, w, h, fn, template)
 	local size=tostring(w).."x"..tostring(h)
     if button_sizes[size] then
@@ -195,7 +204,7 @@ end
 ----------------------------------------------------------------------
 -- Чаты
 ----------------------------------------------------------------------
-local LIST_ROWS, MSG_ROWS, PICK_ROWS = 8, 7, 8
+local LIST_ROWS, MSG_ROWS, PICK_ROWS = 5, 9, 8
 
 -- What a message shows in a bubble.
 local function message_body(m)
@@ -328,72 +337,114 @@ show_device = function(self)
 end
 
 class "pdanet_chats" (CUIScriptWnd)
+local function glass_footer(self,chat)
+ local bar=static(self,"glass_foot",28,679,764,29)
+ local lang=(ui_options and ui_options.curr_localization) and ui_options.curr_localization() or "eng"
+ if (lang=="rus" or lang=="eng") and bar.InitTexture then
+  bar:InitTexture("ui\\lz_keys_"..lang..(chat and "_chat" or "_other"))
+  return
+ end
+ local rus=lang=="rus"
+ local function hint(x,w,key,ru,en)
+  text(static(self,"etched_top",x,679,w,27),"["..key.."] - "..(rus and ru or en))
+ end
+ hint(42,54,"Tab","\199\224\228\224\247\232","Tasks")
+ hint(96,50,"V","\202 \232\227\240\238\234\243","Player")
+ hint(146,44,"C","\202 \246\229\235\232","Target")
+ hint(190,49,"G","\212\232\235\252\242\240\251","Filters")
+ hint(239,170,"L","\211\241\235\238\226\237\251\229 \238\225\238\231\237\224\247\229\237\232\255","Legend")
+ if chat then
+  hint(567,57,"F","\206\242\239\240\224\226\232\242\252","Send")
+  hint(624,45,"K","\210\238\247\234\224","Point")
+  hint(669,54,"R","\199\224\239\232\241\252","Record")
+ end
+ text(static(self,"glass_right",723,679,56,27),rus and "[Esc] - \199\224\234\240\251\242\252 \202\207\202" or "[Esc] - Close PDA")
+end
 function pdanet_chats:__init() super()
 	base(self, "st_pdanet_tab_chats")
 	self.list_scroll, self.msg_scroll, self.points, self.voices, self.photos = 0, 0, {}, {}, {}
-	layout(self, "nw_chats:list_frame", "Frame")
-	layout(self, "nw_chats:head_frame", "Frame")
-	layout(self, "nw_chats:conv_frame", "Frame")
-	self.rows = {}
+	static(self,"fd_panel",30,140,187,524)
+ static(self,"fd_panel",220,140,412,524)
+ static(self,"fd_panel",635,140,155,524)
+ glass_footer(self,true)
+ self.status:Show(false)
+ self.status=static(self,"etched_top",37,141,175,23)
+ self.chatTitle=static(self,"fd_title",229,143,383,26)
+ self.peerTitle=static(self,"fd_title",642,143,140,26)
+ text(self.peerTitle,tr("lz_book_peer"))
+ static(self,"book_rule",640,171,143,1)
+ self.rows = {}
 	for r = 1, LIST_ROWS do
-		local y = 158 + (r - 1) * 56
+		local y = 165 + (r - 1) * 85
 		local row = {}
-		row.btn = button(self, "", 44, y, 196, 52, function() self:Pick(r) end, "row")
-		row.icon = static(self, "icon", 48, y + 8, 42, 32)
-		row.name = static(self, "msg_name", 96, y + 4, 112, 20)
-		row.time = static(self, "msg_head", 208, y + 4, 32, 20)
-		row.last = static(self, "msg_head", 96, y + 26, 124, 20)
-		row.unread = static(self, "msg_name", 220, y + 26, 20, 20)
+		row.btn = button(self, "", 32, y, 183, 83, function() self:Pick(r) end, "chat_row")
+		row.sel=static(self,"fd_selection",32,y,183,83)
+  row.rule=static(self,"book_rule",35,y+83,176,1)
+  row.icon = static(self,"icon",37,y+7,52,69)
+		row.name = static(self, "glass_chat", 94, y + 9, 82, 21)
+		row.time = static(self, "msg_head", 176, y + 9, 38, 21)
+		row.last = static(self, "note_view", 94, y + 34, 99, 39)
+		row.unread = static(self, "msg_name", 194, y + 36, 19, 20)
 		self.rows[r] = row
 	end
-	button(self, "^", 244, 158, 28, 30, function() self.list_scroll = math.max(0, self.list_scroll - 1); self:Fill() end)
-	button(self, "v", 244, 586, 28, 30, function() self.list_scroll = self.list_scroll + 1; self:Fill() end)
-	button(self, tr("st_pdanet_new_group"), 36, 630, 240, 26, function() self:Dialog("group") end)
+	self.listUp=button(self, "<", 34, 597, 36, 27, function() self.list_scroll = math.max(0, self.list_scroll - 1); self:Fill() end)
+	self.listDown=button(self, ">", 177, 597, 36, 27, function() self.list_scroll = self.list_scroll + 1; self:Fill() end)
+	button(self, tr("st_pdanet_new_group"), 37, 630, 177, 26, function() self:Dialog("group") end)
 	-- the conversation header: Перевод (private) or Состав (group), Удалить чат
-	self.peer_icon = layout(self, "nw_chats:head_avatar", nil, 284, 150)
-	self.peer_name = layout(self, "nw_chats:head_name", nil, 284, 150)
-	self.peer_info = layout(self, "nw_chats:head_state", nil, 284, 150)
-	self.side_btn = button(self, "", 550, 165, 110, 26, function()
+	self.peer_icon=static(self,"icon",641,178,142,188)
+ self.peer_name=static(self,"etched_name",643,373,141,25)
+ self.peer_info=static(self,"hint_left",644,400,137,43)
+ self.details={}
+ for i=1,3 do
+  local y=445+30*(i-1)
+  self.details[i]={static(self,"book_rule",641,y,142,1),static(self,"ix_small",645,y+2,135,25)}
+ end
+ static(self,"book_rule",641,540,142,1)
+ static(self,"book_rule",641,580,142,1)
+ self.side_btn = button(self, "", 639, 547, 146, 26, function()
 		local s = net().opened and net().opened.summary or {}
 		if s.kind == "g" then net().ask_members(self.chat); self:Dialog("members") else self:Dialog("pay") end
 	end)
-	self.del_btn = button(self, tr("st_pdanet_delete_chat"), 664, 165, 110, 26, function()
+	self.del_btn = button(self, tr("st_pdanet_delete_chat"), 639, 587, 146, 26, function()
 		if self.chat then net().delete_chat(self.chat); self.chat = nil; net().opened = nil; self:Fill() end
 	end)
-	self.empty = static(self, "hint", 300, 380, 468, 48)
+	self.empty = static(self, "hint", 240, 351, 362, 100)
 	self.msgs = {}
-	for r = 1, MSG_ROWS do
-		local y = 222 + (r - 1) * 50
+ self.inline=static(self,"photo",271,0,221,124)
+ self.inline:Show(false)
+ for r = 1, MSG_ROWS do
+		local y = 183 + (r - 1) * 58
 		local m = {}
-		m.icon = static(self, "icon", 292, y + 4, 40, 30)
-		m.head = static(self, "msg_head", 340, y, 260, 20)
-		m.body = static(self, "msg_text", 340, y + 20, 408, 30)
-		m.own = static(self, "msg_own", 398, y + 20, 350, 30)
-		m.mark = button(self, tr("st_pdanet_mark"), 620, y + 2, 124, 22, function() self:Mark(r) end)
-		m.play = button(self, ">", 620, y + 2, 40, 22, function() self:Play(r) end)
-		m.view = button(self, tr("st_pdanet_photo_open"), 620, y + 2, 124, 22, function() self:ViewPhoto(r) end)
+  m.rule=static(self,"book_rule",227,y-5,393,1)
+		m.icon = static(self, "icon", 233, y + 5, 33, 36)
+		m.head = static(self, "msg_head", 271, y, 201, 20)
+		m.body = static(self, "msg_text", 271, y + 20, 316, 35)
+		m.own = static(self, "msg_own", 271, y + 20, 316, 35)
+		m.mark = button(self, tr("st_pdanet_mark"), 474, y, 115, 20, function() self:Mark(r) end)
+		m.play = button(self, ">", 548, y, 40, 20, function() self:Play(r) end)
+		m.view = button(self, tr("st_pdanet_photo_open"), 474, y, 115, 20, function() self:ViewPhoto(r) end)
 		self.msgs[r] = m
 	end
-	button(self, "^", 750, 222, 30, 26, function() self.msg_scroll = self.msg_scroll + 2; self:Fill() end)
-	button(self, "v", 750, 558, 30, 26, function() self.msg_scroll = math.max(0, self.msg_scroll - 2); self:Fill() end)
+	self.upMsgs=button(self, "^", 595, 184, 23, 26, function() self.msg_scroll = self.msg_scroll+math.min(2,math.max(0,(self.firstVisible or 1)-1)); self:Fill() end)
+	self.downMsgs=button(self, "v", 595, 558, 23, 26, function() self.msg_scroll = math.max(0, self.msg_scroll - 2); self:Fill() end)
 	-- Снимок: a shot from the gallery; Точка: own position or a map pin
-	self.photo_btn = button(self, tr("st_pdanet_photo_btn"), 284, 602, 161, 22, function() if self.chat then self:Dialog("photo") end end)
-	self.point_btn = button(self, tr("st_pdanet_point_btn"), 453, 602, 162, 22, function() if self.chat then self:Dialog("point") end end)
-	self.voice_btn = button(self, tr("st_pdanet_voice_btn"), 623, 602, 161, 22, function() self:VoiceMessage() end)
+	self.photo_btn = button(self, tr("st_pdanet_photo_btn"), 231, 602, 124, 22, function() if self.chat then self:Dialog("photo") end end)
+	self.point_btn = button(self, tr("st_pdanet_point_btn"), 360, 602, 124, 22, function() if self.chat then self:Dialog("point") end end)
+	self.voice_btn = button(self, tr("st_pdanet_voice_btn"), 489, 602, 126, 22, function() self:VoiceMessage() end)
 	-- a photo from the chat, over the conversation
 	self.pview = {}
-	self.pview.back = layout(self, "nw_chats:conv_frame", "Frame")
-	self.pview.img = static(self, "photo", 292, 222, 484, 272)
-	self.pview.info = static(self, "hint_left", 292, 502, 484, 36)
-	self.pview.keep = button(self, tr("st_pdanet_photo_keep"), 292, 544, 232, 28, function()
+	self.pview.back = static(self,"panel",226,179,395,414)
+	self.pview.img = static(self, "photo", 234, 189, 379, 285)
+	self.pview.info = static(self, "hint_left", 234, 485, 379, 48)
+	self.pview.keep = button(self, tr("st_pdanet_photo_keep"), 234, 544, 186, 28, function()
 		local m = self.viewed
 		if m and netcoop_pdanet_photo then
 			netcoop_pdanet_photo.keep(string.match(m.d or "", "^(%x+)"), string.match(m.d or "", "^%x+ ([%w_]+)"))
 		end
 	end)
-	self.pview.close = button(self, tr("st_pdanet_close"), 532, 544, 244, 28, function() self.viewed = nil; self:Fill() end)
-	self.input = at(self.xml:InitEditBox("edit", self), 284, 630, 392, 26)
-	button(self, tr("st_pdanet_send"), 684, 630, 100, 26, function() self:Send() end)
+	self.pview.close = button(self, tr("st_pdanet_close"), 426, 544, 187, 28, function() self.viewed = nil; self:Fill() end)
+	self.input = at(self.xml:InitEditBox("edit", self), 231, 630, 279, 26)
+	button(self, tr("st_pdanet_send"), 515, 630, 100, 26, function() self:Send() end,"fd_send")
 	-- dialogs over the conversation: new group, members, transfer
 	self.dlg = {}
 	self.dlg.back = static(self, "panel", 330, 150, 440, 420)
@@ -603,47 +654,106 @@ local function summary_line(c)
 end
 function pdanet_chats:Fill()
 	local list = net().chats
+ self.listUp:Show(#list>LIST_ROWS);self.listDown:Show(#list>LIST_ROWS)
+ self.list_scroll=math.min(self.list_scroll,math.max(0,#list-LIST_ROWS))
 	for r = 1, LIST_ROWS do
 		local c = list[self.list_scroll + r]
 		local row = self.rows[r]
 		for _, w in pairs(row) do w:Show(c ~= nil) end
 		if c then
-			text(row.name, summary_line(c))
+			row.btn:Enable(c.id~=self.chat)
+   local selected=c.id==self.chat
+   row.sel:Show(selected)
+   for _,w in ipairs({row.name,row.time,row.last,row.unread}) do
+    local ctl=w:TextControl()
+    if ctl.SetTextColor then ctl:SetTextColor(selected and 0xff191715 or 0xffd5c7b1) end
+   end
+   text(row.name, string.sub(summary_line(c),1,12))
 			local last = c.last or {}
 			text(row.time, last.g and string.sub(net().when(last), 1, 5) or "")
-			text(row.last, last.k and message_body(last) or "")
+			text(row.last, last.k and string.sub(message_body(last) or "",1,25) or "")
 			text(row.unread, (c.unread or 0) > 0 and tostring(c.unread) or "")
 			icon_texture(row.icon, c.kind == "g" and c.icon or (c.peer and c.peer.icon))
+   fit_portrait(row.icon,1)
 		end
 	end
 	local o = net().opened
-	local open = o and self.chat and o.id == self.chat
-	self.empty:Show(not open)
+ local open = o and self.chat and o.id == self.chat
+	self.chatTitle:Show(open and true or false)
+ for _,line in ipairs(self.details) do for _,ctl in ipairs(line) do ctl:Show(open and true or false) end end
+ self.empty:Show(not open)
 	text(self.empty, tr("st_pdanet_chats_hint"))
 	for _, w in ipairs({ self.peer_icon, self.peer_name, self.peer_info, self.del_btn, self.side_btn }) do w:Show(open and true or false) end
 	self.points, self.voices, self.photos, self.typing_shown = {}, {}, {}, false
 	if open then
 		local s = o.summary or {}
-		text(self.peer_name, summary_line(s))
+		text(self.chatTitle,summary_line(s))
+  local group=s.kind=="g"
+  local p=s.peer or {}
+  local color=self.peer_info:TextControl()
+  if color.SetTextColor then color:SetTextColor(0xffc7b69e) end
+  local is_rus=((ui_options and ui_options.curr_localization) and ui_options.curr_localization() or "eng")=="rus"
+  text(self.details[1][2],group and (is_rus and "\195\240\243\239\239\238\226\238\233 \234\224\237\224\235" or "Group channel") or (is_rus and "\203\232\247\237\251\233 \234\224\237\224\235" or "Private channel"))
+  text(self.details[2][2],group and string.format(tr("st_pdanet_members"),s.members or 0,s.online or 0) or ("UID  "..tostring(p.uid or "-")))
+  local tail=(o.msgs or {})[#(o.msgs or {})]
+  text(self.details[3][2],tail and ((is_rus and "\207\238\241\235\229\228\237\229\229  " or "Latest  ")..(net().when_short(tail) or "")) or "")
+  text(self.peer_name, summary_line(s))
 		text(self.side_btn, tr(s.kind == "g" and "st_pdanet_members_btn" or "st_pdanet_transfer"))
 		local typing = net().typing_in(o.id)
 		if typing then
 			self.typing_shown = true
 			text(self.peer_info, string.format(tr("st_pdanet_typing"), summary_line(s)))
 		elseif s.kind == "g" then
-			text(self.peer_info, string.format(tr("st_pdanet_members"), s.members or 0, s.online or 0))
+			text(self.peer_info, tr("st_pdanet_members_btn"))
 		else
 			local p = s.peer or {}
-			text(self.peer_info, string.format("UID %s  -  %s", tostring(p.uid), status_of(p)))
+			text(self.peer_info,status_of(p))
+   local ctl=self.peer_info:TextControl()
+   if ctl.SetTextColor then ctl:SetTextColor(p.online==true and 0xffacc885 or 0xffc7b69e) end
 		end
 		icon_texture(self.peer_icon, s.kind == "g" and s.icon or (s.peer and s.peer.icon))
+  fit_portrait(self.peer_icon,1)
 	end
 	local msgs = open and o.msgs or {}
-	local last = #msgs - self.msg_scroll
+	self.msg_scroll=math.min(self.msg_scroll,math.max(0,#msgs-1))
+ 
+ local last = #msgs - self.msg_scroll
 	-- a photo being looked at covers the conversation
 	if not open then self.viewed = nil end
 	local ph = netcoop_pdanet_photo
 	local tex = self.viewed and ph and ph.message_photo(self.viewed)
+ local first=last+1
+ local featured,thumb
+ self.inline:Show(false)
+ if not self.viewed and ph and ph.message_photo then
+  for index=last,math.max(1,last-4),-1 do
+   local msg=msgs[index]
+   if msg and msg.k=="photo" then
+    thumb=ph.message_photo(msg)
+    if thumb then featured=index; break end
+   end
+  end
+ end
+ local heights,used={},0
+ for i=last,math.max(1,last-MSG_ROWS+1),-1 do
+  local body=message_body(msgs[i]) or ""
+  local height=(#body>36 or string.find(body,"\n",1,true)) and 59 or 46
+  if i==featured then height=height+116 end
+  if used+height>414 then break end
+  first=i
+  heights[i]=height
+  used=used+height
+ end
+ local thumbH=116
+ if featured and heights[featured] then
+  local extra=math.min(58,414-used)
+  heights[featured]=heights[featured]+extra
+  thumbH=thumbH+extra
+ end
+ local cursorY=183
+ self.firstVisible=first
+ self.upMsgs:Show(first>1 and not self.viewed)
+ self.downMsgs:Show(self.msg_scroll>0 and not self.viewed)
 	for _, w in pairs(self.pview) do w:Show(self.viewed ~= nil) end
 	if self.viewed then
 		self.pview.img:Show(tex ~= nil)
@@ -652,20 +762,38 @@ function pdanet_chats:Fill()
 			tex and ph.message_place(self.viewed) or tr("st_pdanet_photo_loading")))
 	end
 	for r = 1, MSG_ROWS do
-		local m = msgs[last - MSG_ROWS + r]
+		local index=first+r-1
+  local m=index<=last and msgs[index] or nil
 		local w = self.msgs[r]
 		for _, x in pairs(w) do x:Show(false) end
 		if self.viewed then m = nil end
 		if m then
-			w.head:Show(true)
+			local y=cursorY
+   cursorY=y+heights[index]
+   local bodyH=heights[index]-23-(index==featured and thumbH or 0)
+   at(w.rule,227,y-5,393,1)
+   at(w.icon,233,y+2,30,40)
+   at(w.head,271,y,201,20)
+   at(w.body,271,y+18,316,bodyH)
+   at(w.own,271,y+18,316,bodyH)
+   at(w.mark,474,y,115,20)
+   at(w.play,548,y,40,20)
+   at(w.view,474,y,115,20)
+   if index==featured then
+    at(self.inline,271,y+18+bodyH,math.floor(thumbH*4/3),thumbH)
+    self.inline:InitTexture(thumb)
+    self.inline:Show(true)
+   end
+   w.head:Show(true);w.rule:Show(true)
 			local group = o.summary and o.summary.kind == "g"
-			text(w.head, ((m.own or not group) and "" or net().sender_name(m) .. "  ") .. net().when_short(m))
+			text(w.head, string.sub((m.own and net().me.name or (group and net().sender_name(m) or summary_line(o.summary or {}))) or "",1,15).."  "..net().when_short(m))
 			local body = message_body(m)
 			if m.k == "voice" and netcoop_pdanet_voice then
 				body = tr("st_pdanet_voice_word") .. "   " .. (netcoop_pdanet_voice.message_progress(m))
 			end
-			if m.own then w.own:Show(true); text(w.own, body) else w.body:Show(true); text(w.body, body); w.icon:Show(true); icon_texture(w.icon, m.i) end
-			if m.k == "point" or (m.k == "task" and m.d) then w.mark:Show(true); self.points[r] = m end
+			if m.own then w.icon:Show(true); icon_texture(w.icon,net().me.icon or m.i or "ui_d_neutral_1"); w.own:Show(true); text(w.own, body) else w.body:Show(true); text(w.body, body); w.icon:Show(true); icon_texture(w.icon, m.i) end
+			fit_portrait(w.icon,1)
+   if m.k == "point" or (m.k == "task" and m.d) then w.mark:Show(true); self.points[r] = m end
 			if m.k == "voice" then w.play:Show(true); self.voices[r] = m end
 			if m.k == "photo" then w.view:Show(true); self.photos[r] = m end
 		end
@@ -676,7 +804,8 @@ function pdanet_chats:Fill()
 	local up = v and v.uploading()
 	if up then text(self.voice_btn, string.format(tr("st_pdanet_rec_upload"), up)) end
 	if self.dialog then self:FillDialog() end
-	footer(self, string.format(tr("st_pdanet_unread"), net().unread_total()))
+	local unread=net().unread_total() or 0
+ text(self.status,unread>0 and string.format(tr("st_pdanet_unread"),unread) or "")
 end
 function pdanet_chats:OnKeyboard(dik, action)
 	local res = CUIScriptWnd.OnKeyboard(self, dik, action)
@@ -1156,7 +1285,7 @@ local function refresh_access(parent)
   offset=math.floor(22*(1-phase)^3)
   if phase==1 then g.slide=nil end
  end
- if g.offset~=offset then if g.SetWndPos then g:SetWndPos(vector2():set(0,offset)) end;g.offset=offset end
+ if g.offset~=offset then g:SetWndPos(vector2():set(0,offset));g.offset=offset end
  local err=n.last_error
  local key=table.concat({tostring(v.uid),tostring(setup),tostring(password),tostring(n.foreign),tostring(n.idle_locked),tostring(v.remaining),tostring(v.at),tostring(active),tostring(can),tostring(seconds),tostring(err),tostring(v.dial),tostring(math.ceil((n.hack_left(v) or 0)/1000))},"/")
  if g.cached==key then return end
@@ -1200,24 +1329,59 @@ local function refresh_access(parent)
  n.dial_panel(g,v)
 end
 class "pdanet_network" (CUIScriptWnd)
+local function instrument_header(self)
+ local date=static(self,"etched_top",734,55,39,21)
+ local place=static(self,"etched_top",46,55,172,21)
+ local ok,stamp=pcall(function()
+  local y,m,d=game.get_game_time():get()
+  return string.format("%02d/%02d/%04d",d,m,y)
+ end)
+ if ok then text(date,stamp) end
+ local have,name=pcall(function() return game.translate_string(level.name()) end)
+ if have then text(place,name) end
+ return {date,place}
+end
+local native_header
+local function update_native_header(section)
+ local menu=ActorMenu and ActorMenu.get_pda_menu()
+ if not menu then return end
+ local visible=section=="eptTasks"
+ if visible and (not native_header or native_header.owner~=menu) then
+  local xml=CScriptXmlInit()
+  xml:ParseFile(XML)
+  local function make(x,w)
+   return at(xml:InitStatic("etched_top",menu),x,21,w,21)
+  end
+  native_header={owner=menu,make(724,39),make(36,172)}
+ end
+ if not native_header then return end
+ for i=1,2 do native_header[i]:Show(visible) end
+ if visible then
+  local y,m,d=game.get_game_time():get()
+  text(native_header[1],string.format("%02d/%02d/%04d",d,m,y))
+  text(native_header[2],game.translate_string(level.name()))
+ end
+end
 function pdanet_network:__init() super()
 	self:SetWndRect(Frect():set(0, 0, 1024, 768))
 	self:SetAutoDelete(false)
 	self.pages = {}
 	self.nav = CUIScriptWnd()
-	self.nav:SetWndRect(Frect():set(0, 0, 819, 102))
+	self.nav:SetWndRect(Frect():set(0, 0, 819, 139))
 	self.nav:SetAutoDelete(false)
 	-- CUIDialogWnd resets visibility to false after CUIWindow construction.
 	-- The PDA shows the outer dialog, not this nested dialog.
 	self.nav:Show(true)
 	self.nav.xml, self.nav.ids = CScriptXmlInit(), 0
 	self.nav.xml:ParseFile(XML)
+ instrument_header(self.nav)
 	self:AttachChild(self.nav)
 	self.section_buttons = {}
+ static(self.nav,"fd_panel",28,94,764,37)
  local x=28
- local widths={48,74,72,65,48,80,68,76,108,89}
+ local widths={76,76,76,76,76,76,76,76,80,76}
  for index,section in ipairs(network_sections) do
-  self.section_buttons[index]=button(self.nav,tr("lz_ix_sub"..index),x,68,widths[index]-2,30,
+  self.section_buttons[index]=button(self.nav,tr("lz_ix_sub"..index),x,97,widths[index]-2,30,
    function() self:Select(index) end,"ix_subtab"..index)
   x=x+widths[index]
  end
@@ -1249,32 +1413,515 @@ function pdanet_network:Update()
  refresh_access(self)
 	CUIScriptWnd.Update(self)
 end
+-- Called only from the unlocked PDA without a keyboard capturer.
+function footer_action(dik)
+ local wnd=windows.network
+ if not wnd or wnd.gated or wnd.selected~=1 or net().foreign then return false end
+ local page=wnd.pages[1]
+ if not page or not page:IsShown() or page.dialog or page.viewed then return false end
+ if dik==DIK_keys.DIK_F or dik==DIK_keys.DIK_K or dik==DIK_keys.DIK_R then
+  local open=net().opened
+  if not page.chat or not open or open.id~=page.chat then return true end
+  if dik==DIK_keys.DIK_K then page:Dialog("point")
+  elseif dik==DIK_keys.DIK_R then page:VoiceMessage()
+  elseif (edit_text(page.input) or ""):find("%S") then page:Send() end
+ end
+ return true
+end
 function network_window()
 	windows.network = windows.network or pdanet_network()
 	return windows.network
 end
-local function needs_access_gate()
-	local n = net()
-	if n.check_idle_lock then n.check_idle_lock() end
-	local v = n.slot_device or {}
-	local setup = (n.locked ~= true) and (n.foreign ~= true) and (v.uid ~= nil) and (v.own == true)
-		and (v.lock == false or (v.lock == nil and n.state_ready_uid == v.uid)) and (n.has_lock ~= true)
-	return setup or n.locked == true or (n.foreign == true and not v.hacked)
+
+class "lz_field_summary" (CUIScriptWnd)
+function lz_field_summary:__init() super()
+ self:SetAutoDelete(false)
+ self:SetWndRect(Frect():set(0,0,819,768))
+ self.xml=CScriptXmlInit()
+ self.xml:ParseFile(XML)
+ self.rows={}
+ self.ids=0
+ instrument_header(self)
+ local rus=ui_options.curr_localization()=="rus"
+ local function T(r,e) return rus and r or e end
+ local function label(kind,x,y,w,h,str)
+  local el=static(self,kind,x,y,w,h)
+  if type(str)=="function" then table.insert(self.rows,{el,str}) else text(el,str) end
+  return el
+ end
+ local function panel(x,y,w,h,title)
+  static(self,"fd_panel",x,y,w,h)
+  if title then
+   label("glass_head",x+10,y+3,w-20,25,title)
+   static(self,"book_rule",x+5,y+30,w-10,1)
+  end
+ end
+ local function stat(x,y,w,caption,get)
+  label("fd_body",x+9,y,w-91,22,caption)
+  label("ix_value",x+w-91,y,82,22,get)
+ end
+ local function ticks(x,y,w,ratio,green)
+  static(self,"fd_ticks",x,y,w,8)
+  local el=static(self,"fd_ticks",x,y,w,8)
+  el:InitTexture(green and "ui\\lz_fd_wear" or "ui\\lz_fd_progress")
+  table.insert(self.rows,{el,ratio,w})
+ end
+ static(self,"frame",28,90,764,585)
+ glass_footer(self,false)
+
+ panel(30,94,219,174)
+ self.portrait=static(self,"ix_emblem",39,109,102,143)
+ self.portrait:InitTexture("ui_d_neutral_1")
+ label("etched_name",149,112,96,26,function() return db.actor:character_name() end)
+ label("fd_body",149,147,96,22,function() return game.translate_string(db.actor:character_community()) end)
+ label("ix_small",149,180,96,22,function() return T("\208\224\237\227  ","Rank  ")..db.actor:character_rank() end)
+ label("fd_title",149,214,96,25,function() return db.actor:money().." RU" end)
+ for j=1,3 do static(self,"book_rule",149,107+34*j,92,1) end
+ panel(30,269,219,204,T("\209\238\241\242\238\255\237\232\229 \199\238\237\251","Zone status"))
+ local names=rus and {"\194\240\229\236\255 \226 \199\238\237\229","\194\251\225\240\238\241\251","\199\224\228\224\237\232\255","\204\243\242\224\237\242\251","\209\242\224\235\234\229\240\251","\208\224\231\225\232\242\238 \255\249\232\234\238\226","\210\224\233\237\232\234\232","\207\241\232-\248\242\238\240\236\251","\196\238\225\251\242\238 \202\207\202","\194\229\240\242\238\235\184\242\251","\192\240\242\229\244\224\234\242\251","\207\238\236\238\249\252 \240\224\237\229\237\251\236","\207\229\240\229\245\238\228\251"} or {"Time in Zone","Emissions","Tasks","Mutants","Stalkers","Crates","Stashes","Psi storms","PDAs","Helicopters","Artifacts","Wounded helped","Crossings"}
+ for i,index in ipairs({0,1,6,10,2,3}) do
+  local id=index
+  local y=302+(i-1)*28
+  stat(30,y,219,names[id+1],function() return pda.get_stat(id) end)
+  static(self,"book_rule",39,y+24,199,1)
+ end
+ panel(30,474,219,197,T("\213\240\238\237\232\234\224","Log"))
+ for i,rec in ipairs({{17,T("\203\238\234\224\246\232\232","Locations"),"Tourist"},{7,names[8],"Otmecheniy_zonoy"},{14,T("\210\240\238\244\229\232","Trophies"),"Ohotnik_na_mutantov"}}) do
+  local y=507+(i-1)*54
+  local id=rec[1]
+  static(self,"ix_emblem",40,y,34,45):InitTexture("ui_inGame2_"..rec[3])
+  label("fd_title",84,y+1,151,21,rec[2])
+  label("ix_value",81,y+24,150,20,function() return pda.get_stat(id) end)
+  static(self,"book_rule",39,y+52,199,1)
+ end
+ panel(252,94,284,577,T("\214\229\235\232 \232 \237\224\227\240\224\228\251","Goals and rewards"))
+ self.goalKeys={"heavy_pockets","geologist","tourist","well_dressed","recycler","artificer_eagerness","down_to_earth"}
+ self.goalIcons={"Sostoyatelniy_Klient","Opitniy_stalker","Tourist","Ohotnik_na_mutantov","Disassembly","Craft","DownToEarth"}
+ self.goalStart=1
+ self.emblems={}
+ button(self,"<",462,96,36,27,function() self.goalStart=1; self:Refresh() end,"book_page")
+ button(self,">",498,96,36,27,function() self.goalStart=2; self:Refresh() end,"book_page")
+ for i=1,6 do
+  local slot=i
+  local function current() return self.goalStart+slot-1 end
+  local y=133+(i-1)*89
+  static(self,"book_rule",258,y+84,272,1)
+  self.emblems[i]=static(self,"ix_emblem",259,y+7,51,68)
+  label("glass_head",318,y,212,23,function() return game.translate_string(ini_sys:r_string(self.goalKeys[current()],"name")) end)
+  local function goal()
+   local id=self.goalKeys[current()]
+   local function count(k) return tonumber(game_statistics.get_statistic_count(k)) or 0 end
+   if id=="heavy_pockets" then return db.actor:money(),10000000,T("\205\224\234\238\239\232\242\252 RU","Save RU") end
+   if id=="geologist" then return count("artefacts_detected"),50,T("\205\224\233\242\232 \224\240\242\229\244\224\234\242\251","Find artifacts") end
+   if id=="tourist" then return game_statistics.get_actor_visited_levels_count(),33,T("\207\238\241\229\242\232\242\252 \235\238\234\224\246\232\232","Visit areas") end
+   if id=="well_dressed" then
+    if count("field_dressings")*2>count("killed_monsters") then return count("field_dressings"),250,T("\194\231\255\242\252 \242\240\238\244\229\232","Collect trophies") end
+    return count("killed_monsters"),500,T("\211\225\232\242\252 \236\243\242\224\237\242\238\226","Kill mutants")
+   end
+   if id=="recycler" then return count("items_disassembled"),200,T("\208\224\231\238\225\240\224\242\252 \226\229\249\232","Dismantle items") end
+   if id=="artificer_eagerness" then return count("items_crafted"),50,T("\209\238\231\228\224\242\252 \239\240\229\228\236\229\242\251","Craft items") end
+   return count("helicopters_downed"),3,T("\209\225\232\242\252 \226\229\240\242\238\235\184\242\251","Down helicopters")
+  end
+  local awards=rus and {"\208\229\228\234\232\229 \242\238\226\224\240\251 \243 \242\238\240\227\238\226\246\229\226","\193\238\235\252\248\229 \224\240\242\229\244\224\234\242\238\226","\210\240\232 \242\224\233\237\232\234\224 \242\243\240\232\241\242\224","\193\238\235\252\248\229 \242\240\238\244\229\229\226","\193\238\235\252\248\229 \228\229\242\224\235\229\233 \239\240\232 \240\224\231\225\238\240\234\229","\204\229\237\252\248\229 \228\229\242\224\235\229\233 \237\224 \241\225\238\240\234\243","\206\241\235\224\225\235\229\237\237\251\229 \226\229\240\242\238\235\184\242\251"} or {"Rare goods at traders","More artifacts","Three tourist stashes","Extra trophies","Extra salvage","Reduced crafting cost","Weaker helicopters"}
+  label("ix_value",460,y+23,66,21,function()
+   local id=self.goalKeys[current()]
+   if game_achievements.has_achievement(id) then return T("\195\238\242\238\226\238","Done") end
+   local n,m=goal()
+   if m==10000000 then return math.floor(n/1000).."k / 10M" end
+   return n.." / "..m
+  end)
+  ticks(318,y+30,144,function() local id=self.goalKeys[current()] if game_achievements.has_achievement(id) then return 1 end local n,m=goal() return n/m end,false)
+  label("ix_small",318,y+44,211,18,function() local n,m,c=goal() return c end)
+  label("etched_note",318,y+62,211,18,function() return awards[current()] end)
+ end
+ panel(539,94,250,214,T("\206\242\237\238\248\229\237\232\255","Relations"))
+ for i,id in ipairs({"stalker","dolg","freedom","army","bandit","killer","ecolog","csky"}) do
+  local faction=id
+  local y=125+(i-1)*22
+  static(self,"ix_emblem",547,y+1,15,20):InitTexture("ui_mm_faction_"..id)
+  local function value() return relation_registry.community_relation(db.actor:character_community(),faction) end
+  label("ix_small",566,y,83,22,game.translate_string(faction))
+  label("ix_value",721,y,61,22,function()
+   local v=value()
+   return v<=game_relations.ENEMIES and T("\226\240\224\227","enemy") or v>=game_relations.FRIENDS and T("\228\240\243\227","friend") or T("\237\229\233\242\240\224\235","neutral")
+  end)
+  ticks(650,y+7,68,function() return .5+value()/4000 end)
+ end
+ panel(539,309,250,171,T("\199\237\224\237\232\229 \199\238\237\251","Zone knowledge"))
+ local species=static(self,"ix_emblem",548,345,95,126)
+ species:InitTexture("encyclopedia_mutants_blind_dog_image")
+ stat(642,374,143,T("\209\242\224\242\252\232","Articles"),function() return pda.get_stat(15) end)
+ stat(642,424,143,T("\204\229\241\242\237\238\241\242\252","Region"),function() return game.translate_string(level.name()) end)
+ panel(539,481,250,190,T("\209\237\224\240\255\230\229\237\232\229","Equipment"))
+ for i,slot in ipairs({2,3,7,12}) do
+  local id=slot
+  local y=515+(i-1)*38
+  local function item() return db.actor:item_in_slot(id) end
+  local function condition() local it=item();return it and it:condition() or 0 end
+  local area=static(self,"ix_emblem",547,y,39,34)
+  area:Show(false)
+  local picture=static(self,"ix_emblem",547,y,39,34)
+  label("ix_small",590,y,140,22,function()
+   picture:Show(false)
+   local it=item()
+   if not it then return ({T("\206\240\243\230\232\229 I","Weapon I"),T("\206\240\243\230\232\229 II","Weapon II"),T("\202\238\241\242\254\236","Suit"),T("\216\235\229\236","Helmet")})[i] end
+   local sec=it:section()
+   if utils_xml and utils_xml.set_icon then pcall(utils_xml.set_icon,sec,false,area,picture) end
+   return game.translate_string(ini_sys:r_string(sec,ini_sys:line_exist(sec,"inv_name_short") and "inv_name_short" or "inv_name"))
+  end)
+  label("ix_value",730,y,49,22,function() return item() and math.floor(condition()*100+.5).."%" or "-" end)
+  ticks(590,y+26,185,condition,true)
+ end
 end
+function lz_field_summary:Refresh()
+ for i,el in ipairs(self.emblems) do el:InitTexture("ui_inGame2_"..self.goalIcons[self.goalStart+i-1]) end
+ local ok,face=pcall(function() return db.actor:character_icon() end)
+ if ok and face and face~="" then self.portrait:InitTexture(face); fit_portrait(self.portrait,1.05) end
+ for _,r in ipairs(self.rows) do
+  local ok,value=pcall(r[2])
+  if r[3] then
+   local f=math.max(0,math.min(1,tonumber(value) or 0))
+   r[1]:Show(f>0)
+   if f>0 then
+    r[1]:SetWndSize(vector2():set(r[3]*f,8))
+    r[1]:SetTextureRect(Frect():set(0,0,320*f,12))
+   end
+  else text(r[1],ok and tostring(value or "-") or "-") end
+ end
+end
+
+local book_index={{"encyclopedia_anomalies_emission",3,2.0},
+{"encyclopedia_anomalies_phantom",3,2.0},
+{"encyclopedia_anomalies_psistorm",3,2.0},
+{"encyclopedia_anomalies_radiation",3,2.0},
+{"encyclopedia_anomalies_psi",3,2.0},
+{"encyclopedia_anomalies_brain_scorcher",3,2.0},
+{"encyclopedia_anomalies_burner",3,2.0},
+{"encyclopedia_anomalies_comet",3,2.0},
+{"encyclopedia_anomalies_vortex",3,2.0},
+{"encyclopedia_anomalies_springboard",3,2.0},
+{"encyclopedia_anomalies_whirligig",3,2.0},
+{"encyclopedia_anomalies_fruit",3,2.0},
+{"encyclopedia_anomalies_fuzz",3,2.0},
+{"encyclopedia_anomalies_gas",3,2.0},
+{"encyclopedia_anomalies_gascloud",3,2.0},
+{"encyclopedia_anomalies_electro",3,2.0},
+{"encyclopedia_anomalies_tesla",3,2.0},
+{"encyclopedia_anomalies_space",3,2.0},
+{"encyclopedia_anomalies_teleport",3,2.0},
+{"encyclopedia_anomalies_pulse",3,2.0},
+{"encyclopedia_characters_ashot",3,1.0},
+{"encyclopedia_characters_axel",3,1.0},
+{"encyclopedia_characters_barkeep",3,1.0},
+{"encyclopedia_characters_beard",3,1.0},
+{"encyclopedia_characters_cardan",3,1.0},
+{"encyclopedia_characters_cold",3,1.0},
+{"encyclopedia_characters_doctor",3,1.0},
+{"encyclopedia_characters_fanatic",3,1.0},
+{"encyclopedia_characters_gonta",3,1.0},
+{"encyclopedia_characters_hawaiian",3,1.0},
+{"encyclopedia_characters_professor_kalancha",3,1.0},
+{"encyclopedia_characters_librarian",3,1.0},
+{"encyclopedia_characters_lieutenant_kirilov",3,1.0},
+{"encyclopedia_characters_limpid",3,1.0},
+{"encyclopedia_characters_loki",3,1.0},
+{"encyclopedia_characters_major_kuznetsov",3,1.0},
+{"encyclopedia_characters_nimble",3,1.0},
+{"encyclopedia_characters_novikov",3,1.0},
+{"encyclopedia_characters_olivius",3,1.0},
+{"encyclopedia_characters_owl",3,1.0},
+{"encyclopedia_characters_professor_kruglov",3,1.0},
+{"encyclopedia_characters_professor_sakharov",3,1.0},
+{"encyclopedia_characters_sergeant_spooner",3,1.0},
+{"encyclopedia_characters_sidorovich",3,1.0},
+{"encyclopedia_characters_spore",3,1.0},
+{"encyclopedia_characters_sultan",3,1.0},
+{"encyclopedia_characters_wolf",3,1.0},
+{"encyclopedia_characters_xenotech",3,1.0},
+{"encyclopedia_characters_yar",3,1.0},
+{"encyclopedia_characters_spirit",3,1.0},
+{"encyclopedia_characters_peregrine",3,1.0},
+{"encyclopedia_characters_butcher",3,1.0},
+{"encyclopedia_characters_aslan",3,1.0},
+{"encyclopedia_characters_leopard",3,1.0},
+{"encyclopedia_characters_surgeon",3,1.0},
+{"encyclopedia_characters_loris",3,1.0},
+{"encyclopedia_characters_snitch",3,1.0},
+{"encyclopedia_characters_navigator",3,1.0},
+{"encyclopedia_characters_griffin",3,1.0},
+{"encyclopedia_characters_trunk",3,1.0},
+{"encyclopedia_characters_meeker",3,1.0},
+{"encyclopedia_characters_solid",3,1.0},
+{"encyclopedia_characters_leshiy",3,1.0},
+{"encyclopedia_characters_hip",3,1.0},
+{"encyclopedia_characters_vector",3,1.0},
+{"encyclopedia_characters_kolin",3,1.0},
+{"encyclopedia_characters_eidolon",3,0},
+{"encyclopedia_characters_gatekeeper",3,1.0},
+{"encyclopedia_characters_rogue",3,1.0},
+{"encyclopedia_characters_stitch",3,1.0},
+{"encyclopedia_characters_strelok",3,1.0},
+{"encyclopedia_characters_chernobog",3,1.0},
+{"encyclopedia_characters_degtyarev",3,1.0},
+{"encyclopedia_characters_aspirin",3,1.0},
+{"encyclopedia_characters_mangun",3,1.0},
+{"encyclopedia_characters_colonel_petrenko",3,1.0},
+{"encyclopedia_characters_general_voronin",3,1.0},
+{"encyclopedia_characters_lieutenant_rogovets",3,1.0},
+{"encyclopedia_characters_major_zhurov",3,1.0},
+{"encyclopedia_characters_arnie",3,1.0},
+{"encyclopedia_characters_skinflint",3,1.0},
+{"encyclopedia_characters_stribog",3,1.0},
+{"encyclopedia_characters_dazhbog",3,1.0},
+{"encyclopedia_characters_vodnik",3,1.0},
+{"encyclopedia_characters_drekavac",3,1.0},
+{"encyclopedia_factions_bandit",3,1.0},
+{"encyclopedia_factions_clear_sky",3,1.0},
+{"encyclopedia_factions_duty",3,1.0},
+{"encyclopedia_factions_ecologist",3,1.0},
+{"encyclopedia_factions_freedom",3,1.0},
+{"encyclopedia_factions_loner",3,1.0},
+{"encyclopedia_factions_mercenary",3,1.0},
+{"encyclopedia_factions_military",3,1.0},
+{"encyclopedia_factions_monolith",3,1.0},
+{"encyclopedia_factions_zombified",3,1.0},
+{"encyclopedia_factions_isg",3,1.0},
+{"encyclopedia_factions_greh",3,1.0},
+{"encyclopedia_factions_renegade",3,1.0},
+{"encyclopedia_features_economy_difficulty",2,0},
+{"encyclopedia_features_gameplay_difficulty",2,0},
+{"encyclopedia_features_fast_travel",2,0},
+{"encyclopedia_features_disguise",2,0},
+{"encyclopedia_features_battery",2,2.0},
+{"encyclopedia_features_companions",2,0},
+{"encyclopedia_features_guide",2,0},
+{"encyclopedia_features_map_spots",2,2.0},
+{"encyclopedia_features_hud",2,2.0},
+{"encyclopedia_features_rank",2,0},
+{"encyclopedia_features_reputation",2,0},
+{"encyclopedia_features_stashes",2,0},
+{"encyclopedia_features_workshop",2,2.0},
+{"encyclopedia_features_workshop_repair",2,2.0},
+{"encyclopedia_features_workshop_upgrade",2,2.0},
+{"encyclopedia_features_workshop_craft",2,2.0},
+{"encyclopedia_features_disassembly",2,2.0},
+{"encyclopedia_historic_final_day",3,0},
+{"encyclopedia_historic_rat_wolf",3,0},
+{"encyclopedia_historic_tark",3,0},
+{"encyclopedia_locations_agroprom",3,2.0},
+{"encyclopedia_locations_agroprom_underground",3,2.0},
+{"encyclopedia_locations_army_warehouses",3,2.0},
+{"encyclopedia_locations_chernobyl_npp",3,2.0},
+{"encyclopedia_locations_cordon",3,2.0},
+{"encyclopedia_locations_dark_valley",3,2.0},
+{"encyclopedia_locations_darkscape",3,2.0},
+{"encyclopedia_locations_dead_city",3,2.0},
+{"encyclopedia_locations_deserted_hospital",3,2.0},
+{"encyclopedia_locations_garbage",3,2.0},
+{"encyclopedia_locations_great_swamp",3,2.0},
+{"encyclopedia_locations_jupiter",3,2.0},
+{"encyclopedia_locations_jupiter_underground",3,2.0},
+{"encyclopedia_locations_lab_x16",3,2.0},
+{"encyclopedia_locations_lab_x18",3,2.0},
+{"encyclopedia_locations_lab_x19",3,2.0},
+{"encyclopedia_locations_lab_x8",3,2.0},
+{"encyclopedia_locations_limansk",3,2.0},
+{"encyclopedia_locations_outskirts",3,2.0},
+{"encyclopedia_locations_pripyat",3,2.0},
+{"encyclopedia_locations_radar",3,2.0},
+{"encyclopedia_locations_red_forest",3,2.0},
+{"encyclopedia_locations_rostok",3,2.0},
+{"encyclopedia_locations_truck_cemetery",3,2.0},
+{"encyclopedia_locations_wild_territory",3,2.0},
+{"encyclopedia_locations_yantar",3,2.0},
+{"encyclopedia_locations_zaton",3,2.0},
+{"encyclopedia_mutants_blind_dog",3,1.0},
+{"encyclopedia_mutants_bloodsucker",3,1.0},
+{"encyclopedia_mutants_boar",3,1.0},
+{"encyclopedia_mutants_burer",3,1.0},
+{"encyclopedia_mutants_cat",3,1.0},
+{"encyclopedia_mutants_chimera",3,1.0},
+{"encyclopedia_mutants_controller",3,1.0},
+{"encyclopedia_mutants_crow",3,1.0},
+{"encyclopedia_mutants_flesh",3,1.0},
+{"encyclopedia_mutants_fracture",3,1.0},
+{"encyclopedia_mutants_karlik",3,1.0},
+{"encyclopedia_mutants_poltergeist",3,1.0},
+{"encyclopedia_mutants_pseudodog",3,1.0},
+{"encyclopedia_mutants_pseudogeist",3,1.0},
+{"encyclopedia_mutants_pseudogiant",3,1.0},
+{"encyclopedia_mutants_psydog",3,1.0},
+{"encyclopedia_mutants_pyrogeist",3,1.0},
+{"encyclopedia_mutants_rat",3,1.0},
+{"encyclopedia_mutants_snork",3,1.0},
+{"encyclopedia_mutants_tushkano",3,1.0},
+{"encyclopedia_mutants_zombie",3,1.0},
+{"encyclopedia_mutants_lurker",3,1.0},
+{"encyclopedia_mutants_psysucker",3,1.0}}
+local function B(key) return tr("lz_book_"..key) end
+local function short(s,n)
+ s=tostring(s or "")
+ return #s>n and s:sub(1,n-3).."..." or s
+end
+local function wrap_pages(s,limit,lines)
+ s=s:gsub("\\n","\n"):gsub("%%c%[[^%]]*%]",""):gsub("\r","")
+ local pages,rows={},{}
+ local function push(line)
+  rows[#rows+1]=line
+  if #rows==lines then pages[#pages+1]=table.concat(rows,"\\n");rows={} end
+ end
+ for line in s:gmatch("[^\n]+") do
+  local acc=""
+  for word in line:gmatch("%S+") do
+   if #acc+#word+1>limit and acc~="" then push(acc);acc="" end
+   while #word>limit do push(word:sub(1,limit));word=word:sub(limit+1) end
+   acc=acc=="" and word or acc.." "..word
+  end
+  if acc~="" then push(acc) end
+ end
+ if #rows>0 or #pages==0 then pages[#pages+1]=table.concat(rows,"\\n") end
+ return pages
+end
+class "lz_zone_book" (CUIScriptWnd)
+function lz_zone_book:__init() super()
+ self:SetAutoDelete(false)
+ self:SetWndRect(Frect():set(0,0,819,768))
+ self.xml=CScriptXmlInit()
+ self.xml:ParseFile(XML)
+ self.ids=0
+ static(self,"frame",28,91,764,584)
+ instrument_header(self)
+ glass_footer(self,false)
+ static(self,"fd_panel",30,94,189,577)
+ static(self,"fd_panel",222,94,401,577)
+ static(self,"fd_panel",626,94,163,577)
+ local function caption(x,y,w,s)
+  local z=static(self,"etched_name",x,y,w,25)
+  text(z,s)
+ end
+ caption(38,101,175,B("knowledge"))
+ self.groups={}
+ for i,k in ipairs({"zone","guide","lore"}) do
+  local j=i
+  self.groups[i]=button(self,B(k),34+(i-1)*60,135,59,31,function() self:Open(j) end,"book_select")
+ end
+ self.keys={}
+ self.keyRules={}
+ for i=1,11 do
+  local j=i
+  self.keyRules[i]=static(self,"book_rule",35,171+(i-1)*42,179,1)
+  self.keys[i]=button(self,"",34,174+(i-1)*42,181,38,function() self:Read(self.first+j-1) end,"book_row")
+ end
+ self.hint=static(self,"note_view",41,181,164,150)
+ text(self.hint,B("locked"))
+ self.bannerRule=static(self,"book_rule",232,395,381,1)
+ self.banner=static(self,"photo",231,104,382,250)
+ self.title=static(self,"glass_head",232,363,381,28)
+ self.body=static(self,"glass_entry",233,401,380,228)
+ self.count=static(self,"hint",77,636,94,28)
+ self.page=static(self,"hint",322,636,200,28)
+ for _,dir in ipairs({-1,1}) do
+  local step=dir
+  button(self,step<0 and "<" or ">",step<0 and 37 or 175,636,36,27,function()
+   local x=self.first+11*step
+   if self.list[x] then self.first=x; self:Read(x) end
+  end,"book_page")
+  button(self,step<0 and "<" or ">",step<0 and 233 or 577,636,36,27,function()
+   if self.pages[self.p+step] then self.p=self.p+step; self:Render() end
+  end,"book_page")
+ end
+ caption(634,101,149,B("brief"))
+ self.map=static(self,"ix_emblem",632,137,151,190)
+ self.loc=static(self,"fd_title",634,338,148,22)
+ self.stats={}
+ for i,k in ipairs({"time","blow","storm","read","visit","find","stash","mut"}) do
+  local y=364+34*(i-1)
+  static(self,"book_rule",634,y-3,146,1)
+  text(static(self,"ix_small",634,y,146,17),B(k))
+  self.stats[i]=static(self,"ix_value",634,y+16,146,18)
+ end
+ self.community=static(self,"ix_small",634,640,147,24)
+ self.group=1
+end
+function lz_zone_book:Open(group)
+ self.group=group
+ self.list={}
+ self.first=1
+ for i,w in ipairs(self.groups) do w:Enable(i~=group) end
+ local enc=ui_pda_encyclopedia_tab
+ local area=level.name()
+ local mapped={["aes_1"]=true,["aes_2"]=true,["agroprom"]=true,["agroprom_underground"]=true,["bar"]=true,["bunker_a1"]=true,["collaider"]=true,["darkvalley"]=true,["escape"]=true,["fake_start"]=true,["garbage"]=true,["grimwood"]=true,["hospital"]=true,["jupiter"]=true,["jupiter_underground"]=true,["k01_darkscape"]=true,["k02_trucks_cemetery"]=true,["l03u_agr_underground"]=true,["l04_darkvalley"]=true,["l04u_labx18"]=true,["l05_bar"]=true,["l06_rostok"]=true,["l07_military"]=true,["l08_yantar"]=true,["l08u_brainlab"]=true,["l09_deadcity"]=true,["l10_radar"]=true,["l11_pripyat"]=true,["l12_stancia"]=true,["l12u_control_monolith"]=true,["l12u_control_monolith_1"]=true,["l13_generators"]=true,["labx8"]=true,["limansk"]=true,["marsh"]=true,["military"]=true,["nomap"]=true,["poselok_ug"]=true,["pripyat"]=true,["promzona"]=true,["radar"]=true,["red_forest"]=true,["stancia_2"]=true,["underground_all"]=true,["y04_pole"]=true,["yantar"]=true,["zaton"]=true}
+ self.map:Show(mapped[area]==true)
+ if mapped[area] then self.map:InitTexture("map\\map_"..area) end
+ text(self.loc,tr(area))
+ text(self.community,tr(db.actor:character_community()))
+ for i,id in ipairs({0,1,7,15,17,10,6,3}) do text(self.stats[i],tostring(pda.get_stat(id) or "-")) end
+ if group==1 then
+  local name=({l01_escape="cordon",l02_garbage="garbage",l03_agroprom="agroprom",l04_darkvalley="dark_valley",l05_bar="bar",l06_rostok="rostok",l07_military="army_warehouses",l08_yantar="yantar"})[area] or area
+  local id="encyclopedia_locations_"..name
+  local s=B("location").."  "..tr(area).."\\n"..B("group").."  "..tr(db.actor:character_community()).."\\n"..B("rank").."  "..db.actor:character_rank()
+  s=s.."\\n"..B("time").."  "..tostring(pda.get_stat(0)).."\\n"..B("visit").."  "..tostring(pda.get_stat(17))
+  if enc and enc.is_unlocked_article and enc.is_unlocked_article(id) and tr(id.."_text")~=id.."_text" then
+   s=tr(id.."_text")
+  end
+  self.list[1]={B("brief"),s,id}
+ end
+ for _,row in ipairs(book_index) do
+  local id=row[1]
+  local location=id:find("^encyclopedia_locations_")
+  if group==1 and id==self.list[1][3] and row[3]>0 then self.list[1][4]=row[3] end
+  if (group==1 and location) or (row[2]==group and not location) then
+   if group==2 or (enc and enc.is_unlocked_article and enc.is_unlocked_article(id)) then
+    local body=tr(id.."_text")
+    if body~="" and body~=id.."_text" and tr(id)~=id then
+     self.list[#self.list+1]={tr(id),body,id,row[3]}
+    end
+   end
+  end
+ end
+ self:Read(1)
+end
+function lz_zone_book:Read(idx)
+ for i,w in ipairs(self.keys) do
+  local n=self.first+i-1
+  local r=self.list[n]
+  w:Show(r~=nil)
+  self.keyRules[i]:Show(r~=nil)
+  w:Enable(r~=nil and idx~=n)
+  text(w,r and short(r[1],23) or "")
+ end
+ local row=self.list[idx]
+ self.hint:Show(row==nil)
+ text(self.count,#self.list>0 and (math.ceil(self.first/11).." / "..math.ceil(#self.list/11)) or "")
+ local has=row and row[4] and row[4]>0
+ self.banner:Show(has and true or false)
+ self.bannerRule:Show(has and true or false)
+ if has then
+  local width=math.min(382,250*row[4]*.75)
+  at(self.banner,math.floor(422-width/2),104,width,250)
+  self.banner:InitTexture(row[3].."_image")
+ end
+ at(self.title,232,has and 363 or 108,381,28)
+ at(self.body,233,has and 401 or 148,380,has and 228 or 477)
+ text(self.title,row and short(row[1],40) or B("lore"))
+ self.pages=wrap_pages(row and row[2] or B("locked"),53,has and 9 or 20)
+ self.p=1
+ self:Render()
+end
+function lz_zone_book:Render()
+ text(self.body,self.pages[self.p])
+ text(self.page,self.p.." / "..#self.pages)
+end
+local zone_book
+
+local field_window
+
 function install_navigation_routes()
 	if not network_tab then return end
 	if pda.set_active_subdialog == navigation_setter and pda.resolve_subdialog == navigation_resolver then return end
 	local original = pda.set_active_subdialog
 	local resolve = pda.resolve_subdialog
 	navigation_resolver = function(section)
-		if needs_access_gate() then
-			local view = network_window()
-			refresh_access(view)
-			local menu = ActorMenu and ActorMenu.get_pda_menu and ActorMenu.get_pda_menu() or nil
-			local tabs = menu and menu:GetTabControl()
-			if tabs and tabs:GetActiveId() ~= network_tab then tabs:SetActiveTab(network_tab) end
-			return network_tab
-		end
 		for index, entry in ipairs(network_sections) do
 			if entry[3] == section then
 				network_window():Select(index)
@@ -1287,14 +1934,17 @@ function install_navigation_routes()
 		return resolve and resolve(section) or section
 	end
 	navigation_setter = function(section)
-		if needs_access_gate() then
-			local view = network_window()
-			refresh_access(view)
-			local menu = ActorMenu and ActorMenu.get_pda_menu and ActorMenu.get_pda_menu() or nil
-			local tabs = menu and menu:GetTabControl()
-			if tabs and tabs:GetActiveId() ~= network_tab then tabs:SetActiveTab(network_tab) end
-			return view
-		end
+        pcall(update_native_header,section)
+        if section=="eptLogs" then
+            zone_book=zone_book or lz_zone_book()
+            zone_book:Open(zone_book.group)
+            return zone_book
+        end
+        if section=="eptRanking" then
+            field_window=field_window or lz_field_summary()
+            field_window:Refresh()
+            return field_window
+        end
 		if section == network_tab then return network_window() end
 		for index, entry in ipairs(network_sections) do
 			if entry[3] == section then

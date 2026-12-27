@@ -20,7 +20,7 @@ function widget()
  GetText=function(self) return self.text end,Register=noop,AddCallback=function(self,key,event,fn) self[key]=fn end,
  TextControl=function(self) return self end, SetText=function(self,x) self.text=x end,
  SetWndSize=function(self,v) self.size=v end,SetWndPos=function(self,v) self.pos=v end,
- SetAutoDelete=noop,AttachChild=noop,DetachChild=noop,SetWndRect=noop}
+ SetTextureRect=noop,InitTexture=noop,SetAutoDelete=noop,AttachChild=noop,DetachChild=noop,SetWndRect=noop}
 end
 function CScriptXmlInit() return {ParseFile=noop,InitEditBox=widget,InitStatic=widget,Init3tButton=widget} end
 CUIScriptWnd=widget
@@ -67,7 +67,7 @@ local right=0
 for i,b in ipairs(wnd.section_buttons) do
  assert(b.pos.x>=right)
  right=b.pos.x+b.size.x
- assert(right<=784)
+ assert(right<=792 and b.pos.y>=94 and b.pos.y+b.size.y<=131)
  wnd.nav["b"..i]()
  assert(wnd.selected==i and not b.enabled)
  for k,page in pairs(wnd.pages) do assert(page.visible==(i==k)) end
@@ -120,7 +120,10 @@ assert(not g.visible and w.nav.visible and w.pages[w.selected].visible)
 -- First-open password setup for own unprotected PDA
 n.locked=false
 n.has_lock=false
-n.slot_device={uid="own1",own=true,lock=false,level=1,serial="9999",at=30101}
+n.slot_device={uid="own1",own=true,level=1,serial="9999",at=30101}
+w:Update()
+assert(not g.visible)
+n.state_ready_uid="own1"
 w:Update()
 assert(g.visible and g.setup_mode and g.edit.enabled and g.submit.visible and not g.tool.visible)
 sent=nil

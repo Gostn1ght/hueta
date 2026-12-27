@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="lz_book_peer">
+    <text>Собеседник</text>
+  </string>
+  <string id="lz_book_zone">
+    <text>Зона</text>
+  </string>
+  <string id="lz_book_guide">
+    <text>Обучение</text>
+  </string>
+  <string id="lz_book_lore">
+    <text>Лор</text>
+  </string>
+  <string id="lz_book_brief">
+    <text>Сводка по Зоне</text>
+  </string>
+  <string id="lz_book_location">
+    <text>Локация</text>
+  </string>
+  <string id="lz_book_knowledge">
+    <text>Полевые записи</text>
+  </string>
+  <string id="lz_book_locked">
+    <text>Записи откроются по мере изучения Зоны.</text>
+  </string>
+  <string id="lz_book_time">
+    <text>Время в Зоне</text>
+  </string>
+  <string id="lz_book_blow">
+    <text>Выбросы</text>
+  </string>
+  <string id="lz_book_storm">
+    <text>Пси-штормы</text>
+  </string>
+  <string id="lz_book_read">
+    <text>Статьи</text>
+  </string>
+  <string id="lz_book_visit">
+    <text>Посещено</text>
+  </string>
+  <string id="lz_book_find">
+    <text>Артефакты</text>
+  </string>
+  <string id="lz_book_stash">
+    <text>Тайники</text>
+  </string>
+  <string id="lz_book_group">
+    <text>Группировка</text>
+  </string>
+  <string id="lz_book_rank">
+    <text>Ранг</text>
+  </string>
+  <string id="lz_book_mut">
+    <text>Мутанты</text>
+  </string>
+  <string id="lz_book_local">
+    <text>Сведения об участке</text>
+  </string>
+</string_table>

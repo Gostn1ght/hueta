@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="lz_load_advice">
+    <text>СОВЕТ</text>
+  </string>
+  <string id="lz_load_hint_1">
+    <text>Прежде чем выйти за пределы лагеря, проверь состояние брони и запас патронов.</text>
+  </string>
+  <string id="lz_load_hint_2">
+    <text>Чтобы добавить сталкера в контакты, узнай его UID и открой раздел «Связь» в КПК.</text>
+  </string>
+  <string id="lz_load_hint_3">
+    <text>Брось болт перед собой. Если аномалия сработает, обойди её по дуге.</text>
+  </string>
+  <string id="lz_load_hint_4">
+    <text>В чате КПК можно отправить точку на карте. Отметь место встречи для напарника.</text>
+  </string>
+  <string id="lz_load_hint_5">
+    <text>Перед вылазкой договоритесь, где встретитесь, если потеряете друг друга в тумане.</text>
+  </string>
+  <string id="lz_load_hint_6">
+    <text>Если началось кровотечение, сначала используй бинт. Держи его под рукой.</text>
+  </string>
+  <string id="lz_load_hint_7">
+    <text>Сохрани сервер в избранном, чтобы в следующий раз быстрее найти его в списке.</text>
+  </string>
+  <string id="lz_load_hint_8">
+    <text>Перед поиском артефактов проверь заряд детектора и возьми запасные батарейки.</text>
+  </string>
+</string_table>

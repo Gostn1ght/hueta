@@ -1,0 +1,665 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<w>
+  <main_wnd x="0" y="0" width="1024" height="768">
+    <window_name>pda_tasks</window_name>
+  </main_wnd>
+  <background x="28" y="679" width="764" height="29" stretch="1">
+    <texture>ui_inGame2_pda_buttons_background</texture>
+    <auto_static stretch="1" x="0" y="0" width="764" height="29">
+      <texture>ui\lz_nav_strip</texture>
+    </auto_static>
+  </background>
+  <line_devider x="28" y="677" width="764" height="1" />
+  <center_background x="34" y="100" width="168" height="55" stretch="1">
+    <texture>ui\lz_job</texture>
+  </center_background>
+  <btn_second_task x="119" y="102" width="81" height="23" hint="ui_show_second_task_wnd" frame_mode="0" stretch="1">
+    <window_name>btn_second_task</window_name>
+    <texture_e>ui\lz_job_e</texture_e>
+    <texture_t>ui\lz_job_h</texture_t>
+    <texture_h>ui\lz_job_h</texture_h>
+    <text align="c" vert_align="c" x="0" y="0" width="81" height="23" font="arial_14">lz_nav_tasks</text>
+    <text_color>
+      <t r="255" g="255" b="255" />
+      <d r="255" g="255" b="255" />
+      <e r="209" g="187" b="154" />
+      <h r="170" g="170" b="170" />
+    </text_color>
+  </btn_second_task>
+  <map_wnd scroll_enable="0" map_move_step="11">
+    <main_wnd x="28" y="92" width="764" height="616">
+      <auto_frameline x="0" y="0" width="764" height="579" vertical="1">
+        <texture>ui_inGame2_pda_map_background</texture>
+      </auto_frameline>
+    </main_wnd>
+    <level_frame x="3" y="3" width="758" height="573" />
+    <main_map_frame x="2" y="2" width="760" height="575" dx="0" dy="3" sx="15" sy="22">
+      <auto_frameline x="0" y="0" width="759" height="574" vertical="1">
+        <texture>ui_inGame2_pda_map_frame</texture>
+      </auto_frameline>
+    </main_map_frame>
+    <map_hint_item x="0" y="0" width="240" height="200" stretch="1">
+      <texture>ui_icons_PDA_tooltips</texture>
+      <simple_text x="6" y="12" width="148" height="192" complex_mode="1">
+        <text align="l" font="letterica18" />
+      </simple_text>
+      <t_icon x="6" y="15" width="49" height="35" />
+      <t_caption x="63" y="12" width="150" height="18" complex_mode="1">
+        <text align="l" font="letterica18" />
+      </t_caption>
+      <t_time x="63" y="38" width="150" height="18">
+        <text align="l" font="letterica16" r="170" g="170" b="170" />
+      </t_time>
+      <t_time_rem x="63" y="58" width="150" height="18" _light_anim="ui_too_slow_blinking" la_cyclic="1" la_texture="0" la_text="1" la_alpha="1">
+        <text align="l" font="letterica16" r="170" g="170" b="170" />
+      </t_time_rem>
+      <t_hint_text x="6" y="75" width="220" height="18" complex_mode="1">
+        <text align="l" font="letterica18" />
+      </t_hint_text>
+    </map_hint_item>
+  </map_wnd>
+  <filter_treasures x="362" y="684" width="107" height="19" stretch="1">
+    <window_name>filter_treasures</window_name>
+    <texture>ui_inGame2_pda_smallbutton</texture>
+    <text x="-179" y="0" align="c" vert_align="c" font="letterica16">lz_nav_f0</text>
+    <text_color>
+      <t r="255" g="255" b="255" />
+      <d r="255" g="255" b="255" />
+      <e r="170" g="170" b="170" />
+      <h r="255" g="255" b="255" />
+    </text_color>
+  </filter_treasures>
+  <filter_primary_objects x="469" y="684" width="107" height="19" stretch="1">
+    <window_name>filter_primary_objects</window_name>
+    <texture>ui_inGame2_pda_smallbutton</texture>
+    <text x="-179" y="0" align="c" vert_align="c" font="letterica16">lz_nav_f1</text>
+    <text_color>
+      <t r="255" g="255" b="255" />
+      <d r="255" g="255" b="255" />
+      <e r="170" g="170" b="170" />
+      <h r="255" g="255" b="255" />
+    </text_color>
+  </filter_primary_objects>
+  <filter_secondary_tasks x="576" y="684" width="107" height="19" stretch="1">
+    <window_name>filter_secondary_tasks</window_name>
+    <texture>ui_inGame2_pda_smallbutton</texture>
+    <text x="-179" y="0" align="c" vert_align="c" font="letterica16">lz_nav_f2</text>
+    <text_color>
+      <t r="255" g="255" b="255" />
+      <d r="255" g="255" b="255" />
+      <e r="170" g="170" b="170" />
+      <h r="255" g="255" b="255" />
+    </text_color>
+  </filter_secondary_tasks>
+  <filter_quest_npcs x="683" y="684" width="107" height="19" stretch="1">
+    <window_name>filter_quest_npcs</window_name>
+    <texture>ui_inGame2_pda_smallbutton</texture>
+    <text x="-179" y="0" align="c" vert_align="c" font="letterica16">lz_nav_f3</text>
+    <text_color>
+      <t r="255" g="255" b="255" />
+      <d r="255" g="255" b="255" />
+      <e r="170" g="170" b="170" />
+      <h r="255" g="255" b="255" />
+    </text_color>
+  </filter_quest_npcs>
+  <storyline_task_item x="42" y="129" width="139" height="24">
+    <window_name>pda_task_item1</window_name>
+    <t_caption x="0" y="0" width="136" height="24">
+      <text align="l" vert_align="c" font="arial_14" r="220" g="220" b="220" />
+    </t_caption>
+  </storyline_task_item>
+  <btn_task_focus x="182" y="132" width="14" height="18" hint="ui_task_btn_focus_center" stretch="1">
+    <window_name>btn_task_focus</window_name>
+    <texture_e>ui\lz_cross_e</texture_e>
+    <texture_h>ui\lz_cross_h</texture_h>
+    <texture_t>ui\lz_cross_h</texture_t>
+  </btn_task_focus>
+  <btn_nav_parent x="3" y="587" width="341" height="29">
+    <btn_nav_0 x="0" y="0" width="106" height="29" hint="ui_map_btn_legend" stretch="1">
+      <window_name>btn_nav_legend</window_name>
+      <texture_e>ui\lz_nav_strip</texture_e>
+      <texture_h>ui\lz_ix_hover</texture_h>
+      <texture_t>ui\lz_ix_hover</texture_t>
+      <text font="letterica16" align="c" vert_align="c" r="211" g="192" b="161">lz_nav_short</text>
+    </btn_nav_0>
+    <btn_nav_1 x="202" y="2" width="19" height="25" hint="ui_map_btn_up" stretch="1">
+      <window_name>btn_nav_up</window_name>
+      <texture_e>ui\lz_nav_ctrl1e</texture_e>
+      <texture_h>ui\lz_nav_ctrl1h</texture_h>
+      <texture_t>ui\lz_nav_ctrl1h</texture_t>
+    </btn_nav_1>
+    <btn_nav_2 x="262" y="2" width="19" height="25" hint="ui_map_btn_zoom_in" stretch="1">
+      <window_name>btn_nav_zoom_in</window_name>
+      <texture_e>ui\lz_nav_ctrl2e</texture_e>
+      <texture_h>ui\lz_nav_ctrl2h</texture_h>
+      <texture_t>ui\lz_nav_ctrl2h</texture_t>
+    </btn_nav_2>
+    <btn_nav_3 x="182" y="2" width="19" height="25" hint="ui_map_btn_left" stretch="1">
+      <window_name>btn_nav_left</window_name>
+      <texture_e>ui\lz_nav_ctrl3e</texture_e>
+      <texture_h>ui\lz_nav_ctrl3h</texture_h>
+      <texture_t>ui\lz_nav_ctrl3h</texture_t>
+    </btn_nav_3>
+    <btn_nav_4 x="106" y="0" width="73" height="29" hint="ui_map_btn_center" stretch="1">
+      <window_name>btn_nav_center</window_name>
+      <texture_e>ui\lz_nav_strip</texture_e>
+      <texture_h>ui\lz_ix_hover</texture_h>
+      <texture_t>ui\lz_ix_hover</texture_t>
+      <text font="letterica16" align="c" vert_align="c" r="211" g="192" b="161">lz_nav_me</text>
+    </btn_nav_4>
+    <btn_nav_5 x="222" y="2" width="19" height="25" hint="ui_map_btn_right" stretch="1">
+      <window_name>btn_nav_right</window_name>
+      <texture_e>ui\lz_nav_ctrl5e</texture_e>
+      <texture_h>ui\lz_nav_ctrl5h</texture_h>
+      <texture_t>ui\lz_nav_ctrl5h</texture_t>
+    </btn_nav_5>
+    <btn_nav_6 x="282" y="2" width="19" height="25" hint="ui_map_btn_zoom_out" stretch="1">
+      <window_name>btn_nav_zoom_out</window_name>
+      <texture_e>ui\lz_nav_ctrl6e</texture_e>
+      <texture_h>ui\lz_nav_ctrl6h</texture_h>
+      <texture_t>ui\lz_nav_ctrl6h</texture_t>
+    </btn_nav_6>
+    <btn_nav_7 x="242" y="2" width="19" height="25" hint="ui_map_btn_down" stretch="1">
+      <window_name>btn_nav_down</window_name>
+      <texture_e>ui\lz_nav_ctrl7e</texture_e>
+      <texture_h>ui\lz_nav_ctrl7h</texture_h>
+      <texture_t>ui\lz_nav_ctrl7h</texture_t>
+    </btn_nav_7>
+    <btn_nav_8 x="302" y="2" width="19" height="25" hint="ui_map_btn_zmreset" stretch="1">
+      <window_name>btn_nav_zmreset</window_name>
+      <texture_e>ui\lz_nav_ctrl8e</texture_e>
+      <texture_h>ui\lz_nav_ctrl8h</texture_h>
+      <texture_t>ui\lz_nav_ctrl8h</texture_t>
+    </btn_nav_8>
+  </btn_nav_parent>
+  <second_task_wnd x="6" y="67" width="280" height="468">
+    <background_frame x="0" y="0" width="275" height="465">
+      <texture>ui_icons_PDA_dialog</texture>
+      <auto_frameline x="12" y="33" width="253" height="3">
+        <texture>ui_inGame2_pda_map_devider</texture>
+      </auto_frameline>
+    </background_frame>
+    <t_caption x="10" y="10" width="159" height="23">
+      <text align="l" font="letterica16" r="128" g="128" b="128" a="160">ui_pda_secondary_task</text>
+    </t_caption>
+    <t_counter x="172" y="15" width="40" height="14">
+      <text align="r" font="letterica16" color="ui_4" />
+    </t_counter>
+    <btn_close x="251" y="10" width="12" height="15" stretch="1">
+      <window_name>task_btn_close</window_name>
+      <texture>ui_task_bt_close</texture>
+    </btn_close>
+    <task_list x="10" y="44" width="255" height="407" item_height="35" scroll_profile="default" always_show_scroll="1" />
+    <task_item x="0" y="0" width="238" height="35">
+      <activ r="255" g="255" b="255" />
+      <unread r="220" g="220" b="220" />
+      <read r="100" g="100" b="100" />
+      <st_story x="0" y="1" width="15" height="19" stretch="1" />
+      <name x="22" y="0" width="197" height="30">
+        <text align="l" font="letterica18" complex_mode="1" />
+      </name>
+      <btn_focus x="220" y="1" width="15" height="19" hint="ui_task_btn_focus_center2" stretch="1">
+        <window_name>task_item_btn_focus</window_name>
+        <texture>ui_inGame2_pda_center_on_mission_button</texture>
+      </btn_focus>
+    </task_item>
+  </second_task_wnd>
+  <map_legend_wnd x="596" y="3" width="165" height="573" open_on_show="1">
+    <background_frame x="0" y="0" width="165" height="573">
+      <texture a="0">ui_icons_PDA_dialog</texture>
+      <auto_static stretch="1" x="0" y="0" width="165" height="573">
+        <texture>ui\lz_nav_info</texture>
+      </auto_static>
+    </background_frame>
+    <t_caption x="5" y="1" width="145" height="29">
+      <text align="l" font="letterica16" r="207" g="188" b="153" a="255" vert_align="c">lz_nav_key</text>
+    </t_caption>
+    <btn_close x="149" y="7" width="12" height="16" stretch="1">
+      <window_name>task_btn_close</window_name>
+      <texture_e>ui\lz_nav_ctrl9e</texture_e>
+      <texture_h>ui\lz_nav_ctrl9h</texture_h>
+      <texture_t>ui\lz_nav_ctrl9h</texture_t>
+    </btn_close>
+    <legend_list x="1" y="31" width="163" height="539" item_height="37" scroll_profile="default" always_show_scroll="0">
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_main</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_main</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_side</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_side</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_pin</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_pin</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_stash</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_stash</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_personal</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_5</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_tech</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_tech</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_medic</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_medic</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_trader</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_trader</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_guide</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_guide</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_bed</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_bed</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_crate</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_crate</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_fire</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_fire</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_place</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_place</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="10.5" y="11" width="11" height="14" stretch="1">
+          <texture>ui_AlphaLion_PlayerPDAtip</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_9</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_transition</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_8</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_companion</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_10</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_valuable</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_3</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_unique</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_4</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_area</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_6</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_special</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_12</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_barman</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_14</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_important</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_15</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_leader</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_18</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_glyph_squad</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_19</text>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_way</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_20</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_danger</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_21</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_cache</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_22</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_camp</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_23</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_med</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_24</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_water</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_25</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_rad</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_26</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_artifact</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_27</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_trade</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_28</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_repair</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_29</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_meet</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_30</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+      <item x="0" y="0" width="149" height="37">
+        <image x="6" y="7" width="17" height="23" stretch="1">
+          <texture>ui\lz_pin_exit</texture>
+        </image>
+        <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
+          <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_31</text>
+          <texture>ui\lz_nav_row</texture>
+        </text_static>
+        <auto_static stretch="1" x="0" y="0" width="149" height="36">
+          <texture>ui\lz_nav_row</texture>
+        </auto_static>
+      </item>
+    </legend_list>
+  </map_legend_wnd>
+  <key_strip x="28" y="679" width="764" height="29" frame_mode="0" stretch="1">
+    <window_name>key_strip</window_name>
+    <texture_e>ui\lz_fd_keys</texture_e>
+    <texture_t>ui\lz_fd_keys</texture_t>
+    <texture_h>ui\lz_fd_keys</texture_h>
+    <text align="l" vert_align="c" x="14" y="0" width="54" height="27" font="arial_14">lz_nav_keys</text>
+    <text_color>
+      <t r="207" g="186" b="159" />
+      <d r="207" g="186" b="159" />
+      <e r="207" g="186" b="159" />
+      <h r="207" g="186" b="159" />
+    </text_color>
+    <auto_static x="68" y="0" width="50" height="27">
+      <text font="arial_14" align="l" vert_align="c" r="211" g="192" b="161">lz_nav_key_0</text>
+    </auto_static>
+    <auto_static x="118" y="0" width="44" height="27">
+      <text font="arial_14" align="l" vert_align="c" r="211" g="192" b="161">lz_nav_key_1</text>
+    </auto_static>
+    <auto_static x="162" y="0" width="49" height="27">
+      <text font="arial_14" align="l" vert_align="c" r="211" g="192" b="161">lz_nav_key_2</text>
+    </auto_static>
+    <auto_static x="211" y="0" width="170" height="27">
+      <text font="arial_14" align="l" vert_align="c" r="211" g="192" b="161">lz_nav_key_3</text>
+    </auto_static>
+    <auto_static x="571" y="0" width="180" height="27">
+      <text font="arial_14" align="r" vert_align="c" r="211" g="192" b="161">lz_nav_exit</text>
+    </auto_static>
+  </key_strip>
+  <task_count x="40" y="100" width="78" height="27">
+    <text font="arial_14" align="l" vert_align="c" r="162" g="161" b="158">lz_nav_all</text>
+  </task_count>
+</w>

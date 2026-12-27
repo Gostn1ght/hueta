@@ -18,6 +18,8 @@
 #include "../xrEngine/igame_persistent.h"
 #include "script_render_device.h"
 #include "HUDManager.h"
+#include "MainMenu.h"
+#include "UIGameCustom.h"
 
 #include "ui_base.h"
 #include "InventoryOwner.h"
@@ -151,6 +153,12 @@ void CHUDRecon::Update(const SPickParam& pp)
 
 void CHUDRecon::Render() const
 {
+	// Multiplayer keeps rendering the world behind modal windows.
+	if (MainMenu() && MainMenu()->IsActive())
+		return;
+	if (auto* ui = HUD().GetGameUI(); ui && ui->TopInputReceiver())
+		return;
+
 	Fvector4 pt = Fvector4();
 	if (bDoTransform)
 	{

@@ -116,6 +116,12 @@ void CUIPdaWnd::Init()
 	AttachChild(UITabControl);
 	CUIXmlInit::InitTabControl(uiXml, "tab", 0, UITabControl);
 	UITabControl->SetMessageTarget(this);
+	// The four-tab PDA strip runs in the opposite direction to the legacy atlas.
+	if (0 == xr_strcmp(uiXml.Read("background_static:texture", 0, ""), "ui\\lz_ix_glass"))
+	{
+		for (auto* tab : *UITabControl->GetButtonsVector())
+			tab->m_slantRight = true;
+	}
 
 	RebuildExtraTabs();
 
@@ -544,6 +550,59 @@ bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 				if (!held || !held->Action(kQUIT, CMD_START)) HideDialog();
 			}
 			return true;
+		}
+		// Respect captured text input and the network device's navigation lock.
+		if (!m_pKeyboardCapturer && keyboard_action == WINDOW_KEY_PRESSED &&
+			UITabControl && UITabControl->IsShown() && UITabControl->IsEnabled())
+		{
+			if (dik == DIK_Q || dik == DIK_E)
+			{
+				static const char* const order[] = {"eptNetwork", "eptTasks", "eptRanking", "eptLogs"};
+				const shared_str active = UITabControl->GetActiveId();
+				for (int i = 0; i < 4; ++i)
+				{
+					if (active != order[i]) continue;
+					const shared_str next(order[(i + (dik == DIK_E ? 1 : 3)) % 4]);
+					CUITabButton* tab = UITabControl->GetButtonById(next);
+					if (tab && tab->IsEnabled())
+					{
+						UITabControl->SetActiveTab(next);
+						return true;
+					}
+					break;
+				}
+			}
+			// The focused edit and the PDA lock have priority over every action below.
+			const shared_str source = UITabControl->GetActiveId();
+			const bool fromChat = source == "eptNetwork";
+			const bool shortcut = dik == DIK_TAB || dik == DIK_V || dik == DIK_C || dik == DIK_G || dik == DIK_L;
+			if (fromChat && (shortcut || dik == DIK_F || dik == DIK_K || dik == DIK_R))
+			{
+				::luabind::functor<bool> dispatch;
+				if (!ai().script_engine().functor("netcoop_pdanet_ui.footer_action", dispatch) || !dispatch(dik))
+					return inherited::OnKeyboardAction(dik, keyboard_action);
+				if (!shortcut) return true;
+			}
+			if (shortcut && (fromChat || source == "eptRanking" || source == "eptLogs"))
+			{
+				CUITabButton* map = UITabControl->GetButtonById("eptTasks");
+				if (!map || !map->IsEnabled()) return true;
+				UITabControl->SetActiveTab("eptTasks");
+				if (!pUITaskWnd || m_pActiveDialog != pUITaskWnd || !pUITaskWnd->IsShown()) return true;
+				if (dik == DIK_L) { pUITaskWnd->ShowMapLegend(true); return true; }
+				if (dik == DIK_G) { pUITaskWnd->ShowMapTools(); return true; }
+			}
+			if (pUITaskWnd && m_pActiveDialog == pUITaskWnd && pUITaskWnd->IsShown())
+			{
+				switch (dik)
+				{
+				case DIK_K: if (pUITaskWnd->ToggleMapTools()) return true; break;
+				case DIK_L: pUITaskWnd->Switch_ShowMapLegend(); return true;
+				case DIK_V: pUITaskWnd->GetMapWnd()->ViewActor(); return true;
+				case DIK_C: pUITaskWnd->FocusPdaTask(); return true;
+				case DIK_TAB: pUITaskWnd->TogglePdaTasks(); return true;
+				}
+			}
 		}
 		if (m_pKeyboardCapturer || dik < MOUSE_1 || dik > MOUSE_8)
 			return inherited::OnKeyboardAction(dik, keyboard_action);

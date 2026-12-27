@@ -1155,28 +1155,41 @@ local function srv_arte_tick()
         return false
     end
     local st = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state() or nil
-    if st and st.vasgen_poppy_arte_taken_at and (tg - st.vasgen_poppy_arte_taken_at) < 300000 then
-        return false
+    if st and st.vasgen_poppy_arte_taken_at then
+        if st.vasgen_poppy_arte_taken_at > tg then
+            st.vasgen_poppy_arte_taken_at = nil
+        elseif (tg - st.vasgen_poppy_arte_taken_at) < 300000 then
+            return false
+        end
     end
     local sp = SPOTS and SPOTS[math.random(#SPOTS)] or nil
     if not sp then return false end
     local pos = vector():set(sp[1], sp[2], sp[3])
-    local lvid = nil
-    pcall(function() lvid = level.vertex_id(pos) end)
-    if not (lvid and lvid < 4294967295) then
-        pcall(function() lvid = sim:actor() and sim:actor().m_level_vertex_id end)
-    end
     local gvid = nil
     pcall(function() gvid = vasgen_poppy_smart and vasgen_poppy_smart.nearest_gvid(pos) end)
     if not gvid then
         pcall(function() gvid = sim:actor() and sim:actor().m_game_vertex_id end)
     end
-    if not (lvid and gvid) then return false end
+    local lvid = nil
+    pcall(function() lvid = find_node and find_node(sp[1], sp[2], sp[3]) or level.vertex_id(pos) end)
+    if not (lvid and lvid < 4294967295) and gvid then
+        pcall(function() lvid = game_graph():vertex(gvid):level_vertex_id() end)
+    end
+    if not (lvid and lvid < 4294967295) then
+        pcall(function() lvid = sim:actor() and sim:actor().m_level_vertex_id end)
+    end
+    if not (gvid and lvid and lvid < 4294967295) then
+        _printf("[Lost Zone][poppy] failed to resolve vertex for %s (lvid=%s gvid=%s)", SECTION, tostring(lvid), tostring(gvid))
+        return false
+    end
     local ok, created = pcall(function() return sim:create(SECTION, pos, lvid, gvid) end)
     if ok and created then
+        pcall(function() created.condition = 1.0 end)
         srv_arte_wid = se_key(created)
         se_set_switch(sim, created, true, false)
-        _printf("[Lost Zone][poppy] spawned %s at (%s, %s, %s) wid=%s", SECTION, tostring(sp[1]), tostring(sp[2]), tostring(sp[3]), tostring(srv_arte_wid))
+        _printf("[Lost Zone][poppy] spawned %s at (%s, %s, %s) lvid=%s gvid=%s wid=%s", SECTION, tostring(sp[1]), tostring(sp[2]), tostring(sp[3]), tostring(lvid), tostring(gvid), tostring(srv_arte_wid))
+    else
+        _printf("[Lost Zone][poppy] sim:create failed for %s: %s", SECTION, tostring(created))
     end
     return false
 end

@@ -71,6 +71,11 @@ void CUITaskWnd::Init()
 	AttachChild(m_pMapWnd);
 
 	m_center_background = UIHelper::CreateStatic(xml, "center_background", this);
+	if (xml.NavigateToNode("task_count"))
+	{
+		m_taskCount = UIHelper::CreateStatic(xml, "task_count", this);
+		m_taskLabel = m_taskCount->TextItemControl()->GetText();
+	}
 	m_devider = UIHelper::CreateStatic(xml, "line_devider", this);
 
 	m_pStoryLineTaskItem = xr_new<CUITaskItem>();
@@ -99,9 +104,16 @@ void CUITaskWnd::Init()
 	m_map_legend_wnd = xr_new<UIMapLegend>();
 	m_map_legend_wnd->SetAutoDelete(true);
 	m_map_legend_wnd->init_from_xml(xml, "map_legend_wnd");
+	m_openLegendOnShow = xml.ReadAttribInt("map_legend_wnd", 0, "open_on_show", 0) != 0;
 	m_pMapWnd->AttachChild(m_map_legend_wnd);
 	m_map_legend_wnd->SetMessageTarget(this);
 	m_map_legend_wnd->Show(false);
+	if (xml.NavigateToNode("key_strip"))
+	{
+		m_keyStrip = UIHelper::Create3tButton(xml, "key_strip", this);
+		Register(m_keyStrip);
+		AddCallback(m_keyStrip, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITaskWnd::OnMapTools));
+	}
 }
 
 void CUITaskWnd::Update()
@@ -175,7 +187,15 @@ void CUITaskWnd::ReloadTaskInfo()
 	CGameTask* t = Level().GameTaskManager().ActiveTask();
 	m_pStoryLineTaskItem->InitTask(t);
 
-	if (t && (t->m_map_object_id == u16(-1) || t->m_map_location.size() == 0))
+	if (m_taskCount)
+	{
+		string256 caption;
+		xr_sprintf(caption, sizeof(caption), "%s - %u", m_taskLabel.c_str(),
+			static_cast<unsigned>(Level().GameTaskManager().GetTaskCount(eTaskStateInProgress)));
+		m_taskCount->TextItemControl()->SetText(caption);
+	}
+
+	if ((!t && m_taskCount) || (t && (t->m_map_object_id == u16(-1) || t->m_map_location.size() == 0)))
 		m_btn_focus->Show(false);
 	else
 		m_btn_focus->Show(true);
@@ -210,13 +230,6 @@ void CUITaskWnd::ReloadTaskInfo()
 		return;
 	}
 
-	u32 task_count = Level().GameTaskManager().GetTaskCount(eTaskStateInProgress);
-	if (task_count)
-	{
-		u32 task_index = Level().GameTaskManager().GetTaskIndex(t, eTaskStateInProgress);
-		string32 buf;
-		xr_sprintf(buf, sizeof(buf), "%d / %d", task_index, task_count);
-	}
 	if (m_task_wnd->IsShown())
 		m_task_wnd->UpdateList();
 }
@@ -226,7 +239,7 @@ void CUITaskWnd::Show(bool status)
 	inherited::Show(status);
 	m_pMapWnd->Show(status);
 	m_pMapWnd->HideCurHint();
-	m_map_legend_wnd->Show(false);
+	m_map_legend_wnd->Show(status && m_openLegendOnShow);
 	if (status)
 	{
 		ReloadTaskInfo();
@@ -312,6 +325,19 @@ void CUITaskWnd::OnTask1DbClicked(CUIWindow* ui, void* d)
 void CUITaskWnd::ShowMapLegend(bool status)
 {
 	m_map_legend_wnd->Show(status);
+}
+
+void CUITaskWnd::ShowMapTools()
+{
+	if (m_keyStrip) m_keyStrip->Show(false);
+}
+
+bool CUITaskWnd::ToggleMapTools()
+{
+	if (!m_keyStrip)
+		return false;
+	m_keyStrip->Show(!m_keyStrip->IsShown());
+	return true;
 }
 
 void CUITaskWnd::Switch_ShowMapLegend()

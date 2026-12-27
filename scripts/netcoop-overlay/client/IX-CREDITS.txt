@@ -1,0 +1,4 @@
+Renewed Perception / IX-Ray Community — Desert Cliff, Drombeys, St4lker0k765 and contributors.
+https://github.com/ixray-community/ixray-hd-hud/tree/965d7fb7c47d697bfbdf9240402758fb13da8da0/RenewedPerception3DPDAGunslinger/configs/ui
+CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+The adapted layout in pda_16.xml and pda_tasks_16.xml is provided under the same license. Modified for Lost Zone by scaling positions for the 3D display, mapping four existing pages, retaining local controls, icons, network, battery and PAW functionality. No IX-Ray DDS, fonts, shaders, audio or binaries included. See IX-LICENSE.txt.

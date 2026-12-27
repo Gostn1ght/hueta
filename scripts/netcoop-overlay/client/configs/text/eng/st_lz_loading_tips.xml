@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="lz_load_advice">
+    <text>TIP</text>
+  </string>
+  <string id="lz_load_hint_1">
+    <text>Check your armour and ammunition before leaving camp.</text>
+  </string>
+  <string id="lz_load_hint_2">
+    <text>To add a stalker to your contacts, ask for their UID and open Communications on your PDA.</text>
+  </string>
+  <string id="lz_load_hint_3">
+    <text>Throw a bolt ahead of you. If an anomaly reacts, give it a wide berth.</text>
+  </string>
+  <string id="lz_load_hint_4">
+    <text>Send a map point in PDA chat to mark a meeting place for your partner.</text>
+  </string>
+  <string id="lz_load_hint_5">
+    <text>Agree on a meeting point before heading out in case you get separated in the fog.</text>
+  </string>
+  <string id="lz_load_hint_6">
+    <text>If you start bleeding, use a bandage first. Keep one within easy reach.</text>
+  </string>
+  <string id="lz_load_hint_7">
+    <text>Add a server to your favourites so you can find it quickly next time.</text>
+  </string>
+  <string id="lz_load_hint_8">
+    <text>Check your detector charge and pack spare batteries before hunting for artifacts.</text>
+  </string>
+</string_table>

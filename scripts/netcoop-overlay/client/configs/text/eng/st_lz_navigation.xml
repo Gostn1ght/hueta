@@ -1,0 +1,261 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="ui_mcm_lst_pawsys_pg_lostzone">
+    <text>Lost Zone</text>
+  </string>
+  <string id="ui_mcm_lst_lz_way">
+    <text>Route</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_way">
+    <text>Route</text>
+  </string>
+  <string id="ui_mcm_lst_lz_danger">
+    <text>Enemy spotted</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_danger">
+    <text>Enemy spotted</text>
+  </string>
+  <string id="ui_mcm_lst_lz_cache">
+    <text>Ammo</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_cache">
+    <text>Ammo</text>
+  </string>
+  <string id="ui_mcm_lst_lz_camp">
+    <text>Cover</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_camp">
+    <text>Cover</text>
+  </string>
+  <string id="ui_mcm_lst_lz_med">
+    <text>Need help</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_med">
+    <text>Need help</text>
+  </string>
+  <string id="ui_mcm_lst_lz_water">
+    <text>Crossing</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_water">
+    <text>Crossing</text>
+  </string>
+  <string id="ui_mcm_lst_lz_rad">
+    <text>Radiation</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_rad">
+    <text>Radiation</text>
+  </string>
+  <string id="ui_mcm_lst_lz_artifact">
+    <text>Anomaly</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_artifact">
+    <text>Anomaly</text>
+  </string>
+  <string id="ui_mcm_lst_lz_trade">
+    <text>Cargo</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_trade">
+    <text>Cargo</text>
+  </string>
+  <string id="ui_mcm_lst_lz_repair">
+    <text>Vehicle</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_repair">
+    <text>Vehicle</text>
+  </string>
+  <string id="ui_mcm_lst_lz_meet">
+    <text>Rally point</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_meet">
+    <text>Rally point</text>
+  </string>
+  <string id="ui_mcm_lst_lz_exit">
+    <text>Retreat route</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_exit">
+    <text>Retreat route</text>
+  </string>
+  <string id="lz_nav_leg_0">
+    <text>Сюжетное задание</text>
+  </string>
+  <string id="lz_nav_leg_1">
+    <text>Побочное задание</text>
+  </string>
+  <string id="lz_nav_leg_2">
+    <text>Тайник</text>
+  </string>
+  <string id="lz_nav_leg_3">
+    <text>Ценный тайник</text>
+  </string>
+  <string id="lz_nav_leg_4">
+    <text>Тайник ИИГ</text>
+  </string>
+  <string id="lz_nav_leg_5">
+    <text>Player stash</text>
+  </string>
+  <string id="lz_nav_leg_6">
+    <text>Объект</text>
+  </string>
+  <string id="lz_nav_leg_7">
+    <text>Быстрый переход</text>
+  </string>
+  <string id="lz_nav_leg_8">
+    <text>Переход</text>
+  </string>
+  <string id="lz_nav_leg_9">
+    <text>Игрок</text>
+  </string>
+  <string id="lz_nav_leg_10">
+    <text>Напарник</text>
+  </string>
+  <string id="lz_nav_leg_11">
+    <text>Личный ящик</text>
+  </string>
+  <string id="lz_nav_leg_12">
+    <text>Особая точка</text>
+  </string>
+  <string id="lz_nav_leg_13">
+    <text>Торговец</text>
+  </string>
+  <string id="lz_nav_leg_14">
+    <text>Бармен</text>
+  </string>
+  <string id="lz_nav_leg_15">
+    <text>Разведчик</text>
+  </string>
+  <string id="lz_nav_leg_16">
+    <text>Техник</text>
+  </string>
+  <string id="lz_nav_leg_17">
+    <text>Медик</text>
+  </string>
+  <string id="lz_nav_leg_18">
+    <text>Командир</text>
+  </string>
+  <string id="lz_nav_leg_19">
+    <text>Нейтралы</text>
+  </string>
+  <string id="lz_nav_leg_20">
+    <text>Route</text>
+  </string>
+  <string id="lz_nav_leg_21">
+    <text>Enemy spotted</text>
+  </string>
+  <string id="lz_nav_leg_22">
+    <text>Ammo</text>
+  </string>
+  <string id="lz_nav_leg_23">
+    <text>Cover</text>
+  </string>
+  <string id="lz_nav_leg_24">
+    <text>Need help</text>
+  </string>
+  <string id="lz_nav_leg_25">
+    <text>Crossing</text>
+  </string>
+  <string id="lz_nav_leg_26">
+    <text>Radiation</text>
+  </string>
+  <string id="lz_nav_leg_27">
+    <text>Anomaly</text>
+  </string>
+  <string id="lz_nav_leg_28">
+    <text>Cargo</text>
+  </string>
+  <string id="lz_nav_leg_29">
+    <text>Vehicle</text>
+  </string>
+  <string id="lz_nav_leg_30">
+    <text>Rally point</text>
+  </string>
+  <string id="lz_nav_leg_31">
+    <text>Retreat route</text>
+  </string>
+  <string id="lz_nav_tasks">
+    <text>Show - [Tab]</text>
+  </string>
+  <string id="lz_nav_key">
+    <text>Условные обозначения</text>
+  </string>
+  <string id="lz_nav_me">
+    <text>[V] К игроку</text>
+  </string>
+  <string id="lz_nav_focus">
+    <text>[C] К цели</text>
+  </string>
+  <string id="lz_nav_filters">
+    <text>Фильтры карты</text>
+  </string>
+  <string id="lz_nav_short">
+    <text>[L] Обозначения</text>
+  </string>
+  <string id="lz_nav_f0">
+    <text>Тайники</text>
+  </string>
+  <string id="lz_nav_f1">
+    <text>Объекты</text>
+  </string>
+  <string id="lz_nav_f2">
+    <text>Задания</text>
+  </string>
+  <string id="lz_nav_f3">
+    <text>Персонажи</text>
+  </string>
+  <string id="lz_nav_keys">
+    <text>[Tab] - Tasks</text>
+  </string>
+  <string id="lz_nav_key_0">
+    <text>[V] - Player</text>
+  </string>
+  <string id="lz_nav_key_1">
+    <text>[C] - Target</text>
+  </string>
+  <string id="lz_nav_key_2">
+    <text>[K] - Filters</text>
+  </string>
+  <string id="lz_nav_key_3">
+    <text>[L] - Legend</text>
+  </string>
+  <string id="lz_nav_exit">
+    <text>[Esc] - Close PDA</text>
+  </string>
+  <string id="lz_nav_mark_main">
+    <text>Main quest</text>
+  </string>
+  <string id="lz_nav_mark_side">
+    <text>Side quest</text>
+  </string>
+  <string id="lz_nav_mark_pin">
+    <text>Player marker</text>
+  </string>
+  <string id="lz_nav_mark_stash">
+    <text>Stashes</text>
+  </string>
+  <string id="lz_nav_mark_tech">
+    <text>Technician</text>
+  </string>
+  <string id="lz_nav_mark_medic">
+    <text>Medic</text>
+  </string>
+  <string id="lz_nav_mark_trader">
+    <text>Trader</text>
+  </string>
+  <string id="lz_nav_mark_guide">
+    <text>Guide</text>
+  </string>
+  <string id="lz_nav_mark_bed">
+    <text>Sleeping place</text>
+  </string>
+  <string id="lz_nav_mark_crate">
+    <text>Personal box</text>
+  </string>
+  <string id="lz_nav_mark_fire">
+    <text>Camp</text>
+  </string>
+  <string id="lz_nav_mark_place">
+    <text>Location</text>
+  </string>
+  <string id="lz_nav_all">
+    <text>All tasks</text>
+  </string>
+</string_table>

@@ -185,6 +185,7 @@ CUITabButton* CUITabButton::Clone(const Fvector2& pos, const Fvector2& size)
 	if (m_art_base.size())
 		b->InitTexture(m_art_base.c_str());
 	b->SetOverlap(m_overlap);
+	b->m_slantRight = m_slantRight;
 	for (int st = S_Enabled; st <= S_Touched; ++st)
 	{
 		b->m_dwTextColor[st] = m_dwTextColor[st];
@@ -216,5 +217,12 @@ u32 CUITabButton::SlantPoly(Fvector2* out, u32 max, const Fvector2& pos, const F
 
 u32 CUITabButton::HitPoly(Fvector2* out, u32 max) const
 {
-	return SlantPoly(out, max, GetWndPos(), GetWndSize(), Seam());
+	const u32 count = SlantPoly(out, max, GetWndPos(), GetWndSize(), Seam());
+	if (m_slantRight && count == 4)
+	{
+		// Mirror the stock slope while retaining the polygon's winding.
+		std::swap(out[0].x, out[3].x);
+		std::swap(out[1].x, out[2].x);
+	}
+	return count;
 }

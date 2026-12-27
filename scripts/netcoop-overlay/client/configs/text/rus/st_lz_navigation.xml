@@ -1,0 +1,261 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="ui_mcm_lst_pawsys_pg_lostzone">
+    <text>Lost Zone</text>
+  </string>
+  <string id="ui_mcm_lst_lz_way">
+    <text>Маршрут</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_way">
+    <text>Маршрут</text>
+  </string>
+  <string id="ui_mcm_lst_lz_danger">
+    <text>Замечен враг</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_danger">
+    <text>Замечен враг</text>
+  </string>
+  <string id="ui_mcm_lst_lz_cache">
+    <text>Боеприпасы</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_cache">
+    <text>Боеприпасы</text>
+  </string>
+  <string id="ui_mcm_lst_lz_camp">
+    <text>Укрытие</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_camp">
+    <text>Укрытие</text>
+  </string>
+  <string id="ui_mcm_lst_lz_med">
+    <text>Нужна помощь</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_med">
+    <text>Нужна помощь</text>
+  </string>
+  <string id="ui_mcm_lst_lz_water">
+    <text>Переправа</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_water">
+    <text>Переправа</text>
+  </string>
+  <string id="ui_mcm_lst_lz_rad">
+    <text>Радиация</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_rad">
+    <text>Радиация</text>
+  </string>
+  <string id="ui_mcm_lst_lz_artifact">
+    <text>Аномалия</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_artifact">
+    <text>Аномалия</text>
+  </string>
+  <string id="ui_mcm_lst_lz_trade">
+    <text>Груз</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_trade">
+    <text>Груз</text>
+  </string>
+  <string id="ui_mcm_lst_lz_repair">
+    <text>Транспорт</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_repair">
+    <text>Транспорт</text>
+  </string>
+  <string id="ui_mcm_lst_lz_meet">
+    <text>Место сбора</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_meet">
+    <text>Место сбора</text>
+  </string>
+  <string id="ui_mcm_lst_lz_exit">
+    <text>Путь отхода</text>
+  </string>
+  <string id="ui_mcm_lst_lz_pin_exit">
+    <text>Путь отхода</text>
+  </string>
+  <string id="lz_nav_leg_0">
+    <text>Сюжетное задание</text>
+  </string>
+  <string id="lz_nav_leg_1">
+    <text>Побочное задание</text>
+  </string>
+  <string id="lz_nav_leg_2">
+    <text>Тайник</text>
+  </string>
+  <string id="lz_nav_leg_3">
+    <text>Ценный тайник</text>
+  </string>
+  <string id="lz_nav_leg_4">
+    <text>Тайник ИИГ</text>
+  </string>
+  <string id="lz_nav_leg_5">
+    <text>Тайник игрока</text>
+  </string>
+  <string id="lz_nav_leg_6">
+    <text>Объект</text>
+  </string>
+  <string id="lz_nav_leg_7">
+    <text>Быстрый переход</text>
+  </string>
+  <string id="lz_nav_leg_8">
+    <text>Переход</text>
+  </string>
+  <string id="lz_nav_leg_9">
+    <text>Игрок</text>
+  </string>
+  <string id="lz_nav_leg_10">
+    <text>Напарник</text>
+  </string>
+  <string id="lz_nav_leg_11">
+    <text>Личный ящик</text>
+  </string>
+  <string id="lz_nav_leg_12">
+    <text>Особая точка</text>
+  </string>
+  <string id="lz_nav_leg_13">
+    <text>Торговец</text>
+  </string>
+  <string id="lz_nav_leg_14">
+    <text>Бармен</text>
+  </string>
+  <string id="lz_nav_leg_15">
+    <text>Разведчик</text>
+  </string>
+  <string id="lz_nav_leg_16">
+    <text>Техник</text>
+  </string>
+  <string id="lz_nav_leg_17">
+    <text>Медик</text>
+  </string>
+  <string id="lz_nav_leg_18">
+    <text>Командир</text>
+  </string>
+  <string id="lz_nav_leg_19">
+    <text>Нейтралы</text>
+  </string>
+  <string id="lz_nav_leg_20">
+    <text>Маршрут</text>
+  </string>
+  <string id="lz_nav_leg_21">
+    <text>Замечен враг</text>
+  </string>
+  <string id="lz_nav_leg_22">
+    <text>Боеприпасы</text>
+  </string>
+  <string id="lz_nav_leg_23">
+    <text>Укрытие</text>
+  </string>
+  <string id="lz_nav_leg_24">
+    <text>Нужна помощь</text>
+  </string>
+  <string id="lz_nav_leg_25">
+    <text>Переправа</text>
+  </string>
+  <string id="lz_nav_leg_26">
+    <text>Радиация</text>
+  </string>
+  <string id="lz_nav_leg_27">
+    <text>Аномалия</text>
+  </string>
+  <string id="lz_nav_leg_28">
+    <text>Груз</text>
+  </string>
+  <string id="lz_nav_leg_29">
+    <text>Транспорт</text>
+  </string>
+  <string id="lz_nav_leg_30">
+    <text>Место сбора</text>
+  </string>
+  <string id="lz_nav_leg_31">
+    <text>Путь отхода</text>
+  </string>
+  <string id="lz_nav_tasks">
+    <text>Показать - [Tab]</text>
+  </string>
+  <string id="lz_nav_key">
+    <text>Условные обозначения</text>
+  </string>
+  <string id="lz_nav_me">
+    <text>[V] К игроку</text>
+  </string>
+  <string id="lz_nav_focus">
+    <text>[C] К цели</text>
+  </string>
+  <string id="lz_nav_filters">
+    <text>Фильтры карты</text>
+  </string>
+  <string id="lz_nav_short">
+    <text>[L] Обозначения</text>
+  </string>
+  <string id="lz_nav_f0">
+    <text>Тайники</text>
+  </string>
+  <string id="lz_nav_f1">
+    <text>Объекты</text>
+  </string>
+  <string id="lz_nav_f2">
+    <text>Задания</text>
+  </string>
+  <string id="lz_nav_f3">
+    <text>Персонажи</text>
+  </string>
+  <string id="lz_nav_keys">
+    <text>[Tab] - Задачи</text>
+  </string>
+  <string id="lz_nav_key_0">
+    <text>[V] - К игроку</text>
+  </string>
+  <string id="lz_nav_key_1">
+    <text>[C] - К цели</text>
+  </string>
+  <string id="lz_nav_key_2">
+    <text>[K] - Фильтры</text>
+  </string>
+  <string id="lz_nav_key_3">
+    <text>[L] - Условные обозначения</text>
+  </string>
+  <string id="lz_nav_exit">
+    <text>[Esc] - Закрыть КПК</text>
+  </string>
+  <string id="lz_nav_mark_main">
+    <text>Сюжетный квест</text>
+  </string>
+  <string id="lz_nav_mark_side">
+    <text>Побочный квест</text>
+  </string>
+  <string id="lz_nav_mark_pin">
+    <text>Геометка игрока</text>
+  </string>
+  <string id="lz_nav_mark_stash">
+    <text>Тайники</text>
+  </string>
+  <string id="lz_nav_mark_tech">
+    <text>Техник</text>
+  </string>
+  <string id="lz_nav_mark_medic">
+    <text>Медик</text>
+  </string>
+  <string id="lz_nav_mark_trader">
+    <text>Торговец</text>
+  </string>
+  <string id="lz_nav_mark_guide">
+    <text>Проводник</text>
+  </string>
+  <string id="lz_nav_mark_bed">
+    <text>Место для сна</text>
+  </string>
+  <string id="lz_nav_mark_crate">
+    <text>Личный ящик</text>
+  </string>
+  <string id="lz_nav_mark_fire">
+    <text>Кемп</text>
+  </string>
+  <string id="lz_nav_mark_place">
+    <text>Локация</text>
+  </string>
+  <string id="lz_nav_all">
+    <text>Все задания</text>
+  </string>
+</string_table>

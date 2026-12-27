@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<string_table>
+  <string id="lz_book_peer">
+    <text>Contact</text>
+  </string>
+  <string id="lz_book_zone">
+    <text>Zone</text>
+  </string>
+  <string id="lz_book_guide">
+    <text>Guide</text>
+  </string>
+  <string id="lz_book_lore">
+    <text>Lore</text>
+  </string>
+  <string id="lz_book_brief">
+    <text>Zone report</text>
+  </string>
+  <string id="lz_book_location">
+    <text>Location</text>
+  </string>
+  <string id="lz_book_knowledge">
+    <text>Field notes</text>
+  </string>
+  <string id="lz_book_locked">
+    <text>Explore the Zone to unlock new entries.</text>
+  </string>
+  <string id="lz_book_time">
+    <text>Time in Zone</text>
+  </string>
+  <string id="lz_book_blow">
+    <text>Emissions</text>
+  </string>
+  <string id="lz_book_storm">
+    <text>Psi storms</text>
+  </string>
+  <string id="lz_book_read">
+    <text>Articles</text>
+  </string>
+  <string id="lz_book_visit">
+    <text>Visited</text>
+  </string>
+  <string id="lz_book_find">
+    <text>Artifacts</text>
+  </string>
+  <string id="lz_book_stash">
+    <text>Stashes</text>
+  </string>
+  <string id="lz_book_group">
+    <text>Faction</text>
+  </string>
+  <string id="lz_book_rank">
+    <text>Rank</text>
+  </string>
+  <string id="lz_book_mut">
+    <text>Mutants</text>
+  </string>
+  <string id="lz_book_local">
+    <text>Area information</text>
+  </string>
+</string_table>

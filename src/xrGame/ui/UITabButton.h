@@ -7,6 +7,7 @@ class CUITabButton : public CUI3tButton
 public:
 	shared_str m_btn_id;
 	bool m_dynamic = false;
+	bool m_slantRight = false;
 
 	CUITabButton();
 	virtual ~CUITabButton();

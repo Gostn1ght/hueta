@@ -573,13 +573,13 @@
   <signal_0 stretch="1" x="350" y="686" width="4" height="6">
     <texture>ui\lz_cordon_stroke</texture>
   </signal_0>
-  <signal_1 stretch="1" x="356" y="680" width="4" height="11">
+  <signal_1 stretch="1" x="356" y="681" width="4" height="11">
     <texture>ui\lz_cordon_stroke</texture>
   </signal_1>
-  <signal_2 stretch="1" x="362" y="674" width="4" height="16">
+  <signal_2 stretch="1" x="362" y="676" width="4" height="16">
     <texture>ui\lz_cordon_stroke</texture>
   </signal_2>
-  <signal_3 stretch="1" x="368" y="668" width="4" height="21">
+  <signal_3 stretch="1" x="368" y="671" width="4" height="21">
     <texture>ui\lz_cordon_stroke</texture>
   </signal_3>
   <reply x="174" y="665" width="200" height="32" stretch="1">

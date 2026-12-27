@@ -993,6 +993,23 @@ void CGamePersistent::OnRenderPPUI_PP()
 void CGamePersistent::LoadTitle(bool change_tip, shared_str map_name)
 {
 	pApp->LoadStage();
+	// Remote clients do not necessarily request a map-specific tip.
+	// LoadBegin clears ls_tip for each new load, so keep it stable across stages.
+	if (!g_dedicated_server && strstr(Core.Params, "-netcoop"))
+	{
+		if (!pApp->ls_tip[0])
+		{
+			string64 key;
+			xr_sprintf(key, "lz_load_hint_%d", int(GetTickCount() % 8) + 1);
+			const shared_str title = CStringTable().translate("lz_load_advice");
+			const shared_str hint = CStringTable().translate(key);
+			if (hint.size() && xr_strcmp(hint.c_str(), key))
+				pApp->LoadTitleInt(title.c_str(), "", hint.c_str());
+		}
+		if (pApp->ls_tip[0])
+			return;
+	}
+
 	if (change_tip)
 	{
 		string512 buff;

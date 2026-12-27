@@ -1396,14 +1396,14 @@ local field_ticks={}
 local tick_at
 function field_sound(slider)
     local now=time_global()
-    if slider and tick_at and now>=tick_at and now-tick_at<90 then return end
+    if slider and tick_at and now>=tick_at and now-tick_at<65 then return end
     if slider then tick_at=now end
     pcall(function()
         local key=slider and "dial" or "button"
-        local snd=field_ticks[key] or sound_object(slider and "interface\\inv_button" or "ui\\lz138_click")
+        local snd=field_ticks[key] or sound_object(slider and "ui\\lz_detent" or "ui\\lz138_click")
         field_ticks[key]=snd
         snd:play(nil,0,sound_object.s2d)
-        if slider then snd.volume=0.16;snd.frequency=1.38 end
+        if slider then snd.volume=0.55;snd.frequency=1.0 end
     end)
 end
 local function cordon_dial(e,v,value)

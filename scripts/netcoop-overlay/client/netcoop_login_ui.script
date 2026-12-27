@@ -274,7 +274,8 @@ function netcoop_login_wnd:__init(owner) super()
 	self.cap_email = cap("cap_email", tr("email"))
 	self.cap_addr = cap("cap_addr", tr("server"))
 	self.brand = xml:InitStatic("brand", self)
-	self.brand_help = cap("brand_help", tr("cloud_help"))
+    self.auth_rule=xml:InitStatic("auth_rule", self)
+	self.brand_help = cap("brand_help", "")
 
 	self.cap_code = cap("cap_code", tr("email_code"))
 	self.ed_code = xml:InitEditBox("input_code", self)
@@ -306,7 +307,7 @@ end
 
 function netcoop_login_wnd:ShowAccountControls(show)
     pcall(function() self.ed_email:CaptureFocus(false); self.ed_login:CaptureFocus(false); self.ed_pass:CaptureFocus(false); self.ed_pass2:CaptureFocus(false); self.ed_code:CaptureFocus(false) end)
-    for _, item in ipairs({self.account_background,self.brand,self.brand_help,self.title,self.cap_login,self.cap_pass,self.cap_pass2,self.cap_email,self.cap_addr,self.cap_code,
+    for _, item in ipairs({self.account_background,self.auth_rule,self.brand,self.brand_help,self.title,self.cap_login,self.cap_pass,self.cap_pass2,self.cap_email,self.cap_addr,self.cap_code,
         self.ed_login,self.ed_pass,self.ed_pass2,self.ed_email,self.ed_addr,self.ed_code,self.msg,self.login_button,self.register_button,self.back_button,self.reset_button,self.register_tab,self.login_tab}) do
         item:Show(show)
     end
@@ -563,13 +564,36 @@ function netcoop_login_wnd:ActivateObject(object)
     self.key_focus = nil
     self[entry.action](self)
 end
-function netcoop_login_wnd:ShowCharacterView()
-    if not self.account_verified then
-        self.character_requested = true
-        self:OpenAccountForm("login")
-        if cloud_enabled() and account_state() ~= 0 then self:CloudRequest("refresh") end
-        return
+-- Keep the current screen in place until the saved session is checked.
+function netcoop_login_wnd:SessionMessage(message)
+    if not self.session_note then
+        local xml=CScriptXmlInit()
+        xml:ParseFile("ui_netcoop_login.xml")
+        self.session_note=xml:InitStatic("session_note",self)
+        self.session_note:Enable(false)
     end
+    self.session_note:TextControl():SetText(message or "")
+    self.session_note:Show(message~=nil)
+    self.note_until=message and device():time_continual()+5500 or nil
+end
+function netcoop_login_wnd:RequestIdentity(slot)
+    if auth_return or self.restore_session then return end
+    self.join_slot=slot
+    self.character_requested=not slot
+    if not cloud_enabled() or account_state()==0 or self.force_login then
+        return self:OpenAccountForm("login")
+    end
+    self.restore_session=true
+    self:SessionMessage(tr("connecting"))
+    if not self:CloudRequest("refresh") then self:RestoreFailure(tr("cloud_network_error")) end
+end
+function netcoop_login_wnd:RestoreFailure(message)
+    self.restore_session,self.join_slot,self.character_requested=nil,nil,nil
+    auth_return=nil
+    self:SessionMessage(message)
+end
+function netcoop_login_wnd:ShowCharacterView()
+    if not self.account_verified then return self:RequestIdentity() end
     if not self.names or not self.names[1] or self.names[1] == "" then return self:ShowProfile(1) end
     self:RefreshDossier()
     self:OpenRoomView("character", 2)
@@ -664,6 +688,7 @@ function netcoop_login_wnd:Update()
 	self.update_guard(self)
 end
 function netcoop_login_wnd:UpdateMenu()
+    if self.note_until and device():time_continual()>=self.note_until then self:SessionMessage(nil) end
     self:PollRoute()
     if self.room_pending and (not self.room_theme or not netcoop_preview_ready or netcoop_preview_ready()) then
         local kind = self.room_pending; self.room_pending = nil
@@ -704,7 +729,7 @@ function netcoop_login_wnd:UpdateMenu()
     if self.mode == "account" and cloud_enabled() then self:UpdateResend() end
 end
 
-function netcoop_login_wnd:EnterCharacter(slot, name, faction, economy, loadout)
+function netcoop_login_wnd:EnterCharacter(slot, name, faction, economy, loadout, refreshed)
     if cloud_enabled() then
         if auth_return == "pending" then return end
         local draft_name = netcoop_draft(slot, "name")
@@ -713,6 +738,7 @@ function netcoop_login_wnd:EnterCharacter(slot, name, faction, economy, loadout)
             loadout = netcoop_draft(slot, "loadout")
             netcoop_character_profile(netcoop_draft(slot, "description"), netcoop_draft(slot, "history"))
         else netcoop_character_profile("", "") end
+        if refreshed then return self:EnterWorld(slot, name, faction, economy, loadout) end
         self.cloud_join = {slot, name, faction, economy, loadout}
         if self:CloudRequest("refresh") then return end
         self.cloud_join = nil; return
@@ -865,11 +891,14 @@ function netcoop_login_wnd:ShowCharacters()
         self.field_stats={}
         self.field_mark=xml:InitStatic("field_mark",self.details_panel)
         self.field_mark:Enable(false)
-        for i=1,4 do
+        self.field_values={}
+        for i=1,3 do
             local page=i
             self.field_pages[i]=button("field_page"..i,"",function() self:DossierPage(page) end)
+        end
+        for i=1,6 do
             self.field_stats[i]=caption("field_stat"..i)
-            if i==4 then for j=5,6 do self.field_stats[j]=caption("field_stat"..j) end end
+            self.field_values[i]=caption("value"..i)
         end
         self.v9_less=button("v9_less","<",function() self:InventoryPage(-1) end)
         self.v9_more=button("v9_more",">",function() self:InventoryPage(1) end)
@@ -991,10 +1020,10 @@ function netcoop_login_wnd:DossierPage(index)
     local ru=ui_options.curr_localization()=="rus"
     local tabs=ru and {"\207\229\240\241\238\237\224\230","\200\237\226\229\237\242\224\240\252","\200\241\242\238\240\232\255","\207\238\247\242\224 \232 \226\245\238\228"} or {"Character","Inventory","History","Email and login"}
     for i,button in ipairs(self.field_pages) do button:TextControl():SetText(tabs[i]) end
-    self.field_mark:SetWndPos(vector2():set(262+(index-1)*170,50))
+    self.field_mark:SetWndPos(vector2():set(423+(index-1)*170,50))
     self.v9_inventory:TextControl():SetText(index==2 and tr("v9_inventory") or tabs[index])
     self.character_description:Show(index==3)
-    for _,field in ipairs({self.account_caption,self.v9_mail,self.v9_id}) do field:Show(index==4) end
+    for _,field in ipairs({self.account_caption,self.v9_mail,self.v9_id}) do field:Show(true) end
     self:InventoryPage(0)
     for i,item in ipairs(self.v9_items) do
         item:Show(index==2)
@@ -1015,7 +1044,9 @@ function netcoop_login_wnd:DossierPage(index)
         or {"Playtime (h:mm)","Rank","Reputation","Balance, RUB","Location","Item types"}
     for i,field in ipairs(self.field_stats) do
         field:Show(index==1)
-        field:TextControl():SetText(labels[i].."     "..stats[i])
+        field:TextControl():SetText(labels[i])
+        self.field_values[i]:Show(index==1)
+        self.field_values[i]:TextControl():SetText(tostring(stats[i]))
     end
     self.room_back:TextControl():SetText(tr("back"))
 end
@@ -1056,7 +1087,7 @@ end
 
 function netcoop_login_wnd:SelectCharacter(slot)
     if slot < 1 or slot > self:CharacterLimit() then return end
-    if not self.account_verified then return self:ShowCharacterView() end
+    if not self.account_verified then return self:RequestIdentity(slot) end
     local name = self.names[slot]
     if name and name ~= "" then return self:EnterCharacter(slot, name) end
     return self:ShowProfile(slot)
@@ -1231,7 +1262,12 @@ function netcoop_login_wnd:ResetCloud()
     local _, addr = read_last(); self.ed_addr:SetText(addr or DEF_ADDR)
     if screen == "verify" or screen == "signed_in" then self.ed_pass:SetText(""); self.ed_pass2:SetText("") end
     self.fields = {}
-    local y = (#field_rows(self, screen) >= 4) and 207 or 234
+    local tall=#field_rows(self, screen)>=4
+    local offset=tall and 0 or 62
+    self.title:SetWndPos(vector2():set(282,139+offset))
+    self.brand:SetWndPos(vector2():set(638,132+offset))
+    self.auth_rule:SetWndPos(vector2():set(282,187+offset))
+    local y = 206+offset
     for _, row in ipairs(field_rows(self, screen)) do
         row[1]:TextControl():SetText(tr(row[3]))
         row[1]:SetWndPos(vector2():set(282, y)); row[2]:SetWndPos(vector2():set(282, y + 24))
@@ -1255,18 +1291,19 @@ function netcoop_login_wnd:ResetCloud()
         if layout[role] then button:TextControl():SetText(tr(layout[role])) end
     end
     local info = screen == "verify" or screen == "signed_in"
-    local msg_height = info and 130 or (#self.fields >= 4 and 56 or 72)
+    local msg_height = info and 106 or 54
     self.msg:SetWndPos(vector2():set(282, y)); self.msg:SetWndSize(vector2():set(460, msg_height))
     y = y + msg_height + 8
     for _, role in ipairs(layout.wide) do
-        buttons[role]:SetWndPos(vector2():set(282, y)); buttons[role]:SetWndSize(vector2():set(460, 36))
+        buttons[role]:SetWndPos(vector2():set(282, y)); buttons[role]:SetWndSize(vector2():set(276, 36))
         y = y + 44
     end
     self.reset_button:SetWndPos(vector2():set(282, y)); self.reset_button:SetWndSize(vector2():set(268, 30))
-    self.back_button:SetWndPos(vector2():set(562, y)); self.back_button:SetWndSize(vector2():set(180, 30)); self.back_button:TextControl():SetText(tr("back"))
+    self.back_button:SetWndPos(vector2():set(562, form and y-41 or y)); self.back_button:SetWndSize(vector2():set(180, 30)); self.back_button:TextControl():SetText(tr("back"))
     if form then
         local switch = screen == "login" and self.register_tab or self.login_tab
-        switch:SetWndPos(vector2():set(282, y + 38));switch:SetWndSize(vector2():set(460, 30))
+        switch:SetWndPos(vector2():set(282, y + 5));switch:SetWndSize(vector2():set(276, 30))
+        if screen=="login" then self.reset_button:SetWndPos(vector2():set(562,y+5));self.reset_button:SetWndSize(vector2():set(180,30)) end
         switch:TextControl():SetText(tr(screen == "login" and "create_account_link" or "existing_account"))
         switch:Show(true)
     end
@@ -1331,6 +1368,7 @@ function netcoop_login_wnd:UpdateResend()
     self.register_button:Enable(left <= 0)
 end
 function netcoop_login_wnd:OpenAccountForm(mode)
+    if self.session_note then self:SessionMessage(nil) end
     if auth_return == "pending" then return end
     if account_state() ~= 0 then self.force_login = true end
     self.form_mode, self.editing_email = mode, false
@@ -1425,7 +1463,7 @@ function netcoop_login_wnd:OnBack()
     if cloud_enabled() then
         if self.mode == "profile" then self:ShowRoom();return end
         if self.mode == "account" and self.editing_email then return self:OnLogin() end
-        if self.mode == "account" or self.mode == "profile" then self:ShowRoom();return end
+        if self.mode == "account" or self.mode == "profile" then self.character_requested,self.join_slot=nil,nil; self:ShowRoom();return end
         self:AskQuit(); return
     end
 	if netcoop_account_state() == 0 then self:AskQuit(); return end
@@ -1532,6 +1570,17 @@ function show_login(menu, verified)
             wnd.pending_login, wnd.pending_ip, wnd.pending_port = netcoop_firebase_account(), ip, port
             write_last(wnd.pending_login, ip .. ":" .. port)
             wnd:ShowCharacters()
+            if wnd.join_slot then
+                local slot=wnd.join_slot
+                wnd.join_slot,wnd.character_requested=nil,nil
+                local name=wnd.names[slot]
+                if name and name~="" then
+                    return wnd:EnterCharacter(slot,name,nil,nil,nil,true)
+                end
+                wnd:ShowProfile(slot)
+                wnd:ShowDialog(true)
+                return
+            end
             local populated = false
             for i = 1, wnd:CharacterLimit() do if wnd.names[i] and wnd.names[i] ~= "" then populated = true end end
             if wnd.character_requested then
@@ -1597,7 +1646,7 @@ local function session_expired(error)
     return error == "INVALID_REFRESH_TOKEN" or error == "TOKEN_EXPIRED" or error == "USER_NOT_FOUND" or error == "INVALID_ID_TOKEN" or error == "CREDENTIAL_TOO_OLD_LOGIN_AGAIN"
 end
 function netcoop_login_wnd:RequireLogin()
-    self.force_login = true; self.form_mode = "login"; self.editing_email = false
+    self.account_verified=false; self.force_login = true; self.form_mode = "login"; self.editing_email = false
     if netcoop_firebase_login_email then self.ed_email:SetText(netcoop_firebase_login_email()) end
     self.focus_field = self.ed_pass
 end
@@ -1621,7 +1670,8 @@ function netcoop_login_wnd:CloudRequest(action, email, password, username)
         self:SetNotice(tr("cloud_network_error"), "error"); return false
     end
     self.cloud_action = action; auth_return = "pending"; auth_message, auth_kind = nil, nil
-    self:LockForm(); self:SetNotice(tr("connecting"), "info"); return true
+    if not self.restore_session then self:LockForm(); self:SetNotice(tr("connecting"), "info") end
+    return true
 end
 function netcoop_login_wnd:ConnectCloud(register)
     local email = trim_text(self.ed_email:GetText())
@@ -1650,7 +1700,9 @@ function on_cloud_result(ok, error, account, verified)
         wnd.next_verify_poll = now_ms() + ((not ok and error ~= "EMAIL_NOT_VERIFIED") and 20000 or 5000)
         if wnd.deferred_cloud then
             local request = wnd.deferred_cloud; wnd.deferred_cloud = nil; auth_return = nil
-            if not wnd:CloudRequest(unpack(request)) then wnd:ResetCloud() end
+            if not wnd:CloudRequest(unpack(request)) then
+                if wnd.restore_session then wnd:RestoreFailure(tr("cloud_network_error")) else wnd:ResetCloud() end
+            end
             return
         end
         if wnd.sign_out_after_poll then wnd.sign_out_after_poll = nil; return wnd:SignOut() end
@@ -1673,6 +1725,13 @@ function on_cloud_result(ok, error, account, verified)
         if ok and verified then wnd:StartServerProbe()
         else wnd.role_probe = nil; wnd:SetMsg(ok and tr("verify_help") or cloud_error(error)) end
         return
+    end
+    if wnd.restore_session then
+        wnd.restore_session=nil
+        wnd:SessionMessage(nil)
+        if not ok and not wnd.force_login and error~="EMAIL_NOT_VERIFIED" then
+            return wnd:RestoreFailure(cloud_error(error))
+        end
     end
     if wnd.cloud_join then
         local join = wnd.cloud_join; wnd.cloud_join = nil; auth_return = nil
