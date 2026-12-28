@@ -8,6 +8,8 @@ REQUIRED=('GameNetworkingSockets.dll','libprotobuf.dll','libcrypto-3-x64.dll','d
 # The native master uses Windows' signed System32 DbgHelp for crash stacks.
 # It is supplied by the OS, like kernel32, rather than an app-local runtime.
 SYSTEM.add('dbghelp')
+# WorldUI R6 PDA ink drawing uses Windows' built-in GDI+ (gdiplus.dll).
+SYSTEM.add('gdiplus')
 
 def imports(path):
     data=path.read_bytes()
