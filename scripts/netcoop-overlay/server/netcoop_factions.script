@@ -216,13 +216,15 @@ function reset_life(obj)
 		end)
 		if not cleared then return false end
 	end
-	local ok = update("char_faction", char, function(data) data.faction = "stalker"; return true end)
+	local starter = visible_faction(obj)
+	if starter ~= "bandit" then starter = "stalker" end
+	local ok = update("char_faction", char, function(data) data.faction = starter; return true end)
 	if not ok then return false end
 	disguised[char] = nil
 	if netcoop_disguise and netcoop_disguise.reset then netcoop_disguise.reset(obj) end
-	if netcoop_set_character_faction then netcoop_set_character_faction(obj:id(), "stalker") end
+	if netcoop_set_character_faction then netcoop_set_character_faction(obj:id(), starter) end
 	local st = db and db.storage and db.storage[obj:id()]
-	if st then st.pstor = st.pstor or {}; st.pstor.netcoop_own_faction = "stalker" end
+	if st then st.pstor = st.pstor or {}; st.pstor.netcoop_own_faction = starter end
 	return true
 end
 

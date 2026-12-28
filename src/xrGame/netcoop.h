@@ -534,6 +534,7 @@ void client_death_frame();
 bool client_death_key(int key); // true when the key was used
 // Lua (server): netcoop_respawn(actor_id) - a new Actor for a dead player.
 bool script_respawn(u16 actor_id);
+bool script_respawn_new(u16 actor_id);
 
 // Load test: bots connect to a server as players and walk (netcoop_bots.cpp).
 // Console: netcoop_bots <count> [address]; command line -netcoop_bots <count>

@@ -9,6 +9,9 @@
   <string id="st_netcoop_respawn_press">
     <text>Press SPACE to respawn</text>
   </string>
+  <string id="st_netcoop_respawn_new_press">
+    <text>Press R to recreate character (faction and loadout)</text>
+  </string>
   <string id="st_netcoop_rp_title">
     <text>Animations</text>
   </string>

@@ -623,6 +623,10 @@ finish_creation(menu);assert(not joined and not hidden and status.text=="st_netc
 netcoop_save_draft=save;finish_creation(menu)
 assert(hidden and joined[1]==1 and joined[2]==nickname and joined[3]=="stalker" and joined[4]==1 and joined[5]=="bandage,bandage,medkit")
 assert(drafts[1].name==nickname and drafts[1].loadout==joined[5])
+joined,hidden=nil,false
+menu.selected_faction="bandit";finish_creation(menu)
+assert(hidden and joined[1]==1 and joined[2]==nickname and joined[3]=="bandit" and joined[4]==1 and joined[5]=="bandage,bandage,medkit")
+assert(drafts[1].faction=="bandit")
 ''')
 print('Actual starter completion: selected items/stacks, fixed loner economy, Russian name, rejected points/faction and failed cloud save hold entry PASS')
 
@@ -654,9 +658,11 @@ local creator={
 owner.creator=creator
 ui_mm_faction_select={UINewGame={}}
 netcoop_login_wnd.ShowLoadout(owner,1)
-for _,name in ipairs({"btn_random","btn_faction","list_difficulty","list_difficulty_cap","list_economy","list_economy_cap"}) do
+for _,name in ipairs({"btn_random","list_difficulty","list_difficulty_cap","list_economy","list_economy_cap"}) do
  assert(not controls[name].shown and not controls[name].enabled,name)
 end
+assert(controls.btn_faction.shown and controls.btn_faction.enabled)
+assert(creator.table_faction and creator.table_faction.stalker and creator.table_faction.bandit and not creator.table_faction.dolg)
 assert(controls.btn_icon.shown and controls.btn_icon.enabled)
 assert(not creator.popup and not creator.list_map.shown and not creator.scroll_options.shown)
 assert(creator.selected_faction=="stalker" and creator.selected_difficulty=="st_diff_1" and creator.selected_economy=="st_econ_1")

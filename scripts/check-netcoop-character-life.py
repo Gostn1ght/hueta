@@ -35,7 +35,7 @@ std::map<xr_string,Character>s_characters;
 xr_string character_key(LPCSTR,u8){return "owner:1";}
 Character* character_load(LPCSTR,u8){++loads;auto i=s_characters.find("owner:1");return i==s_characters.end()?nullptr:&i->second;}
 void character_path(LPCSTR,u8,string_path& path){path[0]=0;}
-bool character_starter_loadout(xr_string& kit,LPCSTR requested){kit=requested[0] ? requested:"server-starter";return kit_ok && kit!="forged-kit";}
+bool character_starter_loadout(xr_string& kit,LPCSTR requested,LPCSTR="stalker"){kit=requested[0] ? requested:"server-starter";return kit_ok && kit!="forged-kit";}
 bool character_save(Character&){++saves;return save_ok;}
 ''' + death + names + selection + r'''
 int main(){

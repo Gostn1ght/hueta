@@ -692,12 +692,6 @@ void client_death_frame()
 	const u32 now = real_time_ms();
 	if (s_respawn_sent && now - s_respawn_sent_time > 5000)
 		s_respawn_sent = false; // ask again if nothing came
-	if (!s_respawn_sent && now-s_death_time>=respawn_delay_ms) {
-		s_respawn_sent=true;s_respawn_sent_time=now;
-		client_send_command("respawn"); // server persists death, then returns to the account room
-	}
-	if ((now / 500) % 2)
-		return; // blink
 	CGameFont* font = UI().Font().pFontGraffiti22Russian;
 	if (!font)
 		return;
@@ -709,9 +703,14 @@ void client_death_frame()
 	else
 		xr_strcpy(text, CStringTable().translate("st_netcoop_respawn_press").c_str());
 	font->SetAligment(CGameFont::alCenter);
-	font->SetColor(0xffffffff);
+	font->SetColor(0xffd8b46c);
 	font->OutSetI(0.f, -0.25f);
 	font->OutNext("%s", text);
+	if (elapsed >= respawn_delay_ms)
+	{
+		font->SetColor(0xffcfd4da);
+		font->OutNext("%s", CStringTable().translate("st_netcoop_respawn_new_press").c_str());
+	}
 }
 
 bool client_death_key(int key)
@@ -725,11 +724,20 @@ bool client_death_key(int key)
 		return false;
 	if (real_time_ms() - s_death_time < respawn_delay_ms || s_respawn_sent)
 		return true;
-	if (action != kJUMP)
+	if (action == kJUMP)
+	{
+		s_respawn_sent = true;
+		s_respawn_sent_time = real_time_ms();
+		client_send_command("respawn");
 		return true;
-	s_respawn_sent = true;
-	s_respawn_sent_time = real_time_ms();
-	client_send_command("respawn");
+	}
+	if (key == DIK_R || action == kWPN_RELOAD)
+	{
+		s_respawn_sent = true;
+		s_respawn_sent_time = real_time_ms();
+		client_send_command("respawn_new");
+		return true;
+	}
 	return true;
 }
 
@@ -1237,5 +1245,28 @@ void server_actor_admin_clear(u16 actor_id)
 {
 	s_admin_god_actors.erase(actor_id);
 	s_admin_ammo_actors.erase(actor_id);
+}
+
+bool script_respawn_new(u16 actor_id)
+{
+	if (!enabled() || !g_pGameLevel || !Level().Server)
+		return false;
+	xrServer* server = Level().Server;
+	FindActorOwner find;
+	find.actor_id = actor_id;
+	xrClientData* CL = static_cast<xrClientData*>(server->FindClient(find));
+	if (!CL || !CL->owner)
+		return false;
+	CActor* body = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
+	if (!body || body->g_Alive())
+		return false;
+	if (!character_save_actor(actor_id, nullptr, false)) return false;
+	Character* character = character_load(CL->netcoop_login.c_str(), CL->netcoop_character_slot);
+	if (!character) return false;
+	character->lives_remaining = 0;
+	character->respawn = true;
+	if (!character_save(*character)) return false;
+	Msg("[diag][character] player chose new life after death actor=%u; returning to character creation", actor_id);
+	return script_send_to_actor(actor_id, "netcoop_life_ended", "");
 }
 } // namespace netcoop

@@ -604,15 +604,17 @@ static bool character_validate_loadout(LPCSTR faction, u8 economy, LPCSTR loadou
 	return true;
 }
 
-static bool character_starter_loadout(xr_string& loadout, LPCSTR requested)
+static bool character_starter_loadout(xr_string& loadout, LPCSTR requested, LPCSTR faction = "stalker")
 {
+	const LPCSTR fac = (faction && !xr_strcmp(faction, "bandit")) ? "bandit" : "stalker";
+	const xr_string section_name = xr_string(fac) + "_loadout";
 	string_path path;
 	if (!FS.exist(path,"$game_config$","items\\settings\\new_game_loadouts.ltx")) return false;
 	CInifile ini(path,TRUE,TRUE,FALSE);
-	if (!ini.section_exist("stalker_loadout")) return false;
+	if (!ini.section_exist(section_name.c_str())) return false;
 	loadout = requested ? requested : "";
-	if (!character_validate_loadout("stalker",1,loadout.c_str())) {
-		Msg("! [diag][character] starter rejected: requested items exceed loner allowance or reference unavailable sections");
+	if (!character_validate_loadout(fac,1,loadout.c_str())) {
+		Msg("! [diag][character] starter rejected: requested items exceed %s allowance or reference unavailable sections", fac);
 		return false;
 	}
 	xr_map<xr_string,u32> selected;
@@ -625,9 +627,9 @@ static bool character_starter_loadout(xr_string& loadout, LPCSTR requested)
 		for(u32 i=0;i<count;++i) {if(!loadout.empty())loadout+=",";loadout+=section;}
 		return loadout.size()<=4096;
 	};
-	for(u32 i=0;i<ini.line_count("stalker_loadout");++i) {
+	for(u32 i=0;i<ini.line_count(section_name.c_str());++i) {
 		LPCSTR section=nullptr,values=nullptr;
-		if(!ini.r_line("stalker_loadout",i,&section,&values)) return false;
+		if(!ini.r_line(section_name.c_str(),i,&section,&values)) return false;
 		string128 selectable,count;_GetItem(values,0,selectable);_Trim(selectable);
 		if(xr_strcmp(selectable,"false"))continue;
 		// The freeplay picker also skips optional rows absent from this installation.
@@ -640,10 +642,10 @@ static bool character_starter_loadout(xr_string& loadout, LPCSTR requested)
 	// The rest is fixed by the server, never by account role or client input.
 	if(legacy_default) for(LPCSTR section:{"wpn_pb","novice_outfit","device_flashlight","medkit","bread","mineral_water"})
 		if(!add(section,1))return false;
-	return character_validate_loadout("stalker",1,loadout.c_str());
+	return character_validate_loadout(fac,1,loadout.c_str());
 }
 
-static bool character_select(xrClientData* CL, u8 slot, LPCSTR name, LPCSTR, u8, LPCSTR requested_loadout)
+static bool character_select(xrClientData* CL, u8 slot, LPCSTR name, LPCSTR requested_faction, u8, LPCSTR requested_loadout)
 {
 	// One authenticated account owns one character, including administrators.
 	if (!CL || slot != 1) return false;
@@ -654,10 +656,11 @@ static bool character_select(xrClientData* CL, u8 slot, LPCSTR name, LPCSTR, u8,
 		string_path existing; character_path(CL->netcoop_login.c_str(),slot,existing);
 		if (!character && GetFileAttributesA(existing)!=INVALID_FILE_ATTRIBUTES) return false;
 		if (!character_call_sign_valid(name) || (character && character->name==name)) return false;
+		LPCSTR fac = (requested_faction && !xr_strcmp(requested_faction, "bandit")) ? "bandit" : "stalker";
 		Character created;
 		created.account = CL->netcoop_login.c_str(); created.slot = slot;
-		created.name = name; created.faction = "stalker"; created.economy = 1;
-		if (!character_starter_loadout(created.loadout,requested_loadout)) return false;
+		created.name = name; created.faction = fac; created.economy = 1;
+		if (!character_starter_loadout(created.loadout,requested_loadout,created.faction.c_str())) return false;
 		if (character) {
 			if(character->storage_revision==0xffffffffu)return false;
 			created.storage_revision=character->storage_revision+1;
@@ -667,7 +670,7 @@ static bool character_select(xrClientData* CL, u8 slot, LPCSTR name, LPCSTR, u8,
 		const xr_string key = character_key(created.account.c_str(), slot);
 		s_characters[key] = std::move(created);
 		character = &s_characters[key];
-		Msg("[diag][character] account=%s new life slot=1 revision=%u faction=stalker",CL->netcoop_login.c_str(),character->storage_revision);
+		Msg("[diag][character] account=%s new life slot=1 revision=%u faction=%s",CL->netcoop_login.c_str(),character->storage_revision,character->faction.c_str());
 	}
 	CL->netcoop_character_slot = slot;
 	CL->netcoop_character_name = character->name.c_str();
@@ -772,7 +775,7 @@ bool server_character_load_actor(xrClientData* CL, CSE_Abstract* actor)
 		::luabind::functor<Fvector> point;
 		if(ai().script_engine().functor("netcoop_server_compat.respawn_point",point)) {
 			try {
-				const Fvector position=point(actor->o_Position);
+				const Fvector position=point(actor->o_Position, character->faction.c_str());
 				if(_valid(position) && ai().get_level_graph()) {
 					const u32 node=ai().level_graph().vertex_id(position);
 					if(ai().level_graph().valid_vertex_id(node)) {
@@ -821,6 +824,32 @@ bool server_character_load_actor(xrClientData* CL, CSE_Abstract* actor)
 		trader->m_character_name_str = character->name;
 	}
 	CSE_ALifeCreatureActor* creature = smart_cast<CSE_ALifeCreatureActor*>(actor);
+	// New Bandit characters on Cordon spawn at the Car Park / Depot near Darkscape.
+	if (!character->initialized && creature && character->faction == "bandit" && ai().get_level_graph())
+	{
+		::luabind::functor<Fvector> starter_pt;
+		if (ai().script_engine().functor("netcoop_server_compat.starter_spawn_point", starter_pt))
+		{
+			try {
+				const Fvector pos = starter_pt(character->faction.c_str());
+				if (_valid(pos) && pos.square_magnitude() > 0.01f)
+				{
+					const u32 node = ai().level_graph().vertex_id(pos);
+					if (ai().level_graph().valid_vertex_id(node))
+					{
+						creature->o_Position = ai().level_graph().vertex_position(node);
+						creature->m_tNodeID = node;
+						creature->m_tGraphID = ai().cross_table().vertex(node).game_vertex_id();
+						creature->m_bOnline = true;
+						creature->set_visual("actors\\stalker_bandit\\stalker_bandit_1.ogf");
+						Msg("[Lost Zone] new bandit '%s' placed at (%.1f, %.1f, %.1f) node=%u",
+							character->name.c_str(), creature->o_Position.x, creature->o_Position.y, creature->o_Position.z, node);
+						return true;
+					}
+				}
+			} catch (...) { Msg("! [diag][character] bandit starter_spawn_point failed; using default arrival"); }
+		}
+	}
 	// Saves from another server map retain inventory and progress, but use
 	// that map's arrival point rather than coordinates in a different world.
 	const bool same_level = creature && ai().valid_game_vertex(creature->m_tGraphID) &&
@@ -904,7 +933,7 @@ void server_character_spawn_items(xrClientData* CL)
 	else
 	{
 		xr_string respawn_kit;
-		if(respawning && !character_starter_loadout(respawn_kit,""))return;
+		if(respawning && !character_starter_loadout(respawn_kit,"",character->faction.c_str()))return;
 		const xr_string& loadout=respawning ? respawn_kit:character->loadout;
 		const u32 count = _GetItemCount(loadout.c_str());
 		for (u32 i = 0; loadout.size() && i < count; ++i)

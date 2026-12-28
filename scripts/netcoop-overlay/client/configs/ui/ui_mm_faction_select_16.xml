@@ -22,7 +22,7 @@
     <cap_character x="8" y="5" width="105" height="22">
       <text r="250" g="250" b="250" font="letterica18" align="c">st_mm_new_game_character</text>
     </cap_character>
-    <cap_options x="8" y="391" width="105" height="22">
+    <cap_options x="-2000" y="-2000" width="105" height="22">
       <text r="250" g="250" b="250" font="letterica18" align="c">st_mm_new_game_options</text>
     </cap_options>
     <cap_inventory x="372" y="5" width="105" height="22">
@@ -85,7 +85,7 @@
       <text r="150" g="150" b="150" font="letterica18" align="c">st_mm_btn_new_game_back</text>
       <texture>ui_inGame2_button</texture>
     </btn_back>
-    <btn_random x="304" y="591" width="108" height="27" stretch="1">
+    <btn_random x="-2000" y="-2000" width="108" height="27" stretch="1">
       <text r="150" g="150" b="150" font="letterica18" align="c">st_mm_btn_new_game_rand</text>
       <texture>ui_inGame2_button</texture>
     </btn_random>
@@ -100,20 +100,20 @@
     <templ_options x="0" y="0" width="704" height="180" />
     <scroll_desc x="131" y="42" width="211" height="220" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" />
     <scroll_options x="7" y="420" width="704" height="160" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" />
-    <list_difficulty_cap x="373" y="400" width="121" height="27">
+    <list_difficulty_cap x="-2000" y="-2000" width="121" height="27">
       <text r="245" g="245" b="245" font="letterica16" align="l" vert_align="c">st_cap_list_difficulty</text>
     </list_difficulty_cap>
-    <list_difficulty x="281" y="403" width="88" height="27">
+    <list_difficulty x="-2000" y="-2000" width="88" height="27">
       <list_font r="245" g="245" b="245" font="letterica16" />
       <text_color>
         <e r="245" g="245" b="245" />
         <d r="70" g="70" b="70" />
       </text_color>
     </list_difficulty>
-    <list_economy_cap x="565" y="400" width="121" height="27">
+    <list_economy_cap x="-2000" y="-2000" width="121" height="27">
       <text r="245" g="245" b="245" font="letterica16" align="l" vert_align="c">st_cap_list_economy</text>
     </list_economy_cap>
-    <list_economy x="473" y="403" width="88" height="27">
+    <list_economy x="-2000" y="-2000" width="88" height="27">
       <list_font r="245" g="245" b="245" font="letterica16" />
       <text_color>
         <e r="245" g="245" b="245" />

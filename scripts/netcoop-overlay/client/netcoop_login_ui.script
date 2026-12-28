@@ -1094,16 +1094,25 @@ function netcoop_login_wnd:SelectCharacter(slot)
 end
 
 local call_sign_valid
+local ALLOWED_STARTER_FACTIONS = { stalker = true, bandit = true }
+
 local function hide_online_loadout_options(menu)
-    for _, name in ipairs({"btn_random", "btn_faction", "list_difficulty", "list_difficulty_cap",
+    for _, name in ipairs({"btn_random", "list_difficulty", "list_difficulty_cap",
                            "list_economy", "list_economy_cap"}) do
-        local control = menu[name] or menu.dialog:FindChild(name)
+        local control = menu[name]
+        if type(control) ~= "userdata" and type(control) ~= "table" then control = nil end
+        if control and not (control.Show or control.Enable) then control = nil end
+        if not control and menu.dialog and menu.dialog.FindChild then
+            control = menu.dialog:FindChild(name)
+        end
         if control then
             if control.Enable then control:Enable(false) end
             if control.Show then control:Show(false) end
         end
     end
-    if menu.PopupFaction_Show then menu:PopupFaction_Show(false) end
+    menu.OnRandomize = function() end
+    menu.OnSelectDifficulty = function() end
+    menu.OnSelectEconomy = function() end
 end
 
 function netcoop_login_wnd:ShowLoadout(slot)
@@ -1134,8 +1143,29 @@ function netcoop_login_wnd:ShowLoadout(slot)
     self.creator.netcoop_creation_slot = slot
     self.creator.netcoop_creation_owner = self
     self.creator.netcoop_status:TextControl():SetText("")
-	-- A new life always starts as a loner, at the server's fixed economy.
-	self.creator.selected_faction = "stalker"
+    -- A new life chooses between Loner and Bandit, at the server's fixed economy and difficulty.
+    self.creator.table_faction = { stalker = true, bandit = true }
+    if not ALLOWED_STARTER_FACTIONS[self.creator.selected_faction] or rebuild then
+        self.creator.selected_faction = "stalker"
+    end
+    if not self.creator.netcoop_faction_hook and self.creator.OnFactionSelect then
+        local orig_faction_select = self.creator.OnFactionSelect
+        self.creator.OnFactionSelect = function(menu, faction)
+            if not ALLOWED_STARTER_FACTIONS[faction] then return end
+            local res = orig_faction_select(menu, faction)
+            menu.selected_economy = "st_econ_1"
+            menu.selected_difficulty = "st_diff_1"
+            if menu.character_name and menu.netcoop_creation_name then
+                menu.character_name:SetText(menu.netcoop_creation_name)
+                menu.character_name:Enable(false)
+            end
+            if menu.scroll_options then menu.scroll_options:Show(false) end
+            if menu.list_map then menu.list_map:Show(false) end
+            hide_online_loadout_options(menu)
+            return res
+        end
+        self.creator.netcoop_faction_hook = true
+    end
 	self.creator.selected_economy = "st_econ_1"
 	self.creator.selected_difficulty = "st_diff_1"
 	self.creator.character_name:Enable(false)
@@ -1161,7 +1191,7 @@ local function finish_creation_impl(menu)
     if not menu.access then return end
     local owner = menu.netcoop_creation_owner
     local name = owner.profile_data and owner.profile_data.name or ""
-    if not call_sign_valid(name) or name == owner.previous_life_name or menu.selected_faction ~= "stalker" or menu.selected_economy ~= "st_econ_1" then
+    if not call_sign_valid(name) or name == owner.previous_life_name or not ALLOWED_STARTER_FACTIONS[menu.selected_faction] or menu.selected_economy ~= "st_econ_1" then
         menu.netcoop_status:TextControl():SetText(tr("character_name_invalid")); return
     end
     if menu.points_left < 0 then menu.netcoop_status:TextControl():SetText(tr("loadout_points_invalid")); return end
@@ -1182,7 +1212,7 @@ local function finish_creation_impl(menu)
         menu:HideDialog(); menu:Show(false)
         owner.slot = menu.netcoop_creation_slot
         owner:ShowDialog(true); owner:Show(true)
-        owner:EnterCharacter(menu.netcoop_creation_slot, name, "stalker", 1, table.concat(items, ","))
+        owner:EnterCharacter(menu.netcoop_creation_slot, name, menu.selected_faction, 1, table.concat(items, ","))
         return
     end
     menu:HideDialog()

@@ -2879,6 +2879,7 @@ void CLevel::script_register(lua_State* L)
 		def("netcoop_broadcast", &netcoop::script_broadcast),
 		def("netcoop_send_to_actor", &netcoop::script_send_to_actor),
 		def("netcoop_respawn", &netcoop::script_respawn),
+		def("netcoop_respawn_new", &netcoop::script_respawn_new),
 		def("netcoop_admin_god_enabled", &netcoop::script_admin_god_enabled),
 		def("netcoop_admin_god_set", &netcoop::script_admin_god_set),
 		def("netcoop_admin_ammo_enabled", &netcoop::script_admin_ammo_enabled),

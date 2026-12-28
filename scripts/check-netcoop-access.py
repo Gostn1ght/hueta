@@ -64,7 +64,7 @@ int loads=0;
 Character* character_load(LPCSTR,u8) { ++loads; return &existing; }
 void character_path(LPCSTR,u8,string_path& path) { path[0]=0; }
 bool character_call_sign_valid(LPCSTR) { return true; }
-bool character_starter_loadout(xr_string& kit) {kit="starter";return true;}
+bool character_starter_loadout(xr_string& kit,LPCSTR="",LPCSTR="stalker") {kit="starter";return true;}
 bool character_validate_loadout(LPCSTR,u8,LPCSTR) { return true; }
 bool character_save(Character&) { return true; }
 xr_string character_key(LPCSTR,u8) { return "character"; }

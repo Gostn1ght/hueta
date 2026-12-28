@@ -9,6 +9,9 @@
   <string id="st_netcoop_respawn_press">
     <text>Нажмите ПРОБЕЛ для возрождения</text>
   </string>
+  <string id="st_netcoop_respawn_new_press">
+    <text>Нажмите R — новый персонаж (выбор ГП и снаряжения)</text>
+  </string>
   <string id="st_netcoop_rp_title">
     <text>Анимации</text>
   </string>

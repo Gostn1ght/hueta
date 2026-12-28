@@ -312,6 +312,12 @@ function on_client_command(cid, name, entity_id, text, role)
 		if netcoop_respawn and netcoop_respawn(entity_id) then return "* respawn" end
 		return "! you are alive"
 
+	elseif cmd == "respawn_new" then
+		-- Dead player chose to recreate character / faction / starter loadout.
+		if not entity_id or entity_id == 65535 then return "! your Actor is not on the server" end
+		if netcoop_respawn_new and netcoop_respawn_new(entity_id) then return "* respawn_new" end
+		return "! you are alive"
+
 	elseif cmd == "whoami" then
 		return string.format("~ %s, role %s, entity %s", tostring(name), tostring(role), tostring(entity_id))
 
