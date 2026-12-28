@@ -1405,9 +1405,9 @@ function pdanet_network:__init() super()
    function() self:Select(index) end,"ix_subtab"..index)
   x=x+widths[index]
  end
-	self.recruit=button(self.nav,"Группировки",30,57,125,28,function() netcoop_faction_ui.page("faction") end,"lz_fac")
- self.commander=button(self.nav,"Заявки",161,57,100,28,function() netcoop_faction_ui.page("manage") end,"lz_lead")
- self.bounties=button(self.nav,"Розыск",635,57,105,28,function() netcoop_faction_ui.page("wanted") end,"lz_bounties")
+	self.recruit=button(self.nav,"Группировки",30,57,125,28,function() netcoop_faction_ui.page("faction") end)
+ self.commander=button(self.nav,"Заявки",161,57,100,28,function() netcoop_faction_ui.page("manage") end)
+ self.bounties=button(self.nav,"Розыск",635,57,105,28,function() netcoop_faction_ui.page("wanted") end)
  self.commander:Show(false)
  self:Select(1)
  refresh_access(self)

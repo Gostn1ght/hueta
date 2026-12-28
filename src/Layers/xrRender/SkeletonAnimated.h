@@ -119,6 +119,7 @@ public:
 
 	u16 LL_MotionsSlotCount() { return (u16)m_Motions.size(); }
 	const shared_motions& LL_MotionsSlot(u16 idx) { return m_Motions[idx].motions; }
+	bool LL_MotionsSlotHidden(u16 idx) const override { return idx < m_Motions.size() && m_Motions[idx].lz_only; }
 
 	IC CMotionDef* LL_GetMotionDef(MotionID id) { return m_Motions[id.slot].motions.motion_def(id.idx); }
 	IC CMotion* LL_GetRootMotion(MotionID id) { return &m_Motions[id.slot].bone_motions[iRoot]->at(id.idx); }

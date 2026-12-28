@@ -181,6 +181,8 @@ bool CStalkerAnimationManager::netcoop_motions_ready()
 	for (u16 slot = 0; slot < count; ++slot)
 	{
 		slots.push_back(skeleton->LL_MotionsSlot(slot));
+		if (skeleton->LL_MotionsSlotHidden(slot))
+			continue;
 		shared_motions& motions = slots.back();
 		for (const auto& cycle : *motions.cycle())
 			entries.push_back({cycle.first.c_str(), slot, cycle.second});

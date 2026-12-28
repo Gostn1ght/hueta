@@ -53,6 +53,7 @@ public:
 
 	virtual u16 LL_MotionsSlotCount() = 0;
 	virtual const shared_motions& LL_MotionsSlot(u16 idx) = 0;
+	virtual bool LL_MotionsSlotHidden(u16 idx) const { return false; }
 
 	//IC CMotionDef*				LL_GetMotionDef	(MotionID id){return m_Motions[id.slot].motions.motion_def(id.idx);}
 	//IC CMotion*					LL_GetRootMotion(MotionID id){return &m_Motions[id.slot].bone_motions[iRoot]->at(id.idx);}
