@@ -656,7 +656,7 @@ static bool character_select(xrClientData* CL, u8 slot, LPCSTR name, LPCSTR requ
 		string_path existing; character_path(CL->netcoop_login.c_str(),slot,existing);
 		if (!character && GetFileAttributesA(existing)!=INVALID_FILE_ATTRIBUTES) return false;
 		if (!character_call_sign_valid(name) || (character && character->name==name)) return false;
-		LPCSTR fac = (requested_faction && !xr_strcmp(requested_faction, "bandit")) ? "bandit" : "stalker";
+		LPCSTR fac = (requested_faction && xr_string(requested_faction) == "bandit") ? "bandit" : "stalker";
 		Character created;
 		created.account = CL->netcoop_login.c_str(); created.slot = slot;
 		created.name = name; created.faction = fac; created.economy = 1;
