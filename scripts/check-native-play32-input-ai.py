@@ -55,7 +55,7 @@ struct Flags{bool three=true;bool test(int){return three;}}psActorFlags;
 EGameActions get_binded_action(int key){return key==1?kQUIT:key==2?kINVENTORY:key==3?kACTIVE_JOBS:kOTHER;}
 struct CUIWindow{virtual ~CUIWindow()=default;int calls=0;CUIWindow* m_pKeyboardCapturer=nullptr;
  virtual bool OnKeyboardAction(int key,EUIMessages e){++calls;if(m_pKeyboardCapturer)return m_pKeyboardCapturer->OnKeyboardAction(key,e);return false;}};
-struct MapWnd{void ViewActor(){}};
+struct MapWnd{void ViewActor(){}bool InkKey(int,EUIMessages){return false;}};
 struct TaskWnd:CUIWindow{MapWnd m;bool IsShown()const{return false;}void ShowMapLegend(bool){}void ShowMapTools(){}bool ToggleMapTools(){return false;}void Switch_ShowMapLegend(){}MapWnd* GetMapWnd(){return &m;}void FocusPdaTask(){}void TogglePdaTasks(){}};
 struct Edit:CUIWindow {std::vector<int> keys;bool OnKeyboardAction(int key,EUIMessages e)override{keys.push_back(key);return e!=WINDOW_KEY_OTHER;}};
 struct CPda{int actions=0;bool Action(EGameActions,int){++actions;return true;}} item;
@@ -64,7 +64,7 @@ struct Inventory{CPda* ActiveItem(){return active_item;}} inventory;
 struct ActorType{Inventory& inventory(){return ::inventory;}} actor;
 ActorType* Actor(){return &actor;}
 template<class T,class V>T smart_cast(V* p){return static_cast<T>(p);}
-struct CUIPdaWnd:CUIWindow{using inherited=CUIWindow;bool shown=true;TabCtrl* UITabControl=nullptr;TaskWnd* pUITaskWnd=nullptr;CUIWindow* m_pActiveDialog=nullptr;bool IsShown(){return shown;}void HideDialog(){shown=false;}
+struct CUIPdaWnd:CUIWindow{using inherited=CUIWindow;bool shown=true;shared_str m_sActiveSection;TabCtrl* UITabControl=nullptr;TaskWnd* pUITaskWnd=nullptr;CUIWindow* m_pActiveDialog=nullptr;bool IsShown(){return shown;}void HideDialog(){shown=false;}
  bool OnKeyboardAction(int,EUIMessages)override;};
 ''' + method('src/xrGame/ui/UIPdaWnd.cpp','bool CUIPdaWnd::OnKeyboardAction(') + r'''
 int main(){

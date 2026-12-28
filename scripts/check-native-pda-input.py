@@ -34,7 +34,7 @@ struct AI{ScriptEngine se;ScriptEngine& script_engine(){return se;}} ai_stub;
 AI& ai(){return ai_stub;}
 struct CUITabButton{bool IsEnabled()const{return true;}};
 struct TabCtrl{bool IsShown()const{return false;}bool IsEnabled()const{return false;}shared_str GetActiveId()const{return "";}CUITabButton* GetButtonById(const shared_str&)const{return nullptr;}void SetActiveTab(const shared_str&){}};
-struct MapWnd{void ViewActor(){}};
+struct MapWnd{void ViewActor(){}bool InkKey(int,EUIMessages){return false;}};
 struct TaskWnd{MapWnd m;bool IsShown()const{return false;}void ShowMapLegend(bool){}void ShowMapTools(){}bool ToggleMapTools(){return false;}void Switch_ShowMapLegend(){}MapWnd* GetMapWnd(){return &m;}void FocusPdaTask(){}void TogglePdaTasks(){}};
 bool pure=true,g_bDisableAllInput=false,ui_present=true,accept=false;
 unsigned raw=0,item=0,press=0,release=0,hold=0,closed=0,cleanup=0;
@@ -51,7 +51,7 @@ template<class T> T smart_cast(CPda* p){return static_cast<T>(p);}
 struct Flags {bool test(int){return true;}} psActorFlags;
 struct Base {bool OnKeyboardAction(int,EUIMessages){++raw;return accept;}};
 struct CUIPdaWnd:Base {
- using inherited=Base;bool shown=true,enabled=true,captured=false;
+ using inherited=Base;bool shown=true,enabled=true,captured=false;shared_str m_sActiveSection;
  TabCtrl* UITabControl=nullptr;TaskWnd* pUITaskWnd=nullptr;TaskWnd* m_pActiveDialog=nullptr;
  bool StopAnyMove();bool m_pKeyboardCapturer=false;bool IsShown(){return shown;}bool IsEnabled(){return enabled;}
  void HideDialog(){++closed;}bool OnKeyboardAction(int,EUIMessages);
