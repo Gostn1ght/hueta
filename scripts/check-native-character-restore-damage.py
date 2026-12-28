@@ -55,7 +55,7 @@ struct World{void* Server=this;u64 now=100000;u64 GetGameTime(){return now;}
 World& Level(){return world;}void* g_pGameLevel=&world;
 namespace netcoop{
  struct ServerVictimScope{template<class T>explicit ServerVictimScope(T*){} ~ServerVictimScope(){}};
- bool active=true,client=false;bool enabled(){return active;}bool pure_client(){return client;}
+ bool active=true,client=false;bool enabled(){return active;}bool pure_client(){return client;}int lz_status(u16){return 0;}
  struct Restore{bool rejected=false;};std::map<u16,Restore>s_character_restore;
 ''' + pending + r'''
 }

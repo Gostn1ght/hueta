@@ -552,9 +552,9 @@ void CActor::Hit(SHit* pHDS)
 	// can mutate a body whose character/inventory transaction is not ready.
 	if (netcoop::server_character_restoring(ID())) return;
 	if(netcoop::enabled() && !netcoop::pure_client()){
-        if(netcoop::lz_status(ID())==2)return;
-    }
-    netcoop::ServerVictimScope netcoop_victim(this);
+		if(netcoop::lz_status(ID())==2)return;
+	}
+	netcoop::ServerVictimScope netcoop_victim(this);
 	bool b_initiated = pHDS->aim_bullet; // physics strike by poltergeist
 
 	pHDS->aim_bullet = false;
