@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib
 from lupa.lua51 import LuaRuntime, lua_type
 root=Path(__file__).resolve().parents[1]/'scripts/netcoop-overlay/server'
-source=(root/'netcoop_disguise_freeplay.script').read_text(encoding='utf-8')
+source=(root/'netcoop_disguise_freeplay.script').read_text(encoding='latin-1')
 body=source.split('local function initialise()\n',1)[1].rsplit('\nend\n\nfunction new(environment)',1)[0].split('-- NETCOOP ADAPTER INPUT',1)[0]
 original=body.replace('if (id == 0) or state then','if (id == AC_ID) or state then').replace('try_to_disguise( comm , (id == 0) , state )','try_to_disguise( comm , (id == AC_ID) , state )')
 canonical='\n'.join(line.rstrip() for line in original.splitlines()).rstrip()+'\n'
@@ -93,7 +93,7 @@ end
 ''')
 def load(name,path):
     table=lua.table();lua.globals()[name]=table
-    lua.execute('local env,code=...;setfenv(assert(loadstring(code)),setmetatable(env,{__index=_G}))()',table,path.read_text(encoding='utf-8'))
+    lua.execute('local env,code=...;setfenv(assert(loadstring(code)),setmetatable(env,{__index=_G}))()',table,path.read_text(encoding='latin-1'))
     return table
 load('netcoop_disguise_freeplay',root/'netcoop_disguise_freeplay.script')
 load('netcoop_disguise',root/'netcoop_disguise.script')

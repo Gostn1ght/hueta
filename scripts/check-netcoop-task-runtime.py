@@ -58,15 +58,15 @@ function CGeneralTask:check_task()
 end
 ''')
 for name in ('reward_constructor','give_reward','task_complete','update','save_load','object_save_load'):
-    lua.execute((fixtures/(name+'.lua')).read_text(encoding='utf-8'))
-lua.execute((fixtures/'task_callback.lua').read_text(encoding='utf-8'))
+    lua.execute((fixtures/(name+'.lua')).read_text(encoding='latin-1'))
+lua.execute((fixtures/'task_callback.lua').read_text(encoding='latin-1'))
 lua.execute('task_manager.task_callback=task_callback')
 lua.execute(r'''
 -- Reproduce the old payout: the native tick no longer has a speaker.
 local old=CGeneralTask("paid");old.reward_item=nil;old:give_reward();assert(a.money==0)
 local typo=CGeneralTask("paid");assert(typo.reward_item=="5000")
 ''')
-lua.execute((root/'scripts/netcoop-overlay/server/netcoop_task_runtime.script').read_text(encoding='utf-8'))
+lua.execute((root/'scripts/netcoop-overlay/server/netcoop_task_runtime.script').read_text(encoding='latin-1'))
 lua.execute(r'''
 install();local check=CGeneralTask.check_task;local callback=task_manager.task_callback
 install();assert(check==CGeneralTask.check_task and callback==task_manager.task_callback)
@@ -129,7 +129,7 @@ assert(manager:task_complete("paid"));local tsk={get_id=function()return "paid"e
 task_manager.task_callback(tsk,task.completed);task_manager.task_callback(tsk,task.completed)
 assert(a.money==5000 and a.rep==100 and b.money==5000)
 ''')
-compat=(root/'scripts/netcoop-overlay/server/netcoop_server_compat.script').read_text(encoding='utf-8')
+compat=(root/'scripts/netcoop-overlay/server/netcoop_server_compat.script').read_text(encoding='latin-1')
 assert 'cancel_task_on_other_map' not in compat
 assert 'if netcoop_task_runtime then netcoop_task_runtime.install() end' in compat
 update=compat[compat.index('function update_player_tasks()'):compat.index('-- axr_main calls on_game_start')]
@@ -196,7 +196,7 @@ xr_logic.pick_section_from_condlist=function(x,y,value)
  return previous_pick(x,y,value)
 end
 ''')
-handin=(root/'scripts/netcoop-overlay/server/netcoop_task_handin.script').read_text(encoding='utf-8')
+handin=(root/'scripts/netcoop-overlay/server/netcoop_task_handin.script').read_text(encoding='latin-1')
 lua.execute('local chunk=assert(loadstring(...));netcoop_task_handin={};setmetatable(netcoop_task_handin,{__index=_G});setfenv(chunk,netcoop_task_handin);chunk()',handin)
 lua.execute(r'''
 install();db.actor=a;events.used_npc_id=27;a.money=0;a.rep=0;a.completions=0
@@ -263,7 +263,7 @@ print('PASS actual GAMMA tasks: cross-map save/load and stage, fresh objective/N
 
 # Use GAMMA's real public cache save/load methods, then switch two characters
 # and deserialize one on another location process. No cache is shared by ID.
-context_source=(root/'scripts/netcoop-overlay/server/netcoop_task_context.script').read_text(encoding='utf-8')
+context_source=(root/'scripts/netcoop-overlay/server/netcoop_task_context.script').read_text(encoding='latin-1')
 lua.execute('local chunk=assert(loadstring(...));netcoop_task_context={};setmetatable(netcoop_task_context,{__index=_G});setfenv(chunk,netcoop_task_context);chunk()',context_source)
 lua.execute(r"""
 local _M={}
@@ -326,9 +326,9 @@ function parse_list()return {'monster'}end
 function evaluate_squads_smarts(_,_,squad)return squad.live end
 function character_community()return 'actor_stalker'end
 """)
-lua.execute((fixtures/'bounty_status.lua').read_text(encoding='utf-8'))
-lua.execute('local cache_assault_func={};local factions_list={};'+(fixtures/'assault_status.lua').read_text(encoding='utf-8'))
-objectives_source=(root/'scripts/netcoop-overlay/server/netcoop_task_objectives.script').read_text(encoding='utf-8')
+lua.execute((fixtures/'bounty_status.lua').read_text(encoding='latin-1'))
+lua.execute('local cache_assault_func={};local factions_list={};'+(fixtures/'assault_status.lua').read_text(encoding='latin-1'))
+objectives_source=(root/'scripts/netcoop-overlay/server/netcoop_task_objectives.script').read_text(encoding='latin-1')
 lua.execute('local chunk=assert(loadstring(...));netcoop_task_objectives={};setmetatable(netcoop_task_objectives,{__index=_G});setfenv(chunk,netcoop_task_objectives);chunk()',objectives_source)
 lua.execute(r"""
 netcoop_task_objectives.install();local saved=task_status_functor.bounty_task
@@ -436,8 +436,8 @@ print('PASS multi-section bring/delivery quests: whole set before reward, exact 
 # Delivery quests finish at their destination, not at the original giver;
 # stage 2 is the result of delivery, not a substitute for the original parcel.
 
-lua.execute((fixtures/'delivery_status.lua').read_text(encoding='utf-8'))
-delivery_source=(root/'scripts/netcoop-overlay/server/netcoop_task_delivery.script').read_text(encoding='utf-8')
+lua.execute((fixtures/'delivery_status.lua').read_text(encoding='latin-1'))
+delivery_source=(root/'scripts/netcoop-overlay/server/netcoop_task_delivery.script').read_text(encoding='latin-1')
 lua.execute('local chunk=assert(loadstring(...));netcoop_task_delivery={};setmetatable(netcoop_task_delivery,{__index=_G});setfenv(chunk,netcoop_task_delivery);chunk()',delivery_source)
 lua.execute(r"""
 function has_alife_info()return true end
@@ -534,7 +534,7 @@ print('PASS private GAMMA fetch offer cache uses original callback boundary and 
 
 # Native inventory restoration assigns new network IDs. Preserve the UID and
 # migrate legacy quest IDs only through the server's saved->restored mapping.
-identity_source=(root/'scripts/netcoop-overlay/server/netcoop_task_identity.script').read_text(encoding='utf-8')
+identity_source=(root/'scripts/netcoop-overlay/server/netcoop_task_identity.script').read_text(encoding='latin-1')
 lua.execute('local chunk=assert(loadstring(...));netcoop_task_identity={};setmetatable(netcoop_task_identity,{__index=_G});setfenv(chunk,netcoop_task_identity);chunk()',identity_source)
 lua.execute(r"""
 item_uids={}
@@ -572,7 +572,7 @@ a.vars.delivery={item_1_id=1301,item_1_sec='parcel',item_1_uid='left_behind'};a.
 assert(not netcoop_task_identity.refresh('delivery',a))
 """)
 assert compat.index('netcoop_task_identity.restore(actor, state, item_ids)') < compat.index('task_manager.load_state(state)')
-characters=(root/'src/xrGame/netcoop_characters.inc').read_text(encoding='utf-8')
+characters=(root/'src/xrGame/netcoop_characters.inc').read_text(encoding='latin-1')
 assert characters.index('const u16 original_id = item->ID;') < characters.index('item->ID = item->ID_Phantom = 0xffff;')
 assert 'restore.original_items.push_back(std::make_pair(original_id, spawned->ID))'in characters
 print('PASS quest parcel identity across network ID changes: text UID, exact native legacy migration, same-section copy/foreign/ambiguous rejection and pending unresolved original')

@@ -26,7 +26,7 @@ for element in layout.iter('texture'):
     assert any(all(name+s in textures for s in group) for group in groups), name
 bindings = (root/'src/xrGame/ScriptXMLInit.cpp').read_text(encoding='utf-8-sig')
 methods = set(re.findall(r'\.def\("(Init\w+)"', bindings))
-code = '\n'.join((client/name).read_text(encoding='utf-8') for name in
+code = '\n'.join((client/name).read_text(encoding='latin-1') for name in
                  ('netcoop_pdanet_ui.script','netcoop_pdanet_photo.script','netcoop_pdanet_voice.script'))
 for method in re.findall(r':(Init\w+)\(',code):
     if method == 'InitTexture': continue # CUIStatic, not CScriptXmlInit.

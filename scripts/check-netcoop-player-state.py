@@ -55,7 +55,7 @@ assert(actor.satiety==1 and actor.power==0 and b.health.head==11)
 spawn = source[source.index('function on_actor_spawned('):source.index('-- A dead local actor')]
 assert 'player_state_ready = false' in spawn
 assert 'player_state_ready, next_player_state, pending_player_state = false, 0, nil' in spawn
-native = (root / 'src/xrGame/UIGameSP.cpp').read_text(encoding='utf-8')
+native = (root / 'src/xrGame/UIGameSP.cpp').read_text(encoding='latin-1')
 confirmation = native[native.index('void CChangeLevelWnd::OnOk()'):native.index('void CChangeLevelWnd::OnCancel()')]
 assert confirmation.index('client_flush_player_state()') < confirmation.index('Level().Send(')
 assert 'net_flags(TRUE, TRUE)' in confirmation
@@ -109,7 +109,7 @@ assert(bind_stalker.actor_binder.update({object=actor,st=db.storage[7]})==123)
 assert(acks==2 and zzz_player_injuries.health.head==11,'restore and input must survive an optional HUD failure')
 ''')
 # Execute the actual disabled-DotMarks reset path (dependency failure => cfg=nil).
-dotmarks=(root/'scripts/netcoop-overlay/client/ui_hud_dotmarks.script').read_text(encoding='utf-8')
+dotmarks=(root/'scripts/netcoop-overlay/client/ui_hud_dotmarks.script').read_text(encoding='latin-1')
 reset=dotmarks[dotmarks.index('function netcoop_reset_actor()'):]
 LuaRuntime().execute('cfg=nil\n'+reset+'\nnetcoop_reset_actor()')
 print('PASS actor bootstrap: stale optional PDA/BHS widgets cannot abort input/binder/state restore; disabled DotMarks is safe')

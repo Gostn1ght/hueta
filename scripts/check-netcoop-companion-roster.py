@@ -3,7 +3,7 @@ from pathlib import Path
 from lupa.lua51 import LuaRuntime
 
 root = Path(__file__).resolve().parent / "netcoop-overlay"
-server = (root / "server/netcoop_server_compat.script").read_text(encoding="utf-8")
+server = (root / "server/netcoop_server_compat.script").read_text(encoding="latin-1")
 owners = server.index("local function companion_owners()")
 owner_store = server[owners:server.index("local function online_actor_of(", owners)]
 start = server.index("local companion_roster_next")
@@ -119,7 +119,7 @@ commands={}
 function netcoop_command(command)commands[#commands+1]=command end
 """ + route)
 load = lua.eval("function(text)local module=setmetatable({}, {__index=_G});setfenv(assert(loadstring(text)),module)();return module end")
-lua.globals().netcoop_companion_view = load((root / "client/netcoop_companion_view.script").read_text(encoding="utf-8"))
+lua.globals().netcoop_companion_view = load((root / "client/netcoop_companion_view.script").read_text(encoding="latin-1"))
 lua.execute(r"""
 local slots=panel.companion_info
 inventory_opens=0
@@ -153,5 +153,5 @@ on_script_message("companions_roster","9|201.0.0")
 callbacks.actor_on_net_destroy();panel:Update(true);assert(not slots[1].base.visible)
 axr_companions.cycle_companions_move_mode();assert(#commands==2)
 """)
-assert 'return netcoop_server_compat.companion_move(entity_id, args)' in (root / "server/netanomaly_server.script").read_text(encoding="utf-8")
+assert 'return netcoop_server_compat.companion_move(entity_id, args)' in (root / "server/netanomaly_server.script").read_text(encoding="latin-1")
 print("PASS companion roster and movement: owner-only routing, refresh/leave, replicated sidebar, nearby wait/follow and exception context")

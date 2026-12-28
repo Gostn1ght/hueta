@@ -87,8 +87,8 @@ end
 ''')
 g.netcoop_transit = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            g.netcoop_transit, (root / "server/netcoop_transit.script").read_text(encoding="utf-8"))
-src = (root / "server/netcoop_pdanet.script").read_text(encoding="utf-8")
+            g.netcoop_transit, (root / "server/netcoop_transit.script").read_text(encoding="latin-1"))
+src = (root / "server/netcoop_pdanet.script").read_text(encoding="latin-1")
 servers = []
 for i in range(2):
     t = lua.table()
@@ -115,7 +115,7 @@ end
 ''')
 g.netcoop_pdanet=servers[0]
 g.netcoop_pda_storage=lua.table()
-lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()", g.netcoop_pda_storage, (root/'server/netcoop_pda_storage.script').read_text(encoding='utf-8'))
+lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()", g.netcoop_pda_storage, (root/'server/netcoop_pda_storage.script').read_text(encoding='latin-1'))
 take = g.take
 def cmd(server, pid, text):
     g.current_server = server + 1
@@ -289,7 +289,7 @@ function RegisterScriptCallback() end
 game.translate_string = function(id) return "<" .. id .. ">" end
 """)
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            client, (root / "client/netcoop_pdanet_client.script").read_text(encoding="utf-8"))
+            client, (root / "client/netcoop_pdanet_client.script").read_text(encoding="latin-1"))
 g.netcoop_pdanet_client = client
 lua.execute("netcoop_pdanet_client.on_change(function() listeners_fired = listeners_fired + 1 end)")
 g.current_server = 1
@@ -332,7 +332,7 @@ pdxml = (root / "client/configs/ui/ui_netcoop_pdanet.xml").read_bytes().decode("
 ET.fromstring(pdxml.split("?>", 1)[1])
 for tpl in set(re.findall(r'xml:Init(?:Static|EditBox|3tButton)\("(\w+)"', ui)) | set(re.findall(r'static\(self, "(\w+)"', ui)) | {"row", "button"}:
     assert f"<{tpl} " in pdxml, tpl
-used = set(re.findall(r'"(st_pdanet_[a-z_]+)"', ui + (root / "client/netcoop_pdanet_client.script").read_text(encoding="utf-8")))
+used = set(re.findall(r'"(st_pdanet_[a-z_]+)"', ui + (root / "client/netcoop_pdanet_client.script").read_text(encoding="latin-1")))
 used.discard("st_pdanet_month_")
 used |= {f"st_pdanet_month_{i}" for i in range(1, 13)}
 used |= {t + "_soon" for t in used if t.startswith("st_pdanet_tab_") and t not in ("st_pdanet_tab_general", "st_pdanet_tab_chats", "st_pdanet_tab_contacts", "st_pdanet_tab_map", "st_pdanet_tab_network")}
@@ -352,7 +352,7 @@ servers[0].command(1, "hello")                      # not limited
 g.tg += 1500
 servers[0].command(1, "say 0 again")
 assert lua.eval("netcoop_transit.deserialize(netcoop_store_read('pda_chat', 'general'))").seq == seq1 + 1
-assert "too many messages" in (root / "server/netcoop_pdanet.script").read_text(encoding="utf-8")
+assert "too many messages" in (root / "server/netcoop_pdanet.script").read_text(encoding="latin-1")
 # PDA password (owner 2026-10-18): set, locked state hides the network,
 # wrong tries hold it, the right one opens it, the old one is needed to change.
 g.tg += 60000

@@ -533,28 +533,28 @@ for lang in ("rus", "eng"):
     missing = [k for k in used if f'id="{k}"' not in table and not k.endswith("_")]
     assert not missing, (lang, missing)
 pdxml = (root / "client/configs/ui/ui_netcoop_pdanet.xml").read_bytes().decode("cp1251")
-code = (root / "client/netcoop_pdanet_photo.script").read_text(encoding="utf-8")
+code = (root / "client/netcoop_pdanet_photo.script").read_text(encoding="latin-1")
 for tpl in set(re.findall(r'(?:u\.static\(self|InitStatic)\(?"(\w+)"', code)) | {"photo", "cam_bar", "cam_title", "cam_info", "cam_hint", "cam_saved"}:
     assert f"<{tpl} " in pdxml, tpl
 for s in ("shutter", "zoom_in", "zoom_out"):
     assert (root / f"client/sounds/device/pda/pda_camera_{s}.ogg").stat().st_size > 1000
 
 # ---------------------------------------------------------------- engine wiring
-shot = (src_dir / "Layers/xrRender/r__screenshot.cpp").read_text(encoding="utf-8", errors="replace")
-dev = (src_dir / "Layers/xrRender/dxRenderDeviceRender.cpp").read_text(encoding="utf-8", errors="replace")
+shot = (src_dir / "Layers/xrRender/r__screenshot.cpp").read_text(encoding="latin-1", errors="replace")
+dev = (src_dir / "Layers/xrRender/dxRenderDeviceRender.cpp").read_text(encoding="latin-1", errors="replace")
 assert "bool CRender::NetcoopPhotoRequest" in shot and shot.count("void NetcoopPhotoFlush()") == 2
 assert "DXGI_FORMAT_BC1_UNORM" in shot and "0xff000000u" in shot and re.search(r"\bsmall\b", shot.split("NetcoopPhotoFlush")[1]) is None
 i_flush = dev.index("NetcoopPhotoFlush(); //")
 assert 0 < dev.index("HW.m_pSwapChain->Present", i_flush) - i_flush < 200  # right before the window's Present
 for h in ("Layers/xrRenderPC_R4/r4.h",):
-    assert "NetcoopPhotoRequest" in (src_dir / h).read_text(encoding="utf-8", errors="replace")
-assert "virtual bool NetcoopPhotoRequest" in (src_dir / "xrEngine/Render.h").read_text(encoding="utf-8", errors="replace")
-script = (src_dir / "xrGame/level_script.cpp").read_text(encoding="utf-8", errors="replace")
+    assert "NetcoopPhotoRequest" in (src_dir / h).read_text(encoding="latin-1", errors="replace")
+assert "virtual bool NetcoopPhotoRequest" in (src_dir / "xrEngine/Render.h").read_text(encoding="latin-1", errors="replace")
+script = (src_dir / "xrGame/level_script.cpp").read_text(encoding="latin-1", errors="replace")
 for name in ("take", "exists", "size", "read", "write", "delete", "zoom"):
     assert f'def("netcoop_photo_{name}", &netcoop::script_photo_{name})' in script, name
-assert '#include "netcoop_photo.inc"' in netcoop_cpp(src_dir.parent, encoding="utf-8", errors="replace")
-assert "g_netcoop_photo_zoom > 1.f" in (src_dir / "xrGame/Actor.cpp").read_text(encoding="utf-8", errors="replace")
-inc = (src_dir / "xrGame/netcoop_photo.inc").read_text(encoding="utf-8")
+assert '#include "netcoop_photo.inc"' in netcoop_cpp(src_dir.parent, encoding="latin-1", errors="replace")
+assert "g_netcoop_photo_zoom > 1.f" in (src_dir / "xrGame/Actor.cpp").read_text(encoding="latin-1", errors="replace")
+inc = (src_dir / "xrGame/netcoop_photo.inc").read_text(encoding="latin-1")
 assert "photo_dds_ok" in inc and "photo_name_ok" in inc and "$game_saves$" in inc
 # Physical-device switch, including completion of an asynchronous capture.
 on_key=g.callbacks.on_key_press

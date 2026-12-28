@@ -5,7 +5,7 @@ from lupa.lua51 import LuaRuntime
 root=Path(__file__).resolve().parents[1]
 client=(root/'scripts/netcoop-overlay/client/netcoop_client_compat.script').read_text(encoding='cp1251')
 guard=client[client.index('function install_weapon_menu_guards('):client.index('local function install_server_item_actions(')]
-legacy=(root/'scripts/fixtures/weapon-menu/fieldstrip.lua').read_text(encoding='utf-8')
+legacy=(root/'scripts/fixtures/weapon-menu/fieldstrip.lua').read_text(encoding='latin-1')
 lua=LuaRuntime()
 lua.execute(r'''
 client=true;parts=nil;reads=0;rolls=0;registered={};registrations=0;mutations=0;maintains=0

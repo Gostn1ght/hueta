@@ -44,7 +44,7 @@ lua.execute(source[start:end] + "\nuse_trade_profile('27 items/trade/trade_gener
 lua.execute("assert(refreshed and inventory_refreshed==1 and gui.update_info and applied==cfg,'late profile rebuilds matching trade UI and inventories')")
 lua.execute("gui.mode='loot';test_trade_profile('27 items/trade/trade_generic.ltx');assert(inventory_refreshed==1,'loot window unchanged');gui.mode='trade'")
 lua.execute('UIInventory={}')
-lua.execute((root/'scripts/fixtures/trade/refresh_inventory.lua').read_text(encoding='utf-8'))
+lua.execute((root/'scripts/fixtures/trade/refresh_inventory.lua').read_text(encoding='latin-1'))
 lua.execute(r'''
 local function item(id) return {id=function() return id end,section=function() return 'item' end} end
 local function bag(ids)
@@ -105,7 +105,7 @@ item={section=function() return 'item' end,condition=function() return condition
  get_remaining_uses=function() return count end}
 condition=1;cost=100;count=10
 ''')
-lua.execute((root / 'scripts/fixtures/trade/get_item_trade_status.lua').read_text(encoding='utf-8'))
+lua.execute((root / 'scripts/fixtures/trade/get_item_trade_status.lua').read_text(encoding='latin-1'))
 lua.execute('utils_item={get_item_trade_status=get_item_trade_status}')
 lua.execute(r'''
 assert(trade_item_allowed(27,item,true) and trade_item_allowed(27,item,false))

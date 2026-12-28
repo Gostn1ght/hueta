@@ -26,7 +26,7 @@ function printe()error('unexpected invalid item')end
 task_object={get_title=function()return 'job_title'end,get_icon_name=function()return 'quest_icon'end}
 """)
 lua.execute('news_manager={};setmetatable(news_manager,{__index=_G});local fn=assert(loadstring(...));setfenv(fn,news_manager);fn()',
- (root/'scripts/fixtures/quest-news/news_manager.lua').read_text(encoding='utf-8'))
+ (root/'scripts/fixtures/quest-news/news_manager.lua').read_text(encoding='latin-1'))
 client=(root/'scripts/netcoop-overlay/client/netcoop_client_compat.script').read_text(encoding='cp1251')
 a=client.index('function on_task(task_id, kind)');b=client.index('-- The base-game debug menu',a)
 lua.execute(client[a:b])

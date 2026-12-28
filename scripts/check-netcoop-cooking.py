@@ -14,7 +14,7 @@ load = lua.eval(
 g = lua.globals()
 g.netcoop_workshop_recipe = load((root / "server/netcoop_workshop_recipe.script").read_text())
 g.netcoop_cooking = load((root / "server/netcoop_cooking.script").read_text())
-server = (root / "server/netcoop_server_compat.script").read_text(encoding="utf-8")
+server = (root / "server/netcoop_server_compat.script").read_text(encoding="latin-1")
 g.netcoop_server_compat = load(re.search(r"^function item_action\(.*?^end", server, re.M | re.S)[0])
 
 lua.execute(r'''
