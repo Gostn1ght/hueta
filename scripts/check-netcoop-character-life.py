@@ -21,6 +21,8 @@ source = r'''
 using LPCSTR=const char*;using u8=unsigned char;using u32=unsigned;
 using xr_string=std::string;using string_path=char[1024];
 unsigned xr_strlen(LPCSTR s){return unsigned(strlen(s));}
+int xr_strcmp(LPCSTR a,LPCSTR b){return strcmp(a,b);}
+bool lz_starter(LPCSTR f){return f && (!strcmp(f,"stalker")||!strcmp(f,"bandit")||!strcmp(f,"army")||!strcmp(f,"ecolog")||!strcmp(f,"killer"));}
 void Msg(const char*,...){}
 constexpr unsigned INVALID_FILE_ATTRIBUTES=~0u;
 bool damaged=false,save_ok=true,kit_ok=true;int loads=0,saves=0;
@@ -56,8 +58,8 @@ int main(){
  damaged=true;assert(!character_select(&client,1,nick,"dolg",3,"forged-kit") && s_characters.empty());damaged=false;
  save_ok=false;assert(!character_select(&client,1,nick,"dolg",3,"forged-kit") && s_characters.empty());save_ok=true;
  kit_ok=false;assert(!character_select(&client,1,nick,"dolg",3,"forged-kit") && s_characters.empty());kit_ok=true;
- assert(!character_select(&client,1,"Latin","dolg",3,"forged-kit"));
- assert(character_select(&client,1,nick,"dolg",3,"selected-kit"));
+ assert(!character_select(&client,1,"Latin","stalker",3,"forged-kit"));
+ assert(character_select(&client,1,nick,"stalker",3,"selected-kit"));
  auto& life=s_characters.at("owner:1");
  assert(life.name==nick && life.faction=="stalker" && life.economy==1 && life.loadout=="selected-kit");
  life.initialized=true;life.storage_revision=19;life.items="gun";life.safe="stash";life.progress="quests";
@@ -72,7 +74,7 @@ int main(){
  life.respawn=true;life.lives_remaining=0;
  assert(!character_select(&client,1,nick,"stalker",1,"") && life.respawn && life.items=="gun");
  save_ok=false;assert(!character_select(&client,1,"\xc4\xe5\xed\xe8\xf1","stalker",1,"") && life.respawn && life.items=="gun");save_ok=true;
- assert(character_select(&client,1,"\xc4\xe5\xed\xe8\xf1","dolg",3,"selected-kit"));
+ assert(character_select(&client,1,"\xc4\xe5\xed\xe8\xf1","stalker",3,"selected-kit"));
  const auto& fresh=s_characters.at("owner:1");
  assert(fresh.lives_remaining==5 && fresh.storage_revision==20 && !fresh.initialized && !fresh.respawn && fresh.faction=="stalker");
  assert(fresh.items.empty() && fresh.safe.empty() && fresh.progress.empty() && fresh.description.empty() && fresh.actor.B.count==0);

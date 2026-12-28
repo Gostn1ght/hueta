@@ -11,7 +11,9 @@ native=netcoop_cpp(root, encoding='latin-1')
 owner=native[native.index('struct FindActorOwner\n'):native.index('void server_forward_news(',native.index('struct FindActorOwner\n'))]
 start=native.index('static xr_set<u16> s_admin_god_actors;')
 end=native.index('bool script_respawn(',start)
-if 'bool script_admin_teleport(' in native[start:end]:
+if 'static bool lz_move_player(' in native[start:end]:
+    end=native.index('static bool lz_move_player(',start)
+elif 'bool script_admin_teleport(' in native[start:end]:
     end=native.index('bool script_admin_teleport(',start)
 methods=native[start:end]
 condition=(root/'src/xrGame/ActorCondition.cpp').read_text(encoding='latin-1')

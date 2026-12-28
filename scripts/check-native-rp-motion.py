@@ -16,9 +16,19 @@ source = r'''
 #include <vector>
 #include <string>
 #include <cstdio>
-using u8=unsigned char;using u16=unsigned short;using u32=unsigned;
+#include <cstring>
+#include <cmath>
+#include <algorithm>
+using u8=unsigned char;using u16=unsigned short;using u32=unsigned;using LPCSTR=const char*;
 using shared_str=std::string;
-constexpr u16 NO_ACTIVE_SLOT=65535,BI_NONE=65535;
+inline int xr_strcmp(LPCSTR a,LPCSTR b){return std::strcmp(a,b);}
+template<class T>inline T _min(T a,T b){return a<b?a:b;}
+template<class T>inline void clamp(T& v,T lo,T hi){if(v<lo)v=lo;else if(v>hi)v=hi;}
+struct Fvector{float x=0,y=0,z=0;float dotproduct(const Fvector& o)const{return x*o.x+y*o.y+z*o.z;}};
+inline bool _valid(const Fvector& v){return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);}
+struct Fmatrix{Fvector i{1,0,0},j{0,1,0},k{0,0,1},c{0,0,0};};
+struct DeviceStub{float fTimeDelta=0.016f;}Device;
+constexpr u16 NO_ACTIVE_SLOT=65535,BI_NONE=65535,DETECTOR_SLOT=9;
 constexpr bool TRUE=true,FALSE=false;
 constexpr u32 mcFwd=1,mcBack=2,mcLStrafe=4,mcRStrafe=8;
 template<class T,class U>T smart_cast(U* value){return dynamic_cast<T>(value);}
@@ -33,9 +43,9 @@ struct CInventory{
  u16 FirstSlot(){return 0;}u16 LastSlot(){return 15;}
 };
 namespace netcoop{struct RpAnim{u8 weapon=0,slot=0;std::vector<shared_str>items,legs,torso;};}
-struct MotionID{int id=-1;bool valid()const{return id>=0;}bool operator!=(MotionID o)const{return id!=o.id;}};
+struct MotionID{int id=-1;bool valid()const{return id>=0;}bool operator!=(MotionID o)const{return id!=o.id;}bool operator==(MotionID o)const{return id==o.id;}};
 struct CMotionDef{float Accrue(){return .2f;}float Falloff(){return .1f;}float Speed(){return 1.25f;}};
-struct CBlend{};
+struct CBlend{MotionID motionID;float speed=1.f;};
 struct IKinematicsAnimated{
  virtual ~IKinematicsAnimated()=default;
  std::map<std::string,MotionID> motions;CMotionDef definition;CBlend blend;
@@ -44,11 +54,18 @@ struct IKinematicsAnimated{
  MotionID ID_Cycle_Safe(const char* name){auto i=motions.find(name);return i==motions.end()?MotionID{}:i->second;}
  u16 LL_PartID(const char* name){return missing_part?BI_NONE:std::string(name)=="legs"?0:1;}
  CMotionDef* LL_GetMotionDef(MotionID){return &definition;}
+ u32 LL_PartBlendsCount(u16){return 0;}
+ CBlend* LL_PartBlend(u16,u32){return &blend;}
  CBlend* LL_PlayCycle(u16 part,MotionID id,bool,float,float,float speed,bool once,void*,void*){
   calls.push_back({part,id,speed,once});return fail?nullptr:&blend;
  }
 };
-struct CActor{IKinematicsAnimated* model=nullptr;MotionID m_rp_walk_legs,m_rp_walk_torso;
+struct MoveStub{Fvector GetVelocity()const{return {};}};
+struct PhysStub{MoveStub* movement(){return nullptr;}};
+struct CActor{IKinematicsAnimated* model=nullptr;MotionID m_rp_walk_legs,m_rp_walk_torso;Fmatrix xf;
+ PhysStub* character_physics_support(){return nullptr;}
+ const Fmatrix& XFORM()const{return xf;}
+ bool Local()const{return true;}
  IKinematicsAnimated* Visual(){return model;}void rp_walk(const netcoop::RpAnim&,u32);};
 ''' + selectors + walk + r'''
 int main(){

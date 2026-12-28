@@ -9,7 +9,8 @@ if os.environ.get('GITHUB_ACTIONS')!='true':
 root=Path(__file__).resolve().parents[1]
 native=netcoop_cpp(root, encoding='latin-1')
 owner=native[native.index('struct FindActorOwner\n'):native.index('void server_forward_news(',native.index('struct FindActorOwner\n'))]
-teleport=native[native.index('bool script_admin_teleport('):native.index('bool script_admin_noclip(',native.index('bool script_admin_teleport('))]
+tp_start=native.rindex('static bool lz_move_player(',0,native.index('bool script_admin_teleport('))
+teleport=native[tp_start:native.index('bool script_admin_noclip(',tp_start)]
 noclip=native[native.index('bool script_admin_noclip('):native.index('bool script_respawn(',native.index('bool script_admin_noclip('))]
 seat=(root/'src/xrGame/netcoop_vehicle_seat.inc').read_text(encoding='utf8');toggle=seat[seat.index('void CActor::netcoop_set_noclip('):seat.index('void CActor::netcoop_seat_leave(')]
 events=(root/'src/xrGame/Actor_Events.cpp').read_text(encoding='latin-1')
@@ -29,7 +30,7 @@ source=r'''
 #include <limits>
 #include <string>
 #include <vector>
-using u32=unsigned;using u16=unsigned short;void Msg(const char*,...);constexpr bool TRUE=true;
+using u32=unsigned;using u16=unsigned short;using LPCSTR=const char*;void Msg(const char*,...);constexpr bool TRUE=true;
 constexpr int GE_MOVE_ACTOR=1,M_NETANOMALY_CMD=2;
 struct Fvector{float x=0,y=0,z=0;void set(float a,float b,float c){x=a;y=b;z=c;}void set(const Fvector& v){*this=v;}};
 bool same(const Fvector& a,const Fvector& b){return a.x==b.x&&a.y==b.y&&a.z==b.z;}

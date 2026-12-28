@@ -8,8 +8,8 @@ text=(root/'src/xrGame/netcoop_tasks.inc').read_text(encoding='utf-8')
 a=text.index('static bool can_open_disguise_talk(');b=text.index('static bool can_open_talk_upgrade(',a);native=text[a:b]
 start=text.index('static void server_on_talk_dialogue(xrServer* server, xrClientData* CL, NET_Packet& P)\n{')
 handler=text[start:]
-assert handler.index('if (valid && !can_open_disguise_talk(')<handler.index('if (op == talk_upgrade)')<handler.index('prepare_trade(npc_id)')
-gate=handler[handler.index('if (valid && !can_open_disguise_talk('):handler.index('if (op == talk_upgrade)')]
+assert handler.index('!can_open_disguise_talk(')<handler.index('if (op == talk_upgrade)')<handler.index('prepare_trade(npc_id)')
+gate=handler[handler.index('!can_open_disguise_talk('):handler.index('if (op == talk_upgrade)')]
 assert 'talk_close(CL,actor,npc);' in gate and 'send_talk_state(server,CL,state);' in gate
 source=r'''
 #include <cassert>
