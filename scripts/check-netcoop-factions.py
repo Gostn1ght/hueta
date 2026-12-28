@@ -6,7 +6,7 @@ from pathlib import Path
 from lupa.lua51 import LuaRuntime
 
 root = Path(__file__).resolve().parents[1]
-source = (root / "scripts/netcoop-overlay/server/netcoop_factions.script").read_text(encoding="utf-8")
+source = (root / "scripts/netcoop-overlay/server/netcoop_factions.script").read_text(encoding="latin-1")
 ltx = (root / "scripts/netcoop-overlay/server/configs/netcoop/factions.ltx").read_bytes().decode("cp1251")
 store = {}
 
@@ -128,18 +128,21 @@ assert(may_place_in_zone(vasya, "freedom"), "a deputy places furniture in the fa
 petya = player(6, "petya_1", "Petya", "stalker", 50)
 contracts_done["petya_1freedom"] = 5
 assert(apply(petya, "freedom"))
-assert(decide(vasya, "freedom", "petya_1", true, false), "a deputy accepts")
+assert(not decide(vasya, "freedom", "petya_1", true, false), "only leader decides in R6")
+''')
+b.execute(r'''
+assert(decide(boss, "freedom", "petya_1", true, false), "leader accepts")
+''')
+a.execute(r'''
+update_online()
 assert(not expel(petya, "freedom", "vasya_1", false), "a member cannot expel")
 assert(expel(vasya, "freedom", "petya_1", false), "a deputy expels")
 update_online(); assert(petya.community == "actor_stalker", "expelled back to the loners")
--- Ecologists: only the leader or an admin enrols, not a deputy.
+-- R6: only dolg/freedom/csky are open for leader recruitment; ecolog/stalker/renegade are closed.
 local eco = player(7, "eco_1", "Eco", "stalker", 10)
-assert(apply(eco, "ecolog"))
-assert(set_leader("ecolog", "boss2", 1))
-local ok, msg = decide(vasya, "ecolog", "eco_1", true, true); assert(ok, "admin enrols ecologists: " .. tostring(msg))
--- Loners are open and leaderless; renegades only by the Zone.
+assert(not apply(eco, "ecolog"))
 local lone = player(8, "lone_1", "Lone", "bandit", 0)
-assert(apply(lone, "stalker"))
+assert(not apply(lone, "stalker"))
 assert(not set_leader("stalker", "boss", 1), "loners have no leader")
 assert(not apply(lone, "renegade"), "nobody applies to the renegades")
 assert(leave(vasya)); update_online(); assert(vasya.community == "actor_stalker")
@@ -180,8 +183,8 @@ spy.outfit = outfit("dolg_outfit"); tick()
 assert(spy.community == "actor_dolg", "a Duty outfit shows him as Duty: " .. spy.community)
 assert(true_faction(spy) == "freedom", "his own faction stays")
 assert(console_roster():find("11|freedom|member", 1, true), "membership by his own faction")
-spy.outfit = outfit("zombie_outfit"); tick()
-assert(spy.community == "actor_freedom", "a faction nobody joins is no disguise")
+spy.outfit = outfit("unknown_outfit"); tick()
+assert(spy.community == "actor_freedom", "an unknown faction is no disguise")
 spy.outfit = outfit("dolg_outfit"); tick(); assert(spy.community == "actor_dolg")
 spy.outfit = nil; tick()
 assert(spy.community == "actor_freedom", "taking the outfit off shows his own faction")

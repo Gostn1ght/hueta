@@ -71,7 +71,7 @@ arti_jamming = {
 def load(name, path):
     t = lua.table()
     lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...), select(3, ...))), setmetatable(env,{__index=_G}))()",
-                t, path.read_text(encoding="utf-8"), "@" + path.name)
+                t, path.read_text(encoding="latin-1"), "@" + path.name)
     g[name] = t
     return t
 
@@ -119,10 +119,10 @@ part = make(600, "prt_w_trigger", 1); part._cond = 0.7
 assert srv.action(1, ak2, part, "wpart_install") == "" and g.se[11].parts.prt_w_trigger == 95
 assert srv.action(1, ak2, make(601, "bandage", 1), "wpart_install") == "this is not a part"
 # routing on the server
-compat = (root / "server/netcoop_server_compat.script").read_text(encoding="utf-8")
+compat = (root / "server/netcoop_server_compat.script").read_text(encoding="latin-1")
 assert 'string.match(action, "^wpart_")' in compat and "netcoop_weapon_parts.action(actor_id, item, target, action)" in compat
-assert 'cmd == "wparts"' in (root / "server/netanomaly_server.script").read_text(encoding="utf-8")
-assert "netcoop_weapon_parts.ensure(obj)" in (root / "server/netcoop_workshop.script").read_text(encoding="utf-8")
+assert 'cmd == "wparts"' in (root / "server/netanomaly_server.script").read_text(encoding="latin-1")
+assert "netcoop_weapon_parts.ensure(obj)" in (root / "server/netcoop_workshop.script").read_text(encoding="latin-1")
 
 # ---------------------------------------------------------------- client
 lua.execute(r'''
@@ -178,15 +178,15 @@ assert g.actions[len(g.actions)] == "1 10 600 wpart_install"
 lua.execute("make(12, 'wpn_ak74', 1); held = objects[12]")
 g.tg += 20000; g.callbacks.actor_on_update()
 assert "wparts get 12" in list(g.commands.values())
-cc = (root / "client/netcoop_client_compat.script").read_text(encoding="utf-8")
+cc = (root / "client/netcoop_client_compat.script").read_text(encoding="latin-1")
 assert 'channel == "wparts"' in cc and "netcoop_weapon_parts_view.receive(data)" in cc
-src = (here.parent / "src/xrGame/netcoop_items.inc").read_text(encoding="utf-8", errors="replace")
+src = (here.parent / "src/xrGame/netcoop_items.inc").read_text(encoding="latin-1", errors="replace")
 assert "LPCSTR script_item_uid(u16 id)" in src
-assert 'def("netcoop_item_uid", &netcoop::script_item_uid)' in (here.parent / "src/xrGame/level_script.cpp").read_text(encoding="utf-8", errors="replace")
+assert 'def("netcoop_item_uid", &netcoop::script_item_uid)' in (here.parent / "src/xrGame/level_script.cpp").read_text(encoding="latin-1", errors="replace")
 print("Weapon parts: server authority by uid, wear only down, maintenance/strip/install on the server: PASS")
 
 # The real jamming callback can run before the asynchronous parts reply.
-jam = (root / "client/arti_jamming.script").read_text(encoding="utf-8")
+jam = (root / "client/arti_jamming.script").read_text(encoding="latin-1")
 persist = jam[jam.index("function persist_current_weapon()"):jam.index("function current_id()")]
 update = jam[jam.index("local timeout = 1000"):jam.index("-- individually calculate jam")]
 pending = LuaRuntime(unpack_returned_tuples=True)

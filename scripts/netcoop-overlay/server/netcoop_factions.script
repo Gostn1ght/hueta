@@ -247,10 +247,10 @@ end
 
 ---------------------------------------------------------------- player actions
 -- Why this player cannot apply to the faction, or nil.
-local recruitment={dolg=true,freedom=true,csky=true}
+local RECRUITMENT_FACTIONS = { dolg=true, freedom=true, csky=true }
 function apply_problem(obj, faction)
-    if not recruitment[faction] then return "closed" end
-    if not netcoop_contracts.recruitment_contact(obj,faction) then return "visit leader" end
+    if not RECRUITMENT_FACTIONS[faction] then return "closed" end
+    if netcoop_contracts and netcoop_contracts.recruitment_contact and not netcoop_contracts.recruitment_contact(obj, faction) then return "visit leader" end
 	if not known(faction) then return "unknown faction" end
 	local mode = policy(faction, "join", "leader")
 	if mode == "auto" then return "only by the Zone's judgement (renegades)" end
@@ -280,17 +280,17 @@ function recruitment(actor,npc,action)
         local key=char_of(a)
         if key=="" or current_faction(a)==f then return "" end
         local apps=faction_record(f).apps or {}
-        if apps[key] then return action=="ask" and "Заявка уже передана командиру." or "" end
-        if action~="ask" then return "Хочу вступить в группировку. Подать заявку." end
+        if apps[key] then return action=="ask" and "Г‡Г ГїГўГЄГ  ГіГ¦ГҐ ГЇГҐГ°ГҐГ¤Г Г­Г  ГЄГ®Г¬Г Г­Г¤ГЁГ°Гі." or "" end
+        if action~="ask" then return "Г•Г®Г·Гі ГўГ±ГІГіГЇГЁГІГј Гў ГЈГ°ГіГЇГЇГЁГ°Г®ГўГЄГі. ГЏГ®Г¤Г ГІГј Г§Г ГїГўГЄГі." end
         local why=apply_problem(a,f)
         if why then
             local required=tonumber(policy(f,"contracts",0)) or 0
             local done=netcoop_contracts.completed(key,f) or 0
-            if done<required then return string.format("Сначала выполни наши поручения. Выполнено %d из %d.",done,required) end
-            return "Пока принять тебя не можем. Проверь ранг и статус розыска."
+            if done<required then return string.format("Г‘Г­Г Г·Г Г«Г  ГўГ»ГЇГ®Г«Г­ГЁ Г­Г ГёГЁ ГЇГ®Г°ГіГ·ГҐГ­ГЁГї. Г‚Г»ГЇГ®Г«Г­ГҐГ­Г® %d ГЁГ§ %d.",done,required) end
+            return "ГЏГ®ГЄГ  ГЇГ°ГЁГ­ГїГІГј ГІГҐГЎГї Г­ГҐ Г¬Г®Г¦ГҐГ¬. ГЏГ°Г®ГўГҐГ°Гј Г°Г Г­ГЈ ГЁ Г±ГІГ ГІГіГ± Г°Г®Г§Г»Г±ГЄГ ."
         end
         local ok=apply(a,f)
-        return ok and "Заявку передал. Жди решения командира." or "Не удалось записать заявку. Подойди позже."
+        return ok and "Г‡Г ГїГўГЄГі ГЇГҐГ°ГҐГ¤Г Г«. Г†Г¤ГЁ Г°ГҐГёГҐГ­ГЁГї ГЄГ®Г¬Г Г­Г¤ГЁГ°Г ." or "ГЌГҐ ГіГ¤Г Г«Г®Г±Гј Г§Г ГЇГЁГ±Г ГІГј Г§Г ГїГўГЄГі. ГЏГ®Г¤Г®Г©Г¤ГЁ ГЇГ®Г§Г¦ГҐ."
     end
  end
  return ""
@@ -454,7 +454,7 @@ function console_roster()
 	return table.concat(out, "\n")
 end
 
--- Furniture in a faction's safe zone (doc 47 В§6): leader, deputies and
+-- Furniture in a faction's safe zone (doc 47 Г‚В§6): leader, deputies and
 -- members the leader allowed.
 function may_place_in_zone(obj, faction)
 	local member = faction_record(faction).members[char_of(obj)]

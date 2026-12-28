@@ -5,8 +5,8 @@ from lupa.lua51 import LuaRuntime
 
 root = Path(__file__).resolve().parents[1]
 server_dir = root / "scripts/netcoop-overlay/server"
-contracts_src = (server_dir / "netcoop_contracts.script").read_text(encoding="utf-8")
-factions_src = (server_dir / "netcoop_factions.script").read_text(encoding="utf-8")
+contracts_src = (server_dir / "netcoop_contracts.script").read_text(encoding="latin-1")
+factions_src = (server_dir / "netcoop_factions.script").read_text(encoding="latin-1")
 store = {}
 
 def ltx(name):

@@ -158,7 +158,7 @@ ui_mcm = nil
 def load(table_name, path):
     t = lua.table()
     lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...), select(3, ...))), setmetatable(env,{__index=_G}))()",
-                t, path.read_text(encoding="utf-8"), "@" + path.name)
+                t, path.read_text(encoding="latin-1"), "@" + path.name)
     g[table_name] = t
     return t
 
@@ -455,10 +455,10 @@ foreign = item("wpn_pm", 9999)
 assert server.mechanic(0, mech, f"mrepair {foreign._id}") == "item is not in your inventory"
 
 # 8. server routing (netcoop_server_compat.item_action) and the command
-compat = (root / "server/netcoop_server_compat.script").read_text(encoding="utf-8")
+compat = (root / "server/netcoop_server_compat.script").read_text(encoding="latin-1")
 assert 'string.match(action, "^craft_recipe %d+ [0-9a-f]+$")' in compat
 assert "netcoop_workshop.disassemble(item, target)" in compat and "netcoop_workshop.read_recipe(actor_id, item)" in compat
-assert 'cmd == "recipes"' in (root / "server/netanomaly_server.script").read_text(encoding="utf-8")
+assert 'cmd == "recipes"' in (root / "server/netanomaly_server.script").read_text(encoding="latin-1")
 
 # ---------------------------------------------------------------- client
 lua.execute(r'''
@@ -567,7 +567,7 @@ g.ui_inventory.UIInventory.RMode_UpgradeYes(rwin)
 assert g.actions[len(g.actions)] == f"2 {mech._id} 65535 mupgrade {pm3._id} 1.2", g.actions[len(g.actions)]
 g.ui_inventory.UIInventory.RMode_RepairYes(rwin)
 assert g.actions[len(g.actions)] == f"2 {mech._id} 65535 mrepair {pm3._id}"
-cc = (root / "client/netcoop_client_compat.script").read_text(encoding="utf-8")
+cc = (root / "client/netcoop_client_compat.script").read_text(encoding="latin-1")
 assert 'channel == "recipes"' in cc and "netcoop_workshop_view.receive_recipes(data)" in cc
 for lang in ("rus", "eng"):
     table = (root / f"client/configs/text/{lang}/st_netcoop.xml").read_bytes().decode("cp1251")
@@ -575,15 +575,15 @@ for lang in ("rus", "eng"):
     assert 'id="st_netcoop_upgrade_too_many"' in table, lang
 # engine: the server installs, clients get the upgrade, a client cannot install
 src = here.parent / "src"
-msgs = (src / "xrServerEntities/xrMessages.h").read_text(encoding="utf-8", errors="replace")
+msgs = (src / "xrServerEntities/xrMessages.h").read_text(encoding="latin-1", errors="replace")
 assert msgs.index("M_NETCOOP_VOICE,") < msgs.index("M_NETCOOP_ITEM_UPGRADE,") < msgs.index("MSG_FORCEDWORD")
-nc = netcoop_cpp(src.parent, encoding="utf-8", errors="replace")
+nc = netcoop_cpp(src.parent, encoding="latin-1", errors="replace")
 assert re.search(r"case GE_INSTALL_UPGRADE:\s*return false;", nc)
-assert "netcoop::server_item_upgraded(this, receiver->ID" in (src / "xrGame/xrServer_process_event.cpp").read_text(encoding="utf-8", errors="replace")
-items = (src / "xrGame/netcoop_items.inc").read_text(encoding="utf-8", errors="replace")
+assert "netcoop::server_item_upgraded(this, receiver->ID" in (src / "xrGame/xrServer_process_event.cpp").read_text(encoding="latin-1", errors="replace")
+items = (src / "xrGame/netcoop_items.inc").read_text(encoding="latin-1", errors="replace")
 up = items[items.index("void client_on_item_upgrade"):items.index("void client_on_item_state")]
 assert 'r_string(upgrade, "section")' in up and "add_upgrade(upgrade, true)" in up and "pre_install_upgrade" not in up.split("No pre_install")[0]
-assert "netcoop::client_on_item_upgrade(*P)" in (src / "xrGame/Level_network_messages.cpp").read_text(encoding="utf-8", errors="replace")
+assert "netcoop::client_on_item_upgrade(*P)" in (src / "xrGame/Level_network_messages.cpp").read_text(encoding="latin-1", errors="replace")
 print("Workshop on the server: GAMMA craft/upgrade headless, stashes, toolkits, recipes from books, disassembly: PASS")
 
 # Actual rank-pricing and MP repair overrides used by the deployed GAMMA.

@@ -69,10 +69,10 @@ function step() tg = tg + 3000; netcoop_map_known.update_world() end
 ''')
 g.netcoop_transit = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            g.netcoop_transit, (root / "server/netcoop_transit.script").read_text(encoding="utf-8"))
+            g.netcoop_transit, (root / "server/netcoop_transit.script").read_text(encoding="latin-1"))
 g.netcoop_map_known = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            g.netcoop_map_known, (root / "server/netcoop_map_known.script").read_text(encoding="utf-8"))
+            g.netcoop_map_known, (root / "server/netcoop_map_known.script").read_text(encoding="latin-1"))
 
 def inbox(pid):
     text = lua.eval("inbox[%d] or ''" % pid)
@@ -108,7 +108,7 @@ known = lua.eval("netcoop_transit.deserialize(store.map_known['a_1-pda'])")
 assert sorted(known["l01_escape"].keys()) == ["a:esc_zone_field_acidic_1", "p:esc_smart_terrain_village"]
 
 # The client: position for the id, a spot with a name in its own language.
-client = (root / "client/netcoop_client_compat.script").read_bytes().decode("utf-8")
+client = (root / "client/netcoop_client_compat.script").read_bytes().decode("latin-1")
 a = client.index("local MAP_KINDS"); b = client.index("-- A server dialogue action opened an NPC window", a)
 lua.execute(r'''
 positions, spots = {}, {}

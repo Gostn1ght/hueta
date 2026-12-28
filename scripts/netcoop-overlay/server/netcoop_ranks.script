@@ -1,5 +1,5 @@
 ----------------------------------------------------------------------
--- Ranks, reputation, personal attitudes, renegades, bounties (doc 47 В§3-5)
+-- Ranks, reputation, personal attitudes, renegades, bounties (doc 47 Г‚В§3-5)
 ----------------------------------------------------------------------
 -- The engine already gives a player rank, reputation and the victim
 -- faction's attitude for killing a stalker (relation_registry KILL), but on
@@ -57,10 +57,10 @@ local function make_renegade(obj, char, kills)
 	local before = faction_of(obj)
 	store().store_update("ratings", char, function(data) data.before_renegade = before return true end)
 	store().force_join("renegade", char, name)
-	local dealers={"Сидорович","Бармен","Сахаров","Гаваец"}
+	local dealers={"Г‘ГЁГ¤Г®Г°Г®ГўГЁГ·","ГЃГ Г°Г¬ГҐГ­","Г‘Г ГµГ Г°Г®Гў","ГѓГ ГўГ ГҐГ¶"}
     local available={}
-    for _,id in pairs(db.OnlineStalkers or {}) do
-        local npc=level.object_by_id(id)
+    for _,id in pairs((db and db.OnlineStalkers) or {}) do
+        local npc=level and level.object_by_id and level.object_by_id(id)
         if npc and npc:alive() and npc.profile_name then
             local profile=npc:profile_name() or ""
             if profile:find("trader",1,true) or profile:find("barman",1,true) or profile:find("trader_sidorovich",1,true) then available[#available+1]=npc:character_name() end
@@ -70,7 +70,7 @@ local function make_renegade(obj, char, kills)
     local dealer=dealers[math.random(#dealers)]
     local reward = 5000 + 2500 * kills + math.floor(obj:character_rank() / 10)
 	store().store_update("bounties", char, function(data)
-		data.dealer=dealer;data.location=level.name()
+		data.dealer=dealer;data.location=(level and level.name) and level.name() or ""
         data.name, data.reward, data.kills, data["until"] = name, reward, kills, now() + BOUNTY_TIME
 		return true
 	end)

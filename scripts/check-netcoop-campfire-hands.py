@@ -63,7 +63,7 @@ assert(delegated==4)
 ''')
 print('PASS real holster wait, distinct gestures, balanced restore, overlap, timeout, teardown and NPC nighttime delegation')
 
-compat=(root/'client/netcoop_client_compat.script').read_text()
+compat=(root/'client/netcoop_client_compat.script').read_text(encoding='latin-1')
 spawn=compat[compat.index('function on_actor_spawned'):compat.index('function on_actor_destroyed')]
 destroy=compat[compat.index('function on_actor_destroyed'):compat.index('-- A dead local actor')]
 assert spawn.index('netcoop_campfire_hands.before_actor_replaced()') < spawn.index('db.actor = obj')
@@ -98,7 +98,7 @@ reset();assert(hidden==0 and restores==1)
 print('PASS actor replacement balances its shared hide counter without restoring the new native actor')
 
 # Exercise the real bind_campfire adapter: no world change during holstering.
-compat=(root/'client/netcoop_client_compat.script').read_text(encoding='utf-8')
+compat=(root/'client/netcoop_client_compat.script').read_text(encoding='latin-1')
 a=compat.index('local function nw_hands_ready(');b=compat.index('-- Doors:',a)
 adapter_environment = r'''
 game=game or {};actor_effects=actor_effects or {};level=level or {}
@@ -193,7 +193,7 @@ utils_stpk = {
 _spawned = spawned
 _get_shaped = function() return shaped end
 ''')
-srv.execute((root/'server/netcoop_campfires.script').read_text(encoding='utf-8'))
+srv.execute((root/'server/netcoop_campfires.script').read_text(encoding='latin-1'))
 srv.execute(r'''
 assert(ensure_missing_campfires())
 assert(#_spawned == 9, 'expected 9 newly spawned promzona campfires, got ' .. tostring(#_spawned))

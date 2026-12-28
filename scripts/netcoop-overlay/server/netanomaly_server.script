@@ -224,9 +224,9 @@ function on_client_command(cid, name, entity_id, text, role)
 	-- Fold ASCII command names without changing bytes inside UTF-8 aliases.
 	cmd = string.gsub(cmd or "help", "[A-Z]", string.lower)
 	args = args or ""
-    local condition=netcoop_radar_psy.status(entity_id)
+    local condition = (netcoop_radar_psy and netcoop_radar_psy.status) and netcoop_radar_psy.status(entity_id) or "0"
     if cmd=="lz_moan" then
-        if condition=="1" then netcoop_radar_psy.moan(server_actor(entity_id)) end
+        if condition=="1" and netcoop_radar_psy and netcoop_radar_psy.moan then netcoop_radar_psy.moan(server_actor(entity_id)) end
         return ""
     end
     if condition~="0" and ({pdanet=true,radio=true,chat=true,say=true,pm=true,tell=true,msg=true,taskboard=true,faction=true,group=true})[cmd] then return "" end

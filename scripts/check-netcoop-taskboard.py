@@ -45,10 +45,10 @@ end
 ''')
 g.netcoop_transit = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            g.netcoop_transit, (root / "server/netcoop_transit.script").read_text(encoding="utf-8"))
+            g.netcoop_transit, (root / "server/netcoop_transit.script").read_text(encoding="latin-1"))
 board = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            board, (root / "server/netcoop_taskboard.script").read_text(encoding="utf-8"))
+            board, (root / "server/netcoop_taskboard.script").read_text(encoding="latin-1"))
 lua.execute('players[1] = {char = "a_1", name = "Bashka", money = 5000}; players[2] = {char = "b_1", name = "Yura", money = 100}')
 
 
@@ -112,7 +112,7 @@ env.game = {translate_string = function(s) return s end}
 env.class = function(name) return function() env[name] = {} end end
 env.netcoop_pdanet_client = {decode = function(t) return netcoop_transit.deserialize(t) end}
 setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()""",
-            client, (root / "client/netcoop_taskboard_client.script").read_text(encoding="utf-8"))
+            client, (root / "client/netcoop_taskboard_client.script").read_text(encoding="latin-1"))
 offers = lua.eval('{{c="fetch", n=7, t="esc_task_1", d="Bring 3 meat", tt="Meat", td="for Wolf", ti="", b=false}}')
 client.receive("1/1|" + g.netcoop_transit.serialize(offers))
 cmd(2, "post 0|x|y")  # a job for the client list

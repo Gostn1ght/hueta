@@ -15,7 +15,7 @@ eat = eat[:eat.index("\nbool ", 10)]
 used = eat.index("netcoop::server_item_used(player, pIItem->object().ID()")
 assert eat.index("if (!pItemToEat->UseBy(entity_alive))") < used < eat.index("if (pItemToEat->Empty())")
 assert "netcoop::server_player_copy(player)" in eat[eat.index("else if (CActor* player"):used]
-items = (root / "src/xrGame/netcoop_items.inc").read_text(encoding="utf-8")
+items = (root / "src/xrGame/netcoop_items.inc").read_text(encoding="latin-1")
 hook = items[items.index("void server_item_used(CActor* actor, u16 item, LPCSTR section)"):]
 hook = hook[:hook.index("\n}\n")]
 assert "pure_client()" in hook and "ServerVictimScope scope(actor);" in hook and '"netcoop_item_use.used"' in hook
@@ -48,7 +48,7 @@ p = player(5); db = {actor = p}
 ''')
 g.netcoop_item_use = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            g.netcoop_item_use, (root / "scripts/netcoop-overlay/server/netcoop_item_use.script").read_text(encoding="utf-8"))
+            g.netcoop_item_use, (root / "scripts/netcoop-overlay/server/netcoop_item_use.script").read_text(encoding="latin-1"))
 use = g.netcoop_item_use.used
 made = lambda: list(g.made.values())
 
@@ -134,9 +134,9 @@ assert act("withdraw 100", lua.eval('item("bandage")'), None) == "this is not a 
 assert len(made()) == n0 + 1
 
 # Wiring: the server action and the client requests.
-srv = (root / "scripts/netcoop-overlay/server/netcoop_server_compat.script").read_text(encoding="utf-8")
+srv = (root / "scripts/netcoop-overlay/server/netcoop_server_compat.script").read_text(encoding="latin-1")
 assert 'netcoop_item_use.container_action(action, item, target)' in srv
-cli = (root / "scripts/netcoop-overlay/client/netcoop_client_compat.script").read_text(encoding="utf-8")
+cli = (root / "scripts/netcoop-overlay/client/netcoop_client_compat.script").read_text(encoding="latin-1")
 for request in ('"arty_pack")', '"combine")', '65535, "arty_unpack")', '65535, "package")', '"withdraw " .. n)', "install_server_containers()"):
     assert request in cli, request
 print("netcoop item use: OK")

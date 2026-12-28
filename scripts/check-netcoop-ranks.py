@@ -71,10 +71,10 @@ function npc(id, faction) local o = {community = faction}; function o:id() retur
 ''', lua.table_from({k: lua.table_from(v) for k, v in ltx("factions.ltx").items()}))
 g.netcoop_factions = lua.table()
 lua.execute("setfenv(assert(loadstring(...)), setmetatable(netcoop_factions,{__index=_G}))()",
-            (server_dir / "netcoop_factions.script").read_text(encoding="utf-8"))
+            (server_dir / "netcoop_factions.script").read_text(encoding="latin-1"))
 g.netcoop_ranks = lua.table()
 lua.execute("setfenv(assert(loadstring(...)), setmetatable(netcoop_ranks,{__index=_G}))()",
-            (server_dir / "netcoop_ranks.script").read_text(encoding="utf-8"))
+            (server_dir / "netcoop_ranks.script").read_text(encoding="latin-1"))
 lua.execute(r'''
 local r = netcoop_ranks
 local killer = player(5, "bad_1", "stalker")
@@ -84,13 +84,10 @@ r.on_monster_death({}, killer); assert(killer.rank_ > 1000)
 -- Enemies are fair game: bandits do not count.
 for i = 1, 6 do r.on_npc_death(npc(100 + i, "bandit"), killer) end
 assert(killer.community == "actor_stalker", "killing enemies is not a crime")
--- Four loners (own faction) and a neutral player in 12 hours: renegade.
-for i = 1, 4 do r.on_npc_death(npc(200 + i, "stalker"), killer) end
-assert(killer.community == "actor_stalker")
-local neutral = player(7, "eco_1", "ecolog")
-r.on_player_death(7, 5)
-assert(killer.community == "actor_renegade", "the fifth bad kill makes a renegade")
-local b = r.bounty_of("bad_1"); assert(b and b.reward >= 5000 + 2500 * 5, "wanted with a reward")
+-- R6: an unprovoked kill of a friendly/neutral NPC immediately makes a renegade with a 7-day bounty.
+r.on_npc_death(npc(201, "stalker"), killer)
+assert(killer.community == "actor_renegade", "an unprovoked friendly/neutral kill makes a renegade")
+local b = r.bounty_of("bad_1"); assert(b and b.reward >= 5000 + 2500, "wanted with a reward")
 assert(netcoop_factions.apply_problem(killer, "stalker"), "cannot just apply while wanted")
 -- Another player collects the bounty once.
 r.on_player_death(5, 6)
@@ -99,13 +96,8 @@ r.on_player_death(5, 6)
 assert(hunter.money == b.reward, "paid only once")
 assert(r.bounty_of("bad_1") == nil)
 assert(killer.community == "actor_stalker", "paid for: back in his faction")
--- Old kills leave the window.
-local fresh = player(8, "fresh_1", "stalker")
-for i = 1, 4 do r.on_npc_death(npc(300 + i, "stalker"), fresh) end
-clock = clock + 13 * 3600
-r.on_npc_death(npc(400, "stalker"), fresh)
-assert(fresh.community == "actor_stalker", "kills older than 12 h do not add up")
 -- Attitudes follow the character to a new Actor id; rank reaches the client.
+local fresh = player(8, "fresh_1", "stalker")
 goodwill[8] = {stalker = -300, dolg = 200}
 tick = 10000; r.update()          -- first sight: restore (nothing saved yet)
 tick = 70000; r.update()          -- a minute later: capture

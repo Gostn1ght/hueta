@@ -19,7 +19,7 @@ fdda_oibp   = take_item_anim and take_item_anim.actor_on_item_before_pickup -- r
 patched     = false
 
 local function defer_pickup_if_reloading(item_obj, flags, cb)
-    local wpn = db.actor and db.actor:active_item()
+    local wpn = db and db.actor and db.actor:active_item()
     if not (wpn and IsWeapon(wpn) and wpn:get_state() == 7) then
         return false
     end

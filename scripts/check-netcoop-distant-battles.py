@@ -39,7 +39,7 @@ function squad(id, x, z, power) return {id = id, position = {x = x, y = 10, z = 
 ''')
 g.netcoop_distant_battles = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            g.netcoop_distant_battles, (root / "scripts/netcoop-overlay/server/netcoop_distant_battles.script").read_text(encoding="utf-8"))
+            g.netcoop_distant_battles, (root / "scripts/netcoop-overlay/server/netcoop_distant_battles.script").read_text(encoding="latin-1"))
 lua.execute(r'''
 netcoop_distant_battles.install()
 netcoop_distant_battles.install()  -- twice: wrapped once
@@ -99,7 +99,7 @@ assert len(g.stock_calls) == 9 and "boom" in g.logs[len(g.logs)]
 # Client placement: direction kept, distance clamped to GAMMA's range.
 g.netcoop_distant_sound = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            g.netcoop_distant_sound, (root / "scripts/netcoop-overlay/client/netcoop_distant_sound.script").read_text(encoding="utf-8"))
+            g.netcoop_distant_sound, (root / "scripts/netcoop-overlay/client/netcoop_distant_sound.script").read_text(encoding="latin-1"))
 place = g.netcoop_distant_sound.placement
 x, y, z, v = place(lua.eval("{x = 0, y = 0, z = 0}"), 0, 500, 1000)
 assert abs(x) < 1e-6 and abs(z - 110) < 1e-6 and y == 20 and abs(v - 0.15) < 1e-6, (x, y, z, v)
@@ -110,8 +110,8 @@ assert abs(x + 110) < 1e-6 and abs(v - 0.25) < 1e-6, (x, v)
 assert place(lua.eval("{x = 0, y = 0, z = 0}"), 0.5, 0, 0) is None
 
 # The wiring: the server installs it, the client handles the channel.
-srv = (root / "scripts/netcoop-overlay/server/netcoop_server_compat.script").read_text(encoding="utf-8")
-cli = (root / "scripts/netcoop-overlay/client/netcoop_client_compat.script").read_text(encoding="utf-8")
+srv = (root / "scripts/netcoop-overlay/server/netcoop_server_compat.script").read_text(encoding="latin-1")
+cli = (root / "scripts/netcoop-overlay/client/netcoop_client_compat.script").read_text(encoding="latin-1")
 assert "netcoop_distant_battles.install()" in srv
 assert 'channel == "battle"' in cli and "netcoop_distant_sound.receive(data)" in cli
 print("netcoop distant battles: OK")

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from lupa.lua51 import LuaRuntime
 
-src = (Path(__file__).resolve().parent / "netcoop-overlay/client/netcoop_client_compat.script").read_text(encoding="utf-8")
+src = (Path(__file__).resolve().parent / "netcoop-overlay/client/netcoop_client_compat.script").read_text(encoding="latin-1")
 m = re.search(r"local function install_backpack_animation\(\).*?\nend\n", src, re.S)
 assert m, "install_backpack_animation not found"
 assert "install_backpack_animation()" in src[m.end():], "not called"

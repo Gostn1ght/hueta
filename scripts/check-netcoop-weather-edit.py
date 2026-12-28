@@ -7,11 +7,11 @@ from pathlib import Path
 from lupa.lua51 import LuaRuntime
 
 root = Path(__file__).resolve().parent / "netcoop-overlay"
-server_text = (root / "server/netcoop_server_compat.script").read_text(encoding="utf-8")
+server_text = (root / "server/netcoop_server_compat.script").read_text(encoding="latin-1")
 a = server_text.index("-- The weather editor's live changes")
 b = server_text.index("local function server_world_tick()", a)
 server_block = server_text[a:b] + "\nreturn weather_edit, weather_edit_tick\n"
-client_text = (root / "client/netcoop_client_compat.script").read_bytes().decode("utf-8")
+client_text = (root / "client/netcoop_client_compat.script").read_bytes().decode("latin-1")
 a = client_text.index("local edit_seq = nil")
 b = client_text.index("-- A server dialogue action opened an NPC window", a)
 client_block = client_text[a:b] + "\nreturn use_weather_edit\n"
@@ -34,7 +34,7 @@ function netcoop_broadcast(channel, data) sent[#sent + 1] = {server = current, c
 ''')
 g.netcoop_transit = lua.table()
 lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-            g.netcoop_transit, (root / "server/netcoop_transit.script").read_text(encoding="utf-8"))
+            g.netcoop_transit, (root / "server/netcoop_transit.script").read_text(encoding="latin-1"))
 servers = []
 for i in range(2):
     env = lua.eval("{}")

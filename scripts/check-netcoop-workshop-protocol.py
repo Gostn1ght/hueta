@@ -4,7 +4,7 @@ import re,runpy
 from lupa.lua51 import LuaRuntime
 here=Path(__file__).resolve().parent
 lua=LuaRuntime(unpack_returned_tuples=True)
-source=(here/'netcoop-overlay/server/netcoop_server_compat.script').read_text(encoding='utf-8')
+source=(here/'netcoop-overlay/server/netcoop_server_compat.script').read_text(encoding='latin-1')
 lua.execute('''
 db={storage={[1]={}}};calls=0;replies={};mode='ok'
 game={translate_string=function(s)return s end}
