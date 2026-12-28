@@ -65,6 +65,7 @@ struct IKinematicsAnimated{
  std::vector<shared_motions>slots;
  u16 LL_MotionsSlotCount(){return u16(slots.size());}
  const shared_motions& LL_MotionsSlot(u16 index){return slots.at(index);}
+ bool LL_MotionsSlotHidden(u16)const{return false;}
 };
 template<class To,class From>To smart_cast(From* value){return static_cast<To>(value);}
 struct Actor{IKinematicsAnimated* visual=nullptr;IKinematicsAnimated* Visual(){return visual;}};
