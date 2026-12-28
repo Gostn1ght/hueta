@@ -772,10 +772,31 @@ bool server_character_load_actor(xrClientData* CL, CSE_Abstract* actor)
 	}
 	character_clear_dead_body_state(actor, character->respawn);
 	if(character->respawn && character->lives_remaining) {
+		bool placed_bandit = false;
+		if (character->faction == "bandit" && ai().get_level_graph())
+		{
+			::luabind::functor<Fvector> starter_pt;
+			if (ai().script_engine().functor("netcoop_server_compat.starter_spawn_point", starter_pt))
+			{
+				try {
+					const Fvector pos = starter_pt(character->faction.c_str());
+					if (_valid(pos) && pos.square_magnitude() > 0.01f)
+					{
+						const u32 node = ai().level_graph().vertex_id(pos);
+						if (ai().level_graph().valid_vertex_id(node))
+						{
+							actor->o_Position = ai().level_graph().vertex_position(node);
+							if (auto* creature = smart_cast<CSE_ALifeCreatureActor*>(actor)) creature->m_tNodeID = node;
+							placed_bandit = true;
+						}
+					}
+				} catch (...) {}
+			}
+		}
 		::luabind::functor<Fvector> point;
-		if(ai().script_engine().functor("netcoop_server_compat.respawn_point",point)) {
+		if(!placed_bandit && ai().script_engine().functor("netcoop_server_compat.respawn_point",point)) {
 			try {
-				const Fvector position=point(actor->o_Position, character->faction.c_str());
+				const Fvector position=point(actor->o_Position);
 				if(_valid(position) && ai().get_level_graph()) {
 					const u32 node=ai().level_graph().vertex_id(position);
 					if(ai().level_graph().valid_vertex_id(node)) {

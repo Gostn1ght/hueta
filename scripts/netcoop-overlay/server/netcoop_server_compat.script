@@ -2418,16 +2418,7 @@ end
 
 -- Choose actual walkable vertices around the NPC instead of spawning in
 -- its model or behind a counter. The engine applies crowd separation too.
-function respawn_point(origin, faction)
- local lname = level and level.name and level.name() or ""
- if lname == "l01_escape" and faction == "bandit" and level and level.vertex_id then
-  local depot = vector():set(106.27, -2.86, -1.75)
-  local v = level.vertex_id(depot)
-  if v and level.valid_vertex and level.valid_vertex(v) then
-   return level.vertex_position(v)
-  end
-  return depot
- end
+function respawn_point(origin)
  local best,distance
  local function consider(vertex,accept)
   if not level.valid_vertex(vertex) then return end
