@@ -1330,7 +1330,8 @@ function UIOptions:InitControls()
 	self.background 			= skin:InitStatic(level.present() and "pause_background" or "background", self)
 	self.dialog					= xml:InitStatic("main", self)
 	
-	skin:InitStatic("frame", self.dialog)
+	skin:InitStatic("frame", self.dialog):Enable(false)
+    self.settings_frame=skin:InitStatic("help_rule",self.dialog)
     skin:InitStatic("page", self.dialog):InitTexture(curr_localization()=="rus" and "ui\\lz141_ru5" or "ui\\lz141_en5")
     self.cordon_copy = skin:InitStatic("copy", self.dialog)
     self.cordon_readout = skin:InitStatic("readout", self.dialog)
@@ -1418,6 +1419,7 @@ local function field_highlight(row,on)
     if not row then return end
     local color=on and GetARGB(255,22,22,20) or GetARGB(255,226,223,211)
     row.light:Show(on)
+    row.light:Enable(false)
     row.caption:TextControl():SetTextColor(color)
     if row.value then
         row.value:TextControl():SetTextColor(color)
@@ -1444,6 +1446,7 @@ function UIOptions:Update()
                 labels.last = hover
                 for i, label in ipairs(labels) do
                     labels.hover[i]:Show(i == hover)
+                    labels.hover[i]:Enable(false)
                     labels.rules[i]:Show(buttons[i]:GetCheck() and i~=hover)
                     label:SetTextColor(i == hover and GetARGB(255,17,17,15) or
                         (buttons[i]:GetCheck() and GetARGB(255,233,180,109) or GetARGB(255,224,222,215)))
@@ -1503,13 +1506,33 @@ function UIOptions:Reset()
     for _, paths in pairs(self.tree) do
         for _, branch in pairs(paths) do branch:Show(false) end
     end
-    self:Register_Tree(1, "", options, 1)
+    -- Keep the config tree and all mod paths intact. Move just the displayed entry.
+    local tabs,keys={},nil
+    for _,group in ipairs(options) do
+        if group.id=="control" then
+            local view={}
+            for k,v in pairs(group) do view[k]=v end
+            view.gr={}
+            for _,sub in ipairs(group.gr) do
+                if sub.id=="keybind" then keys=sub else table.insert(view.gr,sub) end
+            end
+            table.insert(tabs,view)
+        else table.insert(tabs,group) end
+    end
+    if keys then table.insert(tabs,keys) end
+    self:Register_Tree(1, "", tabs, 1)
 end
 
 function UIOptions:Reset_opt(curr_tree, path, flags)
 	flags = flags or {}
 	local xml = self.xml
-	self.cordon_rows = {}
+	self.field_keys=path=="control/keybind"
+    self.settings_frame:Show(not self.field_keys)
+    self.settings_frame:Enable(false)
+    self.cordon_readout:Show(not self.field_keys)
+    self.cordon_copy:Show(not self.field_keys)
+    self.scroll_opt:Show(not self.field_keys)
+    self.cordon_rows = {}
     self.field_edit=false
     self.first_row=nil
     self.active_row=nil
@@ -1538,7 +1561,7 @@ function UIOptions:Reset_opt(curr_tree, path, flags)
 			self.dlg_controls:InitControls(0,0, xml, self)
 			self.dlg_controls:Show		(false)
 			self.dialog:AttachChild		(self.dlg_controls)
-			xml:InitWindow				("tab_size", 0, self.dlg_controls)
+			
 			
 			local opt = COptionsManager()
 			
@@ -1547,8 +1570,8 @@ function UIOptions:Reset_opt(curr_tree, path, flags)
 		end
 		if (path == "control/keybind") then
 			self.cordon_section:Show(false)
-            self.dlg_controls:SetWndPos(vector2():set(161,135))
-            self.dlg_controls:SetWndSize(vector2():set(573,486))
+            self.dlg_controls:SetWndPos(vector2():set(0,87))
+            self.dlg_controls:SetWndSize(vector2():set(915,535))
             self.dlg_controls:Show(true)
 			self.Keybinds_Shown = true
 		else
@@ -1811,20 +1834,13 @@ function UIOptions:Register_Button(xml, handler, path, opt, v, flags)
 	end
 	--]]
 	
-	xml:InitFrame("elements:frame_button", handler)
-	
-	-- Create control
-	local ctrl = xml:Init3tButton("elements:btn_button", handler)
-	local h = ctrl:GetHeight()
-	
-	-- Caption
-	local id_cap = s_gsub(id, _opt_, "_")
-	self._Cap[id_cap] = xml:InitStatic("elements:cap_button",handler)
-	self._Cap[id_cap]:TextControl():SetText( game.translate_string(opt_str .. (v.hint or id_cap)) )
-	if (self._Cap[id_cap]:GetHeight() > h) then
-		h = self._Cap[id_cap]:GetHeight()
-	end
-	
+    local h=41
+    self:Register_Cap(xml,handler,id,v.hint)
+    local row=self.cordon_rows[s_gsub(id,_opt_,"_")]
+    row.light:SetWndSize(vector2():set(489,h))
+    row.caption:SetWndSize(vector2():set(465,h))
+    row.caption:Enable(false)
+    local ctrl=self.cordon:Init3tButton("row_action",handler)
 	-- Register
 	local id_ctrl = self:Stacker(path, opt, v)
 	
@@ -2133,7 +2149,7 @@ function UIOptions:Register_Tree(tr, path, group, idx)
 		-- Fill tree
 		for i=1,#group do
 			local parent = self.tree[tr][path]
-            local per = math.min(#group, tr == 1 and 7 or 8)
+            local per = math.min(#group, 8)
             local width = math.floor((tr == 1 and 707 or 920)/per)
             local _st = self.cordon:InitStatic("tree_item", parent)
             _st:SetWndPos(vector2():set(((i-1)%per)*width,math.floor((i-1)/per)*38))
@@ -2153,12 +2169,13 @@ function UIOptions:Register_Tree(tr, path, group, idx)
             mark:Show(false)
             self.cordon_nav[self.bl[tr][path]].hover[i] = mark
             local txt = self.cordon:InitTextWnd("tree_txt", _st)
-			txt:SetText( game.translate_string(opt_str_menu .. group[i].id) )
+			txt:SetText(group[i].id=="keybind" and (curr_localization()=="rus" and "Клавиши" or "Keys") or game.translate_string(opt_str_menu .. group[i].id))
 			txt:SetTextColor( clr_tree[tr] )
             txt:Enable(false)
-            if tr==1 and #group==7 and (curr_localization()=="rus" or curr_localization()=="eng") then
+            if tr==1 and i<=7 and #group==8 and group[8].id=="keybind" and (curr_localization()=="rus" or curr_localization()=="eng") then
                 local word=self.cordon:InitStatic("field_tab",_st)
                 word:InitTexture("ui\\lz_field_"..(curr_localization()=="rus" and "ru" or "en")..i)
+                word:SetWndSize(vector2():set(width,37))
                 word:Enable(false)
                 txt:Show(false)
                 self.cordon_nav[self.bl[tr][path]][i]={SetTextColor=function(_,color) word:SetTextureColor(color) end}
@@ -2193,6 +2210,7 @@ function UIOptions:Callback_Tree(tr, path, group, ctrl, i)
 	print_dbg("-Callback_Tree | tr: %s - path: %s - index: %s", tr, path, i)
 	
 	if tr==1 then self.field_category=i end
+    if path=="keybind" then path="control/keybind" end
     local labels = self.cordon_nav[ctrl]
     labels.last = nil
     for j, caption in ipairs(labels) do
@@ -2690,13 +2708,13 @@ end
 function opt_controls:InitControls(x, y, xml, handler)
 
 	self:SetWndPos(vector2():set(x,y))
-	self:SetWndSize(vector2():set(738,416))
+	self:SetWndSize(vector2():set(915,535))
 
 	self:SetAutoDelete(true)
 
 --	self.bk = xml:InitFrame("frame", self)
 
-	handler.cordon:InitFrameLine("tab_controls:cap_keyboardsetup",self)
+	handler.cordon:InitStatic("keys_base",self):Enable(false)
     handler.cordon:InitKeyBinding("tab_controls:key_binding",self)
 end
 

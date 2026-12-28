@@ -11,8 +11,9 @@
   </background>
   <pause_background x="0" y="0" width="1024" height="768">
     <auto_static x="0" y="0" width="1024" height="768" stretch="1">
-      <texture>ui\lz_cordon_veil</texture>
+      <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_campfire</texture>
     </auto_static>
+    <auto_static x="0" y="0" width="1024" height="768" stretch="1"><texture a="72" r="6" g="5" b="4">ui\netcoop_menu_solid</texture></auto_static>
     <auto_static x="49" y="126" width="209" height="106" stretch="1">
       <texture>ui\lz_cordon_logo</texture>
     </auto_static>

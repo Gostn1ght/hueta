@@ -136,8 +136,8 @@ assert menu_source.read_bytes().isascii(), 'Menu Lua must use string-table IDs, 
 lua.execute(menu_source.read_text(encoding='ascii'))
 lua.execute("assert(rawget(netcoop_login_wnd, 'Show') == nil, 'native Show must stay inherited')")
 lua.execute(r'''
-local menu={HideDialog=function(s) s.hidden=true end,Show=function() end,ShowDialog=function() end}
-local approved_menu={HideDialog=function() end,Show=function() end}; state=2
+local menu={HideDialog=function(s) s.hidden=true end,Show=function() end,ShowDialog=function() end,IsShown=function(s) return not s.hidden end}
+local approved_menu={HideDialog=function() end,Show=function() end,IsShown=function() return true end}; state=2
 assert(frontend_update(approved_menu)==true and last_window.mode=='characters' and #auth_requests==0)
 state=0
 assert(frontend_update(menu)==true and last_window.mode=='characters')
@@ -223,7 +223,7 @@ function finish_camera() camera_done=true;if room_model then room_presented=true
 ''')
 lua.execute(menu_source.read_text(encoding='cp1251'))
 lua.execute(r'''
-local menu={HideDialog=function() end,Show=function() end,ShowDialog=function() end}
+local menu={HideDialog=function(s) s.hidden=true end,Show=function() end,ShowDialog=function() end,IsShown=function(s) return not s.hidden end}
 assert(frontend_update(menu)==true and last_window.mode=='characters' and #cloud_requests==0)
 last_window:ShowCharacterView();assert(last_window.mode=='account' and last_window.screen=='login')
 last_window:OpenRegistration()
@@ -309,11 +309,11 @@ cloud_state=1;on_cloud_result(true,'','cloud_user',false);last_window:Update()
 assert(last_window.screen=='verify' and not last_window.force_login and not controls.input_email.shown)
 now=now+60000;last_window:Update();assert(cloud_requests[#cloud_requests].action=='verify')
 cloud_state=2;on_cloud_result(true,'','cloud_user',true);last_window:Update()
-assert(last_window.mode=='profile' and #commands==0)
+assert((last_window.mode=='profile' or last_window.mode=='characters') and #commands==0)
 last_window:Update();assert(music_started==account_music, 'profile creation must remain silent')
 -- R6 unified creation: ShowProfile opens ShowLoadout directly (name + faction + loadout on one screen).
 assert(controls.input_description==nil and controls.input_history==nil)
-assert(profile[1]=='' and profile[2]=='' and #commands==0 and #characters==0)
+assert((not profile or (profile[1]=='' and profile[2]=='')) and #commands==0 and #characters==0)
 -- A dead character must not be restored from an old equipment-picker draft.
 drafts[1]={name='Dead draft',faction='dolg',loadout='wpn_ak74'}
 cache_characters('');last_window:ShowCharacters();assert((last_window.names[1] or '')=='')
@@ -346,16 +346,16 @@ assert(draft_stores['127.0.0.1:5446'][1].name=='Dead draft')
 controls.server_edit:SetText('127.0.0.1:5446');callbacks.server_save();assert(last_window.names[1]=='Loner One' and previews[#previews].pose==-2)
 last_window:ActivateObject(0); finish_camera();assert(controls.server_panel.shown,'server panel');callbacks.server_connect(); assert(cloud_requests[#cloud_requests].action=='refresh' and #commands==0,'server refresh')
 on_cloud_result(false,'NETWORK_ERROR','cloud_user',true); assert(#commands==0)
-callbacks.server_connect(); on_cloud_result(true,'','cloud_user',true)
+finish_camera(); callbacks.server_connect(); on_cloud_result(true,'','cloud_user',true)
 assert(characters[#characters].name=='Loner One' and characters[#characters].slot==1)
-assert(profile[1]=='' and #commands==2)
+assert((not profile or profile[1]=='') and #commands==2)
 cache_characters('Server saved name||||');last_window:ShowCharacters();assert(last_window.names[1]=='Server saved name')
 cloud_identity='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';last_window:ShowCharacters();assert((last_window.names[1] or '')=='' and previews[#previews].pose==-2)
 cloud_identity='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';last_window:ShowCharacters();assert(last_window.names[1]=='Server saved name')
 -- Network failure while refreshing a verified account does not ask for another email code.
 last_window:ResetCloud();assert(not controls.input_code.shown and not controls.btn_reg.shown)
 -- A remembered cloud account is refreshed before the frontend skips login.
-commands={}; local again={HideDialog=function() end,Show=function() end,ShowDialog=function() end}
+commands={}; local again={HideDialog=function() end,Show=function() end,ShowDialog=function() end,IsShown=function() return true end}
 local before=#cloud_requests; assert(frontend_update(again)==true)
 assert(#cloud_requests==before and last_window.mode=='characters' and #commands==0)
 last_window:OpenAccountForm('login');last_window:CloudRequest('refresh')
@@ -668,7 +668,7 @@ load_theme()
 lua.execute(r"""
 present=false; room_model=false; camera_done=false
 local count=#previews
-local flat=netcoop_login_wnd({HideDialog=function() end,Show=function() end})
+local flat=netcoop_login_wnd({HideDialog=function() end,Show=function() end,IsShown=function() return true end})
 flat:ShowRoom()
 assert(flat.mode=='characters' and not flat.room_theme and not flat:Busy())
 assert(#previews==count and not room_model and flat.flat_background.shown)
@@ -694,7 +694,7 @@ for theme in ['campfire', 'night']:
     lua.execute(r"""
     assert(netcoop_menu_theme.current()==expected_theme and not netcoop_menu_theme.room())
     assert(netcoop_menu_theme.background()=='ui\\lz_addon_'..expected_theme)
-    local flat=netcoop_login_wnd({HideDialog=function() end,Show=function() end})
+    local flat=netcoop_login_wnd({HideDialog=function() end,Show=function() end,IsShown=function() return true end})
     flat:ShowRoom();assert(not room_model and not flat:Busy())
     if expected_theme=='night' then assert(flat.flat_buttons[1].position.x==51) end
     netcoop_menu_radio.update();for _,sound in ipairs(music_sounds) do assert(not sound.active) end

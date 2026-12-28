@@ -600,6 +600,7 @@ function netcoop_login_wnd:SessionMessage(message)
     end
     self.session_note:TextControl():SetText(message or "")
     self.session_note:Show(message~=nil)
+    self.session_note:Enable(false)
     self.note_until=message and device():time_continual()+5500 or nil
 end
 function netcoop_login_wnd:RequestIdentity(slot)
@@ -620,7 +621,7 @@ function netcoop_login_wnd:RestoreFailure(message)
 end
 function netcoop_login_wnd:ShowCharacterView()
     if not self.account_verified then return self:RequestIdentity() end
-    if not self.names or not self.names[1] or self.names[1] == "" then return self:ShowProfile(1) end
+    -- The dossier is also valid before the first spawn.
     self:RefreshDossier()
     self:OpenRoomView("character", 2)
 end
@@ -875,6 +876,9 @@ function cache_previews(data)
     if f then f:write(data or ""); f:close() end
 end
 function netcoop_login_wnd:ShowCharacters()
+    self.fields,self.focus_index,self.focus_field={},nil,nil
+    self.flat_x,self.flat_y=nil,nil
+    self:RoutePanel(nil)
     self.mode = "characters"
     netcoop_preview_clear()
     self:ShowAccountControls(false)
@@ -1126,6 +1130,8 @@ end
 function netcoop_login_wnd:SelectCharacter(slot)
     if slot < 1 or slot > self:CharacterLimit() then return end
     if not self.account_verified then return self:RequestIdentity(slot) end
+    -- Character caches and drafts are scoped by account AND endpoint.
+    self:ShowCharacters()
     local name = self.names[slot]
     if name and name ~= "" then return self:EnterCharacter(slot, name) end
     return self:ShowProfile(slot)
@@ -1458,7 +1464,7 @@ function netcoop_login_wnd:OpenAccountForm(mode)
     self.form_mode, self.editing_email = mode, false
     auth_message, auth_kind = nil, nil
     if self.ed_email:GetText() == "" then self.ed_email:SetText(login_email()) end
-    self:Reset(); self:ShowDialog(true); self:Show(true)
+    self:Reset(); if not self:IsShown() then self:ShowDialog(true) end
 end
 function netcoop_login_wnd:OpenRegistration() self:OpenAccountForm("register") end
 function netcoop_login_wnd:OpenLogin() self:OpenAccountForm("login") end
@@ -1662,15 +1668,21 @@ function show_login(menu, verified)
 	else
 		wnd.owner = menu
 	end
-	if menu then
+	if menu and menu:IsShown() then
 		menu:HideDialog()
 		menu:Show(false)
 	end
     if cloud_enabled() then
         if verified then
             wnd.account_verified = true
+            -- Make this the active owner before dispatch. ShowProfile hides
+            -- it and pushes the creator, so never re-open it after dispatch.
+            if not wnd:IsShown() then wnd:ShowDialog(true) end
             local _, addr = read_last()
             local ip, port = parse_addr(addr or DEF_ADDR)
+            if wnd.join_slot and wnd.pending_ip and wnd.pending_port then
+                ip,port=wnd.pending_ip,wnd.pending_port
+            end
             wnd.pending_login, wnd.pending_ip, wnd.pending_port = netcoop_firebase_account(), ip, port
             write_last(wnd.pending_login, ip .. ":" .. port)
             wnd:ShowCharacters()
@@ -1681,15 +1693,13 @@ function show_login(menu, verified)
                 if name and name~="" then
                     return wnd:EnterCharacter(slot,name,nil,nil,nil,true)
                 end
-                wnd:ShowProfile(slot)
-                wnd:ShowDialog(true)
-                return
+                return wnd:ShowProfile(slot)
             end
             local populated = false
             for i = 1, wnd:CharacterLimit() do if wnd.names[i] and wnd.names[i] ~= "" then populated = true end end
             if wnd.character_requested then
                 wnd.character_requested = nil
-                wnd:ShowCharacterView()
+                return wnd:ShowCharacterView()
             end
             -- Test entry without clicks (owner 2026-10-12: "start a location and
             -- join it"): -netcoop_autojoin enters the first character of the last
@@ -1703,8 +1713,9 @@ function show_login(menu, verified)
             end
         else
             wnd:ShowRoom()
+            if not wnd:IsShown() then wnd:ShowDialog(true) end
         end
-        wnd:ShowDialog(true); return
+        return
     end
 	if netcoop_account_state() == 2 and verified then
         wnd.account_verified = true
@@ -1712,7 +1723,7 @@ function show_login(menu, verified)
 		local ip, port = parse_addr(addr or DEF_ADDR)
 		wnd.pending_login, wnd.pending_ip, wnd.pending_port = netcoop_account(), ip, port
 		wnd:ShowCharacters()
-        if wnd.character_requested then wnd.character_requested=nil;wnd:ShowCharacterView() end
+        if wnd.character_requested then wnd.character_requested=nil;return wnd:ShowCharacterView() end
 	else
 		wnd:ShowRoom()
 	end
@@ -1730,7 +1741,9 @@ function frontend_update(menu)
         if verified then show_login(menu, true)
         else
             if not wnd then wnd = netcoop_login_wnd(menu) else wnd.owner = menu end
-            menu:HideDialog(); menu:Show(false); wnd:Reset(); wnd:ShowDialog(true)
+            if menu:IsShown() then menu:HideDialog() end
+            wnd:Reset()
+            if not wnd:IsShown() then wnd:ShowDialog(true) end
         end
         return true
     end

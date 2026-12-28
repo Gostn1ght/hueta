@@ -9,9 +9,9 @@
 
 local d_key = "DIK_F6"
 local commands = {
-	[1] = { name= "ui_mm_video_basic_gamma",      	command= "r__gamma",      	def= 1, 		min= 0.5, 		max= 2.2, 		step= 0.1	},
-	[2] = { name= "ui_mm_video_basic_contrast", 	command= "r__saturation", 	def= 1, 		min= 0, 		max= 2, 		step= 0.1	},
-	[3] = { name= "ui_mm_video_basic_brightness",   command= "r__exposure",   	def= 1, 		min= 0.5, 		max= 4, 		step= 0.1	},
+	[1] = { name= "ui_mm_video_basic_gamma",      	command= "r__gamma",      	def= 1, 		min= 0.5, 		max= 2.2, 		step= 0.05	},
+	[2] = { name= "ui_mm_video_basic_contrast", 	command= "r__saturation", 	def= 1, 		min= 0, 		max= 2, 		step= 0.05	},
+	[3] = { name= "ui_mm_video_basic_brightness",   command= "r__exposure",   	def= 1, 		min= 0.5, 		max= 4, 		step= 0.05	},
 }
 
 local precision      = 6 -- allowed number of zeros
@@ -61,7 +61,8 @@ function start()
 	end
 
 	if (GUI) and (not GUI:IsShown()) then
-		GUI:ShowDialog(true)
+		GUI:SyncDials()
+        GUI:ShowDialog(true)
 		
 		Register_UI("UILightControl","ui_ctrl_lighting")
 	end
@@ -80,7 +81,7 @@ end
 
 function UILightControl:InitControls()
 	self:SetWndRect			(Frect():set(0,0,1024,768))
-	self:SetAutoDelete(true)
+	self:SetAutoDelete(false)
 	
 	self.xml = CScriptXmlInit()
 	
@@ -104,7 +105,7 @@ function UILightControl:InitControls()
 		local tbl = commands[i]
 		local name = tbl.name
 		local val = get_console_cmd(0,tbl.command)
-		val = tonumber(val)
+		val = tonumber(val) or tbl.def
 		local cap = xml:InitStatic("ctrl_lighting:cap", _st)
 		cap:TextControl():SetText( game.translate_string(name) )
 		
@@ -121,7 +122,7 @@ function UILightControl:InitControls()
         self:DrawDial(i,val)
         self.Value[i] = val
 		self.Num[i] = xml:InitTextWnd("ctrl_lighting:num", _st)
-		self.Num[i]:SetText(val)
+		self.Num[i]:SetText(tostring(val))
 		
 		self.scroll:AddWindow(_st, true)
 		_st:SetAutoDelete(true)
@@ -132,6 +133,7 @@ function UILightControl:DrawDial(i,val)
     local dial,t=self.dials[i],commands[i]
     local f=math.max(0,math.min(1,(val-t.min)/(t.max-t.min)))
     dial.fill:Show(f>0)
+    dial.fill:Enable(false)
     dial.fill:SetWndSize(vector2():set(math.max(1,181*f),2))
     dial.needle:SetWndPos(vector2():set(233.5+181*f,10))
 end
@@ -141,32 +143,30 @@ function UILightControl:Callback_Track(i, val)
 	local cmd = commands[i].command
 	if cmd and val then
 		exec_console_cmd(cmd .. " " .. val)
-		self.Num[i]:SetText(val)
+		self.Num[i]:SetText(tostring(val))
 	end
 end
 
 function UILightControl:Update()
 	CUIScriptWnd.Update(self)
 	
-	-- Hack to simulate tracing method for TrackBar value changes. TODO: add callback support for CUITrackBar in engine, this is just silly
-	for i,ctrl in pairs(self.Track) do
-		if ctrl:IsCursorOverWindow() or self.dials[i].tracking then
-            self.dials[i].tracking=ctrl:IsCursorOverWindow()
-			local val = round_idp(ctrl:GetFValue(), precision)
-			if (val ~= self.Value[i]) then
-				local dial={}
-        for _,id in ipairs({"scale","fill","needle"}) do
-            dial[id]=xml:InitStatic(id,_st)
-            dial[id]:Enable(false)
+    for i,ctrl in ipairs(self.Track) do
+        local val=round_idp(ctrl:GetFValue(),precision)
+        if val~=self.Value[i] then
+            self.Value[i]=val
+            self:Callback_Track(i,val)
         end
-        self.dials[i]=dial
-        self:DrawDial(i,val)
-        self.Value[i] = val
-				self:Callback_Track(i, val)
-				return
-			end
-		end
-	end
+    end
+end
+
+function UILightControl:SyncDials()
+    for i,spec in ipairs(commands) do
+        local v=tonumber(get_console_cmd(0,spec.command)) or spec.def
+        self.Track[i]:SetFValue(v)
+        self.Value[i]=round_idp(self.Track[i]:GetFValue(),precision)
+        self.Num[i]:SetText(tostring(self.Value[i]))
+        self:DrawDial(i,self.Value[i])
+    end
 end
 
 function UILightControl:OnKeyboard(dik, keyboard_action)

@@ -266,6 +266,8 @@ void CUICustomEdit::Draw()
 
 void CUICustomEdit::Show(bool status)
 {
+    if (!status && m_bInputFocus)
+        CaptureFocus(false);
 	m_force_update = true;
 	inherited::Show(status);
 }
@@ -343,7 +345,9 @@ void CUICustomEdit::CaptureFocus(bool bCapture)
 {
 	ec().reset_input();
 	if (bCapture)
-		GetParent()->SetKeyboardCapture(this, true);
+        GetParent()->SetKeyboardCapture(this, true);
+    else if (m_bInputFocus && GetParent())
+        GetParent()->SetKeyboardCapture(this, false);
 
 	m_bInputFocus = bCapture;
 }

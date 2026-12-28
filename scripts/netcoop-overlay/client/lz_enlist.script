@@ -5,6 +5,7 @@ function lz_contract_dialog:__init() super()
  self:SetWndRect(Frect():set(0,0,1024,768))
  local xml=CScriptXmlInit()
  xml:ParseFile("ui_lz_enlist.xml")
+ self.shade=xml:InitStatic("shade",self)
  self.paper=xml:InitStatic("paper",self)
  self.nick=xml:InitStatic("nick",self)
  self.signature=xml:InitStatic("signature",self)
@@ -30,13 +31,30 @@ function lz_contract_dialog:Update()
  CUIScriptWnd.Update(self)
  if not self.started then return end
  local t=math.min(1,(time_global()-self.started)/1350)
- self.signature:SetWndSize(vector2():set(208*t,65))
+ self.signature:SetWndSize(vector2():set(self.sw*t,self.sh))
  self.signature:SetTextureRect(Frect():set(0,0,512*t,128))
  if t>=1 then
     local fn=self.done
     self:cancel()
     if fn then fn() end
  end
+end
+local function place(w,x,y,width,height)
+ w:SetWndPos(vector2():set(x,y))
+ w:SetWndSize(vector2():set(width,height))
+end
+function lz_contract_dialog:layout()
+    local h=660
+    local w=h*device().height/device().width
+    local x=(1024-w)/2
+    place(self.paper,x,18,w,h)
+    place(self.nick,x+w*.09,18+h*.83,w*.35,h*.04)
+    self.sw,self.sh=w*.26,h*.05
+    place(self.signature,x+w*.63,18+h*.82,self.sw,self.sh)
+    place(self.back,x,692,w*.44,36)
+    place(self.submit,x+w*.56,692,w*.44,36)
+    self.nick:TextControl():SetTextColor(GetARGB(255,25,41,69))
+    self.signature:SetTextureColor(GetARGB(255,30,51,110))
 end
 function open(menu,name,faction,fn)
  if not window then window=lz_contract_dialog() end
@@ -48,6 +66,7 @@ function open(menu,name,faction,fn)
  window.paper:InitTexture("ui\\lz_doc"..id)
  window.nick:TextControl():SetText(name)
  window.signature:InitTexture("ui\\lz_sign"..math.random(0,5))
+ window:layout()
  window.signature:Show(false)
  window.done=fn
  window.submit:Enable(true)

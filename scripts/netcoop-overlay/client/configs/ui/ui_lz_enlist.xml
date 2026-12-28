@@ -1,4 +1,5 @@
 <w>
+ <shade x="0" y="0" width="1024" height="768" stretch="1"><texture r="5" g="4" b="3" a="174">ui_inGame2_white_rect</texture></shade>
  <paper x="200" y="158" width="624" height="416" stretch="1"><texture>ui\lz_doc0</texture></paper>
  <nick x="240" y="430" width="244" height="38"><text r="224" g="205" b="171" font="letterica18" vert_align="c"/></nick>
  <signature x="550" y="414" width="208" height="65" stretch="1"><texture>ui\lz_sign0</texture></signature>

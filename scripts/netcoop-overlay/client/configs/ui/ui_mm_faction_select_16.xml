@@ -222,11 +222,11 @@
       </cap_faction>
       <scroll_faction x="11" y="42" width="278" height="338" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" />
       <templ_faction x="0" y="0" width="278" height="338" />
-      <btn_stalker x="0" y="0" width="70" height="88" stretch="1">
-        <texture_e>ui_mm_faction_stalker_inactive</texture_e><texture_h>ui_mm_faction_stalker</texture_h><texture_t>ui_mm_faction_stalker</texture_t><texture_d>ui_mm_faction_stalker_inactive</texture_d>
+      <btn_stalker x="0" y="0" width="66" height="88" stretch="1">
+        <texture_e>ui\lz_patch_stalker</texture_e><texture_h>ui\lz_patch_stalker_on</texture_h><texture_t>ui\lz_patch_stalker_on</texture_t><texture_d>ui\lz_patch_stalker</texture_d>
       </btn_stalker>
-      <btn_bandit x="0" y="0" width="70" height="88" stretch="1">
-        <texture_e>ui_mm_faction_bandit_inactive</texture_e><texture_h>ui_mm_faction_bandit</texture_h><texture_t>ui_mm_faction_bandit</texture_t><texture_d>ui_mm_faction_bandit_inactive</texture_d>
+      <btn_bandit x="0" y="0" width="66" height="88" stretch="1">
+        <texture_e>ui\lz_patch_bandit</texture_e><texture_h>ui\lz_patch_bandit_on</texture_h><texture_t>ui\lz_patch_bandit_on</texture_t><texture_d>ui\lz_patch_bandit</texture_d>
       </btn_bandit>
       <btn_csky x="0" y="0" width="70" height="88" stretch="1">
         <texture>ui_new_game_btn_csky</texture>
@@ -237,14 +237,14 @@
       <btn_freedom x="0" y="0" width="70" height="88" stretch="1">
         <texture>ui_new_game_btn_freedom</texture>
       </btn_freedom>
-      <btn_killer x="0" y="0" width="70" height="88" stretch="1">
-        <texture_e>ui_mm_faction_killer_inactive</texture_e><texture_h>ui_mm_faction_killer</texture_h><texture_t>ui_mm_faction_killer</texture_t><texture_d>ui_mm_faction_killer_inactive</texture_d>
+      <btn_killer x="0" y="0" width="66" height="88" stretch="1">
+        <texture_e>ui\lz_patch_killer</texture_e><texture_h>ui\lz_patch_killer_on</texture_h><texture_t>ui\lz_patch_killer_on</texture_t><texture_d>ui\lz_patch_killer</texture_d>
       </btn_killer>
-      <btn_army x="0" y="0" width="70" height="88" stretch="1">
-        <texture_e>ui_mm_faction_army_inactive</texture_e><texture_h>ui_mm_faction_army</texture_h><texture_t>ui_mm_faction_army</texture_t><texture_d>ui_mm_faction_army_inactive</texture_d>
+      <btn_army x="0" y="0" width="66" height="88" stretch="1">
+        <texture_e>ui\lz_patch_army</texture_e><texture_h>ui\lz_patch_army_on</texture_h><texture_t>ui\lz_patch_army_on</texture_t><texture_d>ui\lz_patch_army</texture_d>
       </btn_army>
-      <btn_ecolog x="0" y="0" width="70" height="88" stretch="1">
-        <texture_e>ui_mm_faction_ecolog_inactive</texture_e><texture_h>ui_mm_faction_ecolog</texture_h><texture_t>ui_mm_faction_ecolog</texture_t><texture_d>ui_mm_faction_ecolog_inactive</texture_d>
+      <btn_ecolog x="0" y="0" width="66" height="88" stretch="1">
+        <texture_e>ui\lz_patch_ecolog</texture_e><texture_h>ui\lz_patch_ecolog_on</texture_h><texture_t>ui\lz_patch_ecolog_on</texture_t><texture_d>ui\lz_patch_ecolog</texture_d>
       </btn_ecolog>
       <btn_monolith x="0" y="0" width="70" height="88" stretch="1">
         <texture>ui_new_game_btn_monolith</texture>

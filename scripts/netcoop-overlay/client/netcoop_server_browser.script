@@ -499,6 +499,7 @@ function create(owner, on_connect, on_close)
 
 	function ui:Hide()
 		if not self.shown then return end
+		self.input_search:CaptureFocus(false)
 		self.shown = false
 		for i = 1, #self.widgets do self.widgets[i]:Show(false) end
 		if self.on_close then self.on_close() end
@@ -638,6 +639,7 @@ function create(owner, on_connect, on_close)
 			if q ~= "" then target = resolve_lz_endpoint(self.filtered, q) end
 		end
 		if not target then return end
+		self.input_search:CaptureFocus(false)
 		self.shown = false
 		for i = 1, #self.widgets do self.widgets[i]:Show(false) end
 		if self.on_connect then self.on_connect(target) end
