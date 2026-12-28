@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 from lupa.lua51 import LuaRuntime
 root=Path(__file__).resolve().parents[1]
-s=(root/'scripts/netcoop-overlay/client/ui_options.script').read_text(encoding='utf-8-sig')
+s=(root/'scripts/netcoop-overlay/client/ui_options.script').read_text(encoding='latin-1')
 lua=LuaRuntime(unpack_returned_tuples=True)
 assert lua.eval('function(s) return loadstring(s) ~= nil end')(s),'full options syntax'
 records={}
