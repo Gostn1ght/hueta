@@ -2290,6 +2290,7 @@ end
 
 function root_patch_name(patch)
     --printf("root_patch_name called with mapspot %s",patch)
+    if type(patch) ~= "string" then return patch end
     local name = patch
     local pos_paw = string.find(name,"paw_badge_")
     local pos_qlt = string.find(name,"hr_")
