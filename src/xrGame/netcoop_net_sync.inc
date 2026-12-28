@@ -731,7 +731,7 @@ bool client_death_key(int key)
 		client_send_command("respawn");
 		return true;
 	}
-	if (key == DIK_R || action == kWPN_RELOAD)
+	if (key == 0x13 /* DIK_R */ || action == kWPN_RELOAD)
 	{
 		s_respawn_sent = true;
 		s_respawn_sent_time = real_time_ms();
