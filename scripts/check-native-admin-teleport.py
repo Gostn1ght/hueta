@@ -26,11 +26,13 @@ source=r'''
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <limits>
 #include <string>
 #include <vector>
 using u32=unsigned;using u16=unsigned short;using LPCSTR=const char*;void Msg(const char*,...);constexpr bool TRUE=true;
+inline int xr_strcmp(LPCSTR a,LPCSTR b){return std::strcmp(a,b);}
 constexpr int GE_MOVE_ACTOR=1,M_NETANOMALY_CMD=2;
 struct Fvector{float x=0,y=0,z=0;void set(float a,float b,float c){x=a;y=b;z=c;}void set(const Fvector& v){*this=v;}};
 bool same(const Fvector& a,const Fvector& b){return a.x==b.x&&a.y==b.y&&a.z==b.z;}
@@ -63,7 +65,7 @@ struct CActor:CObject{
 struct Owner{u16 ID=0;Fvector o_Position;};
 struct IClient{virtual ~IClient()=default;};
 struct xrClientData:IClient{
- struct{bool bLocal=false;}flags;Owner* owner=nullptr;int netcoop_role=0;unsigned ID=77;
+ struct{bool bLocal=false;}flags;Owner* owner=nullptr;int netcoop_role=0;unsigned ID=77;std::string netcoop_login;
  bool admitted=true,m_pending_jump_edge=true;unsigned received=500,processed=490;
  std::vector<int> m_pending_inputs={1,2};struct{float pitch=.2f,yaw=.3f;int mstate=3;}m_current_intent;
 };
