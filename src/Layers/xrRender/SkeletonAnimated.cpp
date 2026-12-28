@@ -172,7 +172,8 @@ MotionID CKinematicsAnimated::LL_MotionID(LPCSTR B)
 	MotionID motion_ID;
 	for (int k = int(m_Motions.size()) - 1; k >= 0; --k)
 	{
-		shared_motions* s_mots = &m_Motions[k].motions;
+		if(m_Motions[k].lz_only) continue;
+        shared_motions* s_mots = &m_Motions[k].motions;
 		accel_map::iterator I = s_mots->motion_map()->find(LPSTR(B));
 		if (I != s_mots->motion_map()->end())
 		{
@@ -199,9 +200,12 @@ u16 CKinematicsAnimated::LL_PartID(LPCSTR B)
 MotionID CKinematicsAnimated::ID_Cycle_Safe(LPCSTR N)
 {
 	MotionID motion_ID;
+    const bool zombie=N && !strncmp(N,"lz_z:",5);
+    if(zombie)N+=5;
 	for (int k = int(m_Motions.size()) - 1; k >= 0; --k)
 	{
-		shared_motions* s_mots = &m_Motions[k].motions;
+		if(m_Motions[k].lz_only!=zombie) continue;
+        shared_motions* s_mots = &m_Motions[k].motions;
 		accel_map::const_iterator I = s_mots->cycle()->find(LPSTR(N));
 		if (I != s_mots->cycle()->end())
 		{
@@ -224,7 +228,8 @@ MotionID CKinematicsAnimated::ID_Cycle_Safe(shared_str N)
 	MotionID motion_ID;
 	for (int k = int(m_Motions.size()) - 1; k >= 0; --k)
 	{
-		shared_motions* s_mots = &m_Motions[k].motions;
+		if(m_Motions[k].lz_only) continue;
+        shared_motions* s_mots = &m_Motions[k].motions;
 		accel_map::const_iterator I = s_mots->cycle()->find(N);
 		if (I != s_mots->cycle()->end())
 		{
@@ -466,7 +471,8 @@ MotionID CKinematicsAnimated::ID_FX_Safe(LPCSTR N)
 	MotionID motion_ID;
 	for (int k = int(m_Motions.size()) - 1; k >= 0; --k)
 	{
-		shared_motions* s_mots = &m_Motions[k].motions;
+		if(m_Motions[k].lz_only) continue;
+        shared_motions* s_mots = &m_Motions[k].motions;
 		accel_map::iterator I = s_mots->fx()->find(LPSTR(N));
 		if (I != s_mots->fx()->end())
 		{
@@ -778,7 +784,8 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 	m_Partition = NULL;
 	Update_LastTime = 0;
 
-	const auto loadOMF = [&](LPCSTR _path)
+	bool human=false;
+    const auto loadOMF = [&](LPCSTR _path)
 	{
 		string_path fn;
 		if (!FS.exist(fn, "$level$", _path))
@@ -838,6 +845,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
             //load extra stalker animations
             if (strstr(nm, "stalker_animation.omf"))
             {
+                human=true;
                 FS_FileSet extra_anims;
                 FS.file_list(extra_anims, "$game_meshes$", FS_ListFiles, "actors\\modded_stalker_animations\\*.omf");
 
@@ -880,6 +888,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
             //load extra stalker animations
             if (strstr(nm, "stalker_animation.omf"))
             {
+                human=true;
                 FS_FileSet extra_anims;
                 FS.file_list(extra_anims, "$game_meshes$", FS_ListFiles, "actors\\modded_stalker_animations\\*.omf");
 
@@ -903,7 +912,16 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 
 	R_ASSERT2(m_Motions.size(), make_string("section '%s'\nmodel '%s'", current_player_hud_sect.c_str(), N).c_str());
 
-	m_Partition = m_Motions[0].motions.partition();
+	// Reserve a private slot. Never shadow the normal stalker cycles.
+    if(human && m_Motions.size()+1<MAX_ANIM_SLOT){
+        string_path file;
+        if(FS.exist(file,"$game_meshes$","actors\\zombied_animation.omf")){
+            auto n=m_Motions.size();
+            loadOMF("actors\\zombied_animation.omf");
+            if(m_Motions.size()>n)m_Motions.back().lz_only=true;
+        }
+    }
+    m_Partition = m_Motions[0].motions.partition();
 	m_Partition->load(this, N);
 
 	// initialize motions

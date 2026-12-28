@@ -74,6 +74,7 @@ private:
 	struct SMotionsSlot
 	{
 		shared_motions motions;
+        bool lz_only=false;
 		BoneMotionsVec bone_motions;
 	};
 

@@ -36,7 +36,7 @@ end
 netcoop_pdanet_client=setmetatable({},{__index=_G})
 ''')
 lua.execute('setfenv(assert(loadstring(...)),netcoop_pdanet_client)()', (root/'netcoop_pdanet_client.script').read_text('utf8'))
-lua.execute((root/'netcoop_pdanet_ui.script').read_text('utf8').replace(' super()',''))
+lua.execute((root/'netcoop_pdanet_ui.script').read_text('latin-1').replace(' super()',''))
 lua.execute('''
 local n=netcoop_pdanet_client
 local w=widget()
@@ -78,6 +78,7 @@ print('PASS 10 native navigation callbacks, original task route, 4 tuning inputs
 
 lua.execute('''
 CUIScriptWnd=setmetatable({Update=noop},{__call=widget})
+netcoop_faction_ui=setmetatable({is_shown=function() return false end,leader=function() return false end},{__index=function() return noop end})
 local n=netcoop_pdanet_client
 local w=pda.set_active_subdialog("eptNetwork")
 n.locked=true

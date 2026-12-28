@@ -77,6 +77,299 @@ local function spawn_point()
 	return anchor.position, lvid, gvid
 end
 
+-- Canonical base smart terrains that host service NPCs (trader, mechanic, medic).
+local BASE_SERVICES = {
+	mar_smart_terrain_base = { trader = 1, mechanic = 1, medic = 1 },
+	esc_smart_terrain_2_12 = { trader = 1, mechanic = 1, medic = 1 },
+	esc_smart_terrain_5_7 = { trader = 1, mechanic = 1, medic = 0 },
+	gar_smart_terrain_3_5 = { trader = 1, mechanic = 1, medic = 1 },
+	agr_smart_terrain_1_6 = { trader = 1, mechanic = 1, medic = 1 },
+	val_smart_terrain_7_4 = { trader = 1, mechanic = 1, medic = 1 },
+	bar_visitors = { trader = 1, mechanic = 1, medic = 1 },
+	bar_dolg_general = { trader = 1, mechanic = 1, medic = 1 },
+	yan_smart_terrain_6_4 = { trader = 1, mechanic = 1, medic = 1 },
+	mil_smart_terrain_7_7 = { trader = 1, mechanic = 1, medic = 1 },
+	mil_smart_terrain_7_10 = { trader = 1, mechanic = 1, medic = 0 },
+	cit_killers = { trader = 1, mechanic = 1, medic = 1 },
+	pri_monolith = { trader = 1, mechanic = 1, medic = 1 },
+	zat_stalker_base_smart = { trader = 1, mechanic = 1, medic = 1 },
+	zat_b18 = { trader = 1, mechanic = 0, medic = 0 },
+	jup_a6 = { trader = 1, mechanic = 1, medic = 1 },
+	jup_b41 = { trader = 1, mechanic = 0, medic = 1 },
+	pri_a16 = { trader = 1, mechanic = 1, medic = 1 },
+	ds2_domik_st = { trader = 1, mechanic = 1, medic = 0 },
+	trc_sim_20 = { trader = 1, mechanic = 1, medic = 0 },
+}
+
+local VALID_BASE_FACTIONS = {
+	stalker = "stalker", bandit = "bandit", dolg = "dolg", freedom = "freedom",
+	killer = "merc", army = "army", ecolog = "ecolog", csky = "csky",
+	monolith = "monolith", isg = "isg", renegade = "renegade", greh = "greh",
+}
+
+local FACTION_VISUAL_POOLS = {
+	stalker = {
+		"actors\\stalker_neutral\\stalker_neutral_1",
+		"actors\\stalker_neutral\\stalker_neutral_2",
+		"actors\\stalker_neutral\\stalker_neutral_3",
+		"actors\\stalker_neutral\\stalker_neutral_4",
+		"actors\\stalker_neutral\\stalker_neutral_1_mask",
+		"actors\\stalker_neutral\\stalker_neutral_2_mask",
+		"actors\\stalker_neutral\\stalker_neutral_3_mask",
+		"actors\\stalker_neutral\\stalker_neutral_nauchniy",
+	},
+	bandit = {
+		"actors\\stalker_bandit\\stalker_bandit_1",
+		"actors\\stalker_bandit\\stalker_bandit_2",
+		"actors\\stalker_bandit\\stalker_bandit_3",
+		"actors\\stalker_bandit\\stalker_bandit_4",
+		"actors\\stalker_bandit\\stalker_bandit_1_mask",
+		"actors\\stalker_bandit\\stalker_bandit_2_mask",
+	},
+	dolg = {
+		"actors\\stalker_dolg\\stalker_dolg_1",
+		"actors\\stalker_dolg\\stalker_dolg_2",
+		"actors\\stalker_dolg\\stalker_dolg_3",
+		"actors\\stalker_dolg\\stalker_dolg_4",
+		"actors\\stalker_dolg\\stalker_dolg_nauchniy",
+	},
+	freedom = {
+		"actors\\stalker_freedom\\stalker_freedom_1",
+		"actors\\stalker_freedom\\stalker_freedom_2",
+		"actors\\stalker_freedom\\stalker_freedom_3",
+		"actors\\stalker_freedom\\stalker_freedom_4",
+		"actors\\stalker_freedom\\stalker_freedom_nauchniy",
+	},
+	killer = {
+		"actors\\stalker_merc\\stalker_merc_2",
+		"actors\\stalker_merc\\stalker_merc_4",
+		"actors\\stalker_merc\\stalker_merc_sun1",
+		"actors\\stalker_merc\\stalker_merc_nauchniy",
+	},
+	army = {
+		"actors\\stalker_soldier\\stalker_soldier_1",
+		"actors\\stalker_soldier\\stalker_soldier_2",
+		"actors\\stalker_soldier\\stalker_soldier_3",
+		"actors\\stalker_soldier\\stalker_soldier_4",
+		"actors\\stalker_soldier\\stalker_soldier_5",
+	},
+	ecolog = {
+		"actors\\stalker_ecolog\\stalker_ecolog_white",
+		"actors\\stalker_ecolog\\stalker_ecolog_yellow",
+		"actors\\stalker_ecolog\\stalker_ecolog_blue",
+		"actors\\stalker_ecolog\\stalker_ecolog_guard",
+	},
+	csky = {
+		"actors\\stalker_nebo\\stalker_nebo_1",
+		"actors\\stalker_nebo\\stalker_nebo_2",
+		"actors\\stalker_nebo\\stalker_nebo_3",
+		"actors\\stalker_nebo\\stalker_nebo_s",
+	},
+	monolith = {
+		"actors\\stalker_monolith\\stalker_monolith_1",
+		"actors\\stalker_monolith\\stalker_monolith_2",
+		"actors\\stalker_monolith\\stalker_monolith_3",
+		"actors\\stalker_monolith\\stalker_monolith_4",
+	},
+}
+
+local function service_identities()
+	local state = alife_storage_manager.get_state()
+	state.netcoop_service_identities = state.netcoop_service_identities or { visuals = {}, names = {} }
+	return state.netcoop_service_identities
+end
+
+local function is_service_section(sec)
+	if type(sec) ~= "string" then return false end
+	return string.find(sec, "_trader") ~= nil or string.find(sec, "_mechanic") ~= nil
+		or string.find(sec, "_medic") ~= nil or string.find(sec, "_barman") ~= nil
+		or sec == "stalker_silent"
+end
+
+local function visual_exists(vis)
+	if not (vis and vis ~= "" and getFS) then return false end
+	local fs = getFS()
+	return fs and fs:exist("$game_meshes$", vis .. ".ogf") ~= nil
+end
+
+local function pick_unique_visual(faction, used_visuals, current_vis)
+	local pool = FACTION_VISUAL_POOLS[faction] or FACTION_VISUAL_POOLS.stalker
+	local candidates = {}
+	for _, vis in ipairs(pool) do
+		if visual_exists(vis) and not used_visuals[vis] then
+			candidates[#candidates + 1] = vis
+		end
+	end
+	if #candidates == 0 then
+		for _, vis in ipairs(FACTION_VISUAL_POOLS.stalker) do
+			if visual_exists(vis) and not used_visuals[vis] then
+				candidates[#candidates + 1] = vis
+			end
+		end
+	end
+	if #candidates > 0 then
+		return candidates[math.random(1, #candidates)]
+	end
+	return current_vis
+end
+
+local function pick_unique_name(used_names, current_name)
+	if not (game and game.translate_string) then return current_name end
+	for _ = 1, 24 do
+		local first = game.translate_string("name_stalker_" .. tostring(math.random(0, 60)))
+		local last = game.translate_string("lname_stalker_" .. tostring(math.random(0, 80)))
+		if first and last and not string.find(first, "name_stalker_") and not string.find(last, "lname_stalker_") then
+			local full = first .. " " .. last
+			if not used_names[full] then
+				return full
+			end
+		end
+	end
+	return current_name
+end
+
+local function deduplicate_service_se(se, faction)
+	if not (se and utils_stpk and utils_stpk.get_stalker_data and utils_stpk.set_stalker_data) then return end
+	local ok_d, data = pcall(utils_stpk.get_stalker_data, se)
+	if not (ok_d and type(data) == "table") then return end
+	local ids = service_identities()
+	local changed = false
+	local vis = data.visual_name or ""
+	if vis == "" or ids.visuals[vis] then
+		local new_vis = pick_unique_visual(faction or "stalker", ids.visuals, vis)
+		if new_vis and new_vis ~= "" and new_vis ~= vis then
+			data.visual_name = new_vis
+			vis = new_vis
+			changed = true
+		end
+	end
+	if vis ~= "" then ids.visuals[vis] = se.id end
+
+	local cname = data.character_name or ""
+	if cname == "" or ids.names[cname] then
+		local new_name = pick_unique_name(ids.names, cname)
+		if new_name and new_name ~= "" and new_name ~= cname then
+			data.character_name = new_name
+			cname = new_name
+			changed = true
+		end
+	end
+	if cname ~= "" then ids.names[cname] = se.id end
+
+	if changed then
+		pcall(utils_stpk.set_stalker_data, data, se)
+	end
+end
+
+local function faction_service_squad(faction, role)
+	local prefix = VALID_BASE_FACTIONS[faction]
+	if not (prefix and ini_sys) then return nil end
+	local candidates = {
+		prefix .. "_sim_squad_" .. role,
+		faction .. "_sim_squad_" .. role,
+		"stalker_sim_squad_" .. role,
+	}
+	for _, sec in ipairs(candidates) do
+		if ini_sys:section_exist(sec) then return sec end
+	end
+	return nil
+end
+
+local function any_player_near(pos, radius)
+	if not (pos and netcoop_players and level and level.object_by_id) then return false end
+	for id_s in string.gmatch(netcoop_players() or "", "%d+") do
+		local pl = level.object_by_id(tonumber(id_s))
+		if pl and pl:alive() and pl:position():distance_to(pos) <= radius then
+			return true
+		end
+	end
+	return false
+end
+
+local function pick_approach_smart(target_smart)
+	if not (SIMBOARD and SIMBOARD.smarts and target_smart and target_smart.position) then return nil end
+	local best, best_d = nil, 999999
+	for _, entry in pairs(SIMBOARD.smarts) do
+		local smrt = entry and entry.smrt
+		if smrt and smrt.id ~= target_smart.id and smrt.online and smrt.position then
+			local d = smrt.position:distance_to(target_smart.position)
+			if d >= 75 and d <= 220 and d < best_d and not any_player_near(smrt.position, 65) then
+				best, best_d = smrt, d
+			end
+		end
+	end
+	return best
+end
+
+local function count_base_role(smrt, faction, role)
+	if not (smrt and smrt.npc_info and alife) then return 0 end
+	local sim = alife()
+	local count = 0
+	for id, _ in pairs(smrt.npc_info) do
+		local se = sim:object(id)
+		local sec = se and se:section_name() or ""
+		if se and se.alive and se:alive() and string.find(sec, "_" .. role) then
+			local obj = level.object_by_id and level.object_by_id(id)
+			local comm = obj and obj:character_community() or (se.community and se:community())
+			if comm == faction then
+				count = count + 1
+			end
+		end
+	end
+	return count
+end
+
+local function update_captured_base_services()
+	if not (SIMBOARD and SIMBOARD.smarts and SIMBOARD.create_squad and alife) then return end
+	local state = alife_storage_manager.get_state()
+	state.netcoop_base_owners = state.netcoop_base_owners or {}
+	local owners = state.netcoop_base_owners
+	for _, entry in pairs(SIMBOARD.smarts) do
+		local smrt = entry and entry.smrt
+		if smrt and smrt.online and smrt.position then
+			local sname = smrt:name()
+			local spec = BASE_SERVICES[sname]
+			if not spec and smrt.props and (tonumber(smrt.props.base) or 0) > 0 then
+				spec = { trader = 1, mechanic = 1, medic = 1 }
+			end
+			if spec then
+				local fac = smrt.faction
+				if fac and VALID_BASE_FACTIONS[fac] and not smrt.faction_war_in_progress then
+					local prev = owners[sname]
+					if prev == nil then
+						owners[sname] = fac
+					elseif prev ~= fac then
+						owners[sname] = fac
+						local player_near = any_player_near(smrt.position, 120)
+						local spawn_smart = player_near and pick_approach_smart(smrt) or smrt
+						for _, role in ipairs({ "trader", "mechanic", "medic" }) do
+							local need = spec[role] or 0
+							if need > 0 and count_base_role(smrt, fac, role) < need then
+								local squad_sec = faction_service_squad(fac, role)
+								if squad_sec then
+									local ok_sq, sq = pcall(SIMBOARD.create_squad, SIMBOARD, spawn_smart, squad_sec)
+									if ok_sq and sq then
+										sq.scripted_target = sname
+										if spawn_smart.id ~= smrt.id and SIMBOARD.assign_squad_to_smart then
+											pcall(SIMBOARD.assign_squad_to_smart, SIMBOARD, sq, smrt.id)
+										end
+										for member in sq:squad_members() do
+											local mse = alife():object(member.id)
+											if mse then deduplicate_service_se(mse, fac) end
+										end
+										printf("[Lost Zone][traders] base %s captured by %s: spawned %s at %s",
+											sname, fac, squad_sec, spawn_smart:name())
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 local next_check = 0
 function update()
 	if not enabled() then return end
@@ -85,6 +378,7 @@ function update()
 	next_check = t + 10000
 	local sim = alife()
 	if not sim or not level.present() then return end
+	update_captured_base_services()
 	local here = level.name()
 	if cfg():r_string_ex("added", here) ~= "1" then return end
 	local list = traders()
@@ -97,6 +391,7 @@ function update()
 		printf("[Lost Zone][traders] %s: trader could not be created", here)
 		return
 	end
+	deduplicate_service_se(se, "stalker")
 	if se.brain and se:brain() and se:brain().can_choose_alife_tasks then
 		se:brain():can_choose_alife_tasks(false) -- stays at the start point
 	end
@@ -111,6 +406,14 @@ function configure(npc)
 	if db.actor and trade_manager and trade_manager.trade_init then trade_manager.trade_init(npc, trade_config()) end
 end
 
+local function on_server_entity_register(se)
+	if not (enabled() and se and se.section_name) then return end
+	local sec = se:section_name()
+	if not is_service_section(sec) then return end
+	local fac = (se.community and se:community()) or "stalker"
+	deduplicate_service_se(se, fac)
+end
+
 -- The online trader: neutral, unkillable, trades the configured assortment.
 local function on_net_spawn(npc)
 	if not (enabled() and npc and is_lost_zone_trader(npc:id())) then return end
@@ -122,6 +425,7 @@ end
 function on_game_start()
 	if not enabled() then return end
 	RegisterScriptCallback("npc_on_net_spawn", on_net_spawn)
+	RegisterScriptCallback("server_entity_on_register", on_server_entity_register)
 	-- GAMMA's logic sets the generic trade config when the NPC's logic starts;
 	-- ours always keeps the trader's own assortment.
 	if trade_manager and trade_manager.trade_init and not trade_manager.netcoop_traders then

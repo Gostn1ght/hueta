@@ -18,6 +18,34 @@ fddar_oibp  = liz_fdda_redone_item_pickup and liz_fdda_redone_item_pickup.actor_
 fdda_oibp   = take_item_anim and take_item_anim.actor_on_item_before_pickup -- remove for oldfdda deprecation
 patched     = false
 
+local function defer_pickup_if_reloading(item_obj, flags, cb)
+    local wpn = db.actor and db.actor:active_item()
+    if not (wpn and IsWeapon(wpn) and wpn:get_state() == 7) then
+        return false
+    end
+    flags.ret_value = false
+    local target_id = item_obj and item_obj:id()
+    if not target_id then return true end
+    local started = time_global()
+    if RemoveTimeEvent then RemoveTimeEvent("netcoop_reload_pickup", "wait") end
+    if CreateTimeEvent then
+        CreateTimeEvent("netcoop_reload_pickup", "wait", 0.05, function()
+            if not (db.actor and db.actor:alive()) then return true end
+            local cur_wpn = db.actor:active_item()
+            if cur_wpn and IsWeapon(cur_wpn) and cur_wpn:get_state() == 7 then
+                if (time_global() - started) > 8000 then return true end
+                return false
+            end
+            local live_obj = level.object_by_id(target_id)
+            if live_obj and (not live_obj:parent()) and db.actor:position():distance_to(live_obj:position()) <= 3.0 then
+                cb(live_obj, { ret_value = false })
+            end
+            return true
+        end)
+    end
+    return true
+end
+
 if fddar_oibp then
     patched = true
     local _ = (DEV_DEBUG or (ui_hud_dotmarks and ui_hud_dotmarks.debuglogs)) and printf("[DotMarks] FDDA Redone detected, patching liz_fdda_redone_item_pickups.actor_on_item_before_pickup")
@@ -31,10 +59,12 @@ if fddar_oibp then
             flags.ret_value = not (ui_hud_dotmarks.fdda_handles_pickups and ui_hud_dotmarks.fdda_handles_pickups())
             local taken_obj = ui_hud_dotmarks.item_pickup_intercept(obj, flags)
             if taken_obj then
+                if defer_pickup_if_reloading(taken_obj or obj, flags, fddar_oibp) then return end
                 fddar_oibp(taken_obj or obj, flags)
             elseif netcoop_enabled and netcoop_enabled() and ui_hud_dotmarks.killswitch("pickup") then
                 -- DotMarks disabled its callbacks after a dependency failure.
                 -- Keep stock FDDA pickup animation and the server ownership request.
+                if defer_pickup_if_reloading(obj, flags, fddar_oibp) then return end
                 fddar_oibp(obj, flags)
             end
         end

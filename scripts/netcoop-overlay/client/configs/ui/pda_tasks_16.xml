@@ -223,7 +223,7 @@
     <legend_list x="1" y="31" width="163" height="539" item_height="37" scroll_profile="default" always_show_scroll="0">
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_main</texture>
+          <texture>ui_AlphaLion_PrimaryMission</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_main</text>
@@ -234,7 +234,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_side</texture>
+          <texture>ui_AlphaLion_SecondaryMission</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_side</text>
@@ -245,7 +245,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_pin</texture>
+          <texture>ui_icons_paw_pin_stalker32</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_pin</text>
@@ -256,7 +256,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_stash</texture>
+          <texture>ui_AlphaLion_Stash-regular</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_stash</text>
@@ -267,7 +267,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_personal</texture>
+          <texture>ui_AlphaLion_Stash-self</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_5</text>
@@ -278,7 +278,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_tech</texture>
+          <texture>ui_AlphaLion_Mechanic-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_tech</text>
@@ -289,7 +289,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_medic</texture>
+          <texture>ui_AlphaLion_Medic-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_medic</text>
@@ -300,7 +300,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_trader</texture>
+          <texture>ui_AlphaLion_Trader-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_trader</text>
@@ -311,7 +311,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_guide</texture>
+          <texture>ui_icons_paw_pin_impobj_person</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_guide</text>
@@ -322,7 +322,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_bed</texture>
+          <texture>ui_AlphaLion_Bed-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_bed</text>
@@ -333,7 +333,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_crate</texture>
+          <texture>ui_AlphaLion_Storage-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_crate</text>
@@ -344,7 +344,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_fire</texture>
+          <texture>ui_campfire_icon_lit</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_fire</text>
@@ -355,7 +355,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_place</texture>
+          <texture>ui_AlphaLion_Location</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="arial_14" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_mark_place</text>
@@ -377,7 +377,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_transition</texture>
+          <texture>ui_AlphaLion_Transition</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_8</text>
@@ -388,7 +388,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_companion</texture>
+          <texture>ui_AlphaLion_Companion</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_10</text>
@@ -399,7 +399,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_valuable</texture>
+          <texture>ui_AlphaLion_Stash-valuable</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_3</text>
@@ -410,7 +410,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_unique</texture>
+          <texture>ui_AlphaLion_Stash-UNISG</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_4</text>
@@ -421,7 +421,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_area</texture>
+          <texture>ui_AlphaLion_Area-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_6</text>
@@ -432,7 +432,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_special</texture>
+          <texture>ui_AlphaLion_Special-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_12</text>
@@ -443,7 +443,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_barman</texture>
+          <texture>ui_AlphaLion_Barman-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_14</text>
@@ -454,7 +454,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_important</texture>
+          <texture>ui_AlphaLion_Important-large</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_15</text>
@@ -465,7 +465,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_leader</texture>
+          <texture>ui_AlphaLion_SquadLeader</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_18</text>
@@ -476,7 +476,7 @@
       </item>
       <item x="0" y="0" width="149" height="37">
         <image x="6" y="7" width="17" height="23" stretch="1">
-          <texture>ui\lz_glyph_squad</texture>
+          <texture>ui_AlphaLion_Squad</texture>
         </image>
         <text_static x="28" y="9" width="121" height="19" complex_mode="1" stretch="1">
           <text align="l" font="letterica16" r="169" g="166" b="161" x="1" vert_align="c">lz_nav_leg_19</text>

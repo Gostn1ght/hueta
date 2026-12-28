@@ -320,7 +320,7 @@ for n in range(2):
 assert client.last_error == big
 
 # UI and configs: the tab script compiles; the strip and the strings exist.
-ui = (root / "client/netcoop_pdanet_ui.script").read_text(encoding="utf-8")
+ui = (root / "client/netcoop_pdanet_ui.script").read_text(encoding="latin-1")
 assert lua.eval("function(s) return loadstring(s) ~= nil end")(ui)
 import re, xml.etree.ElementTree as ET
 pda = (root / "client/configs/ui/pda_16.xml").read_bytes().decode("cp1251")

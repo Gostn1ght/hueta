@@ -191,6 +191,7 @@ local function reset_stale_ui(clear_inventory, restore_input)
 end
 
 function on_actor_died()
+    lz_reset_state()
 	dead_ui_cleaned = true
 	reset_stale_ui(true, true)
 end
@@ -319,6 +320,7 @@ function on_actor_spawned(obj)
 end
 
 function on_actor_destroyed(obj, storage)
+    if db.actor==obj then lz_reset_state() end
     if obj and obj:id() == controlled_actor_id and storage and storage == controlled_actor_storage then
 		if netcoop_campfire_hands then netcoop_campfire_hands.reset() end
 		destroyed_actor_id = controlled_actor_id
@@ -1091,7 +1093,44 @@ local function set_attached(data)
 	end
 end
 
+local state,expires,next_moan,moan=0,0,0
+function lz_status() return tostring(state) end
+local function set_state(n)
+ expires=time_global()+12000
+ if n==state then return end
+ local old=state
+ state=n
+ if old==2 then level.enable_input();level.remove_pp_effector(9364) end
+ if n==2 then
+    level.disable_input()
+    show_text("Потеря сознания")
+    pcall(level.add_pp_effector,"black_infinite.ppe",9364,true)
+ elseif n==1 then show_text("Зомбированный   [O] Голос") end
+end
+function lz_reset_state()
+ set_state(0)
+end
+local function state_tick()
+ if state~=0 and (time_global()>expires or not db.actor or not db.actor:alive()) then set_state(0) end
+end
+local function zombie_key(k)
+ if state~=1 or k~=DIK_keys.DIK_O or time_global()<next_moan then return end
+ next_moan=time_global()+3500
+ netcoop_command("lz_moan")
+end
+local voices={}
 function on_script_message(channel, data)
+    if channel=="lz_moan" then
+        local id,n=data:match("^(%d+)|([123])$")
+        local a=id and level.object_by_id(tonumber(id))
+        if a and a:alive() then
+            local snd=sound_object("characters_voice\\human\\zombied_1\\fight\\attack\\attack_"..n)
+            voices[tonumber(id)%32]=snd
+            snd:play(a,0,sound_object.s3d)
+        end
+        return
+    end
+    if channel=="lz_condition" then set_state(tonumber(data) or 0) return end
 	if channel == "netcoop_lives" then
 		local lives=tonumber(data)
 		if db.actor and lives and lives>=0 and lives<=5 then
@@ -1286,7 +1325,7 @@ function on_script_message(channel, data)
 		local name, reward, hunter = string.match(data or "", "^([^|]*)|(%d+)|?(.*)$")
 		if name then
 			if reward == "0" then show_text(string.format(game.translate_string("st_netcoop_bounty_collected"), hunter, name))
-			else show_text(string.format(game.translate_string("st_netcoop_bounty_new"), name, reward)) end
+			else show_text((hunter~="" and hunter.." - " or "")..string.format(game.translate_string("st_netcoop_bounty_new"), name, reward)) end
 		end
 		return
 	elseif channel == "squad" then
@@ -2182,7 +2221,9 @@ function on_game_start()
 	-- Disguise is the server's (netcoop_factions, spec 7.2): GAMMA's switch on
 	-- the client cannot change a community here and printed its own messages.
 	if gameplay_disguise then gameplay_disguise.try_to_disguise = function() end end
-	RegisterScriptCallback("on_key_press", door_key)
+	RegisterScriptCallback("on_key_press", zombie_key)
+    RegisterScriptCallback("actor_on_update",state_tick)
+    RegisterScriptCallback("on_key_press", door_key)
 	-- Keep the faction relations the engine read from the table: base-game's
 	-- reset_all_relations (run when no faction select window marked a new
 	-- game) reads the table in a different column order (see server).

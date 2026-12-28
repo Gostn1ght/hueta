@@ -551,7 +551,10 @@ void CActor::Hit(SHit* pHDS)
 	// Reject the whole hit before scripts, wounds, sounds and physical impulse
 	// can mutate a body whose character/inventory transaction is not ready.
 	if (netcoop::server_character_restoring(ID())) return;
-	netcoop::ServerVictimScope netcoop_victim(this);
+	if(netcoop::enabled() && !netcoop::pure_client()){
+        if(netcoop::lz_status(ID())==2)return;
+    }
+    netcoop::ServerVictimScope netcoop_victim(this);
 	bool b_initiated = pHDS->aim_bullet; // physics strike by poltergeist
 
 	pHDS->aim_bullet = false;
@@ -677,7 +680,10 @@ void CActor::Hit(SHit* pHDS)
 				HDS.boneID
 			);
 		}
-		inherited::Hit(&HDS);
+		if(netcoop::enabled() && !netcoop::pure_client() && HDS.hit_type==ALife::eHitTypeTelepatic &&
+           HDS.who && HDS.who!=this && HDS.power>0 && (HDS.power>=GetfHealth() || HDS.power>=conditions().GetPsyHealth())
+           && netcoop::lz_controller(ID(),HDS.who->ID()))return;
+        inherited::Hit(&HDS);
 	}
 
 	/* AVO: rewritten above and added hit callback*/
@@ -2007,7 +2013,11 @@ void CActor::shedule_Update(u32 DT)
 				rp_request_stop(true);
 			mstate_wishful &= ~(mcAnyMove | mcJump | mcSprint);
 		}
-		g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
+		const int lzState=netcoop::pure_client()?netcoop::lz_status(ID()):0;
+        if(lzState) mstate_wishful&=~(mcSprint|mcJump);
+        if(lzState==2)mstate_wishful=0;
+        g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
+        if(lzState==1)NET_SavedAccel.mul(.55f);
 		if (rp_playing)
 			mstate_wishful |= rp_held; // keys still held move the player afterwards
 		if (rp_walk_pose)

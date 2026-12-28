@@ -57,13 +57,25 @@ local function make_renegade(obj, char, kills)
 	local before = faction_of(obj)
 	store().store_update("ratings", char, function(data) data.before_renegade = before return true end)
 	store().force_join("renegade", char, name)
-	local reward = 5000 + 2500 * kills + math.floor(obj:character_rank() / 10)
+	local dealers={"Сидорович","Бармен","Сахаров","Гаваец"}
+    local available={}
+    for _,id in pairs(db.OnlineStalkers or {}) do
+        local npc=level.object_by_id(id)
+        if npc and npc:alive() and npc.profile_name then
+            local profile=npc:profile_name() or ""
+            if profile:find("trader",1,true) or profile:find("barman",1,true) or profile:find("trader_sidorovich",1,true) then available[#available+1]=npc:character_name() end
+        end
+    end
+    if #available>0 then dealers=available end
+    local dealer=dealers[math.random(#dealers)]
+    local reward = 5000 + 2500 * kills + math.floor(obj:character_rank() / 10)
 	store().store_update("bounties", char, function(data)
-		data.name, data.reward, data.kills, data["until"] = name, reward, kills, now() + BOUNTY_TIME
+		data.dealer=dealer;data.location=level.name()
+        data.name, data.reward, data.kills, data["until"] = name, reward, kills, now() + BOUNTY_TIME
 		return true
 	end)
 	printf("[Lost Zone][ranks] %s became a renegade; bounty %s RU", char, tostring(reward))
-	announce(string.format("%s|%s", name, tostring(reward)))
+	announce(string.format("%s|%s|%s", name, tostring(reward),dealer))
 end
 
 ---------------------------------------------------------------- bad kills
@@ -109,7 +121,7 @@ local function forgive(obj, char)
 	printf("[Lost Zone][ranks] %s is no longer a renegade: back to %s", char, back)
 end
 
-local function record(killer)
+local function record(killer,npc)
 	local char = char_of(killer)
 	if char == "" then return end
 	local count = 0
@@ -121,7 +133,7 @@ local function record(killer)
 		count = #recent
 		return true
 	end)
-	if count >= RENEGADE_KILLS or own_goodwill(killer) <= RENEGADE_GOODWILL then make_renegade(killer, char, count) end
+	if npc or count >= RENEGADE_KILLS or own_goodwill(killer) <= RENEGADE_GOODWILL then make_renegade(killer, char, count) end
 end
 
 ---------------------------------------------------------------- deaths
@@ -132,7 +144,7 @@ end
 
 function on_npc_death(victim, killer)
 	local player = killer and player_of(killer:id())
-	if player and victim and bad_kill(player, faction_of(victim), victim) then record(player) end
+	if player and victim and bad_kill(player, faction_of(victim), victim) then record(player,true) end
 end
 
 -- Engine (CActor::Die on the server): a player died, maybe by a player.

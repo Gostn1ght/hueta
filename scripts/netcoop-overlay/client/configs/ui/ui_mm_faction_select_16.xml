@@ -2,7 +2,7 @@
 <w>
   <background width="1024" height="768">
     <auto_static x="0" y="0" width="1024" height="768" stretch="1">
-      <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_classic</texture>
+      <texture x="0" y="0" width="1920" height="1080">ui\lz_addon_campfire</texture>
     </auto_static>
     <auto_static x="88" y="16" width="750" height="36">
       <text font="letterica18" r="221" g="204" b="177">LOST ZONE  /  Снаряжение сталкера</text>
@@ -223,10 +223,10 @@
       <scroll_faction x="11" y="42" width="278" height="338" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" />
       <templ_faction x="0" y="0" width="278" height="338" />
       <btn_stalker x="0" y="0" width="70" height="88" stretch="1">
-        <texture>ui_new_game_btn_stalker</texture>
+        <texture_e>ui_mm_faction_stalker_inactive</texture_e><texture_h>ui_mm_faction_stalker</texture_h><texture_t>ui_mm_faction_stalker</texture_t><texture_d>ui_mm_faction_stalker_inactive</texture_d>
       </btn_stalker>
       <btn_bandit x="0" y="0" width="70" height="88" stretch="1">
-        <texture>ui_new_game_btn_bandit</texture>
+        <texture_e>ui_mm_faction_bandit_inactive</texture_e><texture_h>ui_mm_faction_bandit</texture_h><texture_t>ui_mm_faction_bandit</texture_t><texture_d>ui_mm_faction_bandit_inactive</texture_d>
       </btn_bandit>
       <btn_csky x="0" y="0" width="70" height="88" stretch="1">
         <texture>ui_new_game_btn_csky</texture>
@@ -238,13 +238,13 @@
         <texture>ui_new_game_btn_freedom</texture>
       </btn_freedom>
       <btn_killer x="0" y="0" width="70" height="88" stretch="1">
-        <texture>ui_new_game_btn_killer</texture>
+        <texture_e>ui_mm_faction_killer_inactive</texture_e><texture_h>ui_mm_faction_killer</texture_h><texture_t>ui_mm_faction_killer</texture_t><texture_d>ui_mm_faction_killer_inactive</texture_d>
       </btn_killer>
       <btn_army x="0" y="0" width="70" height="88" stretch="1">
-        <texture>ui_new_game_btn_army</texture>
+        <texture_e>ui_mm_faction_army_inactive</texture_e><texture_h>ui_mm_faction_army</texture_h><texture_t>ui_mm_faction_army</texture_t><texture_d>ui_mm_faction_army_inactive</texture_d>
       </btn_army>
       <btn_ecolog x="0" y="0" width="70" height="88" stretch="1">
-        <texture>ui_new_game_btn_ecolog</texture>
+        <texture_e>ui_mm_faction_ecolog_inactive</texture_e><texture_h>ui_mm_faction_ecolog</texture_h><texture_t>ui_mm_faction_ecolog</texture_t><texture_d>ui_mm_faction_ecolog_inactive</texture_d>
       </btn_ecolog>
       <btn_monolith x="0" y="0" width="70" height="88" stretch="1">
         <texture>ui_new_game_btn_monolith</texture>

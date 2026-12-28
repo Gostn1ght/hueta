@@ -991,23 +991,6 @@ void CHudItem::PlayAnimIdleSprint()
 
 void CHudItem::OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd)
 {
-	if (cmd == ACTOR_DEFS::mcSprint)
-	{
-		if (CWeapon* pWpn = smart_cast<CWeapon*>(this))
-		{
-			if (pWpn->GetState() == CWeapon::eReload)
-			{
-				if (CActor* pActor = smart_cast<CActor*>(object().H_Parent()))
-				{
-					if ((pActor->MovingState() & ACTOR_DEFS::mcSprint) != 0)
-					{
-						pWpn->AbortReload(false);
-						return;
-					}
-				}
-			}
-		}
-	}
 	if (GetState() == eIdle && !m_bStopAtEndAnimIsRunning)
 	{
 		if ((cmd == ACTOR_DEFS::mcSprint) || (cmd == ACTOR_DEFS::mcAnyMove) || (cmd == ACTOR_DEFS::mcCrouch) || (cmd == ACTOR_DEFS::mcAccel))

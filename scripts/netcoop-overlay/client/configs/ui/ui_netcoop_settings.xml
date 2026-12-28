@@ -2,6 +2,8 @@
 <w>
   <background x="0" y="0" width="1024" height="768" stretch="1"><texture x="0" y="0" width="640" height="360">ui\lz141_blur</texture><auto_static stretch="1" x="0" y="0" width="1024" height="768"><texture>ui\lz141_panel</texture></auto_static>
 </background>
+  <pause_background x="0" y="0" width="1024" height="768" stretch="1"><auto_static stretch="1" x="0" y="0" width="1024" height="768"><texture>ui\lz141_panel</texture></auto_static>
+</pause_background>
   <frame x="0" y="0" width="923" height="676" stretch="1">
     <auto_static stretch="1" x="535" y="189" width="380" height="1">
       <texture>ui\lz_cordon_rule</texture>

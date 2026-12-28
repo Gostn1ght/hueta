@@ -1675,9 +1675,9 @@ u32 player_hud::script_anim_play(u8 hand, LPCSTR section, LPCSTR anm_name, bool 
 		script_anim_item_model->dcast_PKinematics()->CalculateBones_Invalidate();
 	}
 
-	// Smoothly interrupt an active weapon reload (e.g. shotgun tri-state reload)
-	// when a left-hand or two-hand scripted action (item pickup, door, etc.) starts.
-	if ((hand == 1 || hand == 2) && m_attached_items[0] && m_attached_items[0]->m_parent_hud_item)
+	// Only interrupt reload for two-handed scripted actions; single-hand item
+	// pickups wait for reload to finish first in Lua.
+	if (hand == 2 && m_attached_items[0] && m_attached_items[0]->m_parent_hud_item)
 	{
 		if (CWeapon* pWpn = smart_cast<CWeapon*>(m_attached_items[0]->m_parent_hud_item))
 		{

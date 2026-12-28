@@ -59,7 +59,8 @@ void client_on_script(NET_Packet& P)
 	static char data[8192];
 	if (!read_string(P, channel, sizeof(channel)) || !read_string(P, data, sizeof(data)))
 		return;
-	if (!xr_strcmp(channel, "netcoop_transfer")) return client_cluster_transfer(data);
+	if (!xr_strcmp(channel,"lz_condition")) lz_cache(65536,data);
+    if (!xr_strcmp(channel, "netcoop_transfer")) return client_cluster_transfer(data);
 	if (!xr_strcmp(channel, "netcoop_zones")) return client_on_zones(data);
     if(!xr_strcmp(channel,"netcoop_perf_capability")){s_client_perf_supported=!xr_strcmp(data,"1");return;}
 	if (!xr_strcmp(channel, "netcoop_corpse_drag")) return corpse_drag_client_state(!xr_strcmp(data, "1"));
@@ -167,7 +168,8 @@ bool script_send_to_actor(u16 actor_id, LPCSTR channel, LPCSTR data)
 	xrClientData* CL = static_cast<xrClientData*>(Level().Server->FindClient(find));
 	if (!CL)
 		return false;
-	NET_Packet P;
+	if(!xr_strcmp(channel,"lz_condition"))lz_cache(actor_id,data);
+    NET_Packet P;
 	P.w_begin(M_NETCOOP_SCRIPT);
 	P.w_stringZ(channel);
 	P.w_stringZ(data);

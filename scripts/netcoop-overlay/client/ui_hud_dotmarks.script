@@ -216,6 +216,13 @@ utils_catspaw_hudmarks.marker_presets["dotmark"] = (
 )
 
 
+local function is_pda_or_dead()
+	if not (db.actor and db.actor:alive()) then return true end
+	if item_device and item_device.is_pda_active and item_device.is_pda_active() then return true end
+	if db.actor:active_slot() == 8 then return true end
+	return false
+end
+
 --- @param mark utils_catspaw_hudmarks.UIHUDMarker
 --- @param args table
 function main_marker_update_loop(mark, args)
@@ -229,6 +236,10 @@ function main_marker_update_loop(mark, args)
 	if not mark then return end -- literally impossible
 
 	if (mark.no_update_loop or mark.suspended) then
+		return
+	elseif is_pda_or_dead() then
+		hide_marker_and_prompts(nil, nil, mark)
+		if args then args.ret_value = false end
 		return
 	elseif mark.is_offscreen then
 		mark:HideAll("offscreen, aborting markloop")
@@ -3447,6 +3458,11 @@ function InteractPrompt:actor_on_update()
 		self:RegisterScriptCallbacks(false)
 		return
 	end
+	if is_pda_or_dead() then
+		if self.HidePrompt then self:HidePrompt() end
+		if mark then hide_marker_and_prompts(nil, nil, mark) end
+		return
+	end
 
 	local _ = debug_dump and vl("[%s][%s]InteractPrompt:actor_on_update | %s%s", self.args.id, self.args.event, self.init_done and "" or "first run at ", time_global())
 	self:UpdateFilteredHints()
@@ -5761,6 +5777,14 @@ function actor_on_update()
 		maingameui.UIStaticQuickHelp:Show(false)
 	end
 	if not scanning then return end
+	if is_pda_or_dead() then
+		if hmm and hmm.markers then
+			for _, m in pairs(hmm.markers) do
+				hide_marker_and_prompts(nil, nil, m)
+			end
+		end
+		return
+	end
 	if cfg.suspend_scan_in_pda and item_device.is_pda_active() then return end
 	if cfg.suspend_scan_in_inv and actor_menu.inventory_opened() then return end
 

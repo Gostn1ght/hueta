@@ -311,19 +311,9 @@ now=now+60000;last_window:Update();assert(cloud_requests[#cloud_requests].action
 cloud_state=2;on_cloud_result(true,'','cloud_user',true);last_window:Update()
 assert(last_window.mode=='profile' and #commands==0)
 last_window:Update();assert(music_started==account_music, 'profile creation must remain silent')
--- A new account creates its single life with a Russian call sign only.
+-- R6 unified creation: ShowProfile opens ShowLoadout directly (name + faction + loadout on one screen).
 assert(controls.input_description==nil and controls.input_history==nil)
-local original_enter=last_window.ShowLoadout
-local started
-last_window.ShowLoadout=function(self,slot) started={slot,self.profile_data.name} end
-for _,bad in ipairs({'Loner One','123','-',' A','A|B',string.char(192,32,32,193)}) do
- controls.input_name:SetText(bad);callbacks.profile_next();assert(not started and controls.msg.text=='st_netcoop_life_name_invalid')
-end
-local russian=string.char(193,238,240,232,241)
-controls.input_name:SetText(russian);callbacks.profile_next()
-assert(started[1]==1 and started[2]==russian)
 assert(profile[1]=='' and profile[2]=='' and #commands==0 and #characters==0)
-last_window.ShowLoadout=original_enter
 -- A dead character must not be restored from an old equipment-picker draft.
 drafts[1]={name='Dead draft',faction='dolg',loadout='wpn_ak74'}
 cache_characters('');last_window:ShowCharacters();assert((last_window.names[1] or '')=='')
@@ -612,6 +602,7 @@ local owner={profile_data={name=nickname},ShowDialog=function()end,Show=function
 local status={TextControl=function(self)return self end,SetText=function(self,s)self.text=s end}
 local function cell(section,count,shown)return {section=section,IsShown=function()return shown end,CountChilds=function()return count-1 end}end
 local menu={access=true,netcoop_creation_owner=owner,netcoop_creation_slot=1,netcoop_status=status,
+ character_name={GetText=function()return nickname end},
  selected_faction="dolg",selected_economy="st_econ_1",points_left=0,
  CC={inventory={cell={cell("medkit",1,true),cell("bandage",2,true),cell("ghost",1,false)}}},
  HideDialog=function()hidden=true end,Show=function()end}

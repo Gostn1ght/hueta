@@ -27,6 +27,12 @@
 
 #include "../../xrEngine/xr_input.h"		//remove me !!!
 
+#include "lz_ink.inc"
+bool CUIMapWnd::InkKey(int key, EUIMessages action)
+{
+    return ink && ink->key(key,action);
+}
+
 CUIMapWnd* g_map_wnd = NULL; // quick temporary solution -(
 CUIMapWnd* GetMapWnd()
 {
@@ -58,6 +64,7 @@ CUIMapWnd::CUIMapWnd()
 
 CUIMapWnd::~CUIMapWnd()
 {
+	xr_delete(ink);
 	delete_data(m_ActionPlanner);
 	delete_data(m_GameMaps);
 	delete_data(m_map_location_hint);
@@ -210,7 +217,8 @@ void CUIMapWnd::Init(LPCSTR xml_name, LPCSTR start_from)
 
 void CUIMapWnd::Show(bool status)
 {
-	inherited::Show(status);
+	if (!status && ink) { ink->close(); xr_delete(ink); }
+    inherited::Show(status);
 	Activated();
 	if (GlobalMap())
 	{
@@ -358,6 +366,10 @@ void CUIMapWnd::Draw()
 	#endif // DEBUG/**/
 
 	m_btn_nav_parent->Draw();
+    if (GlobalMap() && netcoop::pure_client()) {
+        if (!ink) ink=xr_new<LzMapInk>();
+        ink->draw(GlobalMap(),ActiveMapRect());
+    }
 }
 
 void CUIMapWnd::MapLocationRelcase(CMapLocation* ml)
@@ -446,6 +458,8 @@ bool CUIMapWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 extern BOOL mouseWheelInvertZoom;
 bool CUIMapWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
+    if (ink && GlobalMap() && ink->mouse(GlobalMap(),ActiveMapRect(),GetUICursor().GetCursorPosition(),mouse_action)) return true;
+
 	if (inherited::OnMouseAction(x, y, mouse_action) /*|| m_btn_nav_parent->OnMouseAction(x,y,mouse_action)*/)
 	{
 		return true;
@@ -457,11 +471,18 @@ bool CUIMapWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
 	{
 		switch (mouse_action)
 		{
-		case WINDOW_RBUTTON_UP:
+		case WINDOW_LBUTTON_DOWN:
+            if (pInput->iGetAsyncKeyState(DIK_LSHIFT) || pInput->iGetAsyncKeyState(DIK_RSHIFT))
+            {
+                ActivatePropertiesBox(NULL);
+                return true;
+            }
+            break;
+        case WINDOW_RBUTTON_UP:
 			ActivatePropertiesBox(NULL);
 			break;
 		case WINDOW_MOUSE_MOVE:
-			if (pInput->iGetAsyncBtnState(0))
+			if (pInput->iGetAsyncBtnState(0) && !pInput->iGetAsyncKeyState(DIK_LSHIFT) && !pInput->iGetAsyncKeyState(DIK_RSHIFT))
 			{
 				MoveMap(GetUICursor().GetCursorPositionDelta());
 				return true;
@@ -938,7 +959,8 @@ u16 CUIMapWnd::AddRightClickMapProperties(CMapSpot* top, shared_str& out_level)
 			table["global_map_pos"] = pos_abs;
 			table["pos"] = lm_real_pos;
 			table["level_name"] = lm_name;
-			table["object_id"] = obj_id;
+			table["place_pin"] = bool(pInput->iGetAsyncBtnState(0) && (pInput->iGetAsyncKeyState(DIK_LSHIFT) || pInput->iGetAsyncKeyState(DIK_RSHIFT)));
+            table["object_id"] = obj_id;
 			table["hint"] = (top && top->MapLocation()) ? top->MapLocation()->GetHint() : NULL;
 			table["lvid"] = lm_lvid;
 			table["gvid"] = lm_gvid;

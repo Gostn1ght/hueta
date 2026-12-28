@@ -295,6 +295,8 @@ bool script_character(int slot, LPCSTR name, LPCSTR faction, int economy, LPCSTR
 bool server_character_load_actor(xrClientData* CL, CSE_Abstract* actor);
 void server_character_spawn_items(xrClientData* CL);
 bool server_character_accepts(xrClientData* CL, u16 type);
+int lz_status(u16 id);
+bool lz_controller(u16 id,u16 from);
 bool server_character_restoring(u16 actor_id);
 bool server_item_restoring(u16 item_id);
 bool server_stopping();

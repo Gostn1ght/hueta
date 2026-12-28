@@ -338,7 +338,7 @@ static void server_on_talk_dialogue(xrServer* server, xrClientData* CL, NET_Pack
 	const bool valid = npc && npc_alive && npc_alive->g_Alive() && actor->g_Alive() && our && other &&
 		!smart_cast<CActor*>(npc_object) &&
 		actor->Position().distance_to(npc_object->Position()) <= talk_max_distance;
-	if (valid && !can_open_disguise_talk(actor,npc_id))
+	if (valid && (lz_status(actor->ID())!=0 || !can_open_disguise_talk(actor,npc_id)))
 	{
 		talk_close(CL,actor,npc);
 		send_talk_state(server,CL,state);
@@ -409,7 +409,12 @@ static void server_on_talk_dialogue(xrServer* server, xrClientData* CL, NET_Pack
 		{
 			if (!session.current)
 			{
-				if (our->HaveAvailableDialog(id))
+				if(!xr_strcmp(id,"lz_recruit") && actor->IsTalking() && actor->GetTalkPartner()==npc && npc->GetTalkPartner()==actor){
+                    string32 a,b;xr_sprintf(a,"%u",u32(actor->ID()));xr_sprintf(b,"%u",u32(npc_id));
+                    const auto reply=console_lua("netcoop_factions.recruitment",a,b,"ask");
+                    if(!reply.empty()){capture_line(true,reply.c_str());accepted=true;}
+                }
+                else if (our->HaveAvailableDialog(id))
 				{
 					session.current = our->GetDialogByID(id);
 					our->InitDialog(other, session.current);
@@ -438,8 +443,18 @@ static void server_on_talk_dialogue(xrServer* server, xrClientData* CL, NET_Pack
 		talk_build_choices(session, our, other, state);
 	}
 
-	talk_speaker(0xffff);
-	bind_script_actor(NULL);
+    auto sessionIt=s_talk_sessions.find(CL->ID.value());
+    if(actor->IsTalking() && actor->GetTalkPartner()==npc && sessionIt!=s_talk_sessions.end() &&
+       !sessionIt->second.current && state.choices.size()<talk_max_entries){
+        string32 a,b;xr_sprintf(a,"%u",u32(actor->ID()));xr_sprintf(b,"%u",u32(npc_id));
+        auto caption=console_lua("netcoop_factions.recruitment",a,b,"show");
+        if(!caption.empty()){
+            TalkChoice choice;choice.id="lz_recruit";choice.text=caption.c_str();choice.finalizer=false;
+            state.choices.insert(state.choices.begin(),choice);
+        }
+    }
+    talk_speaker(0xffff);
+    bind_script_actor(NULL);
 	s_talk_capture = NULL;
 
 	// A dialogue script may have ended the conversation (break_dialog).

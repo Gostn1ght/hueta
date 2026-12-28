@@ -66,6 +66,7 @@ local function contact_near(obj, faction)
 end
 
 -- The faction whose contact the player is talking to (standing next to).
+function recruitment_contact(obj,faction) return contact_near(obj,faction) ~= nil end
 local function faction_at(obj)
 	for _, faction in ipairs({ "freedom", "dolg", "csky", "ecolog", "stalker" }) do
 		if contact_near(obj, faction) then return faction end

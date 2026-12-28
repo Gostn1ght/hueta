@@ -17,9 +17,9 @@
     <icon x="0" y="0" width="70" height="70" stretch="1"/>
     <preview x="0" y="0" width="120" height="120" stretch="1"/>
     <cap_title x="312" y="50" width="400" height="28">
-        <text r="255" g="200" b="60" font="letterica18" align="c" vert_align="c"/>
+        <text r="213" g="188" b="151" font="letterica18" align="c" vert_align="c"/>
     </cap_title>
     <cap_selected x="0" y="0" width="190" height="52">
-        <text r="255" g="255" b="255" font="letterica16" align="c" vert_align="t" complex_mode="1"/>
+        <text r="241" g="231" b="209" font="letterica16" align="c" vert_align="t" complex_mode="1"/>
     </cap_selected>
 </w>

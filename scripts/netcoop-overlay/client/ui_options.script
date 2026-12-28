@@ -1327,7 +1327,7 @@ function UIOptions:InitControls()
     self.active_row=nil
     self.cordon_hot = nil
 	
-	self.background 			= skin:InitStatic("background", self)
+	self.background 			= skin:InitStatic(level.present() and "pause_background" or "background", self)
 	self.dialog					= xml:InitStatic("main", self)
 	
 	skin:InitStatic("frame", self.dialog)

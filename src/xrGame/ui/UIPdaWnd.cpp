@@ -277,7 +277,12 @@ void CUIPdaWnd::Show(bool status)
 	{
 		InventoryUtilities::SendInfoToActor("ui_pda");
 
-		if (m_sActiveSection == NULL || strcmp(m_sActiveSection.c_str(), "") == 0)
+		::luabind::functor<bool> first;
+        if(netcoop::pure_client() && ai().script_engine().functor("netcoop_pdanet_ui.first_lock",first) && first()){
+            SetActiveSubdialog("eptNetwork");
+            UITabControl->SetActiveTab("eptNetwork");
+        }
+        else if (m_sActiveSection == NULL || strcmp(m_sActiveSection.c_str(), "") == 0)
 		{
 			SetActiveSubdialog("eptTasks");
 			UITabControl->SetActiveTab("eptTasks");
@@ -542,6 +547,8 @@ bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 	// The 3D PDA used to translate them into item actions before the captured
 	// child received anything, so letters, paste and backspace never arrived.
 	if (!IsShown()) return false;
+    if (m_sActiveSection=="eptTasks" && pUITaskWnd && pUITaskWnd->GetMapWnd()->InkKey(dik,keyboard_action)) return true;
+
 	if (netcoop::pure_client())
 	{
 		// Only Escape closes a network PDA. Raw letters, Tab, Enter and

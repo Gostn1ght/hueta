@@ -1147,14 +1147,14 @@ bool script_admin_ammo_set(u16 actor_id, bool value)
 	return true;
 }
 
-bool script_admin_teleport(u16 actor_id, const Fvector& position)
+static bool lz_move_player(u16 actor_id, const Fvector& position, LPCSTR host_target)
 {
 	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server || !_valid(position)) return false;
 	FindActorOwner find;
 	find.actor_id = actor_id;
 	xrClientData* CL = static_cast<xrClientData*>(Level().Server->FindClient(find));
 	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
-	if (!CL || CL->netcoop_role != role_admin || !actor || !actor->g_Alive() ||
+	if (!CL || (host_target ? xr_strcmp(CL->netcoop_login.c_str(),host_target)!=0 : CL->netcoop_role!=role_admin) || !actor || !actor->g_Alive() ||
 		!server_character_accepts(CL, M_NETANOMALY_CMD) ||
 		!Level().ObjectSpace.GetBoundingVolume().contains(position)) return false;
 	Fvector rotation;
@@ -1175,6 +1175,11 @@ bool script_admin_teleport(u16 actor_id, const Fvector& position)
 	Level().Server->SendTo(CL->ID, packet, net_flags(TRUE, TRUE));
 	return true;
 }
+bool script_admin_teleport(u16 actor_id,const Fvector& position)
+{
+    return lz_move_player(actor_id,position,nullptr);
+}
+
 
 bool script_admin_noclip(u16 actor_id, bool value)
 {

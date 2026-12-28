@@ -205,7 +205,7 @@ g.getFS = lua.eval("function() return {update_path = function(_, root, name) ret
 def load(table_name, path):
     t = lua.table()
     lua.execute("local env = ...; setfenv(assert(loadstring(select(2, ...))), setmetatable(env,{__index=_G}))()",
-                t, path.read_text(encoding="utf-8"))
+                t, path.read_text(encoding="latin-1"))
     g[table_name] = t
     return t
 
@@ -527,7 +527,7 @@ assert sorted(w.text for w in g.tab_buttons.values()) == ["<lz_ix_net>"]
 # ---------------------------------------------------------------- strings, templates, sounds
 used = set()
 for f in ("netcoop_pdanet_photo.script", "netcoop_pdanet_ui.script", "netcoop_pdanet_voice.script"):
-    used |= set(re.findall(r'"(st_pdanet_[a-z_]+)"', (root / "client" / f).read_text(encoding="utf-8")))
+    used |= set(re.findall(r'"(st_pdanet_[a-z_]+)"', (root / "client" / f).read_text(encoding="latin-1")))
 for lang in ("rus", "eng"):
     table = (root / f"client/configs/text/{lang}/st_netcoop.xml").read_bytes().decode("cp1251")
     missing = [k for k in used if f'id="{k}"' not in table and not k.endswith("_")]

@@ -133,11 +133,12 @@ void CObjectList::SingleUpdate(CObject* O)
     __try
     {
 #endif
-	if (O->H_Parent() && (O->H_Parent()->getDestroy() || O->H_Root()->getDestroy()))
+	if (O->H_Parent() && (O->H_Parent()->getDestroy() || (O->H_Root() && O->H_Root()->getDestroy())))
 	{
-		// Push to destroy-queue if it isn't here already
+		// Detach child before parent is deleted so H_Parent() never becomes a dangling pointer
 		Msg("! ERROR: incorrect destroy sequence for object[%d:%s], section[%s], parent[%d:%s]", O->ID(), *O->cName(),
 		    *O->cNameSect(), O->H_Parent()->ID(), *O->H_Parent()->cName());
+		O->H_SetParent(0, true);
 	}
 #if 0//ndef DEBUG
     }
@@ -276,10 +277,17 @@ void CObjectList::Update(bool bForce)
 		for (Objects::iterator oit = objects_active.begin(); oit != objects_active.end(); oit++)
 			for (int it = destroy_queue.size() - 1; it >= 0; it--)
 			{
+				if ((*oit)->H_Parent() == destroy_queue[it])
+					(*oit)->H_SetParent(0, true);
 				(*oit)->net_Relcase(destroy_queue[it]);
 			}
 		for (Objects::iterator oit = objects_sleeping.begin(); oit != objects_sleeping.end(); oit++)
-			for (int it = destroy_queue.size() - 1; it >= 0; it--) (*oit)->net_Relcase(destroy_queue[it]);
+			for (int it = destroy_queue.size() - 1; it >= 0; it--)
+			{
+				if ((*oit)->H_Parent() == destroy_queue[it])
+					(*oit)->H_SetParent(0, true);
+				(*oit)->net_Relcase(destroy_queue[it]);
+			}
 
 		for (int it = destroy_queue.size() - 1; it >= 0; it--) Sound->object_relcase(destroy_queue[it]);
 

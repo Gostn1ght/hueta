@@ -604,9 +604,14 @@ static bool character_validate_loadout(LPCSTR faction, u8 economy, LPCSTR loadou
 	return true;
 }
 
+static bool lz_starter(LPCSTR f)
+{
+    return f && (!xr_strcmp(f,"stalker") || !xr_strcmp(f,"bandit") || !xr_strcmp(f,"army") ||
+        !xr_strcmp(f,"ecolog") || !xr_strcmp(f,"killer"));
+}
 static bool character_starter_loadout(xr_string& loadout, LPCSTR requested, LPCSTR faction = "stalker")
 {
-	const LPCSTR fac = (faction && !xr_strcmp(faction, "bandit")) ? "bandit" : "stalker";
+	const LPCSTR fac = lz_starter(faction) ? faction : "stalker";
 	const xr_string section_name = xr_string(fac) + "_loadout";
 	string_path path;
 	if (!FS.exist(path,"$game_config$","items\\settings\\new_game_loadouts.ltx")) return false;
@@ -656,7 +661,12 @@ static bool character_select(xrClientData* CL, u8 slot, LPCSTR name, LPCSTR requ
 		string_path existing; character_path(CL->netcoop_login.c_str(),slot,existing);
 		if (!character && GetFileAttributesA(existing)!=INVALID_FILE_ATTRIBUTES) return false;
 		if (!character_call_sign_valid(name) || (character && character->name==name)) return false;
-		LPCSTR fac = (requested_faction && xr_string(requested_faction) == "bandit") ? "bandit" : "stalker";
+		if(!requested_faction)return false;
+        const bool signed_offer=!strncmp(requested_faction,"signed:",7);
+        LPCSTR fac=requested_faction+(signed_offer?7:0);
+        if(!lz_starter(fac))return false;
+        const bool contracted=!xr_strcmp(fac,"army")||!xr_strcmp(fac,"ecolog")||!xr_strcmp(fac,"killer");
+        if(contracted!=signed_offer)return false;
 		Character created;
 		created.account = CL->netcoop_login.c_str(); created.slot = slot;
 		created.name = name; created.faction = fac; created.economy = 1;

@@ -113,7 +113,19 @@ static void server_discovery_update(xrServer* server)
 		server->ForEachClientDo(counter);
 
 		const xr_string srv_name = disc_param("-lz_server_name=", "Lost Zone");
-		const xr_string lz_domain = disc_param("-lz_domain=", "zone.lz");
+		xr_string lz_domain = disc_param("-lz_domain=", "freemp.zone.lz");
+        string_path root, file; cluster_dir(root); xr_sprintf(file,"%sworld.lz",root);
+        FILE* fp=nullptr;
+        if(!fopen_s(&fp,file,"rb") && fp){
+            char addr[64]={};
+            if(fgets(addr,sizeof(addr),fp)){
+                addr[strcspn(addr,"\r\n")]=0;
+                size_t len=strlen(addr);
+                if(len>=11 && len<=42 && !strncmp(addr,"freemp.",7) && !strcmp(addr+len-3,".lz") &&
+                   strspn(addr,"abcdefghijklmnopqrstuvwxyz0123456789-.")==len)lz_domain=addr;
+            }
+            fclose(fp);
+        }
 		u16 port = disc_server_port();
 		// Cluster location servers (ports 1267..1420) advertise the World Master entry port (5446)
 		// so players always discover and join ONE unified World via Master instead of individual maps.
@@ -124,15 +136,38 @@ static void server_discovery_update(xrServer* server)
 			: ((g_pGameLevel && Level().name().size()) ? xr_string(Level().name().c_str()) : xr_string("l01_escape"));
 		disc_sanitize(map_name, 32);
 
-		char reply[384];
-		xr_sprintf(reply, "LZ_SERVER_V1|%u|%s|%s|%u|%u|64|%s",
-			nonce, srv_name.c_str(), lz_domain.c_str(), u32(port), players, map_name.c_str());
+		// Per-process hint for old worlds reporting zone.lz on several adapters.
+        // Never used for authentication, routing or persistent world ownership.
+        static const unsigned long long fallback_instance = [] {
+            LARGE_INTEGER now = {};
+            QueryPerformanceCounter(&now);
+            return static_cast<unsigned long long>(now.QuadPart) ^ (static_cast<unsigned long long>(GetCurrentProcessId()) << 32);
+        }();
+        unsigned long long instance=fallback_instance;
+        xr_sprintf(file,"%sworld.id",root);
+        if(!fopen_s(&fp,file,"rb") && fp){
+            unsigned long long world=0;
+            if(fscanf(fp,"%llu",&world)==1 && world)instance=world;
+            fclose(fp);
+        }
+        char reply[416];
+		xr_sprintf(reply, "LZ_SERVER_V1|%u|%s|%s|%u|%u|64|%s|%016llx",
+			nonce, srv_name.c_str(), lz_domain.c_str(), u32(port), players, map_name.c_str(), instance);
 		sendto(s_disc_srv_sock, reply, int(xr_strlen(reply)), 0, reinterpret_cast<const sockaddr*>(&from), from_len);
 	}
 }
 
+static std::future<std::string> directoryQuery;
+static std::string directoryRows, mergedRows;
 bool script_discover_start()
 {
+    directoryRows.clear();
+    auto server=lzreg::host();
+    if(!server.empty()&&!directoryQuery.valid()){
+        try{directoryQuery=std::async(std::launch::async,[server]{
+            std::string rows;lzreg::request(server,rows);return rows;
+        });}catch(...){}
+    }
 	if (s_disc_cli_sock == INVALID_SOCKET)
 	{
 		SOCKET sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -159,7 +194,10 @@ bool script_discover_start()
 
 LPCSTR script_discover_poll()
 {
-	if (s_disc_cli_sock == INVALID_SOCKET) return "";
+	if(directoryQuery.valid() && directoryQuery.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+        try{directoryRows=directoryQuery.get();}catch(...){directoryRows.clear();}
+    }
+    if (s_disc_cli_sock == INVALID_SOCKET) return directoryRows.c_str();
 	char buf[512];
 	sockaddr_in from = {};
 	int from_len = sizeof(from);
@@ -193,10 +231,10 @@ LPCSTR script_discover_poll()
 			: "white";
 		char endpoint[96];
 		xr_sprintf(endpoint, "%s:%s", ip_str, parts[3].c_str());
-		char row[512];
-		xr_sprintf(row, "%s|%s|%s|%s|%s|%u|%s|%s",
+		char row[544];
+		xr_sprintf(row, "%s|%s|%s|%s|%s|%u|%s|%s|%.16s",
 			parts[1].c_str(), parts[2].c_str(), endpoint,
-			parts[4].c_str(), parts[5].c_str(), ping, net_kind, parts[6].c_str());
+			parts[4].c_str(), parts[5].c_str(), ping, net_kind, parts[6].c_str(), parts.size()>7 ? parts[7].c_str() : "");
 		s_disc_by_endpoint[endpoint] = row;
 		changed = true;
 	}
@@ -209,6 +247,8 @@ LPCSTR script_discover_poll()
 			s_disc_results.append(kv.second);
 		}
 	}
-	return s_disc_results.c_str();
+	if(directoryRows.empty())return s_disc_results.c_str();
+    mergedRows=directoryRows+"\n"+s_disc_results.c_str();
+    return mergedRows.c_str();
 }
 } // namespace netcoop

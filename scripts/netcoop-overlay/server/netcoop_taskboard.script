@@ -211,7 +211,17 @@ local function expired(job, expected)
 end
 
 function jobs_view(char)
-	local out = {}
+    local out = {}
+    if netcoop_store_keys and netcoop_ranks and netcoop_ranks.bounty_of then
+        for key in (netcoop_store_keys("bounties") or ""):gmatch("%S+") do
+            local b=netcoop_ranks.bounty_of(key)
+            if b and b["until"]>os.time() and key~=char and #out<math.floor(JOBS_SHOWN/2) then
+                out[#out+1]={id="wanted_"..key,bounty=true,title="Розыск. "..clean(b.name,40),
+                  text=string.format("Ликвидировать ренегата %s. Награду получит тот, кто выполнит заказ. Осталось %d ч.",clean(b.name,40),math.ceil((b["until"]-os.time())/3600)),
+                  reward=b.reward,by_name=b.dealer or "Торговец",level=b.location or "l01_escape",at=b["until"]-604800}
+            end
+        end
+    end
 	for _, id in ipairs(index_ids()) do
 		local text = netcoop_store_read("jobs", id) or ""
 		local j = de(text)

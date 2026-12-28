@@ -82,7 +82,7 @@ end
 local function update_looted(obj, loot)
 	local id = obj:id()
 	local left = #sorted_sections(loot) > 0
-	se_save_var(id, obj:name(), "looted", not left)
+	se_save_var(id, obj:name(), "looted", (not left) and "true" or nil)
 	if xr_corpse_detection and xr_corpse_detection.set_valuable_loot then xr_corpse_detection.set_valuable_loot(id, left) end
 	return left
 end

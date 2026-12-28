@@ -1243,7 +1243,7 @@ static void client_cluster_transfer(LPCSTR data)
 	Console->Execute(command);
 }
 
-LPCSTR script_admin_change_level(u16 actor_id, LPCSTR target_level)
+static LPCSTR lz_depart(u16 actor_id, LPCSTR target_level, LPCSTR sleeper)
 {
 	if (!enabled() || pure_client() || !g_pGameLevel || !Level().Server || !target_level || !target_level[0])
 		return "unavailable";
@@ -1257,7 +1257,7 @@ LPCSTR script_admin_change_level(u16 actor_id, LPCSTR target_level)
 	};
 	FindAdminActor find{actor_id};
 	xrClientData* CL = static_cast<xrClientData*>(server->FindClient(find));
-	if (!CL || CL->netcoop_role != role_admin || !CL->owner || !CL->netcoop_login.size() || server_client_leaving(CL))
+	if (!CL || (sleeper ? (!CL->netcoop_login.size() || xr_strcmp(sleeper,CL->netcoop_login.c_str()) || lz_status(actor_id)!=2) : CL->netcoop_role != role_admin) || !CL->owner || !CL->netcoop_login.size() || server_client_leaving(CL))
 		return "admin actor unavailable";
 	CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(actor_id));
 	if (!actor || !actor->g_Alive())
@@ -1352,4 +1352,8 @@ LPCSTR script_admin_change_level(u16 actor_id, LPCSTR target_level)
 	script_send_to_actor(actor_id, "netcoop_transfer", data);
 	Msg("[Lost Zone][admin-tp] %s -> %s (%s:%u)", CL->netcoop_login.c_str(), target_level, host.c_str(), port);
 	return "ok";
+}
+
+LPCSTR script_admin_change_level(u16 actor_id,LPCSTR target_level){
+    return lz_depart(actor_id,target_level,nullptr);
 }

@@ -331,6 +331,109 @@ static bool master_window_allowed(const xr_string& line)
 	return false;
 }
 
+static bool lz_move_player(u16 actor_id,const Fvector& position,LPCSTR host_target);
+// Replicate a short-lived status alongside the script message; hot paths never enter the Lua VM.
+static volatile LONG64 lz_states[65537]={};
+static void lz_cache(u32 id,LPCSTR data){
+    const int value=(!xr_strcmp(data,"1")?1:(!xr_strcmp(data,"2")?2:0));
+    InterlockedExchange64(&lz_states[id],value?((LONG64(GetTickCount64()+12000)<<2)|value):0);
+}
+int lz_status(u16 id){
+    if(!enabled())return 0;
+    const auto value=InterlockedCompareExchange64(&lz_states[pure_client()?65536:id],0,0);
+    return value && (value>>2)>LONG64(GetTickCount64())?int(value&3):0;
+}
+bool lz_controller(u16 id,u16 from){
+    if(!enabled() || pure_client())return false;
+    string32 a,b;xr_sprintf(a,"%u",u32(id));xr_sprintf(b,"%u",u32(from));
+    return console_lua("netcoop_radar_psy.controller",a,b)=="yes";
+}
+static void lz_visual_tick(LPCSTR folder,const xr_vector<SConsolePlayer>& players)
+{
+    if (!ai().get_alife() || !ai().get_level_graph()) return;
+    for(auto& row:players)if(row.online){
+        string32 key;xr_sprintf(key,"%u",u32(row.id));
+        auto target=console_lua("netcoop_radar_psy.arrival",key);
+        if(target.empty())continue;
+        if(target[0]=='@'){
+            const auto dest=target.substr(1);
+            if(dest=="l11_pripyat" || dest=="l10_red_forest" || dest=="l10_radar" || dest=="l10_limansk")
+                lz_depart(row.id,dest.c_str(),row.login);
+            continue;
+        }
+        Fvector pos;
+        if(sscanf(target.c_str(),"%f %f %f",&pos.x,&pos.y,&pos.z)!=3 || !_valid(pos) || !Level().ObjectSpace.GetBoundingVolume().contains(pos))continue;
+        auto& graph=ai().level_graph();auto node=graph.vertex_id(pos);
+        if(graph.valid_vertex_id(node)&&pos.distance_to(graph.vertex_position(node))<3.f &&
+            lz_move_player(row.id,graph.vertex_position(node),row.login))
+            console_lua("netcoop_radar_psy.arrived",key);
+    }
+    string_path file;
+    const unsigned pid=GetCurrentProcessId();
+    shared_str mapName=Level().name(); LPCSTR map=mapName.c_str();
+    if (!map || !*map) return;
+    xr_sprintf(file,"%svisual_%u.request",folder,cluster_port());
+    string_path work;
+    xr_sprintf(work,"%s.%u.work",file,pid);
+    if(MoveFileExA(file,work,MOVEFILE_REPLACE_EXISTING)){
+        unsigned expected=0,stamp=0,target=0;
+        float x=0,z=0;
+        string128 verb={},location={},login={};
+        FILE* f=fopen(work,"rb");
+        const int fields=f?fscanf(f,"%u %u %127s %127s %u %f %f %127s",&expected,&stamp,location,verb,&target,&x,&z,login):0;
+        if(f)fclose(f);
+        DeleteFileA(work);
+        bool ok=false;
+        if(fields>=4 && expected==pid && !xr_strcmp(location,map) && GetTickCount()-stamp<12000){
+            if(!xr_strcmp(verb,"psi"))ok=console_lua("lz_visual.storm",map)=="ok";
+            if(fields==8 && !xr_strcmp(verb,"move") && _valid(x)&&_valid(z)){
+                for(auto& row:players)if(row.online&&row.id==target&&!xr_strcmp(row.login,login)){
+                    auto* actor=smart_cast<CActor*>(Level().Objects.net_Find(row.id));
+                    if(!actor)break;
+                    Fvector pos;pos.set(x,actor->Position().y,z);
+                    const auto& bounds=Level().ObjectSpace.GetBoundingVolume();
+                    if(!bounds.contains(pos))break;
+                    Fvector high=pos,down;high.y=bounds.max.y-.01f;down.set(0,-1,0);
+                    collide::rq_result ray;
+                    if(!Level().ObjectSpace.RayPick(high,down,bounds.max.y-bounds.min.y,collide::rqtStatic,ray,actor))break;
+                    pos.y=high.y-ray.range;
+                    auto& graph=ai().level_graph();
+                    auto node=graph.vertex_id(pos);
+                    if(!graph.valid_vertex_id(node))break;
+                    const Fvector finalPos=graph.vertex_position(node);
+                    if(pos.distance_to(finalPos)>3.f)break;
+                    ok=lz_move_player(row.id,finalPos,login);
+                    break;
+                }
+            }
+        }
+        Msg("[master] map=%s action=%s target=%u x=%.1f z=%.1f ok=%d",map,verb,target,x,z,int(ok));
+        xr_sprintf(file,"%svisual_%u.ack",folder,cluster_port());
+        string128 ack;xr_sprintf(ack,"%u %u %d",pid,stamp,int(ok));cluster_write_line(file,ack,false);
+    }
+    xr_sprintf(file,"%svisual_%u.watch",folder,cluster_port());
+    WIN32_FILE_ATTRIBUTE_DATA att;
+    if(!GetFileAttributesExA(file,GetFileExInfoStandard,&att))return;
+    FILETIME now;GetSystemTimeAsFileTime(&now);
+    ULARGE_INTEGER n,w;
+    n.LowPart=now.dwLowDateTime;n.HighPart=now.dwHighDateTime;
+    w.LowPart=att.ftLastWriteTime.dwLowDateTime;w.HighPart=att.ftLastWriteTime.dwHighDateTime;
+    if(n.QuadPart-w.QuadPart>150000000ULL)return;
+    string1024 row;
+    xr_sprintf(row,"%s|%u|%u\n",map,pid,GetTickCount());
+    xr_string data=row;
+    for(auto& p:players)if(p.online){
+        auto* actor=smart_cast<CActor*>(Level().Objects.net_Find(p.id));
+        if(!actor)continue;
+        Fvector pos=actor->Position();
+        xr_sprintf(row,"0|%u|%s|%s|%.3f|%.3f|%.3f|%s\n",u32(p.id),p.name,p.faction,pos.x,pos.y,pos.z,p.login);
+        data+=row;
+    }
+    data+=console_lua("lz_visual.snapshot");
+    xr_sprintf(file,"%svisual_%u.state",folder,cluster_port());
+    cluster_write_line(file,data.c_str(),false);
+}
+
 static void master_window_update(xrServer* server, u32 now)
 {
 	if (!server || pure_client() || !g_pGameLevel) return;
@@ -353,6 +456,7 @@ static void master_window_update(xrServer* server, u32 now)
 		}
 		xr_sprintf(file, "%splayers_%u.txt", dir, cluster_port());
 		cluster_write_line(file, text.c_str(), false);
+        lz_visual_tick(dir,players);
 	}
 	if (now - s_master_window_commands < 1000) return;
 	s_master_window_commands = now;
@@ -382,3 +486,5 @@ static void master_window_update(xrServer* server, u32 now)
 	}
 	DeleteFileA(work);
 }
+
+

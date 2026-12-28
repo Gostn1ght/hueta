@@ -9,6 +9,15 @@
     </auto_static>
     <auto_static x="41" y="693" width="188" height="1" stretch="1"><texture>ui\lz_cordon_rule</texture></auto_static>
   </background>
+  <pause_background x="0" y="0" width="1024" height="768">
+    <auto_static x="0" y="0" width="1024" height="768" stretch="1">
+      <texture>ui\lz_cordon_veil</texture>
+    </auto_static>
+    <auto_static x="49" y="126" width="209" height="106" stretch="1">
+      <texture>ui\lz_cordon_logo</texture>
+    </auto_static>
+    <auto_static x="41" y="693" width="188" height="1" stretch="1"><texture>ui\lz_cordon_rule</texture></auto_static>
+  </pause_background>
   <static_version x="41" y="702" width="205" height="34">
     <text align="l" font="letterica16" r="0" g="0" b="0" complex_mode="0" />
   </static_version>

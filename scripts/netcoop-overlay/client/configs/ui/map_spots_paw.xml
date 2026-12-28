@@ -106,38 +106,38 @@
     </paw_stash_gold_spot>
 
 <lz_pin_way><level_map spot="lz_pin_way_map"/><mini_map spot="lz_pin_way_mini"/></lz_pin_way>
-<lz_pin_way_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_way</texture></lz_pin_way_map>
-<lz_pin_way_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_way</texture></lz_pin_way_mini>
+<lz_pin_way_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_stalker32</texture></lz_pin_way_map>
+<lz_pin_way_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_stalker32</texture></lz_pin_way_mini>
 <lz_pin_danger><level_map spot="lz_pin_danger_map"/><mini_map spot="lz_pin_danger_mini"/></lz_pin_danger>
-<lz_pin_danger_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_danger</texture></lz_pin_danger_map>
-<lz_pin_danger_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_danger</texture></lz_pin_danger_mini>
+<lz_pin_danger_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_bwhr_warn64</texture></lz_pin_danger_map>
+<lz_pin_danger_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_bwhr_warn64</texture></lz_pin_danger_mini>
 <lz_pin_cache><level_map spot="lz_pin_cache_map"/><mini_map spot="lz_pin_cache_mini"/></lz_pin_cache>
-<lz_pin_cache_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_cache</texture></lz_pin_cache_map>
-<lz_pin_cache_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_cache</texture></lz_pin_cache_mini>
+<lz_pin_cache_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_bwhr_loot64</texture></lz_pin_cache_map>
+<lz_pin_cache_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_bwhr_loot64</texture></lz_pin_cache_mini>
 <lz_pin_camp><level_map spot="lz_pin_camp_map"/><mini_map spot="lz_pin_camp_mini"/></lz_pin_camp>
-<lz_pin_camp_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_camp</texture></lz_pin_camp_map>
-<lz_pin_camp_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_camp</texture></lz_pin_camp_mini>
+<lz_pin_camp_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_yelpush32</texture></lz_pin_camp_map>
+<lz_pin_camp_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_yelpush32</texture></lz_pin_camp_mini>
 <lz_pin_med><level_map spot="lz_pin_med_map"/><mini_map spot="lz_pin_med_mini"/></lz_pin_med>
-<lz_pin_med_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_med</texture></lz_pin_med_map>
-<lz_pin_med_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_med</texture></lz_pin_med_mini>
+<lz_pin_med_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_impobj_medic</texture></lz_pin_med_map>
+<lz_pin_med_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_impobj_medic</texture></lz_pin_med_mini>
 <lz_pin_water><level_map spot="lz_pin_water_map"/><mini_map spot="lz_pin_water_mini"/></lz_pin_water>
-<lz_pin_water_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_water</texture></lz_pin_water_map>
-<lz_pin_water_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_water</texture></lz_pin_water_mini>
+<lz_pin_water_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_whtsimple32</texture></lz_pin_water_map>
+<lz_pin_water_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_whtsimple32</texture></lz_pin_water_mini>
 <lz_pin_rad><level_map spot="lz_pin_rad_map"/><mini_map spot="lz_pin_rad_mini"/></lz_pin_rad>
-<lz_pin_rad_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_rad</texture></lz_pin_rad_map>
-<lz_pin_rad_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_rad</texture></lz_pin_rad_mini>
+<lz_pin_rad_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_bwhr_rad64</texture></lz_pin_rad_map>
+<lz_pin_rad_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_bwhr_rad64</texture></lz_pin_rad_mini>
 <lz_pin_artifact><level_map spot="lz_pin_artifact_map"/><mini_map spot="lz_pin_artifact_mini"/></lz_pin_artifact>
-<lz_pin_artifact_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_artifact</texture></lz_pin_artifact_map>
-<lz_pin_artifact_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_artifact</texture></lz_pin_artifact_mini>
+<lz_pin_artifact_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_redmodern32</texture></lz_pin_artifact_map>
+<lz_pin_artifact_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_redmodern32</texture></lz_pin_artifact_mini>
 <lz_pin_trade><level_map spot="lz_pin_trade_map"/><mini_map spot="lz_pin_trade_mini"/></lz_pin_trade>
-<lz_pin_trade_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_trade</texture></lz_pin_trade_map>
-<lz_pin_trade_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_trade</texture></lz_pin_trade_mini>
+<lz_pin_trade_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_impobj_trade</texture></lz_pin_trade_map>
+<lz_pin_trade_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_impobj_trade</texture></lz_pin_trade_mini>
 <lz_pin_repair><level_map spot="lz_pin_repair_map"/><mini_map spot="lz_pin_repair_mini"/></lz_pin_repair>
-<lz_pin_repair_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_repair</texture></lz_pin_repair_map>
-<lz_pin_repair_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_repair</texture></lz_pin_repair_mini>
+<lz_pin_repair_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_impobj_mechanic</texture></lz_pin_repair_map>
+<lz_pin_repair_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_impobj_mechanic</texture></lz_pin_repair_mini>
 <lz_pin_meet><level_map spot="lz_pin_meet_map"/><mini_map spot="lz_pin_meet_mini"/></lz_pin_meet>
-<lz_pin_meet_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_meet</texture></lz_pin_meet_map>
-<lz_pin_meet_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_meet</texture></lz_pin_meet_mini>
+<lz_pin_meet_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_bwhr_signal64</texture></lz_pin_meet_map>
+<lz_pin_meet_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_bwhr_signal64</texture></lz_pin_meet_mini>
 <lz_pin_exit><level_map spot="lz_pin_exit_map"/><mini_map spot="lz_pin_exit_mini"/></lz_pin_exit>
-<lz_pin_exit_map width="18" height="24" alignment="c" stretch="1"><texture>ui\lz_pin_exit</texture></lz_pin_exit_map>
-<lz_pin_exit_mini width="12" height="16" alignment="c" stretch="1"><texture>ui\lz_pin_exit</texture></lz_pin_exit_mini>
+<lz_pin_exit_map width="18" height="24" alignment="c" stretch="1"><texture>ui_icons_paw_pin_redround32</texture></lz_pin_exit_map>
+<lz_pin_exit_mini width="12" height="16" alignment="c" stretch="1"><texture>ui_icons_paw_pin_redround32</texture></lz_pin_exit_mini>

@@ -1552,9 +1552,12 @@ local function build_npc_inventory(npc)
 		if not good then error(result) end
 	end)
 	if not context then math.randomseed(os.time() + id) end
-	se_save_var(id, name, "netcoop_inventory", true)
+	local after = count_items(npc)
+	if ok and after > before then
+		se_save_var(id, name, "netcoop_inventory", true)
+	end
 	printf("[Lost Zone][loot] npc %s inventory %s: %s -> %s items", name, ok and "made" or ("failed: " .. tostring(err)), before,
-		count_items(npc))
+		after)
 end
 
 -- Its items spawn after it: look a moment later, then condition what it has
@@ -1655,16 +1658,38 @@ local function cap_corpse_ammo(npc, roll)
 	return kept, removed
 end
 
+local FALLBACK_CORPSE_ITEMS = { "bandage", "medkit", "bread", "kolbasa", "conserva", "water_drink", "vodka" }
+
+local function ensure_min_corpse_loot(victim)
+	if not (victim and alife_create_item and ini_sys) or no_loot_spawn(victim) then return end
+	if count_items(victim) > 1 then return end
+	local comm = character_community and character_community(victim) or "stalker"
+	if comm == "army_npc" then comm = "army" end
+	local patch = comm .. "_patch"
+	if ini_sys:section_exist(patch) then
+		pcall(alife_create_item, patch, victim)
+	end
+	local roll = seeded_random(world_loot_seed() + victim:id() * 29)
+	local pick1 = FALLBACK_CORPSE_ITEMS[roll(1, #FALLBACK_CORPSE_ITEMS)]
+	if pick1 and ini_sys:section_exist(pick1) then
+		pcall(alife_create_item, pick1, victim)
+	end
+	local pick2 = FALLBACK_CORPSE_ITEMS[roll(1, #FALLBACK_CORPSE_ITEMS)]
+	if pick2 and pick2 ~= pick1 and ini_sys:section_exist(pick2) then
+		pcall(alife_create_item, pick2, victim)
+	end
+end
+
 local function on_npc_death_loot(victim)
 	if not (victim and IsStalker(victim) and death_manager and death_manager.create_release_item) then return end
 	pending_inventory[victim:id()] = nil
 	if se_load_var(victim:id(), victim:name(), "death_dropped") then return end
 	local before = count_items(victim)
 	local dm = death_manager
-	-- An NPC that lived with its inventory: GAMMA's death routine still
-	-- dresses the corpse (outfit, story items, releases animation props) but
-	-- generates nothing new.
-	local lived = se_load_var(victim:id(), victim:name(), "netcoop_inventory")
+	-- An NPC that lived with a real inventory: GAMMA's death routine still
+	-- dresses the corpse (outfit, story items, releases animation props).
+	-- If the corpse is empty (<= 1 item), allow full loot generation.
+	local lived = se_load_var(victim:id(), victim:name(), "netcoop_inventory") and (before > 1)
 	local saved = {}
 	if lived then
 		for _, name in ipairs(LOOT_GENERATORS) do saved[name] = dm[name]; dm[name] = function() end end
@@ -1673,6 +1698,7 @@ local function on_npc_death_loot(victim)
 	local ok, err = with_player_bound(dm.create_release_item, victim)
 	math.randomseed(os.time() + victim:id())
 	for name, fn in pairs(saved) do dm[name] = fn end
+	ensure_min_corpse_loot(victim)
 	local kept, removed = cap_corpse_ammo(victim, seeded_random(world_loot_seed() + victim:id() * 17))
 	printf("[Lost Zone][loot] npc %s died: %s loot %s, %s -> %s items, ammo %s left (%s removed)", victim:name(),
 		lived and "lived" or "generated", ok and "ok" or ("failed: " .. tostring(err)), before, count_items(victim), kept, removed)
@@ -1681,6 +1707,32 @@ end
 local function install_npc_loot()
 	if not (death_manager and RegisterScriptCallback) or death_manager.__netcoop_loot then return end
 	death_manager.__netcoop_loot = true
+	-- Preserve pre-spawned ammo & grenades on NPCs whose inventory was built on
+	-- spawn; cap_corpse_ammo trims ammo stacks cleanly on death.
+	local orig_keep_item = death_manager.keep_item
+	if orig_keep_item then
+		death_manager.keep_item = function(npc, item)
+			if npc and item and se_load_var(npc:id(), npc:name(), "netcoop_inventory") then
+				if (IsAmmo and IsAmmo(item)) or (IsGrenade and IsGrenade(item)) then
+					return
+				end
+			end
+			return orig_keep_item(npc, item)
+		end
+	end
+	-- Dedicated server anchor Actor has rank 0, which causes progressive outfit
+	-- drop validation to reject mid/high-tier outfits. Run with a bound player.
+	local orig_validate_drop = death_manager.validate_drop
+	if orig_validate_drop then
+		death_manager.validate_drop = function(se_obj, ...)
+			local args = { ... }
+			local ok_v, res = with_player_bound(function()
+				return orig_validate_drop(se_obj, unpack(args))
+			end)
+			if ok_v then return res end
+			return orig_validate_drop(se_obj, unpack(args))
+		end
+	end
 	-- A conditioned NPC's weapon keeps its real (worn) condition at death.
 	local drop_condition = death_manager.set_weapon_drop_condition
 	if drop_condition then

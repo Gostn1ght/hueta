@@ -1,0 +1,55 @@
+local window
+class "lz_contract_dialog" (CUIScriptWnd)
+function lz_contract_dialog:__init() super()
+ self:SetAutoDelete(false)
+ self:SetWndRect(Frect():set(0,0,1024,768))
+ local xml=CScriptXmlInit()
+ xml:ParseFile("ui_lz_enlist.xml")
+ self.paper=xml:InitStatic("paper",self)
+ self.nick=xml:InitStatic("nick",self)
+ self.signature=xml:InitStatic("signature",self)
+ self.submit=xml:Init3tButton("sign",self)
+ self.back=xml:Init3tButton("cancel",self)
+ self:Register(self.submit,"sign")
+ self:Register(self.back,"cancel")
+ self:AddCallback("sign",ui_events.BUTTON_CLICKED,function()
+    if not self.started then self.started=time_global();self.submit:Enable(false);self.signature:Show(true) end
+ end,self)
+ self:AddCallback("cancel",ui_events.BUTTON_CLICKED,function() self:cancel() end,self)
+end
+function lz_contract_dialog:cancel()
+ self.started=nil
+ self.done=nil
+ self:HideDialog()
+end
+function lz_contract_dialog:OnKeyboard(k,a)
+ if k==DIK_keys.DIK_ESCAPE and a==ui_events.WINDOW_KEY_PRESSED then self:cancel();return true end
+ return CUIScriptWnd.OnKeyboard(self,k,a)
+end
+function lz_contract_dialog:Update()
+ CUIScriptWnd.Update(self)
+ if not self.started then return end
+ local t=math.min(1,(time_global()-self.started)/1350)
+ self.signature:SetWndSize(vector2():set(208*t,65))
+ self.signature:SetTextureRect(Frect():set(0,0,512*t,128))
+ if t>=1 then
+    local fn=self.done
+    self:cancel()
+    if fn then fn() end
+ end
+end
+function open(menu,name,faction,fn)
+ if not window then window=lz_contract_dialog() end
+ if window:IsShown() then return end
+ local id=({army=0,ecolog=1,killer=2})[faction]
+ if not id then return end
+ window.submit:TextControl():SetText("Подписать")
+ window.back:TextControl():SetText("Отказаться")
+ window.paper:InitTexture("ui\\lz_doc"..id)
+ window.nick:TextControl():SetText(name)
+ window.signature:InitTexture("ui\\lz_sign"..math.random(0,5))
+ window.signature:Show(false)
+ window.done=fn
+ window.submit:Enable(true)
+ window:ShowDialog(true)
+end

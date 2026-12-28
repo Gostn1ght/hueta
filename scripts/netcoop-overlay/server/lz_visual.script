@@ -1,0 +1,60 @@
+-- Only called by the local dedicated server's host bridge.
+local function safe(value)
+ return tostring(value or ""):gsub("[|\r\n]"," "):sub(1,80)
+end
+function snapshot()
+ local out,seen={},{}
+ local map=level.name()
+ local function add(kind,id,name,fac,pos)
+    if pos and #out<4096 then
+      out[#out+1]=string.format("%d|%s|%s|%s|%.3f|%.3f|%.3f",kind,safe(id),safe(name),safe(fac),pos.x,pos.y,pos.z)
+    end
+ end
+ local function local_se(se)
+    return se and se.m_game_vertex_id and alife():level_name(game_graph():vertex(se.m_game_vertex_id):level_id())==map
+ end
+ for _,id in pairs(db.OnlineStalkers or {}) do
+    pcall(function()
+      local npc=level.object_by_id(id)
+      if npc and npc:alive() and not IsActor(npc) then add(2,id,npc:character_name(),npc:character_community(),npc:position()) end
+    end)
+ end
+ for id in pairs(SIMBOARD and SIMBOARD.squads or {}) do
+    pcall(function()
+      local squad=alife_object(id)
+      if local_se(squad) then add(1,id,squad:section_name(),squad.player_id,squad.position) end
+    end)
+ end
+ for box_id in pairs(treasure_manager and treasure_manager.caches or {}) do
+    pcall(function()
+        local box=alife_object(box_id)
+        if box and local_se(box) then
+            local name=box:name()
+            add(3,box_id,name,"",box.position)
+            seen[name]=true
+        end
+    end)
+ end
+ for id in (netcoop_players() or ""):gmatch("%d+") do
+    pcall(function()
+      local key=netcoop_actor_character(tonumber(id))
+      for name,info in pairs(netcoop_factions.store_get("pda_stash",key)) do
+        if not seen[name] and info.l==map then
+          local obj=alife():object(name)
+          if obj then add(3,name,info.h or name,"",obj.position);seen[name]=true end
+        end
+      end
+    end)
+ end
+ for id,smart in pairs(SIMBOARD and SIMBOARD.smarts_by_names or {}) do
+    pcall(function()
+     if local_se(smart) then add(4,id,id,"",smart.position) end
+    end)
+ end
+ return table.concat(out,"\n")
+end
+function storm(map)
+ if level.name()~=map or netcoop_psi_storm.current_elapsed()>=0 or netcoop_emission.current_elapsed()>=0 or not netcoop_emission.is_valid_level() then return "busy" end
+ netcoop_psi_storm.start(0)
+ return netcoop_psi_storm.current_elapsed()>=0 and "ok" or "unavailable"
+end

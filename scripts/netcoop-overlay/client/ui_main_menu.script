@@ -44,7 +44,7 @@ function main_menu:InitControls()
     local xml						= CScriptXmlInit()
     xml:ParseFile					("ui_netcoop_main.xml")
 
-    xml:InitStatic					("background", self)
+    xml:InitStatic					(level.present() and "pause_background" or "background", self)
     self.menu_buttons = {}
     self.v8_names={}
     self.field_words={}

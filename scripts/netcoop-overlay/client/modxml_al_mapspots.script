@@ -296,19 +296,19 @@ function on_xml_read()
 			local res = xml_obj:query("warfare_selected_target_spot > texture")
 			if res[1] then
 				local el = res[1]
-				xml_obj:setText(el, [[ui\lz_glyph_main]])
+				xml_obj:setText(el, "ui_AlphaLion_PrimaryMission")
 			end
 
 			local res = xml_obj:query("storyline_task_spot > texture")
 			if res[1] then
 				local el = res[1]
-				xml_obj:setText(el, [[ui\lz_glyph_main]])
+				xml_obj:setText(el, "ui_AlphaLion_PrimaryMission")
 			end
 
 			local res = xml_obj:query("storyline_task_spot_mini > texture")
 			if res[1] then
 				local el = res[1]
-				xml_obj:setText(el, [[ui\lz_glyph_main]])
+				xml_obj:setText(el, "ui_AlphaLion_PrimaryMission")
 			end
 
 ----------------------------------------
@@ -317,13 +317,13 @@ function on_xml_read()
 			local res = xml_obj:query("secondary_task_spot > texture")
 			if res[1] then
 				local el = res[1]
-				xml_obj:setText(el, [[ui\lz_glyph_side]])
+				xml_obj:setText(el, "ui_AlphaLion_SecondaryMission")
 			end
 
 			local res = xml_obj:query("secondary_task_spot_mini > texture")
 			if res[1] then
 				local el = res[1]
-				xml_obj:setText(el, [[ui\lz_glyph_side]])
+				xml_obj:setText(el, "ui_AlphaLion_SecondaryMission")
 			end
 
 ----------------------------------------
@@ -485,7 +485,7 @@ function on_xml_read()
 			local res = xml_obj:query("fast_travel_spot > texture")
 			if res[1] then
 				local el = res[1]
-				xml_obj:setText(el, [[ui\lz_glyph_place]])
+				xml_obj:setText(el, "ui_AlphaLion_Location")
 			end
 
 ----------------------------------------
@@ -506,7 +506,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -516,7 +516,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -526,7 +526,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -536,7 +536,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -546,7 +546,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -556,7 +556,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -566,7 +566,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -576,7 +576,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -586,7 +586,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -596,7 +596,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -606,7 +606,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -616,7 +616,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -626,7 +626,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -636,7 +636,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -646,7 +646,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -656,7 +656,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -666,7 +666,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -676,7 +676,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -696,7 +696,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -706,7 +706,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -716,7 +716,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -726,7 +726,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -736,7 +736,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 ----------------------------------------
@@ -746,7 +746,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_squad]])
+				xml_obj:setText(el, "ui_AlphaLion_Squad")
 			end
 
 ----------------------------------------
@@ -756,36 +756,7 @@ function on_xml_read()
 			if res[1] then
 				local el = res[1]
 --				xml_obj:removeElementAttr(el, {"r", "g", "b"})
-				xml_obj:setText(el, [[ui\lz_glyph_leader]])
-			end
-
-			-- PDA only. Keep the HUD minimap and custom PAW pins independent.
-			for tag,icon in pairs({
-				user_defined_spot="pin", treasure_player_spot="personal", treasure_spot_all="stash", treasure_spot="stash",
-				ui_pda2_mechanic_location_spot="tech", ui_pda2_medic_location_spot="medic",
-				ui_pda2_trader_location_spot="trader", ui_pda2_scout_location_spot="guide",
-				ui_pda2_actor_sleep_location_spot="bed", ui_pda2_actor_box_location_spot="crate",
-				campfire_lit_spot="fire", campfire_unlit_spot="fire",
-				primary_object_spot="area", companion_tex="companion", ui_pda2_companion_location_spot="companion",
-				storyline_task_spot="main", secondary_task_spot="side", fast_travel_spot="place",
-				warfare_selected_target_spot="main", storyline_task_on_guider_spot="guide",
-				ui_pda2_quest_npc_location_spot="important", ui_pda2_special_location_spot="special",
-				ui_pda2_barman_location_spot="barman", treasure_searched_spot="valuable", treasure_unique_spot="unique",
-				level_changer_up_spot="transition", level_changer_up_right_spot="transition",
-				level_changer_right_spot="transition", level_changer_right_down_spot="transition",
-				level_changer_down_spot="transition", level_changer_down_left_spot="transition",
-				level_changer_left_spot="transition", level_changer_left_up_spot="transition"
-			}) do
-				local spot=xml_obj:query(tag)[1]
-				local el=xml_obj:query(tag.." > texture")[1]
-				if spot and el then
-					local size=(icon=="main" or icon=="place" or icon=="important") and 18 or 16
-					xml_obj:setElementAttr(spot,{width=size,height=math.floor(size*4/3+.5),stretch=1})
-				end
-				if el then
-					xml_obj:removeElementAttr(el,{"r","g","b"})
-					xml_obj:setText(el,"ui\\lz_glyph_"..icon)
-				end
+				xml_obj:setText(el, "ui_AlphaLion_SquadLeader")
 			end
 
 		end

@@ -1,8 +1,12 @@
-﻿#include "lzm_window.h"
+#include "lzm_window.h"
 #include "lzm_host.h"
 
 #include <windows.h>
+#include "../lz_registry.h"
 #include <windowsx.h>
+#include <objidl.h>
+#include <gdiplus.h>
+#pragma comment(lib,"gdiplus.lib")
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <richedit.h>
@@ -50,10 +54,10 @@ std::string calendar_text(double world_ms)
 namespace
 {
 COLORREF rgb(int r, int g, int b) { return RGB(r, g, b); }
-const COLORREF C_BG = rgb(0, 0, 0), C_SURFACE = rgb(3, 3, 3), C_RAISED = rgb(18, 18, 18), C_HOVER = rgb(30, 30, 30),
-               C_LINE = rgb(42, 42, 42), C_TEXT = rgb(218, 222, 218), C_MUTED = rgb(155, 163, 155), C_DIM = rgb(106, 114, 106),
-               C_ACCENT = rgb(102, 210, 160), C_ACCENT_HOVER = rgb(138, 230, 190), C_GREEN = rgb(76, 195, 138), C_AMBER = rgb(224, 168, 74),
-               C_RED = rgb(229, 83, 75);
+const COLORREF C_BG = rgb(15,15,14), C_SURFACE = rgb(21,21,20), C_RAISED = rgb(36,35,32), C_HOVER = rgb(57,52,44),
+               C_LINE = rgb(67,63,56), C_TEXT = rgb(234,230,218), C_MUTED = rgb(192,180,158), C_DIM = rgb(156,149,137),
+               C_ACCENT = rgb(204,182,147), C_ACCENT_HOVER = rgb(236,210,165), C_GREEN = rgb(152,182,124), C_AMBER = rgb(220,169,88),
+               C_RED = rgb(222,112,91);
 
 const std::map<std::string, std::wstring> MAP_NAMES = {
     { "k00_marsh", L"Болота" }, { "l01_escape", L"Кордон" }, { "l02_garbage", L"Свалка" }, { "l03_agroprom", L"Агропром" },
@@ -75,6 +79,19 @@ const std::map<std::string, std::wstring> PHASES = { { "SCHEDULED", L"запла
 // GAMMA's emission (2220 game s) and psi storm (1030 game s), the director's phase split.
 const char* EMISSION_NOW = "emission 555 777 888 100";
 const char* PSI_NOW = "psi 257.5 360.5 412 100";
+
+// Legacy character names in the local roster can be Windows-1251.
+static std::wstring roster_display(const std::string& value)
+{
+    if (value.empty()) return {};
+    int size = int(value.size());
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), size, nullptr, 0))
+        return widen(value);
+    int count = MultiByteToWideChar(1251, 0, value.data(), size, nullptr, 0);
+    std::wstring result(size_t(count), L'\0');
+    if (count) MultiByteToWideChar(1251, 0, value.data(), size, result.data(), count);
+    return result;
+}
 
 std::wstring map_name(const std::string& id)
 {
@@ -111,7 +128,7 @@ struct View
 };
 
 struct Button { int id; std::wstring text; RECT rc{}; bool accent = false; COLORREF color = 0; };
-enum { B_EMISSION = 1, B_PSI, B_WEATHER, B_SPEED, B_LOGS, B_TOGGLE, B_RUN, B_LOC_ON, B_LOC_OFF, B_NODE_LOG, B_DIAGNOSTICS, B_ROLE_ADMIN, B_ROLE_PLAYER, B_PLAYER_ACTIONS, T_LOCATIONS = 100, T_PLAYERS, T_JOURNAL, T_CONSOLE };
+enum { B_EMISSION = 1, B_PSI, B_WEATHER, B_SPEED, B_LOGS, B_TOGGLE, B_RUN, B_LOC_ON, B_LOC_OFF, B_NODE_LOG, B_DIAGNOSTICS, B_ROLE_ADMIN, B_ROLE_PLAYER, B_PLAYER_ACTIONS, T_LOCATIONS = 100, T_PLAYERS, T_JOURNAL, T_VISUAL };
 enum class PlayerAction { ban = 1, unban, appoint_leader, revoke_leader, kick };
 
 struct State
@@ -123,6 +140,7 @@ struct State
     std::string service_error;
     int64_t started_ns = 0;
     HWND hwnd = nullptr, locations = nullptr, players = nullptr, journal = nullptr, output = nullptr, input = nullptr;
+    bool id_written=false;
     int tab = 2;
     std::vector<Button> buttons, tabs;
     std::string layout_status;
@@ -136,6 +154,10 @@ struct State
     std::atomic<bool> closing{ false }, stop_pending{false};
     bool close_after_stop=false;
     std::thread poller;
+    std::wstring directoryHost=lzreg::host();
+    std::future<int> publishJob;
+    DWORD lastPublish=0;
+    int lastReply=-1;
     std::wstring status_text;
     COLORREF status_color = C_MUTED;
     std::vector<LocationRow> shown_locations;
@@ -577,13 +599,13 @@ void text(HDC dc, const std::wstring& t, RECT rc, HFONT font, COLORREF color, UI
 
 void card(State& s, HDC dc, RECT rc, const wchar_t* title, const std::wstring& value, const std::wstring& detail, COLORREF value_color = C_TEXT)
 {
-    fill(dc, rc, C_LINE);
-    RECT inner{ rc.left + 1, rc.top + 1, rc.right - 1, rc.bottom - 1 };
-    fill(dc, inner, C_SURFACE);
-    int pad = px(s, 10);
-    text(dc, title, { rc.left + pad, rc.top + px(s, 2), rc.right - pad, rc.top + px(s, 20) }, s.f_small, C_MUTED);
-    text(dc, value, { rc.left + pad, rc.top + px(s, 20), rc.right - pad, rc.top + px(s, 40) }, s.f_mono, value_color);
-    text(dc, detail, { rc.left + pad, rc.top + px(s, 40), rc.right - pad, rc.bottom - px(s, 2) }, s.f_small, C_MUTED);
+    fill(dc,rc,C_SURFACE);
+    fill(dc,{rc.left,rc.top+px(s,12),rc.left+1,rc.bottom-px(s,12)},C_LINE);
+    int pad=px(s,15);
+    auto line=[&](int a,int b){return RECT{rc.left+pad,rc.top+px(s,a),rc.right-pad,rc.top+px(s,b)};};
+    text(dc,title,line(5,24),s.f_small,C_ACCENT);
+    text(dc,value,line(23,49),s.f_value,value_color);
+    text(dc,detail,line(48,68),s.f_small,C_DIM);
 }
 
 std::pair<std::wstring, std::wstring> weather_text(const json& state)
@@ -614,7 +636,7 @@ void layout(State& s)
     RECT rc;
     GetClientRect(s.hwnd, &rc);
     int m = px(s, 24);
-    int y = px(s, 136);
+    int y = px(s, 135);
     s.buttons.clear();
     auto add = [&](int id, const std::wstring& t, int& x, bool right = false, bool accent = false, COLORREF color = C_TEXT) {
         HDC dc = GetDC(s.hwnd);
@@ -622,7 +644,7 @@ void layout(State& s)
         SIZE size;
         GetTextExtentPoint32W(dc, t.c_str(), int(t.size()), &size);
         ReleaseDC(s.hwnd, dc);
-        int w = size.cx + px(s, 32), h = px(s, 36);
+        int w = size.cx + px(s, 24), h = px(s, 34);
         Button b{ id, t };
         if (right) { b.rc = { x - w, y, x, y + h }; x -= w + px(s, 8); }
         else { b.rc = { x, y, x + w, y + h }; x += w + px(s, 8); }
@@ -633,14 +655,18 @@ void layout(State& s)
     int x = m;
     add(B_EMISSION, L"Выброс сейчас", x);
     add(B_PSI, L"Пси-шторм сейчас", x);
-    add(B_WEATHER, L"Сменить погоду  ▾", x);
-    add(B_SPEED, L"Скорость времени  ▾", x);
-    y+=px(s,44);
+    add(B_WEATHER, L"Погода  ▾", x);
+    add(B_SPEED, L"Время  ▾", x);
+    
     int r = rc.right - m;
     bool running = s.service && s.service->running();
     add(B_TOGGLE, running ? L"Остановить мастер" : L"Запустить мастер", r, true, false, running ? C_RED : C_GREEN);
     add(B_LOGS, L"Журналы", r, true);
-    y += px(s, 36 + 14);
+    if (r < x) {
+        for(auto& b:s.buttons)if(b.id==B_LOGS||b.id==B_TOGGLE) OffsetRect(&b.rc,0,px(s,40));
+        y+=px(s,40);
+    }
+    y += px(s, 48);
     s.tabs.clear();
     x = m;
     View view;
@@ -652,17 +678,12 @@ void layout(State& s)
     for (auto& l : view.locations) online += l.online;
     s.layout_status=std::to_string(running)+"|"+std::to_string(online)+"|"+std::to_string(view.locations.size())+"|"+std::to_string(view.players.size());
     std::vector<std::wstring> names = { L"Локации · " + std::to_wstring(online) + L"/" + std::to_wstring(view.locations.size()),
-                                        L"Игроки · " + std::to_wstring(view.players.size()), L"Общая консоль" };
-    for (int i = 0; i < 3; ++i)
+                                        L"Игроки · " + std::to_wstring(view.players.size()), L"Общая консоль", L"Визуал" };
+    for (int i = 0; i < int(names.size()); ++i)
     {
-        HDC dc = GetDC(s.hwnd);
-        SelectObject(dc, s.f_bold);
-        SIZE size;
-        GetTextExtentPoint32W(dc, names[size_t(i)].c_str(), int(names[size_t(i)].size()), &size);
-        ReleaseDC(s.hwnd, dc);
         Button t{ T_LOCATIONS + i, names[size_t(i)] };
-        t.rc = { x, y, x + size.cx + px(s, 36), y + px(s, 36) };
-        x = t.rc.right;
+        int span=rc.right-2*m;
+        t.rc={m+span*i/4,y,m+span*(i+1)/4,y+px(s,36)};
         s.tabs.push_back(t);
     }
     y += px(s, 36);
@@ -726,6 +747,15 @@ void layout(State& s)
     }
 }
 
+static std::wstring team_title(const std::string& id){
+    static const std::pair<const char*,const wchar_t*> names[]={
+        {"stalker",L"Одиночки"},{"army",L"Военные"},{"military",L"Военные"},{"ecolog",L"Учёные"},
+        {"killer",L"Наёмники"},{"monolith",L"Монолит"},{"zombied",L"Зомбированные"},{"bandit",L"Бандиты"},
+        {"dolg",L"Долг"},{"freedom",L"Свобода"},{"csky",L"Чистое небо"},{"renegade",L"Ренегаты"}};
+    for(auto& n:names)if(id==n.first)return n.second;
+    return widen(id);
+}
+#include "lzm_visual.inc"
 void paint(State& s, HDC target)
 {
     RECT rc;
@@ -735,8 +765,8 @@ void paint(State& s, HDC target)
     HGDIOBJ old = SelectObject(dc, bitmap);
     fill(dc, rc, C_BG);
     int m = px(s, 24);
-    text(dc, L"LOST ZONE / MASTER", { m, px(s, 6), rc.right / 2, px(s, 34) }, s.f_mono, C_ACCENT);
-    text(dc, L"Единая консоль мира и серверов локаций", { m, px(s, 34), rc.right / 2 + px(s, 200), px(s, 56) }, s.f_small, C_MUTED);
+    text(dc,L"LOST ZONE", {m,0,m+px(s,142),px(s,52)},s.f_title,C_TEXT);
+    text(dc,L"/   МАСТЕР МИРА",{m+px(s,146),0,m+px(s,292),px(s,52)},s.f_bold,C_ACCENT);
     View view;
     bool have = false;
     {
@@ -758,12 +788,10 @@ void paint(State& s, HDC target)
     }
     else if (!s.service_error.empty())
         detail = widen(s.service_error);
-    text(dc, state, { rc.right / 2, px(s, 6), rc.right - m, px(s, 34) }, s.f_mono, color, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    text(dc, detail, { rc.left + m, px(s, 34), rc.right - m, px(s, 56) }, s.f_small, C_MUTED, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    // cards
-    int top = px(s, 64), height = px(s, 60), gap = px(s, 10);
-    int width = (rc.right - 2 * m - 4 * gap) / 5;
-    auto at = [&](int i) { return RECT{ m + i * (width + gap), top, m + i * (width + gap) + width, top + height }; };
+    text(dc,state,{m+px(s,290),0,m+px(s,435),px(s,52)},s.f_ui,color);
+    text(dc,detail,{m+px(s,435),0,rc.right-m,px(s,52)},s.f_small,C_MUTED,DT_RIGHT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+    int top=px(s,52),height=px(s,74),span=rc.right-2*m;
+    auto at=[&](int i){return RECT{m+i*span/5,top,m+(i+1)*span/5,top+height};};
     if (have)
     {
         card(s, dc, at(0), L"КАЛЕНДАРЬ ЗОНЫ", widen(calendar_text(view.world_ms)), L"скорость времени ×" + widen(python_float(view.scale)));
@@ -793,9 +821,15 @@ void paint(State& s, HDC target)
     {
         const Button& t = s.tabs[i];
         bool selected = int(i) == s.tab, hot = s.hover == t.id;
-        fill(dc, t.rc, selected ? C_RAISED : hot ? C_SURFACE : C_BG);
-        text(dc, t.text, t.rc, s.f_bold, selected ? C_ACCENT : hot ? C_TEXT : C_MUTED, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        if (selected) fill(dc, { t.rc.left, t.rc.bottom - px(s, 2), t.rc.right, t.rc.bottom }, C_ACCENT);
+        RECT box=t.rc;box.right-=px(s,2);
+        int k=px(s,6);
+        POINT corners[]={{box.left,box.top},{box.right-k,box.top},{box.right,box.top+k},{box.right,box.bottom},{box.left+k,box.bottom},{box.left,box.bottom-k}};
+        auto saved=SaveDC(dc);
+        SelectObject(dc,GetStockObject(NULL_PEN));SelectObject(dc,GetStockObject(DC_BRUSH));
+        SetDCBrushColor(dc,selected?C_ACCENT:hot?C_HOVER:C_SURFACE);
+        Polygon(dc,corners,6);RestoreDC(dc,saved);
+        text(dc, t.text, t.rc, s.f_bold, selected ? C_BG : hot ? C_TEXT : C_MUTED, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
     }
     fill(dc, { s.content.left, s.content.top - 1, s.content.right, s.content.top }, C_LINE);
     if (s.tab == 2)
@@ -805,6 +839,7 @@ void paint(State& s, HDC target)
         fill(dc, bar, C_RAISED);
         text(dc, L"master ›", { bar.left + px(s, 12), bar.top, bar.left + px(s, 86), bar.bottom }, s.f_mono, C_ACCENT);
     }
+    if(s.tab==3)visual().draw(s,dc);
     text(dc, s.status_text, { m, rc.bottom - px(s, 30), rc.right - m, rc.bottom - px(s, 6) }, s.f_small, s.status_color);
     BitBlt(target, 0, 0, rc.right, rc.bottom, dc, 0, 0, SRCCOPY);
     SelectObject(dc, old);
@@ -1063,7 +1098,7 @@ void refresh_lists(State& s)
         {
             std::wstring role = p.role == "admin" ? L"Админ" : p.role == "leader" ? L"Лидер" : p.role == "player" ? L"Игрок" : p.role.empty() ? L"—" : widen(p.role);
             if (p.state == "BANNED") role = L"Заблокирован";
-            rows.push_back({ widen(p.login), p.name.empty() ? L"—" : widen(p.name), map_name(p.location), p.faction.empty() ? L"—" : widen(p.faction), role,
+            rows.push_back({ widen(p.login), p.name.empty() ? L"—" : roster_display(p.name), map_name(p.location), p.faction.empty() ? L"—" : team_title(p.faction), role,
                              p.ping.empty() ? L"—" : widen(p.ping) + L" мс",p.performance });
             tags.push_back(p.state == "FROZEN" ? 3 : p.role == "admin" ? 2 : 1);
         }
@@ -1083,8 +1118,10 @@ void drain_journal(State& s)
     {
         std::string low = lower(line);
         COLORREF color = C_TEXT;
-        if (low.find("error") != std::string::npos || low.find("ошибк") != std::string::npos || low.find("остановлен:") != std::string::npos ||
-            low.find("failed") != std::string::npos)
+        const bool is_ok_diag = (low.find("[diag][admission]") != std::string::npos && low.find("failed=0") != std::string::npos) ||
+            (low.find("[diag][http]") != std::string::npos && low.find("errors=0") != std::string::npos);
+        if (!is_ok_diag && (low.find("error") != std::string::npos || low.find("ошибк") != std::string::npos || low.find("остановлен:") != std::string::npos ||
+            low.find("failed") != std::string::npos))
             color = C_RED;
         else if (line.find("warning") != std::string::npos || line.find("retry") != std::string::npos)
             color = C_AMBER;
@@ -1317,7 +1354,7 @@ void player_actions(State& s)
 
 void click(State& s, int id)
 {
-    if (id >= T_LOCATIONS && id <= T_JOURNAL)
+    if (id >= T_LOCATIONS && id <= T_VISUAL)
     {
         s.tab = id - T_LOCATIONS;
         layout(s);
@@ -1328,7 +1365,8 @@ void click(State& s, int id)
     switch (id)
     {
     case B_EMISSION: command(s, EMISSION_NOW, L"Начать выброс на всех локациях сейчас?"); break;
-    case B_PSI: command(s, PSI_NOW, L"Начать пси-шторм на всех локациях сейчас?"); break;
+    case B_PSI:
+        s.tab=3;layout(s);visual().choose(s);InvalidateRect(s.hwnd,nullptr,FALSE);break;
     case B_WEATHER:
     case B_SPEED:
     {
@@ -1403,6 +1441,30 @@ void click(State& s, int id)
         GetWindowTextW(s.input, buffer, 299);
         std::string line = trim(narrow(buffer));
         SetWindowTextW(s.input, L"");
+        if(line=="address" || line.rfind("address ",0)==0){
+            auto path=s.options.roster_folder+L"\\world.lz";
+            std::ifstream saved(path);std::string value;
+            if(saved>>value){set_status(s,value,C_AMBER);break;}
+            if(!s.directoryHost.empty()){
+                path=s.options.roster_folder+L"\\world.pending";
+                if(s.publishJob.valid()||!lzreg::first(path).empty()){set_status(s,"Ожидание регистрации адреса",C_AMBER);break;}
+                s.lastPublish=0;s.lastReply=-1;
+            }
+            auto slug=trim(line.substr(7));
+            if(slug.empty() || slug.size()>32 || slug.front()=='-' || slug.back()=='-' ||
+                slug.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-")!=std::string::npos){
+                set_status(s,"address <a-z, 0-9, ->   1..32",C_AMBER);break;
+            }
+            value="freemp."+slug+".lz";
+            if(MessageBoxW(s.hwnd,widen(value).c_str(),L"Закрепить постоянный адрес мира?",MB_OKCANCEL|MB_ICONQUESTION)!=IDOK)break;
+            CreateDirectoryW(s.options.roster_folder.c_str(),nullptr);
+            auto tmp=path+L"."+std::to_wstring(GetCurrentProcessId())+L".tmp";
+            std::ofstream out(tmp,std::ios::binary);out<<value;out.close();
+            if(out.fail()||!MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_WRITE_THROUGH)){
+                DeleteFileW(tmp.c_str());set_status(s,"Не удалось сохранить адрес мира",C_RED);
+            }else set_status(s,s.directoryHost.empty()?value:"Регистрация "+value,C_AMBER);
+            break;
+        }
         if (!line.empty()) command(s, line);
         break;
     }
@@ -1451,6 +1513,12 @@ void finish_selftest(State& s, bool ok, const std::string& error)
 LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
     State* s = g_state;
+    if(s && s->tab==3){
+        if(message==WM_CAPTURECHANGED)visual().drag=false;
+        if(message==WM_KEYDOWN && wparam==VK_ESCAPE){visual().move=false;InvalidateRect(hwnd,nullptr,FALSE);return 0;}
+        if((message==WM_MOUSEMOVE||message==WM_MOUSEWHEEL||message==WM_LBUTTONDOWN||message==WM_LBUTTONUP)
+           && visual().input(*s,message,wparam,lparam)){InvalidateRect(hwnd,nullptr,FALSE);return 0;}
+    }
     switch (message)
     {
     case WM_CREATE:
@@ -1505,10 +1573,43 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
         {
             View view;
             {std::lock_guard<std::mutex> guard(s->view_lock);if(s->view)view=*s->view;}
+            if(!s->id_written && s->options.selftest.empty() && !view.world_id.empty() && view.world_id!="0"){
+                auto file=s->options.roster_folder+L"\\world.id";
+                auto tmp=file+L".tmp";
+                CreateDirectoryW(s->options.roster_folder.c_str(),nullptr);
+                std::ofstream out(tmp,std::ios::binary);out<<view.world_id;out.close();
+                s->id_written=out.good() && MoveFileExW(tmp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
+            }
             int online=0;for(const auto& location:view.locations)online+=location.online;
             const bool running=s->service && s->service->running();
             const auto status=std::to_string(running)+"|"+std::to_string(online)+"|"+std::to_string(view.locations.size())+"|"+std::to_string(view.players.size());
             if(status!=s->layout_status)layout(*s);
+            if(!s->directoryHost.empty()&&s->options.selftest.empty()){
+                const auto folder=s->options.roster_folder;
+                auto permanent=folder+L"\\world.lz",pending=folder+L"\\world.pending";
+                if(s->publishJob.valid()&&s->publishJob.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+                    int code=0;try{code=s->publishJob.get();}catch(...){}
+                    if(code==200&&!lzreg::first(pending).empty()&&lzreg::first(permanent).empty()&&
+                       !MoveFileExW(pending.c_str(),permanent.c_str(),MOVEFILE_WRITE_THROUGH))code=500;
+                    if(code==409||code==400)MoveFileExW(pending.c_str(),(pending+L".rejected").c_str(),MOVEFILE_REPLACE_EXISTING);
+                    if(code!=s->lastReply)set_status(*s,code==200?"В каталоге  /  "+lzreg::first(permanent):
+                        code==409?"Конфликт постоянного адреса или ID мира":code==403?"Проверьте registry.key":
+                        code==400?"Проверьте адрес и внешний порт 5446":"Каталог недоступен. Повтор через 30 с",code==200?C_GREEN:C_AMBER);
+                    s->lastReply=code;
+                }
+                if(running&&view.ready&&s->id_written&&!s->publishJob.valid()&&(!s->lastPublish||GetTickCount()-s->lastPublish>=30000)){
+                    s->lastPublish=GetTickCount();
+                    auto alias=lzreg::first(permanent);
+                    if(alias.empty())alias=lzreg::first(pending);
+                    if(!alias.empty()){
+                        auto key=lzreg::first(folder+L"\\registry.key");
+                        auto payload=view.world_id+"|"+alias+"|"+std::to_string(s->options.service.gateway_port)+"|"+std::to_string(view.players.size());
+                        try{s->publishJob=std::async(std::launch::async,[server=s->directoryHost,key,payload]{
+                            std::string response;return key.empty()?403:lzreg::request(server,response,key,payload);
+                        });}catch(...){set_status(*s,"Ошибка запуска регистрации",C_RED);}
+                    }
+                }
+            }
         }
         InvalidateRect(hwnd, nullptr, FALSE);
         if (!s->options.selftest.empty())
@@ -1654,13 +1755,13 @@ int run_window(const WindowOptions& options)
     if (auto user32 = GetModuleHandleW(L"user32.dll"))
         if (auto get = (UINT(WINAPI*)())GetProcAddress(user32, "GetDpiForSystem")) dpi = get();
     state->dpi = float(dpi) / 96.0f;
-    const wchar_t* ui = L"Segoe UI";
+    const wchar_t* ui = font_exists(L"Bahnschrift") ? L"Bahnschrift" : L"Segoe UI";
     const wchar_t* head = font_exists(L"Bahnschrift") ? L"Bahnschrift SemiBold" : ui;
     state->f_ui = make_font(*state, ui, 10, FW_NORMAL);
     state->f_small = make_font(*state, ui, 9, FW_NORMAL);
     state->f_bold = make_font(*state, ui, 10, FW_SEMIBOLD);
-    state->f_title = make_font(*state, head, 22, FW_SEMIBOLD);
-    state->f_value = make_font(*state, head, 15, FW_SEMIBOLD);
+    state->f_title = make_font(*state, head, 18, FW_SEMIBOLD);
+    state->f_value = make_font(*state, head, 13, FW_SEMIBOLD);
     state->f_mono = make_font(*state, font_exists(L"Cascadia Mono") ? L"Cascadia Mono" : L"Consolas", 10, FW_NORMAL);
     {
         std::lock_guard<std::mutex> guard(g_state_lock);
@@ -1683,6 +1784,17 @@ int run_window(const WindowOptions& options)
                                 px(*state, 1180), px(*state, 800), nullptr, nullptr, wc.hInstance, nullptr);
     ShowWindow(hwnd, options.selftest.empty() ? SW_SHOWNORMAL : SW_SHOWNOACTIVATE);
     UpdateWindow(hwnd);
+    if(hwnd && options.selftest.empty()){
+        std::ifstream saved(options.roster_folder+L"\\world.lz");
+        std::string alias;
+        if(saved>>alias)set_status(*state,alias,C_AMBER);
+        else{
+            SetWindowTextW(state->input,L"address sever");
+            SetFocus(state->input);
+            SendMessageW(state->input,EM_SETSEL,8,-1);
+            set_status(*state,"Имя мира   freemp.<имя>.lz    Введите имя вместо sever и нажмите Enter. После подтверждения адрес закрепляется.",C_AMBER);
+        }
+    }
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0)
     {

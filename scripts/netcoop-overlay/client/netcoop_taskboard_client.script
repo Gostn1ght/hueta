@@ -162,7 +162,7 @@ function panel_show(what)
 		p.cancel_job:Show(true)
 		p.done:Show(job.taken == true)
 	elseif job.by_me then p.drop:Show(true)
-	elseif not job.taken then p.take:Show(true) end
+	elseif not job.taken and not job.bounty then p.take:Show(true) end
 end
 
 function panel_post()

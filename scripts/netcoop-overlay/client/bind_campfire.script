@@ -86,9 +86,49 @@ function rain_pass()
 	end
 end
 
+local function is_priority_target(obj)
+	if not obj then return false end
+	if obj.get_campfire and obj:get_campfire() then return false end
+	if IsStalker and IsStalker(obj) then return true end
+	if IsMonster and IsMonster(obj) then return true end
+	if IsInvbox and IsInvbox(obj) then return true end
+	if obj.is_inventory_item and obj:is_inventory_item() then return true end
+	local cls = obj.clsid and obj:clsid()
+	if cls and clsid and (cls == clsid.inventory_box or cls == clsid.inventory_box_s) then
+		return true
+	end
+	return false
+end
+
+local function has_priority_pickup_or_target(pos)
+	local target = level.get_target_obj()
+	if target and is_priority_target(target) then
+		local ok_t, tpos = pcall(target.position, target)
+		if ok_t and tpos and pos:distance_to_sqr(tpos) <= 6.25 then
+			return true
+		end
+	end
+	if ui_hud_dotmarks then
+		local dm_cfg = ui_hud_dotmarks.cfg
+		local dm_hmm = ui_hud_dotmarks.hmm
+		local cand_id = (dm_cfg and dm_cfg.available_pickup) or (dm_hmm and dm_hmm.curr_pickup)
+		if cand_id then
+			local cand = level.object_by_id(cand_id)
+			if cand and not campfires_all[cand_id] and is_priority_target(cand) then
+				local ok_c, cpos = pcall(cand.position, cand)
+				if ok_c and cpos and pos:distance_to_sqr(cpos) <= 6.25 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 function use_campfire(actor, zone, p) -- called from game_tutorials.xml
-	if not db.actor then return end
+	if not (db.actor and db.actor:alive()) then return end
 	local pos = db.actor:position()
+	if has_priority_pickup_or_target(pos) then return end
 	local best_d, best_binder = dist_cf + 1, nil
 	for id, binder in pairs(campfires_all) do
 		local cpos = get_live_campfire_pos(id, binder)
@@ -188,22 +228,8 @@ local function on_before_save_input(flags, typ, text)
 	end
 end
 
-local function is_priority_target(obj)
-	if not obj then return false end
-	if obj.get_campfire and obj:get_campfire() then return false end
-	if IsStalker and IsStalker(obj) then return true end
-	if IsMonster and IsMonster(obj) then return true end
-	if IsInvbox and IsInvbox(obj) then return true end
-	if obj.is_inventory_item and obj:is_inventory_item() then return true end
-	local cls = obj.clsid and obj:clsid()
-	if cls and clsid and (cls == clsid.inventory_box or cls == clsid.inventory_box_s) then
-		return true
-	end
-	return false
-end
-
 trigger = 0
-delay = 225
+delay = 80
 grok_delay = 0
 
 local function stop_campfire_tutorial()
@@ -273,14 +299,14 @@ local function actor_on_update()
 			return
 		end
 
-		-- Only yield to an actually interactable object (item, stash, NPC, mutant) closer than 1.8 m
-		local target = level.get_target_obj()
-		if target and is_priority_target(target) then
-			local ok_t, tpos = pcall(target.position, target)
-			if ok_t and tpos and pos:distance_to_sqr(tpos) <= 3.24 and pos:distance_to_sqr(tpos) < best_d then
-				stop_campfire_tutorial()
-				return
-			end
+		if not (db.actor and db.actor:alive()) then
+			stop_campfire_tutorial()
+			return
+		end
+		-- Yield to any interactable item, stash, NPC, or mutant in pickup/use range
+		if has_priority_pickup_or_target(pos) then
+			stop_campfire_tutorial()
+			return
 		end
 
 		local is_on = best_binder.campfire:is_on() and true or false

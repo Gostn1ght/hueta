@@ -16,7 +16,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_spot_all > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_stash]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-regular")
             end
 
 --Stash regular (2/4) attributes
@@ -32,7 +32,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_spot_all_mini > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_stash]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-regular")
             end
 
 --Stash regular (3/4) attributes
@@ -48,7 +48,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_spot > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_stash]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-regular")
             end
 
 --Stash regular (4/4) attributes
@@ -64,7 +64,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_spot_mini > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_stash]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-regular")
             end
 
 --Stash self (1/2) attributes
@@ -80,7 +80,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_player_spot > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_personal]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-self")
             end
 
 --Self stash (2/2) attributes
@@ -96,7 +96,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_player_spot_mini > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_personal]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-self")
             end
 
 --Valuable stash (1/2) attributes
@@ -112,7 +112,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_searched_spot > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_valuable]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-valuable")
             end
 
 --Valuable stash (2/2) attributes
@@ -128,7 +128,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_searched_spot_mini > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_valuable]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-valuable")
             end
 
 --UNISG stash (1/2) attributes
@@ -144,7 +144,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_unique_spot > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_unique]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-UNISG")
             end
 
 --UNISG stash (2/2) attributes
@@ -160,7 +160,7 @@ function on_xml_read()
             local res = xml_obj:query("treasure_unique_spot_mini > texture")
             if res[1] then
                 local el = res[1]
-                xml_obj:setText(el, [[ui\lz_glyph_unique]])
+                xml_obj:setText(el, "ui_AlphaLion_Stash-UNISG")
             end
 
 --[[Explorer stash texture (these stashes use white stash icons)

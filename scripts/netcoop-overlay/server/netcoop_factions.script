@@ -147,6 +147,7 @@ local function disguise_of(obj, own)
 end
 
 local function calculated_disguise(obj, own)
+    if own=="zombied" then return own end
 	local desired=disguise_of(obj,own)
 	local original=netcoop_disguise
 	local previous=visible_faction(obj)
@@ -217,7 +218,7 @@ function reset_life(obj)
 		if not cleared then return false end
 	end
 	local starter = visible_faction(obj)
-	if starter ~= "bandit" then starter = "stalker" end
+	if not ({bandit=true,army=true,ecolog=true,killer=true})[starter] then starter = "stalker" end
 	local ok = update("char_faction", char, function(data) data.faction = starter; return true end)
 	if not ok then return false end
 	disguised[char] = nil
@@ -246,7 +247,10 @@ end
 
 ---------------------------------------------------------------- player actions
 -- Why this player cannot apply to the faction, or nil.
+local recruitment={dolg=true,freedom=true,csky=true}
 function apply_problem(obj, faction)
+    if not recruitment[faction] then return "closed" end
+    if not netcoop_contracts.recruitment_contact(obj,faction) then return "visit leader" end
 	if not known(faction) then return "unknown faction" end
 	local mode = policy(faction, "join", "leader")
 	if mode == "auto" then return "only by the Zone's judgement (renegades)" end
@@ -268,6 +272,29 @@ function apply_problem(obj, faction)
 	return nil
 end
 
+function recruitment(actor,npc,action)
+ local a,b=level.object_by_id(tonumber(actor)),level.object_by_id(tonumber(npc))
+ if not a or not b or not a:alive() or not b:alive() or not b.profile_name or a:position():distance_to(b:position())>6 then return "" end
+ for _,f in ipairs({"csky","freedom","dolg"}) do
+    if b:profile_name()==policy(f,"contact","") then
+        local key=char_of(a)
+        if key=="" or current_faction(a)==f then return "" end
+        local apps=faction_record(f).apps or {}
+        if apps[key] then return action=="ask" and "Заявка уже передана командиру." or "" end
+        if action~="ask" then return "Хочу вступить в группировку. Подать заявку." end
+        local why=apply_problem(a,f)
+        if why then
+            local required=tonumber(policy(f,"contracts",0)) or 0
+            local done=netcoop_contracts.completed(key,f) or 0
+            if done<required then return string.format("Сначала выполни наши поручения. Выполнено %d из %d.",done,required) end
+            return "Пока принять тебя не можем. Проверь ранг и статус розыска."
+        end
+        local ok=apply(a,f)
+        return ok and "Заявку передал. Жди решения командира." or "Не удалось записать заявку. Подойди позже."
+    end
+ end
+ return ""
+end
 function apply(obj, faction)
 	local problem = apply_problem(obj, faction)
 	if problem then return false, problem end
@@ -296,6 +323,7 @@ end
 
 ---------------------------------------------------------------- leadership actions
 function decide(obj, faction, char, accept, admin)
+    if role_in(faction,char_of(obj))~="leader" or current_faction(obj)~=faction then return false,"leader only" end
 	if not known(faction) then return false, "unknown faction" end
 	local mode = policy(faction, "join", "leader")
 	if not may_manage(obj, faction, admin) then return false, "only the leader, a deputy or an admin decides" end
@@ -465,7 +493,7 @@ function command(obj, args, admin)
 		local role = role_in(mine, char_of(obj)) or "member"
 		return string.format("~ %s, %s, rank %s", faction_title(mine), role, tostring(obj:character_rank()))
 	elseif verb == "apply" then
-		return result(apply(obj, rest))
+		return "! visit leader"
 	elseif verb == "leave" then
 		return result(leave(obj))
 	elseif verb == "apps" then
@@ -545,9 +573,9 @@ function ui_payload(obj, admin)
 		for _, line in ipairs(netcoop_squads.ui_lines(obj)) do lines[#lines + 1] = line end
 	end
 	if netcoop_store_keys and netcoop_ranks and netcoop_ranks.bounty_of then
-		for wanted in string.gmatch(netcoop_store_keys("bounties"), "%S+") do
+		for wanted in string.gmatch(netcoop_store_keys("bounties") or "", "%S+") do
 			local b = netcoop_ranks.bounty_of(wanted)
-			if b then lines[#lines + 1] = table.concat({ "B", clean(b.name), tostring(b.reward), tostring(math.floor((b["until"] - now()) / 3600)) }, "|") end
+			if b then lines[#lines + 1] = table.concat({ "B", clean(b.name), tostring(b.reward), tostring(math.floor((b["until"] - now()) / 3600)),clean(b.dealer) }, "|") end
 		end
 	end
 	return table.concat(lines, "\n")

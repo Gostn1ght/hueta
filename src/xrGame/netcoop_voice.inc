@@ -237,7 +237,7 @@ void client_voice_update()
 	if (s_voice_hand_talk && !voice_hand_walkie()) s_voice_hand_talk = false; // put away, took a weapon, died
 	const bool alive = actor && actor->g_Alive();
 	const bool radio = alive && (s_voice_key_radio || s_voice_hand_talk) && s_voice_radio_have && s_voice_radio_on;
-	const bool talk = alive && (radio || s_voice_key_near);
+	const bool talk = alive && !lz_status(actor->ID()) && (radio || s_voice_key_near);
 	if (radio != s_voice_radio_was)
 	{
 		s_voice_radio_was = radio;
@@ -391,7 +391,7 @@ void server_on_voice(xrServer* server, xrClientData* CL, NET_Packet& P)
 	auto& budget = s_voice_budget[CL->ID.value()];
 	const u32 second = Device.dwTimeGlobal / 1000;
 	if (budget.first != second) budget = std::make_pair(second, 0u);
-	if (++budget.second > 30) return;
+	if (++budget.second > 30 || lz_status(speaker->ID())) return;
 	const u8 mode = P.r_u8(), loudness = _min(P.r_u8(), u8(2));
 	const u16 first = P.r_u16();
 	const u8 frames = P.r_u8();

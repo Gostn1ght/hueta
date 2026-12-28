@@ -20,6 +20,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <winhttp.h>
+#include "../xrEngine/lz_registry.h"
 #pragma comment(lib, "ws2_32.lib")
 #include <windns.h>
 #include "../3rd party/nlohmann/json.hpp"

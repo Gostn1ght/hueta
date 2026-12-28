@@ -24,7 +24,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_way>
   <ico_way x="54" y="57" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_way</texture>
+    <texture>ui_icons_paw_pin_stalker32</texture>
   </ico_way>
   <txt_way x="17" y="95" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -47,7 +47,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_danger>
   <ico_danger x="161" y="57" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_danger</texture>
+    <texture>ui_icons_paw_pin_bwhr_warn64</texture>
   </ico_danger>
   <txt_danger x="124" y="95" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -70,7 +70,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_cache>
   <ico_cache x="268" y="57" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_cache</texture>
+    <texture>ui_icons_paw_pin_bwhr_loot64</texture>
   </ico_cache>
   <txt_cache x="231" y="95" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -93,7 +93,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_camp>
   <ico_camp x="375" y="57" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_camp</texture>
+    <texture>ui_icons_paw_pin_yelpush32</texture>
   </ico_camp>
   <txt_camp x="338" y="95" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -116,7 +116,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_med>
   <ico_med x="54" y="139" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_med</texture>
+    <texture>ui_icons_paw_pin_impobj_medic</texture>
   </ico_med>
   <txt_med x="17" y="177" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -139,7 +139,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_water>
   <ico_water x="161" y="139" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_water</texture>
+    <texture>ui_icons_paw_pin_whtsimple32</texture>
   </ico_water>
   <txt_water x="124" y="177" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -162,7 +162,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_rad>
   <ico_rad x="268" y="139" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_rad</texture>
+    <texture>ui_icons_paw_pin_bwhr_rad64</texture>
   </ico_rad>
   <txt_rad x="231" y="177" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -185,7 +185,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_artifact>
   <ico_artifact x="375" y="139" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_artifact</texture>
+    <texture>ui_icons_paw_pin_redmodern32</texture>
   </ico_artifact>
   <txt_artifact x="338" y="177" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -208,7 +208,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_trade>
   <ico_trade x="54" y="221" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_trade</texture>
+    <texture>ui_icons_paw_pin_impobj_trade</texture>
   </ico_trade>
   <txt_trade x="17" y="259" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -231,7 +231,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_repair>
   <ico_repair x="161" y="221" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_repair</texture>
+    <texture>ui_icons_paw_pin_impobj_mechanic</texture>
   </ico_repair>
   <txt_repair x="124" y="259" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -254,7 +254,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_meet>
   <ico_meet x="268" y="221" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_meet</texture>
+    <texture>ui_icons_paw_pin_bwhr_signal64</texture>
   </ico_meet>
   <txt_meet x="231" y="259" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />
@@ -277,7 +277,7 @@
     <texture>ui\lz_fd_sand</texture>
   </sel_exit>
   <ico_exit x="375" y="221" width="27" height="36" stretch="1">
-    <texture>ui\lz_pin_exit</texture>
+    <texture>ui_icons_paw_pin_redround32</texture>
   </ico_exit>
   <txt_exit x="338" y="259" width="101" height="28">
     <text r="211" g="211" b="207" font="letterica16" align="c" vert_align="c" />

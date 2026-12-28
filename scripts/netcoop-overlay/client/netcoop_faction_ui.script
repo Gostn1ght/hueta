@@ -1,8 +1,8 @@
--- Faction window (doc 47 В§7): F6. My faction, applications, contracts,
+-- Faction window (doc 47 В§7): PDA. My faction, applications, contracts,
 -- the wanted list and, for leaders and deputies, applications and members.
 -- The server sends the data (channel "faction_ui", netcoop_factions.ui_payload);
 -- every button is a "faction ..."/"contract ..." command, then a refresh.
-local OPEN_KEY = DIK_keys.DIK_F6
+
 local ROWS = 12
 local TABS = { "faction", "contracts", "wanted", "squad", "manage" }
 local wnd, data = nil, nil
@@ -26,7 +26,7 @@ local function parse(text)
 		elseif f[1] == "M" then d.members[#d.members + 1] = { char = f[2], name = f[3], role = f[4], furniture = f[5] == "1" }
 		elseif f[1] == "C" then d.contracts[#d.contracts + 1] = { faction = f[2], index = tonumber(f[3]) or 0, kind = f[4],
 			targets = f[5], progress = f[6], count = f[7], done = tonumber(f[8]) or 0 }
-		elseif f[1] == "B" then d.bounties[#d.bounties + 1] = { name = f[2], reward = f[3], hours = f[4] }
+		elseif f[1] == "B" then d.bounties[#d.bounties + 1] = { name = f[2], reward = f[3], hours = f[4],dealer=f[5] }
 		elseif f[1] == "Q" and f[2] == "in" then d.squad[#d.squad + 1] = { name = f[3], online = f[4] == "1" }
 		elseif f[1] == "Q" and f[2] == "invite" then d.invites[#d.invites + 1] = f[3]
 		elseif f[1] == "Q" and f[2] == "near" then d.near[#d.near + 1] = { char = f[3], name = f[4] } end
@@ -36,6 +36,8 @@ end
 
 -- The server's reason, in the game's language.
 local function reason_text(reason)
+    if reason=="closed" then return "Набор закрыт" end
+    if reason=="visit leader" then return "Обратитесь к командиру" end
 	if reason == "" then return nil end
 	if reason == "member" then return tr("st_netcoop_fui_member") end
 	if reason == "applied" then return tr("st_netcoop_fui_applied") end
@@ -66,7 +68,7 @@ function netcoop_faction_wnd:__init() super()
 	self.title = xml:InitStatic("title", self)
 	self.body = xml:InitStatic("body", self)
 	self.hint = xml:InitStatic("hint", self)
-	self.hint:TextControl():SetText(tr("st_netcoop_fui_hint"))
+	self.hint:TextControl():SetText((tr("st_netcoop_fui_hint"):gsub("^F6.-Esc","Esc")))
 	self.tabs = {}
 	for i, name in ipairs(TABS) do
 		local b = xml:Init3tButton("tab", self)
@@ -117,11 +119,18 @@ function netcoop_faction_wnd:Fill()
 		self.body:TextControl():SetText("")
 		return
 	end
-	local manager = d.admin or d.role == "leader" or d.role == "deputy"
+	local manager = d.role == "leader"
 	self.tabs.manage:Show(manager)
 	if self.tab == "manage" and not manager then self.tab = "faction" end
 	local loner = (d.faction or "stalker") == "stalker"
 	self.tabs.squad:Show(loner)
+    local idx=0
+    for _,k in ipairs(TABS) do
+        if (k~="squad" or loner) and (k~="manage" or manager) then
+            self.tabs[k]:SetWndPos(vector2():set(192+idx*128,136))
+            idx=idx+1
+        end
+    end
 	if self.tab == "squad" and not loner then self.tab = "faction" end
 	self.title:TextControl():SetText(string.format(tr("st_netcoop_fui_title"), title_of(d.faction or "stalker"),
 		tr("st_netcoop_fui_role_" .. (d.role or "member")), tostring(d.rank or 0)))
@@ -131,9 +140,9 @@ function netcoop_faction_wnd:Fill()
 		for _, f in ipairs(d.factions) do
 			r = r + 1
 			local why = reason_text(f.reason)
+			if not why then why="Обратитесь к командиру лично" end
 			local text = title_of(f.id) .. (why and ("  -  " .. why) or "")
 			local buttons = nil
-			if not why then buttons = { { tr("st_netcoop_fui_apply"), "faction apply " .. f.id } } end
 			if f.reason == "member" and f.id ~= "stalker" then buttons = { { tr("st_netcoop_fui_leave"), "faction leave" } } end
 			self:Row(r, text, buttons)
 		end
@@ -154,7 +163,7 @@ function netcoop_faction_wnd:Fill()
 		self.body:TextControl():SetText(#d.bounties > 0 and tr("st_netcoop_fui_wanted_body") or tr("st_netcoop_fui_nobody_wanted"))
 		for _, b in ipairs(d.bounties) do
 			r = r + 1
-			self:Row(r, string.format(tr("st_netcoop_fui_bounty"), b.name, b.reward, b.hours))
+			self:Row(r, (b.dealer and b.dealer~="" and b.dealer.." - " or "")..string.format(tr("st_netcoop_fui_bounty"), b.name, b.reward, b.hours))
 		end
 	elseif self.tab == "squad" then
 		self.body:TextControl():SetText(tr("st_netcoop_fui_squad_body"))
@@ -202,7 +211,7 @@ function netcoop_faction_wnd:Close()
 end
 
 function netcoop_faction_wnd:OnKeyboard(dik, action)
-	if action == ui_events.WINDOW_KEY_PRESSED and (dik == DIK_keys.DIK_ESCAPE or dik == OPEN_KEY) then
+	if action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
 		self:Close()
 		return true
 	end
@@ -215,6 +224,16 @@ function receive(text)
 	if wnd and wnd:IsShown() then wnd:Fill() end
 end
 
+function leader() return data and data.role=="leader" end
+function request() send("faction ui") end
+function page(tab)
+    if tab=="manage" and not leader() then return end
+    if not wnd then wnd=netcoop_faction_wnd() end
+    wnd.tab=tab
+    wnd:Fill()
+    wnd:ShowDialog(true)
+    request()
+end
 function toggle()
 	if not (db.actor and db.actor:alive()) then return end
 	if wnd and wnd:IsShown() then wnd:Close(); return end
@@ -225,12 +244,6 @@ function toggle()
 	send("faction ui")
 end
 
-local function on_before_key_press(dik, bind, disabled, flags)
-	if dik ~= OPEN_KEY or disabled then return end
-	toggle()
-	flags.ret_value = false
-end
-
 local function on_destroy()
 	if wnd then wnd:Close() end
 	wnd, data = nil, nil
@@ -238,7 +251,7 @@ end
 
 function on_game_start()
 	if netcoop_pure_client and netcoop_pure_client() then
-		RegisterScriptCallback("on_before_key_press", on_before_key_press)
+		-- Entry through faction NPCs only.
 		RegisterScriptCallback("actor_on_net_destroy", on_destroy)
 	end
 end

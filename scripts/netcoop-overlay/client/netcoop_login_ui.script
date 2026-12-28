@@ -115,6 +115,11 @@ local function read_last()
 	return login, addr
 end
 
+function ink_context()
+    local login,addr=read_last()
+    local actor=db and db.actor
+    return (login or "").."|"..(addr or "").."|"..(actor and actor:character_name() or "")
+end
 local function write_last(login, addr)
 	local f = io.open(app_path(LAST_FILE), "w")
 	if not f then return end
@@ -314,7 +319,28 @@ function netcoop_login_wnd:ShowAccountControls(show)
 end
 -- A route is checked asynchronously by the native worker. Never connect to
 -- another map because the desired map is still starting or manually stopped.
+function netcoop_login_wnd:RoutePanel(label)
+    if not label then
+        if self.route_panel then self.route_panel:Show(false) end
+        return
+    end
+    if not self.route_panel then
+        local xml=CScriptXmlInit()
+        xml:ParseFile("ui_lz_world_route.xml")
+        self.route_panel=xml:InitStatic("panel",self)
+        self.route_text=xml:InitStatic("status",self.route_panel)
+        local cancel=xml:Init3tButton("cancel",self.route_panel)
+        self:Register(cancel,"route_cancel")
+        cancel:TextControl():SetText("[Esc]  "..tr("back"))
+        self:Bind("route_cancel",function(owner)
+            if owner.route_wait or owner.cloud_join or owner.role_probe then owner:OnBack() end
+        end,true)
+    end
+    self.route_text:TextControl():SetText(label)
+    self.route_panel:Show(true)
+end
 function netcoop_login_wnd:RouteFailure(message)
+    self:RoutePanel(nil)
     self.route_wait, self.role_probe = nil, nil
     auth_return = nil
     self.login_button:Enable(true); self.register_button:Enable(true)
@@ -333,12 +359,12 @@ function netcoop_login_wnd:PollRoute()
     if now < pending.next_at then return end
     if now >= pending.deadline then return self:RouteFailure(tr("route_timeout")) end
     local ip, port, state, location, retry, failed = route_addr(pending.ip, pending.port, pending.login, pending.slot)
-    if ip then self.route_wait=nil; pending.ready(ip, port); return end
+    if ip then self:RoutePanel(nil); self.route_wait=nil; pending.ready(ip, port); return end
     if failed then return self:RouteFailure(tr("route_error_" .. state)) end
     local known = {contacting=true, master_unavailable=true, recovering=true, starting=true, loading=true, running=true,
                    queued=true, memory=true, retry=true, master_wait=true, master_stopped=true, loading_timeout=true, stopped=true, saving=true}
     local caption = location ~= "" and tr("map_" .. location) or tr("route_master")
-    self:SetMsg(string.format(tr("route_wait_" .. (known[state] and state or "starting")), caption))
+    self:RoutePanel(string.format(tr("route_wait_" .. (known[state] and state or "starting")), caption))
     pending.next_at = now + retry*1000
 end
 
@@ -619,6 +645,7 @@ function netcoop_login_wnd:SetMsg(text)
 end
 
 function netcoop_login_wnd:Reset()
+    self:RoutePanel(nil)
     self.route_wait=nil
     if self.room_view or self.room_pending then self:CloseRoomView() end
 	self.mode = "account"
@@ -740,14 +767,25 @@ function netcoop_login_wnd:EnterCharacter(slot, name, faction, economy, loadout,
         else netcoop_character_profile("", "") end
         if refreshed then return self:EnterWorld(slot, name, faction, economy, loadout) end
         self.cloud_join = {slot, name, faction, economy, loadout}
-        if self:CloudRequest("refresh") then return end
+        if self:CloudRequest("refresh") then self:RoutePanel(tr("connecting"));return end
         self.cloud_join = nil; return
     end
     return self:EnterWorld(slot, name, faction, economy, loadout)
 end
 
 function netcoop_login_wnd:EnterWorld(slot, name, faction, economy, loadout)
-	if not netcoop_character(slot, name or "", faction or "stalker", economy or 1, loadout or "") then
+	local wire=faction or "stalker"
+    if wire=="army" or wire=="ecolog" or wire=="killer" then
+        local key=(name or "").."|"..wire
+        if self.lz_signed~=key then
+            return lz_enlist.open(self,name or "",wire,function()
+                self.lz_signed=key
+                self:EnterWorld(slot,name,faction,economy,loadout)
+            end)
+        end
+        wire="signed:"..wire
+    end
+    if not netcoop_character(slot, name or "", wire, economy or 1, loadout or "") then
 		return self:SetMsg("! Invalid character selection")
 	end
 	local login, ip, port = self.pending_login, self.pending_ip, self.pending_port
@@ -1094,7 +1132,7 @@ function netcoop_login_wnd:SelectCharacter(slot)
 end
 
 local call_sign_valid
-local ALLOWED_STARTER_FACTIONS = { stalker = true, bandit = true }
+local ALLOWED_STARTER_FACTIONS = { stalker = true, bandit = true, army = true, ecolog = true, killer = true }
 
 local function hide_online_loadout_options(menu)
     for _, name in ipairs({"btn_random", "list_difficulty", "list_difficulty_cap",
@@ -1143,8 +1181,12 @@ function netcoop_login_wnd:ShowLoadout(slot)
     self.creator.netcoop_creation_slot = slot
     self.creator.netcoop_creation_owner = self
     self.creator.netcoop_status:TextControl():SetText("")
-    -- A new life chooses between Loner and Bandit, at the server's fixed economy and difficulty.
-    self.creator.table_faction = { stalker = true, bandit = true }
+    -- The server validates the starter list and economy.
+    self.creator.table_faction = { stalker = true, bandit = true, army = true, ecolog = true, killer = true }
+    self.creator.faction_cell={
+        stalker={row=1,col=1},bandit={row=1,col=2},army={row=1,col=3},
+        ecolog={row=2,col=1},killer={row=2,col=2}
+    }
     if not ALLOWED_STARTER_FACTIONS[self.creator.selected_faction] or rebuild then
         self.creator.selected_faction = "stalker"
     end
@@ -1152,12 +1194,13 @@ function netcoop_login_wnd:ShowLoadout(slot)
         local orig_faction_select = self.creator.OnFactionSelect
         self.creator.OnFactionSelect = function(menu, faction)
             if not ALLOWED_STARTER_FACTIONS[faction] then return end
+            menu.netcoop_creation_name = menu.character_name:GetText() or ""
             local res = orig_faction_select(menu, faction)
             menu.selected_economy = "st_econ_1"
             menu.selected_difficulty = "st_diff_1"
             if menu.character_name and menu.netcoop_creation_name then
                 menu.character_name:SetText(menu.netcoop_creation_name)
-                menu.character_name:Enable(false)
+                menu.character_name:Enable(true)
             end
             if menu.scroll_options then menu.scroll_options:Show(false) end
             if menu.list_map then menu.list_map:Show(false) end
@@ -1168,7 +1211,7 @@ function netcoop_login_wnd:ShowLoadout(slot)
     end
 	self.creator.selected_economy = "st_econ_1"
 	self.creator.selected_difficulty = "st_diff_1"
-	self.creator.character_name:Enable(false)
+	self.creator.character_name:Enable(true)
 	if self.creator.netcoop_creation_name ~= (self.profile_data and self.profile_data.name) then rebuild = true end
 	self.creator.netcoop_creation_name = self.profile_data and self.profile_data.name
     if rebuild then self.creator:LoadLoadout(false) end
@@ -1190,11 +1233,22 @@ end
 local function finish_creation_impl(menu)
     if not menu.access then return end
     local owner = menu.netcoop_creation_owner
-    local name = owner.profile_data and owner.profile_data.name or ""
+    local name = menu.character_name:GetText() or ""
     if not call_sign_valid(name) or name == owner.previous_life_name or not ALLOWED_STARTER_FACTIONS[menu.selected_faction] or menu.selected_economy ~= "st_econ_1" then
         menu.netcoop_status:TextControl():SetText(tr("character_name_invalid")); return
     end
+    if owner.profile_data then owner.profile_data.name=name end
     if menu.points_left < 0 then menu.netcoop_status:TextControl():SetText(tr("loadout_points_invalid")); return end
+    if menu.selected_faction~="stalker" and menu.selected_faction~="bandit" then
+        local key=name.."|"..menu.selected_faction
+        if menu.contract_accepted~=key then
+            return lz_enlist.open(menu,name,menu.selected_faction,function()
+                menu.contract_accepted=key
+                owner.lz_signed=key
+                finish_creation(menu)
+            end)
+        end
+    end
     local items = {}
     for _, cell in pairs(menu.CC.inventory.cell) do
         if cell:IsShown() then
@@ -1231,7 +1285,7 @@ function cancel_creation(menu)
     if not menu.access then return end
     local owner = menu.netcoop_creation_owner
     menu:HideDialog(); menu:Show(false)
-    if cloud_enabled() then owner:ShowProfile(menu.netcoop_creation_slot) else owner:ShowCharacters() end
+    if cloud_enabled() then owner:ShowRoom() else owner:ShowCharacters() end
     owner:ShowDialog(true); owner:Show(true)
 end
 -- Account screens (cloud): "login" and "register" forms, "verify" (waiting for
@@ -1461,6 +1515,7 @@ end
 -- Forget the remembered account. A verification poll in flight would save
 -- the session again, so sign-out waits for it.
 function netcoop_login_wnd:SignOut()
+    self.lz_signed=nil
     if auth_return == "pending" then return end
     self.account_verified = false
     if self.verify_poll then self.sign_out_after_poll = true; return self:SetNotice(tr("wait_request"), "info") end
@@ -1473,6 +1528,7 @@ function netcoop_login_wnd:SignOut()
     end
     -- Discard in-memory state owned by the previous account; its disk cache
     -- remains scoped by cloud UID and can be reused only by that identity.
+    self:RoutePanel(nil)
     self.route_wait, self.role_probe, self.cloud_join = nil, nil, nil
     self.pending_login, self.names, self.previews = nil, {}, {}
     self.profile_data, self.previous_life_name = nil, nil
@@ -1487,7 +1543,21 @@ function netcoop_login_wnd:SignOut()
 end
 
 function netcoop_login_wnd:OnBack()
-    if self.route_wait then self:RouteFailure(tr("route_cancelled"));return end
+    if self.route_wait or self.cloud_join or self.role_probe then
+        local cloud=not self.route_wait and auth_return=="pending" and self.cloud_action=="refresh" and (self.cloud_join or self.role_probe)
+        self.cloud_join=nil
+        if cloud and not self.deferred_cloud then self.discard_refresh=true end
+        self.deferred_cloud=nil
+        self:RouteFailure(tr("route_cancelled"))
+        if self.server_browser and not self.server_browser.shown then
+            local page,uid=self.server_browser.page,self.server_browser.selected_uid
+            self:OpenServerBrowser()
+            self.server_browser.page=page or 0
+            self.server_browser.selected_uid=uid
+            self.server_browser:Rebuild()
+        end
+        return
+    end
 	if auth_return == "pending" then return end
     if self.room_view then self:CloseRoomView(); return end
     if cloud_enabled() then
@@ -1506,6 +1576,10 @@ function netcoop_login_wnd:OnBack()
 end
 
 function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
+    if (self.route_wait or self.cloud_join or self.role_probe) and keyboard_action==ui_events.WINDOW_KEY_PRESSED then
+        if dik==DIK_keys.DIK_ESCAPE then self:OnBack() end
+        return true
+    end
 	if keyboard_action == ui_events.WINDOW_KEY_RELEASED and dik == DIK_keys.DIK_TAB then
 		self.show_all = false
 		return true
@@ -1571,7 +1645,7 @@ function netcoop_login_wnd:OnKeyboard(dik, keyboard_action)
                     elseif self.server_panel:IsShown() then self:SelectCharacter(self.slot)
                     elseif self.room_view == "door" then self:AskQuit()
 					elseif not self.room_view and (self.hovered or -1) >= 0 then self:ActivateObject(self.hovered) end
-				elseif self.mode == "profile" then self:ContinueProfile()
+				elseif self.mode == "profile" then return
 				elseif cloud_enabled() then self:PrimaryAction()
 				elseif account_state() == 0 then self:OnRegister() else self:OnLogin() end
 			end)()
@@ -1693,6 +1767,7 @@ local function cloud_error(error)
     return tr(errors[code] or "cloud_network_error")
 end
 function netcoop_login_wnd:CloudRequest(action, email, password, username)
+    if self.discard_refresh then self:SetMsg(tr("connecting"));return false end
     if auth_return == "pending" then return false end
     if self.verify_poll then
         self.deferred_cloud = {action, email or "", password or "", username or ""}
@@ -1724,6 +1799,8 @@ end
 local PASSWORD_ERRORS = {INVALID_LOGIN_CREDENTIALS = true, INVALID_PASSWORD = true, EMAIL_NOT_FOUND = true, WEAK_PASSWORD = true}
 function on_cloud_result(ok, error, account, verified)
     if not wnd then return end
+    if wnd.discard_refresh then wnd.discard_refresh=nil;return end
+    if not wnd.verify_poll and (wnd.role_probe or wnd.cloud_join) then wnd:RoutePanel(nil) end
     if error and error ~= "" then error = cloud_error_code(error) else error = "" end
     if wnd.verify_poll then
         wnd.verify_poll = nil
@@ -1856,7 +1933,7 @@ function netcoop_login_wnd:CheckServer()
     self:SaveServer()
     self.role_probe = true
     if cloud_enabled() then
-        if not self:CloudRequest("refresh") then self.role_probe = nil end
+        if not self:CloudRequest("refresh") then self.role_probe = nil else self:RoutePanel(tr("connecting")) end
     else self:StartServerProbe() end
 end
 function netcoop_login_wnd:StartServerProbe()
@@ -1889,37 +1966,16 @@ call_sign_valid = function(name)
     return letters >= 2 and not separator
 end
 function netcoop_login_wnd:ShowProfile(slot)
+    self.lz_signed=nil
+    if self.creator then self.creator.contract_accepted=nil end
     if slot ~= 1 then return end
     if self.room_view or self.room_pending then self:CloseRoomView() end
     self.mode, self.profile_slot = "profile", 1
     self:ShowAccountControls(false)
     if self.details_panel then self.details_panel:Show(false) end
-    if not self.profile_panel then
-        local xml = CScriptXmlInit(); xml:ParseFile("ui_netcoop_profile.xml")
-        self.profile_panel = xml:InitStatic("panel", self)
-        xml:InitStatic("title", self.profile_panel):TextControl():SetText(tr("life_title"))
-        xml:InitStatic("help", self.profile_panel):TextControl():SetText(tr("life_help"))
-        xml:InitStatic("nick", self.profile_panel):TextControl():SetText(tr("character_nick"))
-        self.profile_name = xml:InitEditBox("input_name", self.profile_panel)
-        self.profile_msg = xml:InitStatic("msg", self.profile_panel)
-        local next = xml:Init3tButton("next", self.profile_panel); next:TextControl():SetText(tr("life_start"))
-        self:Register(next, "profile_next"); self:Bind("profile_next", self.ContinueProfile)
-        local back = xml:Init3tButton("back", self.profile_panel); back:TextControl():SetText(tr("back"))
-        self:Register(back, "profile_back"); self:Bind("profile_back", function() self:ShowRoom() end, true)
-    end
-    self.profile_name:SetText("")
-    self.profile_msg:TextControl():SetText(""); self.profile_panel:Show(true)
-    self.profile_name:CaptureFocus(true)
-end
-function netcoop_login_wnd:ContinueProfile()
-    local name = self.profile_name:GetText() or ""
-    if not call_sign_valid(name) or name == self.previous_life_name then
-        return self.profile_msg:TextControl():SetText(tr("life_name_invalid"))
-    end
-    self.profile_data = {name=name, description="", history=""}
+    self.profile_data = {name="", description="", history=""}
     if netcoop_character_profile then netcoop_character_profile("", "") end
-    self.profile_panel:Show(false)
-    self:ShowLoadout(1)
+    return self:ShowLoadout(slot)
 end
 
 function on_life_ended()

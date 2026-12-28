@@ -26,10 +26,12 @@ class CUIListBoxItem;
 DEFINE_MAP(shared_str, CUICustomMap*, GameMaps, GameMapsPairIt);
 
 
+class LzMapInk;
 class CUIMapWnd : public CUIWindow, public CUIWndCallback
 {
 	typedef CUIWindow inherited;
 private:
+	LzMapInk* ink = nullptr;
 	bool m_view_actor;
 	Fvector2 m_prev_actor_pos;
 
@@ -136,6 +138,7 @@ public:
 
 	virtual void Init(LPCSTR xml_name, LPCSTR start_from);
 	virtual void Show(bool status);
+	bool InkKey(int key, EUIMessages action);
 	virtual void Draw();
 	virtual void Reset();
 	virtual void Update();

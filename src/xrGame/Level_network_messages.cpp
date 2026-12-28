@@ -130,7 +130,15 @@ void CLevel::ClientReceive()
 				NET_Packet tmpP;
 				while (!P->r_eof())
 				{
-					tmpP.B.count = P->r_u8();
+					const u8 sub_size = P->r_u8();
+					if (sub_size < sizeof(u16) || sub_size > P->r_elapsed())
+					{
+						Msg("! [Lost Zone] M_EVENT_PACK truncated sub-packet (size=%u, remain=%u), stopping unpack",
+						    u32(sub_size), u32(P->r_elapsed()));
+						break;
+					}
+					tmpP.B.count = sub_size;
+					tmpP.r_pos = 0;
 					P->r(&tmpP.B.data, tmpP.B.count);
 					tmpP.timeReceive = P->timeReceive;
 

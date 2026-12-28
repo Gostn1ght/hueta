@@ -5,6 +5,7 @@
 #include "stdafx.h"
 
 #include "weapon.h"
+#include "netcoop.h"
 #include "inventoryowner.h"
 #include "actor.h"
 #include "inventory_item_impl.h"
@@ -44,6 +45,9 @@ float CWeapon::GetFireDispersion(float cartridge_k, bool for_crosshair)
 		const CInventoryOwner* pOwner = smart_cast<const CInventoryOwner*>(H_Parent());
 		float parent_disp = pOwner->GetWeaponAccuracy();
 		fire_disp += parent_disp;
+        const CActor* shooter=smart_cast<const CActor*>(H_Parent());
+        if(shooter && netcoop::enabled() && (!netcoop::pure_client() || shooter==Level().CurrentControlEntity()) && netcoop::lz_status(shooter->ID())==1)
+            fire_disp*=1.6f;
 	}
 
 	return fire_disp;

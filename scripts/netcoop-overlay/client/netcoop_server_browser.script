@@ -99,7 +99,7 @@ function build_seed_servers(current_ip, current_port)
 			players = tonumber(players) or 0,
 			unknown_count = true, max_players = tonumber(max_players) or 64,
 			ping = tonumber(ping) or 0,
-			map = map or "l01_escape",
+			map = map or "l01_escape", 
 		}
 	end
 
@@ -141,6 +141,9 @@ function parse_discovered(raw_text, list, seen)
 			line, "^([^|]+)|([^|]+)|([^|]+)|(%d+)|(%d+)|(%d+)|([^|]+)|(.*)$"
 		)
 		if name and lz and ep then
+            local instance = map:match("|(%x+)$")
+            if instance and #instance~=16 then instance=nil end
+            map=map:match("^[^|]*")
 			local key = string.lower(ep)
 			local entry = {
 				name = name,
@@ -151,7 +154,7 @@ function parse_discovered(raw_text, list, seen)
 				max_players = tonumber(mp) or 64,
 				ping = tonumber(ping) or 1,
 				
-                map = map or "l01_escape",
+                map = map or "l01_escape", instance=instance,
 				live = true,
 			}
 			if seen[key] then
@@ -208,7 +211,7 @@ end
 
 local function kind_badge(kind)
 	if kind == "radmin" then return "RADMIN" end
-	if kind == "local" then return "LAN" end
+	if kind == "local" then return "" end
 	return "WHITE IP"
 end
 
@@ -273,7 +276,22 @@ end
 
 function world_rows(servers,directory)
     local rows,seen,counted={},{},{}
+    local registered={}
+    for _,v in ipairs(servers) do
+        if v.live and v.map=="registry" and v.instance then registered[v.instance]=v end
+    end
     directory = directory or {}
+    local ids={}
+    for _,v in ipairs(servers) do
+        local host,port=parse_host_port(v.endpoint or "")
+        if host and is_cluster_port(port) and not directory[v.endpoint] then
+            local alias=string.lower(v.lz or "")
+            local slug=alias:match("^freemp%.([a-z0-9][a-z0-9%-]*)%.lz$")
+            if alias=="freemp.zone.lz" and v.instance then ids[host]="instance:"..v.instance
+            elseif slug and #slug<=32 and slug:sub(-1)~="-" then ids[host]="alias:"..alias
+            elseif v.live and v.instance and not ids[host] then ids[host]="instance:"..v.instance end
+        end
+    end
     for _,source in ipairs(servers) do
         local ep = source.endpoint or ""
         local world = directory[ep]
@@ -285,7 +303,7 @@ function world_rows(servers,directory)
                 seen[world.id]=row
                 rows[#rows+1]=row
             end
-            if source.no_reply then row.no_reply=true end
+            if source.no_reply and not row.live then row.no_reply=true end
             if source.live then
                 row.live=true
                 if (source.ping or 0)>0 and (row.ping==0 or source.ping<row.ping) then row.ping=source.ping end
@@ -293,7 +311,8 @@ function world_rows(servers,directory)
         else
             local ip, port = parse_host_port(ep)
             if ip and is_cluster_port(port) then
-                local wid = "host:" .. ip
+                local record=registered[source.instance]
+                local wid = record and ("instance:"..source.instance) or ids[ip] or ("host:" .. ip)
                 local master_ep = ip .. ":5446"
                 local row = seen[wid]
                 if not row then
@@ -314,9 +333,10 @@ function world_rows(servers,directory)
                     rows[#rows + 1] = row
                 else
                     -- Prefer master (5446) or primary location (1277) metadata; always connect via Master 5446.
-                    local prefer = (port == 5446 and row._entry_port ~= 5446)
-                        or (row._entry_port ~= 5446 and port == 1277 and row._entry_port ~= 1277)
+                    local prefer = (source.live and not row.live) or (not row.live or source.live) and ((port == 5446 and row._entry_port ~= 5446)
+                        or (row._entry_port ~= 5446 and port == 1277 and row._entry_port ~= 1277))
                     if prefer then
+                        row.endpoint = master_ep
                         row._entry_port = port
                         row.lz = source.lz or row.lz
                         row.name = base_world_name(source.name)
@@ -326,10 +346,18 @@ function world_rows(servers,directory)
                         row.max_players = source.max_players
                     end
                 end
-                local ckey = wid .. "|" .. ep
-                if not counted[ckey] then
-                    counted[ckey] = true
-                    row.players = (row.players or 0) + (source.players or 0)
+                if record then
+                    row.lz=record.lz
+                    row.players=record.players
+                    row.max_players=record.max_players
+                    if source.live and source.map~="registry" then row.local_entry=master_ep end
+                    row.endpoint=row.local_entry or record.endpoint
+                end
+                local ckey = wid .. "|" .. tostring(port)
+                local value=source.players or 0
+                if not record and (not counted[ckey] or (source.live and not counted[ckey].live)) then
+                    row.players=(row.players or 0)-(counted[ckey] and counted[ckey].value or 0)+value
+                    counted[ckey]={value=value,live=source.live}
                 end
                 if source.no_reply then row.no_reply = true end
                 if source.live then
@@ -344,6 +372,7 @@ function world_rows(servers,directory)
             end
         end
     end
+    for _,r in ipairs(rows) do if r.live then r.no_reply=false end end
     return rows
 end
 
@@ -482,6 +511,11 @@ function create(owner, on_connect, on_close)
 	end
 
 	function ui:Refresh()
+        self.last_raw=nil
+        for i=#self.all_servers,1,-1 do
+            local e=self.all_servers[i]
+            if e.map=="registry" then self.seen[e.endpoint:lower()]=nil; table.remove(self.all_servers,i) end
+        end
         for _,entry in ipairs(self.all_servers) do
             if entry.live then entry.live=false;entry.ping=0;entry.unknown_count=true;entry.no_reply=true end
         end
@@ -496,7 +530,8 @@ function create(owner, on_connect, on_close)
         if changed then self.page=0 end
 		if netcoop_discover_poll then
 			local ok, raw = pcall(netcoop_discover_poll)
-			if ok and raw and raw ~= "" and parse_discovered(raw, self.all_servers, self.seen) then
+			if ok and raw and raw ~= "" and raw~=self.last_raw and parse_discovered(raw, self.all_servers, self.seen) then
+                self.last_raw=raw
 				changed = true
 			end
 		end

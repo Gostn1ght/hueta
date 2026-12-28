@@ -1214,7 +1214,26 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 	}
 
 	// РµСЃС‚СЊ Р°РЅРёРјР°С†РёСЏ РґР»СЏ РІСЃРµРіРѕ - Р·Р°РїСѓСЃС‚РёРј / РёРЅР°С‡Рµ Р·Р°РїСѓСЃС‚РёРј Р°РЅРёРјР°С†РёСЋ РїРѕ С‡Р°СЃС‚СЏРј
-	if (m_current_torso != M_torso)
+	if(netcoop::enabled() && !(mstate_rl&(mcJump|mcFall|mcCrouch|mcClimb)) && !m_bAnimTorsoPlayed){
+        const auto community=CharacterInfo().Community().id();
+        if(community=="actor_zombied" || community=="zombied"){
+            auto* sk=smart_cast<IKinematicsAnimated*>(Visual());
+            const bool walking=(mstate_rl&mcAnyMove)!=0;
+            auto feet=sk->ID_Cycle_Safe((mstate_rl&mcFwd)?"lz_z:norm_walk_fwd_0":
+                (mstate_rl&mcBack)?"lz_z:norm_walk_back_0":(mstate_rl&mcLStrafe)?"lz_z:norm_walk_ls_0":
+                (mstate_rl&mcRStrafe)?"lz_z:norm_walk_rs_0":"lz_z:norm_idle_0");
+            if(feet.valid())M_legs=feet;
+            auto* gun=smart_cast<CWeapon*>(inventory().ActiveItem());
+            if(!gun || gun->GetState()==CWeapon::eFire || gun->GetState()==CWeapon::eFire2 || gun->GetState()==CWeapon::eIdle){
+                const bool firing=gun && gun->GetState()!=CWeapon::eIdle;
+                string128 cycle;
+                xr_sprintf(cycle,"lz_z:norm_torso_%u_%s_0",gun?u32(gun->animation_slot()):0u,firing?"attack":walking?"walk":"idle");
+                auto upper=sk->ID_Cycle_Safe(cycle);
+                if(upper.valid())M_torso=upper;
+            }
+        }
+    }
+    if (m_current_torso != M_torso)
 	{
 		if (m_bAnimTorsoPlayed)
 			m_current_torso_blend = smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(
@@ -1394,9 +1413,22 @@ static u16 rp_weapon_slot(CInventory& inventory, const netcoop::RpAnim& a)
 	return NO_ACTIVE_SLOT;
 }
 
+static bool rp_is_detector_anim(const netcoop::RpAnim& a)
+{
+	for (const shared_str& section : a.items)
+	{
+		const LPCSTR s = section.c_str();
+		if (s && (strncmp(s, "detector_", 9) == 0 || xr_strcmp(s, "anomaly_scaner") == 0))
+			return true;
+	}
+	return false;
+}
+
 static bool rp_has_item(CInventory& inventory, const netcoop::RpAnim& a)
 {
 	if (a.items.empty()) return true;
+	if (rp_is_detector_anim(a) && inventory.ItemFromSlot(DETECTOR_SLOT))
+		return true;
 	for (PIItem item : inventory.m_all)
 		for (const shared_str& section : a.items)
 			if (item->object().cNameSect() == section) return true;
@@ -1407,9 +1439,36 @@ void CActor::rp_attach_item(const netcoop::RpAnim& a)
 {
 	netcoop_tp_item_release();
 	if (a.items.empty()) return;
-	// Remote players' rucksacks are private. Show the configured prop of
-	// this kind; possession is checked on the owning client's inventory.
-	const shared_str& section = a.items.front();
+	// Prefer the actual detector equipped in DETECTOR_SLOT for detector/scanner
+	// RP animations, then any owned item from a.items, falling back to front()
+	// for remote players whose private rucksack is not replicated.
+	shared_str section = a.items.front();
+	if (rp_is_detector_anim(a))
+	{
+		if (PIItem det = inventory().ItemFromSlot(DETECTOR_SLOT))
+		{
+			const shared_str& det_sec = det->object().cNameSect();
+			if (pSettings->section_exist(det_sec) && pSettings->line_exist(det_sec, "visual"))
+				section = det_sec;
+		}
+	}
+	if (section == a.items.front() && Local())
+	{
+		bool found = false;
+		for (const shared_str& cand : a.items)
+		{
+			for (PIItem item : inventory().m_all)
+			{
+				if (item && item->object().cNameSect() == cand)
+				{
+					section = cand;
+					found = true;
+					break;
+				}
+			}
+			if (found) break;
+		}
+	}
 	if (!pSettings->section_exist(section) || !pSettings->line_exist(section, "visual")) return;
 	const LPCSTR visual = pSettings->r_string(section, "visual");
 	string_path file; xr_strcpy(file, visual);
@@ -1479,9 +1538,19 @@ void CActor::rp_walk(const netcoop::RpAnim& a, u32 mstate_rl)
 	IKinematicsAnimated* k = smart_cast<IKinematicsAnimated*>(Visual());
 	if (!k)
 		return;
-	const u32 leg = (mstate_rl & mcFwd) ? 0 : (mstate_rl & mcBack) ? 1 : (mstate_rl & mcLStrafe) ? 2 :
-		(mstate_rl & mcRStrafe) ? 3 : 4;
-	const MotionID legs = k->ID_Cycle_Safe(a.legs[leg].c_str());
+	u32 leg = (mstate_rl & mcFwd) ? 0 : (mstate_rl & mcBack) ? 1 : (mstate_rl & mcLStrafe) ? 2 :
+        (mstate_rl & mcRStrafe) ? 3 : 4;
+    float stride=0.f;
+    auto* motor=character_physics_support()?character_physics_support()->movement():nullptr;
+    if(motor && _valid(motor->GetVelocity())){
+        const Fvector vel=motor->GetVelocity();
+        const float side=vel.dotproduct(XFORM().i),front=vel.dotproduct(XFORM().k);
+        stride=hypotf(side,front);
+        if(stride>.1f)
+            leg=fabsf(side)>fabsf(front)?(side<0?2:3):(front<0?1:0);
+        else if(Local())leg=4;
+    }
+    const MotionID legs = k->ID_Cycle_Safe(a.legs[leg].c_str());
 	const MotionID torso = k->ID_Cycle_Safe(a.torso[leg < 4 ? 0 : 1].c_str());
 	const u16 legs_part = k->LL_PartID("legs"), torso_part = k->LL_PartID("torso");
 	if (legs.valid() && legs != m_rp_walk_legs && legs_part != BI_NONE)
@@ -1492,7 +1561,17 @@ void CActor::rp_walk(const netcoop::RpAnim& a, u32 mstate_rl)
 		if (!def || !k->LL_PlayCycle(legs_part, legs, TRUE, def->Accrue(), def->Falloff(), def->Speed(), FALSE, nullptr, nullptr)) return;
 		m_rp_walk_legs = legs;
 	}
-	if (torso.valid() && torso != m_rp_walk_torso && torso_part != BI_NONE)
+	if(leg<4 && stride>.1f && legs.valid() && legs_part!=BI_NONE){
+        auto* def=k->LL_GetMotionDef(legs);
+        const float ref=(leg==0?1.65f:1.35f)*(strstr(a.legs[leg].c_str(),"dmg_")?.78f:1.f);
+        float rate=stride/ref;clamp(rate,.3f,2.1f);
+        const float blend=_min(1.f,Device.fTimeDelta*12.f);
+        for(u32 n=0;def && n<k->LL_PartBlendsCount(legs_part);++n){
+            auto* b=k->LL_PartBlend(legs_part,n);
+            if(b && b->motionID==legs)b->speed+=(def->Speed()*rate-b->speed)*blend;
+        }
+    }
+    if (torso.valid() && torso != m_rp_walk_torso && torso_part != BI_NONE)
 	{
 		CMotionDef* def = k->LL_GetMotionDef(torso);
 		if (!def || !k->LL_PlayCycle(torso_part, torso, TRUE, def->Accrue(), def->Falloff(), def->Speed(), FALSE, nullptr, nullptr)) return;

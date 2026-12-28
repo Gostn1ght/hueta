@@ -1,0 +1,29 @@
+<w>
+ <paper x="200" y="158" width="624" height="416" stretch="1"><texture>ui\lz_doc0</texture></paper>
+ <nick x="240" y="430" width="244" height="38"><text r="224" g="205" b="171" font="letterica18" vert_align="c"/></nick>
+ <signature x="550" y="414" width="208" height="65" stretch="1"><texture>ui\lz_sign0</texture></signature>
+<sign x="586" y="518" width="172" height="32" stretch="1">
+    <text r="232" g="230" b="222" font="letterica16" align="c" vert_align="c" complex_mode="1" />
+    <sound_t>ui\lz138_click</sound_t><texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+  </sign><cancel x="248" y="518" width="172" height="32" stretch="1">
+    <text r="232" g="230" b="222" font="letterica16" align="c" vert_align="c" complex_mode="1" />
+    <sound_t>ui\lz138_click</sound_t><texture_e>ui\lz_cordon_idle</texture_e>
+    <texture_d>ui\lz_cordon_dim</texture_d>
+    <texture_h>ui\lz_field_paint</texture_h>
+    <texture_t>ui\lz_field_paint</texture_t>
+    <text_color>
+      <e r="235" g="235" b="235" a="255" />
+      <d r="138" g="138" b="138" a="255" />
+      <h r="20" g="20" b="20" a="255" />
+      <t r="45" g="45" b="45" a="255" />
+    </text_color>
+  </cancel></w>
