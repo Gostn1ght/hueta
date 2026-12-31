@@ -173,11 +173,11 @@ void server_on_trade(xrServer* server, xrClientData* CL, NET_Packet& P)
 		::luabind::functor<bool> allowed_fn;
 		if (ai().script_engine().functor("netcoop_economy.can_buy_item_native", allowed_fn))
 		{
-			for (u32 i = 0; i < items.size(); ++i)
+			for (u32 k = 0; k < items.size(); ++k)
 			{
-				const u32 base_p = trade->GetItemPrice(items[i], false);
+				const u32 base_p = trade->GetItemPrice(items[k], false);
 				try {
-					if (!allowed_fn(int(actor->ID()), int(partner_id), items[i]->object().cNameSect_str(), int(base_p)))
+					if (!allowed_fn(int(actor->ID()), int(partner_id), items[k]->object().cNameSect_str(), int(base_p)))
 					{
 						trade->StopTrade();
 						finish(false, "Insufficient reputation or craft-only item");
