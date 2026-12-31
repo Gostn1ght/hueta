@@ -315,6 +315,7 @@ protected:
 	// Native Visible Helmets (SW1ZZY's Gear style, MP-synced via HELMET_SLOT).
 	IRenderVisual* m_netcoop_tp_helmet = nullptr;
 	shared_str m_netcoop_tp_helmet_sect;
+	bool m_netcoop_tp_helmet_inited = false;
 	void netcoop_tp_helmet_release();
 	void netcoop_tp_helmet_render();
 	LPCSTR netcoop_tp_motion(LPCSTR item);

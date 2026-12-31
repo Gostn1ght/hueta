@@ -676,19 +676,32 @@ void CActor::netcoop_tp_helmet_render()
 	CCustomOutfit* outfit = GetOutfit();
 	if (!helmet || (outfit && !outfit->bIsHelmetAvaliable))
 	{
-		if (m_netcoop_tp_helmet) netcoop_tp_helmet_release();
+		if (m_netcoop_tp_helmet)
+		{
+			const shared_str prev_sect = m_netcoop_tp_helmet_sect;
+			netcoop_tp_helmet_release();
+			// Stage 8: 3P helmet-unequip animation visible to other players.
+			if (m_netcoop_tp_helmet_inited && prev_sect.size() && !netcoop_seated() && m_rp_index < 0)
+				netcoop_consumption_play(4, "banka_anim_use_universal", prev_sect.c_str());
+		}
+		m_netcoop_tp_helmet_inited = true;
 		return;
 	}
 	const shared_str sect = helmet->cNameSect();
 	if (!m_netcoop_tp_helmet || m_netcoop_tp_helmet_sect != sect)
 	{
+		const bool animate = m_netcoop_tp_helmet_inited && !netcoop_seated() && m_rp_index < 0;
 		netcoop_tp_helmet_release();
+		m_netcoop_tp_helmet_inited = true;
 		if (!pSettings->section_exist(sect) || !pSettings->line_exist(sect, "visual")) return;
 		const LPCSTR visual = pSettings->r_string(sect, "visual");
 		if (!visual || !visual[0]) return;
 		m_netcoop_tp_helmet = ::Render->model_Create(visual);
 		if (!m_netcoop_tp_helmet) return;
 		m_netcoop_tp_helmet_sect = sect;
+		// Stage 8: 3P helmet-equip animation visible to other players.
+		if (animate)
+			netcoop_consumption_play(4, "banka_anim_use_universal", sect.c_str());
 	}
 	IKinematics* body = smart_cast<IKinematics*>(Visual());
 	if (!body) return;

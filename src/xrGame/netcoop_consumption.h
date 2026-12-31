@@ -25,6 +25,13 @@ inline unsigned kind(const char* section, const char* category)
     if (!std::strcmp(category,"i_drink"))
         return std::strstr(section,"vodka") || std::strstr(section,"beer") ||
             std::strstr(section,"wine") || std::strstr(section,"whisk") ? 5 : 3;
+    // Stage 8: 3P repair & maintenance animations holding the specific tool (glue, oil, kit, ramrod, sewing kit).
+    if (!std::strcmp(category,"i_repair") ||
+        std::strstr(section,"glue_") || std::strstr(section,"sewing_kit") ||
+        std::strstr(section,"gun_oil") || std::strstr(section,"ramrod") ||
+        std::strstr(section,"cleaning_kit") || std::strstr(section,"repair_kit") ||
+        std::strstr(section,"sharpening_stones") || std::strstr(section,"toolkit"))
+        return 4;
     return !std::strcmp(category,"i_food") || !std::strcmp(category,"i_mutant_raw") ||
         !std::strcmp(category,"i_mutant_cooked") ? 4 : 255;
 }

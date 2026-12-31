@@ -89,8 +89,9 @@ function netcoop_rp_wnd:__init() super()
     self.center_icon = self.xml:InitStatic("icon", self)
     self.center_icon:InitTexture(ICONS)
     self:Place(self.center_icon, CX, CY - 22, 64)
+    -- Stage 8: Side character preview panel (Lost Zone style) beside the RP categories.
     self.preview = self.xml:InitStatic("preview", self)
-    self:Place(self.preview, CX, CY - 22, 120)
+    self:Place(self.preview, CX + WHEEL + 86 * self.xscale, CY, 156)
     self.caption = self.xml:InitStatic("cap_selected", self)
     self.caption:SetWndPos(vector2():set(CX - (CENTER - 8) * self.xscale, CY + 30))
     self.caption:SetWndSize(vector2():set(2 * (CENTER - 8) * self.xscale, 52))
@@ -188,6 +189,60 @@ function netcoop_rp_wnd:Close()
     if self:IsShown() then self:HideDialog() end
 end
 
+-- Stage 8: Smart Snap & Align for contextual RP animations (wall lean, chair/sofa sit, counter/bar).
+-- Checks nearby geometry via ray_pick and ensures no NPC/player occupies the snap spot.
+function rp_smart_align(anim_name)
+    local actor = db and db.actor
+    if not (actor and anim_name) then return false end
+    local low = string.lower(tostring(anim_name))
+    local mode = nil
+    if low:find("lean", 1, true) or low:find("wall", 1, true) or low:find("stena", 1, true) or low == "nw_10" or low == "nw_11" then
+        mode = "wall"
+    elseif low:find("sit", 1, true) or low:find("chair", 1, true) or low:find("sofa", 1, true) or low:find("bench", 1, true) or low == "nw_04" or low == "nw_05" then
+        mode = "seat"
+    elseif low:find("bar", 1, true) or low:find("counter", 1, true) or low:find("table", 1, true) or low == "nw_12" then
+        mode = "counter"
+    end
+    if not mode or not ray_pick then return false end
+    local pos = actor:position()
+    local probe_y = (mode == "seat") and 0.45 or 1.05
+    local max_dist = (mode == "seat") and 1.45 or 1.65
+    local best_dist, best_angle = nil, nil
+    for _, deg in ipairs({0, 45, 90, 135, 180, 225, 270, 315}) do
+        local rad = deg * math.pi / 180
+        local dir = vector():set(math.sin(rad), 0, math.cos(rad))
+        local origin = vector():set(pos.x, pos.y + probe_y, pos.z)
+        local ok, rq = pcall(function()
+            local r = ray_pick(origin, dir, max_dist, rq_target and rq_target.rqtStatic or 1, actor)
+            return r and r:get_result()
+        end)
+        if ok and rq and rq.range and rq.range > 0.15 and rq.range < max_dist then
+            if not best_dist or rq.range < best_dist then
+                best_dist, best_angle = rq.range, rad
+            end
+        end
+    end
+    if not best_angle then return false end
+    -- Ensure no other player or NPC is standing right at the target snap point.
+    local snap_dist = math.max(0, best_dist - 0.38)
+    local tx = pos.x + math.sin(best_angle) * snap_dist
+    local tz = pos.z + math.cos(best_angle) * snap_dist
+    for id, st in pairs(db.storage or {}) do
+        local o = st and st.object
+        if o and id ~= actor:id() and o.alive and o:alive() and o.position then
+            local op = o:position()
+            local dx, dz = op.x - tx, op.z - tz
+            if (dx * dx + dz * dz) < (0.75 * 0.75) then return false end
+        end
+    end
+    -- Face AWAY from wall/seat when leaning/sitting; face TOWARD counter/bar.
+    local face_yaw = (mode == "counter") and best_angle or ((best_angle + math.pi) % (2 * math.pi))
+    if actor.set_actor_direction then
+        pcall(actor.set_actor_direction, actor, face_yaw)
+    end
+    return true
+end
+
 function netcoop_rp_wnd:Click()
     local index = self.hovered
     if index == 0 then
@@ -199,6 +254,7 @@ function netcoop_rp_wnd:Click()
     local item = index and self.items[index]
     if not item then return end
     if not self.group then self:Open(item) return end
+    pcall(rp_smart_align, item.name)
     -- a weapon pose without the weapon does not start
     if netcoop_rp_play and not netcoop_rp_play(item.name) and actor_menu then
         actor_menu.set_msg(1, tr("st_netcoop_rp_need_weapon"), 3)

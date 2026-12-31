@@ -2462,6 +2462,36 @@ void CCar::PhDataUpdate(float step)
 
 	if (m_repairing)Revert();
 	LimitWheels();
+	// Stage 8: stabilize vehicle linear/angular velocity spikes & NaN/Inf on server
+	// so curbs/props/uneven terrain never launch the chassis or rip Hinge2 wheels apart.
+	if (netcoop::enabled() && !netcoop::pure_client() && m_pPhysicsShell && m_pPhysicsShell->isActive())
+	{
+		Fvector lv, av;
+		m_pPhysicsShell->get_LinearVel(lv);
+		m_pPhysicsShell->get_AngularVel(av);
+		if (!_valid(lv) || !_valid(av))
+		{
+			m_pPhysicsShell->set_LinearVel(Fvector().set(0.f, 0.f, 0.f));
+			m_pPhysicsShell->set_AngularVel(Fvector().set(0.f, 0.f, 0.f));
+		}
+		else
+		{
+			const float max_lin = 36.f;
+			const float lmag = lv.magnitude();
+			if (lmag > max_lin)
+			{
+				lv.mul(max_lin / lmag);
+				m_pPhysicsShell->set_LinearVel(lv);
+			}
+			const float max_ang = 5.0f;
+			const float amag = av.magnitude();
+			if (amag > max_ang)
+			{
+				av.mul(max_ang / amag);
+				m_pPhysicsShell->set_AngularVel(av);
+			}
+		}
+	}
 	UpdateFuel(step);
 
 
