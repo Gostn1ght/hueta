@@ -22,7 +22,7 @@ using LPCSTR=const char*;using u8=unsigned char;using u32=unsigned;
 using xr_string=std::string;using string_path=char[1024];
 unsigned xr_strlen(LPCSTR s){return unsigned(strlen(s));}
 int xr_strcmp(LPCSTR a,LPCSTR b){return strcmp(a,b);}
-bool lz_starter(LPCSTR f){return f && (!strcmp(f,"stalker")||!strcmp(f,"bandit")||!strcmp(f,"army")||!strcmp(f,"ecolog")||!strcmp(f,"killer"));}
+bool lz_starter(LPCSTR f){return f && (!strcmp(f,"stalker")||!strcmp(f,"bandit")||!strcmp(f,"csky")||!strcmp(f,"dolg")||!strcmp(f,"freedom")||!strcmp(f,"army")||!strcmp(f,"killer")||!strcmp(f,"ecolog")||!strcmp(f,"monolith")||!strcmp(f,"renegade")||!strcmp(f,"greh")||!strcmp(f,"isg"));}
 void Msg(const char*,...){}
 constexpr unsigned INVALID_FILE_ATTRIBUTES=~0u;
 bool damaged=false,save_ok=true,kit_ok=true;int loads=0,saves=0;

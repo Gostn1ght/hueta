@@ -1,0 +1,171 @@
+----------------------------------------------------------------------
+-- Safe-Zone Death Spawn Map & Spawn Selection (Stage 5)
+----------------------------------------------------------------------
+-- On player death, sends the list of Safe Zones on the current level to
+-- the player's PDA/spawn selector:
+--   * friendly / neutral safe zones -> OPEN (available = 1)
+--   * hostile safe zones            -> CLOSED (available = 0, blocked)
+-- When the player picks an open zone (`respawn_select <zone_id>`), the
+-- server stores it and `consume_spawn(char, faction)` places the new
+-- body there on respawn.
+
+local SAFE_ZONES = {
+	-- Cordon (l01_escape)
+	{ id = "esc_rookie",     level = "l01_escape", faction = "stalker", label = "Rookie Village",   story_id = "esc_2_12_stalker_trader", pos = { -246.7, -24.8, -134.4 } },
+	{ id = "esc_bandit",     level = "l01_escape", faction = "bandit",  label = "Car Park Depot",   pos = { 106.27, -2.86, -1.75 } },
+	{ id = "esc_farm",       level = "l01_escape", faction = "neutral", label = "Cordon Farm",      pos = { -8.5, 0.7, 255.0 } },
+	{ id = "esc_military",   level = "l01_escape", faction = "army",    label = "Southern Outpost", pos = { -145.0, -29.5, -352.0 } },
+	-- Swamps (k00_marsh)
+	{ id = "mar_csky_base",  level = "k00_marsh",  faction = "csky",    label = "Clear Sky Base",   story_id = "mar_base_owl_stalker_trader", pos = { -173.0, 0.9, -292.0 } },
+	{ id = "mar_church",     level = "k00_marsh",  faction = "neutral", label = "Old Church",       pos = { 305.0, 0.5, -180.0 } },
+	-- Bar (l05_bar)
+	{ id = "bar_100rads",    level = "l05_bar",    faction = "neutral", label = "100 Rads Bar",     story_id = "bar_visitors_barman_stalker_trader", pos = { 131.5, -4.8, 21.6 } },
+	{ id = "bar_dolg",       level = "l05_bar",    faction = "dolg",    label = "Duty Base",        story_id = "bar_dolg_leader", pos = { 224.0, -5.3, 129.0 } },
+	-- Army Warehouses (l07_military)
+	{ id = "mil_freedom",    level = "l07_military", faction = "freedom", label = "Freedom Base",   story_id = "mil_smart_terrain_7_7_freedom_leader_stalker", pos = { -22.0, -7.0, -23.0 } },
+	-- Yantar (l08_yantar)
+	{ id = "yan_bunker",     level = "l08_yantar", faction = "ecolog",  label = "Ecologists Bunker", story_id = "yan_stalker_sakharov", pos = { 30.0, -11.7, -272.0 } },
+	-- Dead City (l09_deadcity)
+	{ id = "cit_merc",       level = "l09_deadcity", faction = "killer", label = "Mercenary Base",  pos = { -55.0, 1.5, 42.0 } },
+	-- Zaton (zaton)
+	{ id = "zat_skadovsk",   level = "zaton",      faction = "neutral", label = "Skadovsk",         story_id = "zat_a2_stalker_barmen", pos = { 114.0, -7.3, 184.0 } },
+	-- Jupiter (jupiter)
+	{ id = "jup_yanov",      level = "jupiter",    faction = "neutral", label = "Yanov Station",    story_id = "jup_a6_stalker_barmen", pos = { -53.0, 3.5, 198.0 } },
+	-- Pripyat (l11_pripyat)
+	{ id = "pri_monolith",   level = "l11_pripyat", faction = "monolith", label = "Palace of Culture", pos = { 15.0, 0.5, 210.0 } },
+}
+
+local function chosen_store()
+	local state = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
+	if not state then return {} end
+	state.netcoop_chosen_spawn = state.netcoop_chosen_spawn or {}
+	return state.netcoop_chosen_spawn
+end
+
+local function char_of(obj)
+	return obj and netcoop_actor_character and netcoop_actor_character(obj:id()) or ""
+end
+
+local function faction_of(obj)
+	if netcoop_factions and netcoop_factions.true_faction then return netcoop_factions.true_faction(obj) end
+	return ((character_community and character_community(obj) or ""):gsub("^actor_", ""))
+end
+
+local function is_enemy_faction(a, b)
+	if not a or not b or a == b or b == "neutral" or a == "neutral" then return false end
+	if xr_conditions and xr_conditions.is_factions_enemies then
+		return xr_conditions.is_factions_enemies(nil, nil, { a, b }) or false
+	end
+	return false
+end
+
+function is_zone_open(actor, char, player_faction, zone_faction)
+	if not zone_faction or zone_faction == "neutral" or zone_faction == "" then return true end
+	if player_faction == zone_faction then return true end
+	if netcoop_factions and netcoop_factions.has_truce and netcoop_factions.has_truce(char, zone_faction) then
+		return true
+	end
+	if actor and relation_registry and relation_registry.community_goodwill then
+		local gw = relation_registry.community_goodwill(zone_faction, actor:id()) or 0
+		if gw <= -1000 then return false end
+		if gw >= 200 then return true end
+	end
+	return not is_enemy_faction(player_faction, zone_faction)
+end
+
+local function resolve_zone_pos(zone)
+	if zone.story_id and get_story_object then
+		local npc = get_story_object(zone.story_id)
+		if npc and npc.position then
+			local p = npc:position()
+			return { p.x, p.y, p.z }
+		end
+	end
+	return zone.pos
+end
+
+function zones_for_level(lname)
+	local out = {}
+	for _, z in ipairs(SAFE_ZONES) do
+		if z.level == lname then
+			out[#out + 1] = z
+		end
+	end
+	return out
+end
+
+function on_player_death(victim)
+	if not (victim and netcoop_send_to_actor) then return end
+	local char = char_of(victim)
+	if char == "" then return end
+	local lname = level and level.name and level.name() or ""
+	local pfac = faction_of(victim)
+	local zones = zones_for_level(lname)
+	if #zones == 0 then return end
+	local entries = {}
+	for _, z in ipairs(zones) do
+		local open = is_zone_open(victim, char, pfac, z.faction)
+		entries[#entries + 1] = string.format("%s|%s|%s|%s", z.id, z.label, z.faction, open and "1" or "0")
+	end
+	netcoop_send_to_actor(victim:id(), "death_spawn_map", table.concat(entries, ";"))
+end
+
+function select_spawn(obj, zone_id)
+	if not obj then return "! actor not found" end
+	local char = char_of(obj)
+	if char == "" then return "! no character" end
+	zone_id = string.match(zone_id or "", "^([%w_]+)$")
+	if not zone_id then return "! respawn_select <zone_id>" end
+	local lname = level and level.name and level.name() or ""
+	local pfac = faction_of(obj)
+	for _, z in ipairs(zones_for_level(lname)) do
+		if z.id == zone_id then
+			if not is_zone_open(obj, char, pfac, z.faction) then
+				return "! hostile safe zone: spawn unavailable"
+			end
+			local p = resolve_zone_pos(z)
+			if not p then return "! spawn point unavailable" end
+			chosen_store()[char] = { id = z.id, label = z.label, level = lname, x = p[1], y = p[2], z = p[3] }
+			printf("[Lost Zone][spawn_map] %s selected respawn at %s (%s)", char, z.id, z.label)
+			return "* respawn set to " .. z.label
+		end
+	end
+	return "! unknown safe zone on this level"
+end
+
+function consume_spawn(char, faction)
+	local v = vector and vector() or { x = 0, y = 0, z = 0 }
+	if v.set then v:set(0, 0, 0) end
+	if not char or char == "" then return v end
+	local lname = level and level.name and level.name() or ""
+	local store = chosen_store()
+	local entry = store[char]
+	if entry and entry.level == lname then
+		store[char] = nil
+		if v.set then v:set(entry.x, entry.y, entry.z) else v.x, v.y, v.z = entry.x, entry.y, entry.z end
+		printf("[Lost Zone][spawn_map] %s spawning at chosen safe zone %s", char, tostring(entry.id))
+		return v
+	end
+	-- Fallback: pick an open (friendly/neutral) safe zone on this level for the player's faction.
+	local zones = zones_for_level(lname)
+	local fallback_neutral = nil
+	for _, z in ipairs(zones) do
+		if z.faction == faction then
+			local p = resolve_zone_pos(z)
+			if p then
+				if v.set then v:set(p[1], p[2], p[3]) else v.x, v.y, v.z = p[1], p[2], p[3] end
+				return v
+			end
+		elseif not fallback_neutral and is_zone_open(nil, char, faction, z.faction) then
+			fallback_neutral = z
+		end
+	end
+	if fallback_neutral then
+		local p = resolve_zone_pos(fallback_neutral)
+		if p then
+			if v.set then v:set(p[1], p[2], p[3]) else v.x, v.y, v.z = p[1], p[2], p[3] end
+			return v
+		end
+	end
+	return v
+end

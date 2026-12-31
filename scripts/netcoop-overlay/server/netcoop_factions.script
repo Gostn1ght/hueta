@@ -14,6 +14,16 @@
 -- char = "login_slot" (netcoop_actor_character).
 
 local MAX_TRIES = 8
+local TRUCE_COST = 45000
+local TRUCE_DURATION = 48 * 3600
+local TRUCE_GOODWILL = 500
+local JOIN_COST = 25000
+local JOIN_MIN_REP = 500
+local PLAYABLE_STARTERS = {
+	stalker = true, bandit = true, csky = true, dolg = true,
+	freedom = true, army = true, killer = true, ecolog = true,
+	monolith = true, renegade = true, greh = true, isg = true
+}
 local disguised = {} -- char -> the faction whose outfit he wears
 local cfg
 local function config()
@@ -218,7 +228,7 @@ function reset_life(obj)
 		if not cleared then return false end
 	end
 	local starter = visible_faction(obj)
-	if not ({bandit=true,army=true,ecolog=true,killer=true})[starter] then starter = "stalker" end
+	if not PLAYABLE_STARTERS[starter] then starter = "stalker" end
 	local ok = update("char_faction", char, function(data) data.faction = starter; return true end)
 	if not ok then return false end
 	disguised[char] = nil
@@ -319,6 +329,77 @@ function leave(obj)
 	if faction == "renegade" then return false, "renegades cannot simply leave" end
 	if known(faction) then remove_member(faction, char) end
 	return join("stalker", char, obj:character_name())
+end
+
+-- Stage 5: paid temporary ceasefire / reputation deal with a faction (like Anomaly traders).
+function has_truce(char, target_faction)
+	if not (char and char ~= "" and target_faction) then return false end
+	local data = store_get("truces", char)
+	return (tonumber(data[target_faction]) or 0) > now()
+end
+
+function truce(obj, target_faction)
+	if not obj then return false, "no actor" end
+	local char = char_of(obj)
+	if char == "" then return false, "character unknown" end
+	target_faction = string.lower(tostring(target_faction or ""))
+	if not known(target_faction) or target_faction == "zombied" or target_faction == "renegade" then
+		return false, "cannot buy truce with this faction"
+	end
+	if current_faction(obj) == target_faction then return false, "already in this faction" end
+	if has_truce(char, target_faction) then return false, "truce with " .. target_faction .. " is already active" end
+	local cash = obj.money and obj:money() or 0
+	if cash < TRUCE_COST then
+		return false, string.format("need %s RU for a temporary truce", tostring(TRUCE_COST))
+	end
+	obj:give_money(-TRUCE_COST)
+	local until_ts = now() + TRUCE_DURATION
+	local ok, msg = update("truces", char, function(data)
+		data[target_faction] = until_ts
+		return true
+	end)
+	if not ok then
+		obj:give_money(TRUCE_COST)
+		return false, msg
+	end
+	if relation_registry and relation_registry.set_community_goodwill then
+		relation_registry.set_community_goodwill(target_faction, obj:id(), TRUCE_GOODWILL)
+	end
+	printf("[Lost Zone][factions] %s bought 48h truce with %s for %s RU", char, target_faction, tostring(TRUCE_COST))
+	return true, string.format("temporary truce with %s active for 48h (-%s RU)", faction_title(target_faction), tostring(TRUCE_COST))
+end
+
+-- Stage 5: in-game faction join by reputation + money.
+function join_paid(obj, target_faction)
+	if not obj then return false, "no actor" end
+	local char = char_of(obj)
+	if char == "" then return false, "character unknown" end
+	target_faction = string.lower(tostring(target_faction or ""))
+	if not PLAYABLE_STARTERS[target_faction] or target_faction == "renegade" then
+		return false, "unknown or unavailable faction"
+	end
+	if current_faction(obj) == target_faction then return false, "already a member" end
+	if current_faction(obj) == "renegade" then
+		local bounty = netcoop_ranks and netcoop_ranks.bounty_of and netcoop_ranks.bounty_of(char)
+		if bounty then return false, "you are wanted; wait until the bounty expires" end
+	end
+	local gw = (relation_registry and relation_registry.community_goodwill) and (relation_registry.community_goodwill(target_faction, obj:id()) or 0) or 0
+	local rep = obj.character_reputation and obj:character_reputation() or 0
+	if gw < JOIN_MIN_REP and rep < JOIN_MIN_REP then
+		return false, string.format("reputation or goodwill %s required with %s", tostring(JOIN_MIN_REP), faction_title(target_faction))
+	end
+	local cash = obj.money and obj:money() or 0
+	if cash < JOIN_COST then
+		return false, string.format("need %s RU to join %s", tostring(JOIN_COST), faction_title(target_faction))
+	end
+	obj:give_money(-JOIN_COST)
+	local ok, msg = join(target_faction, char, obj:character_name())
+	if not ok then
+		obj:give_money(JOIN_COST)
+		return false, msg
+	end
+	printf("[Lost Zone][factions] %s joined %s in-game for %s RU", char, target_faction, tostring(JOIN_COST))
+	return true, string.format("joined %s (-%s RU)", faction_title(target_faction), tostring(JOIN_COST))
 end
 
 ---------------------------------------------------------------- leadership actions
@@ -496,6 +577,10 @@ function command(obj, args, admin)
 		return "! visit leader"
 	elseif verb == "leave" then
 		return result(leave(obj))
+	elseif verb == "truce" then
+		return result(truce(obj, rest))
+	elseif verb == "join" then
+		return result(join_paid(obj, rest))
 	elseif verb == "apps" then
 		if not may_manage(obj, mine, admin) then return "! only the leader or a deputy" end
 		return "~ " .. list_apps(mine)
@@ -611,6 +696,16 @@ function update_online()
 					printf("[Lost Zone][factions] %s shows %s (own %s)", char, shown, own)
 				else
 					apply_now(char) -- his own faction changed (another server, a leader)
+				end
+			end
+			-- Maintain active paid truces on online actors.
+			if relation_registry and relation_registry.community_goodwill and relation_registry.set_community_goodwill then
+				local truces = store_get("truces", char)
+				local ts = now()
+				for tf, exp in pairs(truces) do
+					if (tonumber(exp) or 0) > ts and (relation_registry.community_goodwill(tf, obj:id()) or 0) < 0 then
+						relation_registry.set_community_goodwill(tf, obj:id(), TRUCE_GOODWILL)
+					end
 				end
 			end
 		end

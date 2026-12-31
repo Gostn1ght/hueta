@@ -358,6 +358,14 @@ function on_client_command(cid, name, entity_id, text, role)
 	elseif cmd == "buy_psy_helmet" then
 		if not netcoop_radar_psy then return "! radar module is not loaded" end
 		return netcoop_radar_psy.command_buy_psy_helmet(server_actor(entity_id), args)
+
+	elseif cmd == "respawn_select" then
+		if not netcoop_spawn_map then return "! spawn map is not loaded" end
+		return netcoop_spawn_map.select_spawn(server_actor(entity_id), args)
+
+	elseif cmd == "class" then
+		if not netcoop_classes then return "! classes module is not loaded" end
+		return netcoop_classes.command(server_actor(entity_id), args)
 	end
 
 	if not admin then

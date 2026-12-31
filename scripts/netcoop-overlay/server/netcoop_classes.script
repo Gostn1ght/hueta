@@ -1,0 +1,177 @@
+----------------------------------------------------------------------
+-- Stalker Class System & XP Progression (Stage 5)
+----------------------------------------------------------------------
+-- Persistent per-character class & level stored in netcoop_store bucket
+-- "classes": { class = "stalker"|"assault"|"medic"|"tech"|"hunter",
+--              level = 1..20, xp = 0.., total_xp = 0.., chosen = bool }
+-- First class selection is free; switching later costs RESPEC_COST RU.
+
+local MAX_LEVEL = 20
+local RESPEC_COST = 15000
+
+local CLASSES = {
+	stalker = { title = "Stalker",  perk = "carry_weight", per_level = 2.0,  desc = "+2 kg carry weight / lvl" },
+	assault = { title = "Assault",  perk = "combat_xp",    per_level = 0.05, desc = "+5% combat rank & XP / lvl" },
+	medic   = { title = "Medic",    perk = "heal_bonus",   per_level = 0.04, desc = "+4% medical recovery / lvl" },
+	tech    = { title = "Mechanic", perk = "repair_disc",  per_level = 0.03, desc = "-3% repair cost / lvl" },
+	hunter  = { title = "Hunter",   perk = "mutant_xp",    per_level = 0.08, desc = "+8% mutant reward & XP / lvl" },
+}
+
+local function store() return netcoop_factions end
+local function char_of(obj) return obj and netcoop_actor_character and netcoop_actor_character(obj:id()) or "" end
+local function player_of(id)
+	local obj = id and id ~= 65535 and level and level.object_by_id and level.object_by_id(id)
+	return obj and char_of(obj) ~= "" and obj or nil
+end
+
+function xp_for_level(lvl)
+	lvl = math.max(1, math.floor(tonumber(lvl) or 1))
+	return 100 * lvl * lvl
+end
+
+function get_profile(char)
+	if not (char and char ~= "" and store() and store().store_get) then
+		return { class = "stalker", level = 1, xp = 0, total_xp = 0, chosen = false }
+	end
+	local d = store().store_get("classes", char)
+	if not d.class or not CLASSES[d.class] then
+		return { class = "stalker", level = 1, xp = 0, total_xp = 0, chosen = false }
+	end
+	d.level = math.max(1, math.min(MAX_LEVEL, tonumber(d.level) or 1))
+	d.xp = math.max(0, tonumber(d.xp) or 0)
+	d.total_xp = math.max(0, tonumber(d.total_xp) or 0)
+	return d
+end
+
+function perk_bonus(char, perk_name)
+	local p = get_profile(char)
+	local def = CLASSES[p.class]
+	if not (def and def.perk == perk_name) then return 0 end
+	return def.per_level * p.level
+end
+
+local function sync_client(obj, profile)
+	if not (obj and netcoop_send_to_actor) then return end
+	local p = profile or get_profile(char_of(obj))
+	local def = CLASSES[p.class] or CLASSES.stalker
+	local next_xp = xp_for_level(p.level)
+	local bonus = def.per_level * p.level
+	local payload = string.format("%s|%s|%s|%s|%s", p.class, tostring(p.level), tostring(math.floor(p.xp)), tostring(next_xp), string.format("%.2f", bonus))
+	netcoop_send_to_actor(obj:id(), "player_class", payload)
+end
+
+function grant_xp(obj, amount, reason)
+	if not (obj and amount and amount > 0) then return false end
+	local char = char_of(obj)
+	if char == "" or not (store() and store().store_update) then return false end
+	local leveled_up = false
+	local final_profile
+	store().store_update("classes", char, function(d)
+		if not d.class or not CLASSES[d.class] then d.class = "stalker" end
+		d.level = math.max(1, math.min(MAX_LEVEL, tonumber(d.level) or 1))
+		d.xp = math.max(0, tonumber(d.xp) or 0)
+		d.total_xp = math.max(0, tonumber(d.total_xp) or 0)
+		local gain = math.floor(amount)
+		if d.class == "assault" and reason == "npc" then
+			gain = math.floor(gain * (1 + 0.05 * d.level))
+		elseif d.class == "hunter" and reason == "mutant" then
+			gain = math.floor(gain * (1 + 0.08 * d.level))
+		end
+		d.xp = d.xp + gain
+		d.total_xp = d.total_xp + gain
+		while d.level < MAX_LEVEL and d.xp >= xp_for_level(d.level) do
+			d.xp = d.xp - xp_for_level(d.level)
+			d.level = d.level + 1
+			leveled_up = true
+		end
+		final_profile = { class = d.class, level = d.level, xp = d.xp, total_xp = d.total_xp, chosen = d.chosen }
+		return true
+	end)
+	if final_profile then
+		sync_client(obj, final_profile)
+		if leveled_up then
+			printf("[Lost Zone][classes] %s reached %s level %s", char, final_profile.class, tostring(final_profile.level))
+		end
+	end
+	return true
+end
+
+function select_class(obj, class_id)
+	if not obj then return false, "no actor" end
+	local char = char_of(obj)
+	if char == "" then return false, "character unknown" end
+	class_id = string.lower(tostring(class_id or ""))
+	if not CLASSES[class_id] then
+		return false, "unknown class; available: stalker, assault, medic, tech, hunter"
+	end
+	local current = get_profile(char)
+	if current.chosen and current.class == class_id then
+		return false, "already in class " .. class_id
+	end
+	local cost = current.chosen and RESPEC_COST or 0
+	if cost > 0 then
+		local cash = obj.money and obj:money() or 0
+		if cash < cost then
+			return false, string.format("need %s RU to change class", tostring(cost))
+		end
+		obj:give_money(-cost)
+	end
+	local updated
+	local ok, msg = store().store_update("classes", char, function(d)
+		d.class = class_id
+		d.level = math.max(1, tonumber(d.level) or 1)
+		d.xp = math.max(0, tonumber(d.xp) or 0)
+		d.total_xp = math.max(0, tonumber(d.total_xp) or 0)
+		d.chosen = true
+		updated = { class = d.class, level = d.level, xp = d.xp, total_xp = d.total_xp, chosen = true }
+		return true
+	end)
+	if not ok then
+		if cost > 0 then obj:give_money(cost) end
+		return false, msg
+	end
+	sync_client(obj, updated)
+	printf("[Lost Zone][classes] %s selected class %s (cost %s RU)", char, class_id, tostring(cost))
+	return true, string.format("class set to %s (%s)", CLASSES[class_id].title, CLASSES[class_id].desc)
+end
+
+function command(obj, args)
+	if not obj then return "! your Actor is not on the server" end
+	local verb, rest = string.match(args or "", "^(%S*)%s*(.-)%s*$")
+	if verb == "select" then
+		local ok, msg = select_class(obj, rest)
+		return (ok and "* " or "! ") .. tostring(msg)
+	elseif verb == "list" then
+		local lines = {}
+		for id, def in pairs(CLASSES) do
+			lines[#lines + 1] = string.format("%s (%s): %s", id, def.title, def.desc)
+		end
+		table.sort(lines)
+		return "~ " .. table.concat(lines, "\n")
+	end
+	local p = get_profile(char_of(obj))
+	local def = CLASSES[p.class] or CLASSES.stalker
+	sync_client(obj, p)
+	return string.format("~ class: %s (lvl %s, XP %s/%s) - %s", def.title, tostring(p.level), tostring(math.floor(p.xp)), tostring(xp_for_level(p.level)), def.desc)
+end
+
+local function on_monster_death(victim, killer)
+	local player = killer and player_of(killer:id())
+	if player then grant_xp(player, 20, "mutant") end
+end
+
+local function on_npc_death(victim, killer)
+	local player = killer and player_of(killer:id())
+	if not (player and victim) then return end
+	local pfac = netcoop_factions and netcoop_factions.true_faction and netcoop_factions.true_faction(player) or ""
+	local vfac = character_community and character_community(victim) or ""
+	if vfac == "zombied" or (xr_conditions and xr_conditions.is_factions_enemies and xr_conditions.is_factions_enemies(nil, nil, { pfac, vfac })) then
+		grant_xp(player, 25, "npc")
+	end
+end
+
+function on_game_start()
+	if not (netcoop_enabled and netcoop_enabled()) or (netcoop_pure_client and netcoop_pure_client()) then return end
+	RegisterScriptCallback("monster_on_death_callback", on_monster_death)
+	RegisterScriptCallback("npc_on_death_callback", on_npc_death)
+end

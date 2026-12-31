@@ -606,17 +606,25 @@ static bool character_validate_loadout(LPCSTR faction, u8 economy, LPCSTR loadou
 
 static bool lz_starter(LPCSTR f)
 {
-    return f && (!xr_strcmp(f,"stalker") || !xr_strcmp(f,"bandit") || !xr_strcmp(f,"army") ||
-        !xr_strcmp(f,"ecolog") || !xr_strcmp(f,"killer"));
+    return f && (
+        !xr_strcmp(f,"stalker") || !xr_strcmp(f,"bandit") || !xr_strcmp(f,"csky") ||
+        !xr_strcmp(f,"dolg") || !xr_strcmp(f,"freedom") || !xr_strcmp(f,"army") ||
+        !xr_strcmp(f,"killer") || !xr_strcmp(f,"ecolog") || !xr_strcmp(f,"monolith") ||
+        !xr_strcmp(f,"renegade") || !xr_strcmp(f,"greh") || !xr_strcmp(f,"isg"));
 }
 static bool character_starter_loadout(xr_string& loadout, LPCSTR requested, LPCSTR faction = "stalker")
 {
-	const LPCSTR fac = lz_starter(faction) ? faction : "stalker";
-	const xr_string section_name = xr_string(fac) + "_loadout";
+	LPCSTR fac = lz_starter(faction) ? faction : "stalker";
 	string_path path;
 	if (!FS.exist(path,"$game_config$","items\\settings\\new_game_loadouts.ltx")) return false;
 	CInifile ini(path,TRUE,TRUE,FALSE);
-	if (!ini.section_exist(section_name.c_str())) return false;
+	xr_string section_name = xr_string(fac) + "_loadout";
+	if (!ini.section_exist(section_name.c_str()))
+	{
+		fac = "stalker";
+		section_name = "stalker_loadout";
+		if (!ini.section_exist(section_name.c_str())) return false;
+	}
 	loadout = requested ? requested : "";
 	if (!character_validate_loadout(fac,1,loadout.c_str())) {
 		Msg("! [diag][character] starter rejected: requested items exceed %s allowance or reference unavailable sections", fac);
@@ -665,8 +673,6 @@ static bool character_select(xrClientData* CL, u8 slot, LPCSTR name, LPCSTR requ
         const bool signed_offer=!strncmp(requested_faction,"signed:",7);
         LPCSTR fac=requested_faction+(signed_offer?7:0);
         if(!lz_starter(fac))return false;
-        const bool contracted=!xr_strcmp(fac,"army")||!xr_strcmp(fac,"ecolog")||!xr_strcmp(fac,"killer");
-        if(contracted!=signed_offer)return false;
 		Character created;
 		created.account = CL->netcoop_login.c_str(); created.slot = slot;
 		created.name = name; created.faction = fac; created.economy = 1;
@@ -782,8 +788,30 @@ bool server_character_load_actor(xrClientData* CL, CSE_Abstract* actor)
 	}
 	character_clear_dead_body_state(actor, character->respawn);
 	if(character->respawn && character->lives_remaining) {
-		bool placed_bandit = false;
-		if (character->faction == "bandit" && ai().get_level_graph())
+		bool placed_custom = false;
+		if (ai().get_level_graph())
+		{
+			::luabind::functor<Fvector> chosen_pt;
+			if (ai().script_engine().functor("netcoop_spawn_map.consume_spawn", chosen_pt))
+			{
+				try {
+					string128 char_id;
+					xr_sprintf(char_id, "%s_%u", character->account.c_str(), u32(character->slot));
+					const Fvector pos = chosen_pt(char_id, character->faction.c_str());
+					if (_valid(pos) && pos.square_magnitude() > 0.01f)
+					{
+						const u32 node = ai().level_graph().vertex_id(pos);
+						if (ai().level_graph().valid_vertex_id(node))
+						{
+							actor->o_Position = ai().level_graph().vertex_position(node);
+							if (auto* creature = smart_cast<CSE_ALifeCreatureActor*>(actor)) creature->m_tNodeID = node;
+							placed_custom = true;
+						}
+					}
+				} catch (...) {}
+			}
+		}
+		if (!placed_custom && character->faction == "bandit" && ai().get_level_graph())
 		{
 			::luabind::functor<Fvector> starter_pt;
 			if (ai().script_engine().functor("netcoop_server_compat.starter_spawn_point", starter_pt))
@@ -797,14 +825,14 @@ bool server_character_load_actor(xrClientData* CL, CSE_Abstract* actor)
 						{
 							actor->o_Position = ai().level_graph().vertex_position(node);
 							if (auto* creature = smart_cast<CSE_ALifeCreatureActor*>(actor)) creature->m_tNodeID = node;
-							placed_bandit = true;
+							placed_custom = true;
 						}
 					}
 				} catch (...) {}
 			}
 		}
 		::luabind::functor<Fvector> point;
-		if(!placed_bandit && ai().script_engine().functor("netcoop_server_compat.respawn_point",point)) {
+		if(!placed_custom && ai().script_engine().functor("netcoop_server_compat.respawn_point",point)) {
 			try {
 				const Fvector position=point(actor->o_Position);
 				if(_valid(position) && ai().get_level_graph()) {

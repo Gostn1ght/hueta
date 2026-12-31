@@ -1362,6 +1362,12 @@ function on_script_message(channel, data)
 	elseif channel == "corpse_spot" or channel == "corpse_spot_remove" then
 		use_stash_spot(data, channel == "corpse_spot_remove")
 		return
+	elseif channel == "death_spawn_map" then
+		if use_death_spawn_map then use_death_spawn_map(data) end
+		return
+	elseif channel == "player_class" then
+		if use_player_class then use_player_class(data) end
+		return
 	end
 	if channel ~= "weather" and channel ~= "weather_edit" and channel ~= "map_known" then
 		printf("[Lost Zone] server message %s: %s", tostring(channel), tostring(data))
@@ -1731,6 +1737,86 @@ function use_stash_spot(data, remove)
 	local id, name = string.match(data or "", "^(%d+)|(.*)$")
 	id = tonumber(id)
 	if id then pcall(level.map_add_object_spot_ser, id, "treasure_player", name or "") end
+end
+
+-- Stage 5: Death Safe-Zone Spawn Map & Class Sync
+local death_spawn_wnd = nil
+netcoop_client_class = netcoop_client_class or nil
+
+function use_player_class(data)
+	local cls, lvl, xp, next_xp, bonus = string.match(data or "", "^([%w_]+)|(%d+)|(%d+)|(%d+)|([%d%.]+)$")
+	if not cls then return end
+	local prev_lvl = netcoop_client_class and netcoop_client_class.level or nil
+	netcoop_client_class = {
+		class = cls,
+		level = tonumber(lvl) or 1,
+		xp = tonumber(xp) or 0,
+		next_xp = tonumber(next_xp) or 100,
+		bonus = tonumber(bonus) or 0,
+	}
+	if prev_lvl and netcoop_client_class.level > prev_lvl and actor_menu and actor_menu.set_msg then
+		actor_menu.set_msg(1, string.format("%s: Lvl %s", cls, tostring(netcoop_client_class.level)), 6)
+	end
+end
+
+function use_death_spawn_map(data)
+	if type(data) ~= "string" or data == "" then return end
+	local zones = {}
+	for entry in string.gmatch(data, "[^;]+") do
+		local zid, label, fac, open = string.match(entry, "^([^|]+)|([^|]+)|([^|]+)|([01])$")
+		if zid then
+			zones[#zones + 1] = { id = zid, label = label, faction = fac, open = (open == "1") }
+		end
+	end
+	if #zones == 0 then return end
+	if death_spawn_wnd then
+		pcall(function() death_spawn_wnd:HideDialog() end)
+		death_spawn_wnd = nil
+	end
+	if not CUIScriptWnd then return end
+	local ok = pcall(function()
+		local wnd = CUIScriptWnd()
+		wnd:Init(0, 0, 1024, 768)
+		local xml = CScriptXmlInit()
+		xml:ParseFile("ui_mm_main.xml")
+		local panel = xml:InitFrame("background", wnd)
+		panel:SetWndPos(vector2():set(312, 160))
+		panel:SetWndSize(vector2():set(400, 60 + #zones * 38))
+		local title = CUIStatic()
+		title:SetWndPos(vector2():set(16, 12))
+		title:SetWndSize(vector2():set(368, 28))
+		title:TextControl():SetText("RESPAWN SAFE ZONES")
+		panel:AttachChild(title)
+		for i, z in ipairs(zones) do
+			local btn = CUI3tButton()
+			btn:SetWndPos(vector2():set(16, 46 + (i - 1) * 36))
+			btn:SetWndSize(vector2():set(368, 30))
+			btn:TextControl():SetText(z.label .. " [" .. z.faction .. "]" .. (z.open and "" or " (HOSTILE)"))
+			btn:Enable(z.open)
+			local name = "lz_spawn_btn_" .. tostring(i)
+			wnd:Register(btn, name)
+			panel:AttachChild(btn)
+			if z.open then
+				local chosen_id = z.id
+				wnd:AddCallback(name, ui_events.BUTTON_CLICKED, function()
+					if netcoop_command then netcoop_command("respawn_select " .. chosen_id) end
+					if actor_menu and actor_menu.set_msg then actor_menu.set_msg(1, "Respawn: " .. z.label, 5) end
+					pcall(function() wnd:HideDialog() end)
+					death_spawn_wnd = nil
+				end, wnd)
+			end
+		end
+		death_spawn_wnd = wnd
+		wnd:ShowDialog(true)
+	end)
+	if not ok then
+		-- Fallback: notify player of available safe zones via HUD message.
+		local open_names = {}
+		for _, z in ipairs(zones) do if z.open then open_names[#open_names + 1] = z.label end end
+		if #open_names > 0 and actor_menu and actor_menu.set_msg then
+			actor_menu.set_msg(1, "Safe Zones: " .. table.concat(open_names, ", "), 8)
+		end
+	end
 end
 
 ----------------------------------------------------------------------

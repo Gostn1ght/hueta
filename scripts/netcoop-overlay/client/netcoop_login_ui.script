@@ -1138,7 +1138,11 @@ function netcoop_login_wnd:SelectCharacter(slot)
 end
 
 local call_sign_valid
-local ALLOWED_STARTER_FACTIONS = { stalker = true, bandit = true, army = true, ecolog = true, killer = true }
+local ALLOWED_STARTER_FACTIONS = {
+    stalker = true, bandit = true, csky = true, dolg = true,
+    freedom = true, army = true, killer = true, ecolog = true,
+    monolith = true, renegade = true, greh = true, isg = true
+}
 
 local function hide_online_loadout_options(menu)
     for _, name in ipairs({"btn_random", "list_difficulty", "list_difficulty_cap",
@@ -1187,11 +1191,17 @@ function netcoop_login_wnd:ShowLoadout(slot)
     self.creator.netcoop_creation_slot = slot
     self.creator.netcoop_creation_owner = self
     self.creator.netcoop_status:TextControl():SetText("")
-    -- The server validates the starter list and economy.
-    self.creator.table_faction = { stalker = true, bandit = true, army = true, ecolog = true, killer = true }
-    self.creator.faction_cell={
-        stalker={row=1,col=1},bandit={row=1,col=2},army={row=1,col=3},
-        ecolog={row=2,col=1},killer={row=2,col=2}
+    -- All playable factions are open at character creation (Stage 5).
+    self.creator.table_faction = {
+        stalker = true, bandit = true, csky = true, dolg = true,
+        freedom = true, army = true, killer = true, ecolog = true,
+        monolith = true, renegade = true, greh = true, isg = true
+    }
+    self.creator.faction_cell = {
+        stalker = {row = 1, col = 1}, bandit = {row = 1, col = 2}, csky = {row = 1, col = 3},
+        dolg = {row = 2, col = 1}, freedom = {row = 2, col = 2}, army = {row = 2, col = 3},
+        killer = {row = 3, col = 1}, ecolog = {row = 3, col = 2}, monolith = {row = 3, col = 3},
+        renegade = {row = 4, col = 1}, greh = {row = 4, col = 2}, isg = {row = 4, col = 3}
     }
     if not ALLOWED_STARTER_FACTIONS[self.creator.selected_faction] or rebuild then
         self.creator.selected_faction = "stalker"
@@ -1245,9 +1255,9 @@ local function finish_creation_impl(menu)
     end
     if owner.profile_data then owner.profile_data.name=name end
     if menu.points_left < 0 then menu.netcoop_status:TextControl():SetText(tr("loadout_points_invalid")); return end
-    if menu.selected_faction~="stalker" and menu.selected_faction~="bandit" then
+    if menu.selected_faction=="army" or menu.selected_faction=="ecolog" or menu.selected_faction=="killer" then
         local key=name.."|"..menu.selected_faction
-        if menu.contract_accepted~=key then
+        if menu.contract_accepted~=key and lz_enlist and lz_enlist.open then
             return lz_enlist.open(menu,name,menu.selected_faction,function()
                 menu.contract_accepted=key
                 owner.lz_signed=key

@@ -603,7 +603,7 @@ local status={TextControl=function(self)return self end,SetText=function(self,s)
 local function cell(section,count,shown)return {section=section,IsShown=function()return shown end,CountChilds=function()return count-1 end}end
 local menu={access=true,netcoop_creation_owner=owner,netcoop_creation_slot=1,netcoop_status=status,
  character_name={GetText=function()return nickname end},
- selected_faction="dolg",selected_economy="st_econ_1",points_left=0,
+ selected_faction="zombied",selected_economy="st_econ_1",points_left=0,
  CC={inventory={cell={cell("medkit",1,true),cell("bandage",2,true),cell("ghost",1,false)}}},
  HideDialog=function()hidden=true end,Show=function()end}
 finish_creation(menu);assert(not joined and not hidden)
@@ -653,7 +653,7 @@ for _,name in ipairs({"btn_random","list_difficulty","list_difficulty_cap","list
  assert(not controls[name].shown and not controls[name].enabled,name)
 end
 assert(controls.btn_faction.shown and controls.btn_faction.enabled)
-assert(creator.table_faction and creator.table_faction.stalker and creator.table_faction.bandit and not creator.table_faction.dolg)
+assert(creator.table_faction and creator.table_faction.stalker and creator.table_faction.bandit and creator.table_faction.dolg and creator.table_faction.freedom and not creator.table_faction.zombied)
 assert(controls.btn_icon.shown and controls.btn_icon.enabled)
 assert(not creator.popup and not creator.list_map.shown and not creator.scroll_options.shown)
 assert(creator.selected_faction=="stalker" and creator.selected_difficulty=="st_diff_1" and creator.selected_economy=="st_econ_1")

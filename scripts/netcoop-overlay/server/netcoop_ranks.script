@@ -162,7 +162,11 @@ end
 
 -- Engine (CActor::Die on the server): a player died, maybe by a player.
 function on_player_death(victim_id, killer_id)
-	local victim, killer = player_of(victim_id), player_of(killer_id)
+	local victim = player_of(victim_id)
+	if victim and netcoop_spawn_map and netcoop_spawn_map.on_player_death then
+		netcoop_spawn_map.on_player_death(victim)
+	end
+	local killer = player_of(killer_id)
 	if not (victim and killer) or victim_id == killer_id then return end
 	local victim_char = char_of(victim)
 	local bounty = bounty_of(victim_char)
