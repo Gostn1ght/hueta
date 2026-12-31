@@ -534,11 +534,16 @@ void CUIPdaWnd::Enable(bool status)
 	inherited::Enable(status);
 }
 
+bool CUIPdaWnd::HasTextFocus() const
+{
+	return m_pKeyboardCapturer != nullptr ||
+		(m_sActiveSection == "eptTasks" && pUITaskWnd && pUITaskWnd->GetMapWnd() && pUITaskWnd->GetMapWnd()->InkTyping());
+}
+
 bool CUIPdaWnd::StopAnyMove()
 {
-	// DialogHolder also forwards declined keys directly to the actor. The
-	// level's raw-input gate alone cannot prevent crouching through that path.
-	return netcoop::pure_client();
+	// Block walking/actions only while a text input field or map note is focused.
+	return HasTextFocus();
 }
 
 bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)

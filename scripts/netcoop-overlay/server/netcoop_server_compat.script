@@ -2521,8 +2521,6 @@ end
 local function furniture_forbidden(pos, actor, section, allow_outdoors)
 	local zone = in_safe_zone(pos)
 	if zone then
-		local faction = zone_faction(pos)
-		if faction and actor and netcoop_factions and netcoop_factions.may_place_in_zone(actor, faction) then return nil end
 		return "furniture cannot be placed in a safe zone (" .. zone .. ")"
 	end
 	if not allow_outdoors and not indoor(pos) and not (section and netcoop_furniture and netcoop_furniture.outdoors(section)) then return "furniture can be placed only indoors" end

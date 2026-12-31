@@ -18,7 +18,7 @@ for method,event in [('Press','PRESSED'),('Release','RELEASED'),('Hold','HOLD')]
     start=level.index('void CLevel::IR_OnKeyboard'+method+'(')
     function=level[start:level.index('\n}',start)]
     assert function.index('netcoop_pda_key(key, WINDOW_KEY_'+event+')') < function.index('level_input.on_key'), method
-stop=pda[pda.index('bool CUIPdaWnd::StopAnyMove()'):pda.index('bool CUIPdaWnd::OnKeyboardAction(')]
+stop=pda[pda.index('bool CUIPdaWnd::HasTextFocus()'):pda.index('bool CUIPdaWnd::OnKeyboardAction(')]
 source=r'''
 #include <cassert>
 #include <cstdio>
@@ -34,7 +34,7 @@ struct AI{ScriptEngine se;ScriptEngine& script_engine(){return se;}} ai_stub;
 AI& ai(){return ai_stub;}
 struct CUITabButton{bool IsEnabled()const{return true;}};
 struct TabCtrl{bool IsShown()const{return false;}bool IsEnabled()const{return false;}shared_str GetActiveId()const{return "";}CUITabButton* GetButtonById(const shared_str&)const{return nullptr;}void SetActiveTab(const shared_str&){}};
-struct MapWnd{void ViewActor(){}bool InkKey(int,EUIMessages){return false;}};
+struct MapWnd{void ViewActor(){}bool InkKey(int,EUIMessages){return false;}bool InkTyping()const{return false;}};
 struct TaskWnd{MapWnd m;bool IsShown()const{return false;}void ShowMapLegend(bool){}void ShowMapTools(){}bool ToggleMapTools(){return false;}void Switch_ShowMapLegend(){}MapWnd* GetMapWnd(){return &m;}void FocusPdaTask(){}void TogglePdaTasks(){}};
 bool pure=true,g_bDisableAllInput=false,ui_present=true,accept=false;
 unsigned raw=0,item=0,press=0,release=0,hold=0,closed=0,cleanup=0;
@@ -53,7 +53,7 @@ struct Base {bool OnKeyboardAction(int,EUIMessages){++raw;return accept;}};
 struct CUIPdaWnd:Base {
  using inherited=Base;bool shown=true,enabled=true,captured=false;shared_str m_sActiveSection;
  TabCtrl* UITabControl=nullptr;TaskWnd* pUITaskWnd=nullptr;TaskWnd* m_pActiveDialog=nullptr;
- bool StopAnyMove();bool m_pKeyboardCapturer=false;bool IsShown(){return shown;}bool IsEnabled(){return enabled;}
+ bool StopAnyMove();bool HasTextFocus()const;void* m_pKeyboardCapturer=nullptr;bool IsShown(){return shown;}bool IsEnabled(){return enabled;}
  void HideDialog(){++closed;}bool OnKeyboardAction(int,EUIMessages);
 } window,other;
 CUIPdaWnd* test_top=&window;
@@ -71,14 +71,16 @@ int main(){
  for(bool enabled:{false,true})for(bool disabled:{false,true})for(bool capture:{false,true})
  for(bool handled:{false,true})for(int receiver:{0,1,2})for(int key:{1,18,28,44,15,29,47,57,33,MOUSE_1})
  for(auto event:{WINDOW_KEY_PRESSED,WINDOW_KEY_RELEASED,WINDOW_KEY_HOLD}){
-  pure=p;assert(window.StopAnyMove()==p);window.shown=shown;ui_present=present;window.enabled=enabled;g_bDisableAllInput=disabled;
-  window.m_pKeyboardCapturer=capture;other.m_pKeyboardCapturer=capture;accept=handled;
+  pure=p;window.shown=shown;ui_present=present;window.enabled=enabled;g_bDisableAllInput=disabled;
+  window.m_pKeyboardCapturer=capture?(void*)1:nullptr;other.m_pKeyboardCapturer=capture?(void*)1:nullptr;accept=handled;
+  assert(window.StopAnyMove()==capture);
   test_top=receiver==0?nullptr:receiver==1?&window:&other;
   raw=item=press=release=hold=closed=cleanup=0;
   jump_latched=pickup_latched=true;
   const bool blocked=netcoop_pda_key(key,event);
-  assert(blocked==(p&&shown&&present));
-  const bool stop=blocked&&event==WINDOW_KEY_RELEASED&&(key==57||key==33);
+  const bool pda_ctrl=(key==DIK_ESCAPE)||(key>=MOUSE_1&&key<=MOUSE_8);
+  assert(blocked==(p&&shown&&present&&(capture||pda_ctrl)));
+  const bool stop=blocked&&capture&&event==WINDOW_KEY_RELEASED&&(key==57||key==33);
   assert(cleanup==unsigned(stop));
   assert(jump_latched==!(stop&&key==57));assert(pickup_latched==!(stop&&key==33));
   if(blocked&&!disabled){

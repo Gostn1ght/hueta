@@ -139,6 +139,7 @@ public:
 	virtual void Init(LPCSTR xml_name, LPCSTR start_from);
 	virtual void Show(bool status);
 	bool InkKey(int key, EUIMessages action);
+	bool InkTyping() const;
 	virtual void Draw();
 	virtual void Reset();
 	virtual void Update();

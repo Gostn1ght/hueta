@@ -375,6 +375,34 @@ local function update_captured_base_services()
 	end
 end
 
+local sidor_checked = false
+local function ensure_sidorovich()
+	if sidor_checked then return end
+	if not (level and level.name and level.name() == "l01_escape") then return end
+	sidor_checked = true
+	if get_story_object and get_story_object("esc_2_12_stalker_trader") then return end
+	local sim = alife and alife()
+	if not (sim and sim.object) then return end
+	for id = 1, 65534 do
+		local se = sim:object(id)
+		local sec = se and se:section_name() or ""
+		if sec == "esc_m_trader" or sec == "m_trader" or sec == "esc_2_12_stalker_trader" then return end
+	end
+	local smrt = SIMBOARD and SIMBOARD.smarts_by_names and SIMBOARD.smarts_by_names["esc_smart_terrain_2_12"]
+	if smrt and SIMBOARD.create_squad and ini_sys and ini_sys:section_exist("esc_2_12_stalker_trader_squad") then
+		pcall(SIMBOARD.create_squad, SIMBOARD, smrt, "esc_2_12_stalker_trader_squad")
+		printf("[Lost Zone][traders] l01_escape: restored Sidorovich (esc_2_12_stalker_trader_squad)")
+	elseif alife_create and ini_sys and ini_sys:section_exist("esc_m_trader") and level.vertex_id then
+		local pos = vector():set(-246.73, -24.79, -134.43)
+		local lvid = level.vertex_id(pos)
+		local anchor = sim:actor()
+		if anchor and lvid and lvid < 4294967295 then
+			pcall(alife_create, "esc_m_trader", pos, lvid, anchor.m_game_vertex_id)
+			printf("[Lost Zone][traders] l01_escape: restored Sidorovich (esc_m_trader) in bunker")
+		end
+	end
+end
+
 local next_check = 0
 function update()
 	if not enabled() then return end
@@ -383,6 +411,7 @@ function update()
 	next_check = t + 10000
 	local sim = alife()
 	if not sim or not level.present() then return end
+	ensure_sidorovich()
 	update_captured_base_services()
 	local here = level.name()
 	if cfg():r_string_ex("added", here) ~= "1" then return end

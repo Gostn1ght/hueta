@@ -178,10 +178,13 @@ static bool netcoop_pda_key(int key, EUIMessages action)
 	auto* ui = CurrentGameUI();
 	auto& pda = ui->GetPdaMenu();
 	if (!pda.IsShown()) return false;
-	// A jump/pickup held BEFORE opening the PDA still needs its stop edge.
-	// Forward only these cleanup releases directly to the actor, without Lua,
-	// RP hotkeys, drop/weapon actions or any new gameplay press/hold.
-	if (action == WINDOW_KEY_RELEASED)
+	// Only block gameplay movement/weapon keys when a text input field or map note
+	// has keyboard focus; otherwise let the player walk and switch weapons freely.
+	const bool text_focus = pda.HasTextFocus();
+	const bool pda_control_key = (key == DIK_ESCAPE) || (key >= MOUSE_1 && key <= MOUSE_8);
+	if (!text_focus && !pda_control_key) return false;
+	// A jump/pickup held BEFORE focusing text still needs its stop edge.
+	if (text_focus && action == WINDOW_KEY_RELEASED)
 	{
 		const auto command = get_binded_action(key);
 		if ((command == kJUMP || command == kUSE) && Actor())

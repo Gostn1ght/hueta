@@ -1630,9 +1630,7 @@ void CWeapon::renderable_Render()
 	UpdateXForm();
 	if (m_netcoop_back_mode)
 	{
-		// Draw only the world model. Hidden inventory state remains hidden:
-		// no HUD attachment, firing light, animation or network state changes.
-		if (m_netcoop_back_valid) on_renderable_Render();
+		// Back-weapon rendering temporarily disabled.
 		return;
 	}
 
@@ -1720,6 +1718,16 @@ bool CWeapon::Action(u16 cmd, u32 flags)
 
 		if (flags & CMD_START)
 		{
+			// Forbid shooting inside Bar (100 Rads) and Duty base safe territory on l05_bar.
+			if (pActor && netcoop::enabled() && g_pGameLevel && Level().name() == "l05_bar")
+			{
+				const Fvector& pos = pActor->Position();
+				const float dx_bar = pos.x - 120.f, dz_bar = pos.z - 52.f;
+				const float dx_duty = pos.x - 220.f, dz_duty = pos.z - 128.f;
+				if (dx_bar * dx_bar + dz_bar * dz_bar <= 65.f * 65.f ||
+					dx_duty * dx_duty + dz_duty * dz_duty <= 70.f * 70.f)
+					return true;
+			}
 			if (pActor && pActor->is_safemode())
 			{
 				pActor->set_safemode(false);

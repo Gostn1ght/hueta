@@ -306,7 +306,7 @@ Lock m_sprite_section;
 IC void FillSprite(FVF::LIT*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
                    const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
 {
-	m_sprite_section.Enter();
+	// F-PSLOCK: FillSprite runs serially on the render thread; no per-quad critical section needed.
 
 	__m128 Vr, Vt, _T, _R, _pos, _zz, _sa, _ca, a, b, c, d;
 
@@ -360,8 +360,6 @@ IC void FillSprite(FVF::LIT*& pv, const Fvector& T, const Fvector& R, const Fvec
 	pv->color = clr;
 	pv->t.set(rb.x, lt.y);
 	pv++;
-
-	m_sprite_section.Leave();
 }
 
 IC void FillSprite(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,

@@ -224,7 +224,20 @@ public:
     }
     void draw(CUIGlobalMap* gm,Frect rect){
         bounds(gm,rect);
-        if(dragging&&!pInput->iGetAsyncBtnState(0))finish();
+        if(dragging){
+            if(!pInput->iGetAsyncBtnState(0))finish();
+            else{
+                auto cur=GetUICursor().GetCursorPosition();
+                if(canvas.in(cur)){
+                    Point q{cur.x,cur.y};auto p=local(q);
+                    if(mode==3)erase(q);
+                    else if(mode==1&&!page.empty()&&count()<limit){
+                        auto last=screen(page.back().pts.back());
+                        if(hypotf(last.x-q.x,last.y-q.y)>1.5f)page.back().pts.push_back(p);
+                    }
+                }
+            }
+        }
         UI().PushScissor(area);
         UIRender->SetShader(*atlas.GetShader());
         UIRender->StartPrimitive(12*(count()+int(line.size())+40),IUIRender::ptTriList,UI().m_currentPointType);
