@@ -682,7 +682,7 @@ void CActor::netcoop_tp_helmet_render()
 			netcoop_tp_helmet_release();
 			// Stage 8: 3P helmet-unequip animation visible to other players.
 			if (m_netcoop_tp_helmet_inited && prev_sect.size() && !netcoop_seated() && m_rp_index < 0)
-				netcoop_consumption_play(4, "banka_anim_use_universal", prev_sect.c_str());
+				netcoop_play_consumption(4, prev_sect.c_str());
 		}
 		m_netcoop_tp_helmet_inited = true;
 		return;
@@ -701,7 +701,7 @@ void CActor::netcoop_tp_helmet_render()
 		m_netcoop_tp_helmet_sect = sect;
 		// Stage 8: 3P helmet-equip animation visible to other players.
 		if (animate)
-			netcoop_consumption_play(4, "banka_anim_use_universal", sect.c_str());
+			netcoop_play_consumption(4, sect.c_str());
 	}
 	IKinematics* body = smart_cast<IKinematics*>(Visual());
 	if (!body) return;
