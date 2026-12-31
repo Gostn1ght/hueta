@@ -147,7 +147,8 @@ int main(){
  Fmatrix a,b;assert(left.netcoop_back_transform(a)&&right.netcoop_back_transform(b));
  Fvector ac,bc;a.transform_tiny(ac,models[0].vis.box.center);b.transform_tiny(bc,models[1].vis.box.center);
  Fvector distance;distance.sub(ac,bc);assert(distance.magnitude()>.27f);
- actor.renderable_Render();assert(left.draws==1&&right.draws==1&&left.lights==0&&left.hud_calls==0);
+ // Back-weapon rendering temporarily disabled per owner request.
+ actor.renderable_Render();assert(left.draws==0&&right.draws==0&&left.lights==0&&left.hud_calls==0);
  assert(actor.attached_draws==1&&left.state==0&&right.state==0);
  // A moved torso/world in the same frame must not reuse a hand/frame cache.
  actor.pose.c.x+=50;left.renderable_Render();Fvector shifted;left.pose.transform_tiny(shifted,models[0].vis.box.center);
