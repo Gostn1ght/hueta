@@ -1947,6 +1947,11 @@ public:
 
 	virtual void Execute(LPCSTR args)
 	{
+		if (netcoop::pure_client())
+		{
+			Msg("! [Lost Zone] time_factor is disabled in multiplayer");
+			return;
+		}
 		float time_factor = (float)atof(args);
 		clamp(time_factor, EPS, 1000.f);
 		Device.time_factor(time_factor);

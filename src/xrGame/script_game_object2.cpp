@@ -31,6 +31,7 @@
 #include "danger_manager.h"
 #include "memory_space.h"
 #include "actor.h"
+#include "netcoop.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "../xrEngine/CameraBase.h"
 #include "ai/stalker/ai_stalker.h"
@@ -172,6 +173,9 @@ void CScriptGameObject::play_cycle(LPCSTR anim)
 
 void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
 {
+	// F-CLSCRIPTHIT: pure clients must not forge GE_HIT against remote creatures; the server scores them.
+	if (netcoop::pure_client() && !object().Local() && smart_cast<CEntityAlive*>(&object()))
+		return;
 	CScriptHit& tLuaHit = *tpLuaHit;
 	NET_Packet P;
 	SHit HS;

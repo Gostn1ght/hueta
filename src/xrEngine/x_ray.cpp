@@ -1008,7 +1008,38 @@ int APIENTRY WinMain_impl(HINSTANCE hInstance,
 		extern bool ignore_verify;
 		ignore_verify = !strstr(Core.Params, "-dbgdev");
 
-		Msg("command line %s", Core.Params);
+		// F-LOGMASK: redact passwords/tokens before logging the command line.
+		{
+			xr_string masked = Core.Params;
+			static const char* const secret_keys[] = {"psw=", "pass=", "passwd=", "password=", "pwd=", "proof=", "code=", "token="};
+			for (const char* key : secret_keys)
+			{
+				const size_t klen = xr_strlen(key);
+				size_t pos = 0;
+				while (pos < masked.size())
+				{
+					// Case-insensitive search
+					size_t found = xr_string::npos;
+					for (size_t i = pos; i + klen <= masked.size(); ++i)
+					{
+						if (_strnicmp(masked.c_str() + i, key, klen) == 0 &&
+							(i == 0 || masked[i - 1] == '/' || masked[i - 1] == '(' || masked[i - 1] == '?' || masked[i - 1] == '&' || masked[i - 1] == ' '))
+						{
+							found = i;
+							break;
+						}
+					}
+					if (found == xr_string::npos) break;
+					const size_t vstart = found + klen;
+					size_t vend = vstart;
+					while (vend < masked.size() && masked[vend] != '/' && masked[vend] != ')' && masked[vend] != '&' && masked[vend] != ' ')
+						++vend;
+					masked.replace(vstart, vend - vstart, "***");
+					pos = vstart + 3;
+				}
+			}
+			Msg("command line %s", masked.c_str());
+		}
 
 #ifndef DEDICATED_SERVER
 		if (strstr(Core.Params, "-r2a"))
