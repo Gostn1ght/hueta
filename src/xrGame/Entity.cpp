@@ -112,8 +112,8 @@ void CEntity::Hit(SHit* pHDS)
 	// Calc amount (correct only on local player)
 	float lost_health = CalcCondition(pHDS->damage());
 
-	// Signal hit
-	if (BI_NONE != pHDS->bone()) HitSignal(lost_health, vLocalDir, pHDS->who, pHDS->boneID);
+	// Signal hit (F-FLINCHDEAD: never flinch/stagger already-dead corpses)
+	if (g_Alive() && BI_NONE != pHDS->bone()) HitSignal(lost_health, vLocalDir, pHDS->who, pHDS->boneID);
 
 	// If Local() - perform some logic
 	if (Local() && !g_Alive() && !AlreadyDie() && (m_killer_id == ALife::_OBJECT_ID(-1)))

@@ -293,21 +293,22 @@ void CKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel /*= (1<<0)*/)
 
 float CKinematicsAnimated::get_animation_length(MotionID motion_ID)
 {
-	VERIFY(motion_ID.slot<m_Motions.size());
+	if (motion_ID.slot >= m_Motions.size()) return 0.f;
 
 	SMotionsSlot& slot = m_Motions[motion_ID.slot];
 
-	VERIFY(LL_GetBoneRoot() < slot.bone_motions.size());
+	if (LL_GetBoneRoot() >= slot.bone_motions.size()) return 0.f;
 
 	MotionVec* bone_motions = slot.bone_motions[LL_GetBoneRoot()];
+	if (!bone_motions || bone_motions->empty()) return 0.f;
 
-	VERIFY(motion_ID.idx < bone_motions->size());
+	const u16 idx = (motion_ID.idx < bone_motions->size()) ? motion_ID.idx : u16(bone_motions->size() - 1);
 
-	CMotionDef* const m_def = slot.motions.motion_def(motion_ID.idx);
+	CMotionDef* const m_def = slot.motions.motion_def(idx);
 
-	float const anim_speed = m_def ? m_def->Speed() : 1.f;
+	float const anim_speed = (m_def && m_def->Speed() > EPS) ? m_def->Speed() : 1.f;
 
-	return bone_motions->at(motion_ID.idx).GetLength() / anim_speed;
+	return bone_motions->at(idx).GetLength() / anim_speed;
 }
 
 void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing,
@@ -335,7 +336,18 @@ void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID 
 	B.speed = Speed;
 	B.motionID = motion_ID;
 	B.timeCurrent = 0;
-	B.timeTotal = m_Motions[B.motionID.slot].bone_motions[LL_GetBoneRoot()]->at(motion_ID.idx).GetLength();
+	MotionVec* root_motions = (B.motionID.slot < m_Motions.size() && LL_GetBoneRoot() < m_Motions[B.motionID.slot].bone_motions.size())
+		? m_Motions[B.motionID.slot].bone_motions[LL_GetBoneRoot()] : nullptr;
+	if (root_motions && !root_motions->empty())
+	{
+		if (B.motionID.idx >= root_motions->size())
+			B.motionID.idx = u16(root_motions->size() - 1);
+		B.timeTotal = root_motions->at(B.motionID.idx).GetLength();
+	}
+	else
+	{
+		B.timeTotal = 0.033f;
+	}
 	B.bone_or_part = part;
 	B.stop_at_end = noloop;
 	B.playing = TRUE;
@@ -359,7 +371,18 @@ void CKinematicsAnimated::IFXBlendSetup(CBlend& B, MotionID motion_ID, float ble
 	B.speed = Speed;
 	B.motionID = motion_ID;
 	B.timeCurrent = 0;
-	B.timeTotal = m_Motions[B.motionID.slot].bone_motions[bone]->at(motion_ID.idx).GetLength();
+	MotionVec* fx_motions = (B.motionID.slot < m_Motions.size() && bone < m_Motions[B.motionID.slot].bone_motions.size())
+		? m_Motions[B.motionID.slot].bone_motions[bone] : nullptr;
+	if (fx_motions && !fx_motions->empty())
+	{
+		if (B.motionID.idx >= fx_motions->size())
+			B.motionID.idx = u16(fx_motions->size() - 1);
+		B.timeTotal = fx_motions->at(B.motionID.idx).GetLength();
+	}
+	else
+	{
+		B.timeTotal = 0.033f;
+	}
 	B.bone_or_part = bone;
 
 	B.playing = TRUE;

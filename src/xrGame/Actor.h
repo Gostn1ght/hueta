@@ -312,6 +312,11 @@ protected:
 	static const NetcoopTpTrack* netcoop_tp_track_load(LPCSTR file);
 	void netcoop_tp_item_release();
 	void netcoop_tp_item_render();
+	// Native Visible Helmets (SW1ZZY's Gear style, MP-synced via HELMET_SLOT).
+	IRenderVisual* m_netcoop_tp_helmet = nullptr;
+	shared_str m_netcoop_tp_helmet_sect;
+	void netcoop_tp_helmet_release();
+	void netcoop_tp_helmet_render();
 	LPCSTR netcoop_tp_motion(LPCSTR item);
 	void netcoop_tp_item_attach(LPCSTR item);
 	static void netcoop_consumption_end(CBlend* blend);

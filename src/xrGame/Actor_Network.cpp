@@ -1071,6 +1071,7 @@ BOOL CActor::net_Spawn(CSE_Abstract* DC)
 	m_bAnimTorsoPlayed = false;
 	m_netcoop_consumption_until = 0;
 	netcoop_tp_item_release();
+	netcoop_tp_helmet_release();
 	m_current_legs_blend = 0;
 	m_current_jump_blend = 0;
 	m_current_legs.invalidate();
@@ -1261,6 +1262,7 @@ namespace crash_saving {
 void CActor::net_Destroy()
 {
 	netcoop::map_player_forget(ID());
+	netcoop_tp_helmet_release();
 	ResetPredictionState();
 	inherited::net_Destroy();
 
@@ -1462,6 +1464,7 @@ void CActor::OnChangeVisual()
 		m_netcoop_consumption_until=0;m_bAnimTorsoPlayed=FALSE;
 		m_netcoop_prone_motion.invalidate();for(auto& blend:m_netcoop_prone_blends) blend=nullptr;
 		netcoop_tp_item_release();
+		netcoop_tp_helmet_release();
 		if(m_rp_index>=0 && m_rp_index<int(netcoop::rp_anims().size())) rp_attach_item(netcoop::rp_anims()[m_rp_index]);
 	}
 };

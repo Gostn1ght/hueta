@@ -2502,6 +2502,7 @@ void CActor::renderable_Render()
 		inherited::renderable_Render();
 		CInventoryOwner::renderable_Render();
 		netcoop_tp_item_render();
+		netcoop_tp_helmet_render();
 	}
 }
 
@@ -3172,6 +3173,9 @@ bool CActor::unlimited_ammo()
 void CActor::SwitchNightVision(bool vision_on, bool use_sounds, bool send_event)
 {
 	m_bNightVisionOn = vision_on;
+	// F-NVHELM: remote players' helmet/outfit NV state must not toggle the local player's screen postprocess/sound.
+	if (netcoop::pure_client() && !Local())
+		return;
 
 	if (!m_night_vision)
 		m_night_vision = xr_new<CNightVisionEffector>(cNameSect());

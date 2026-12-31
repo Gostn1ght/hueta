@@ -28,6 +28,8 @@
 #include "WeaponRPG7.h"
 #include "Pda.h"
 #include "CustomDevice.h"
+#include "ActorHelmet.h"
+#include "CustomOutfit.h"
 #include "Flashlight.h"
 #include "../xrEngine/SkeletonMotions.h"
 #include "../xrEngine/bone.h"
@@ -653,6 +655,65 @@ void CActor::netcoop_tp_item_render()
 	}
 	::Render->set_Transform(&item);
 	::Render->add_Visual(m_netcoop_tp_item);
+}
+
+void CActor::netcoop_tp_helmet_release()
+{
+	if (m_netcoop_tp_helmet)
+		::Render->model_Delete(m_netcoop_tp_helmet);
+	m_netcoop_tp_helmet = nullptr;
+	m_netcoop_tp_helmet_sect = shared_str();
+}
+
+void CActor::netcoop_tp_helmet_render()
+{
+	if (!g_Alive())
+	{
+		if (m_netcoop_tp_helmet) netcoop_tp_helmet_release();
+		return;
+	}
+	CHelmet* helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
+	CCustomOutfit* outfit = GetOutfit();
+	if (!helmet || (outfit && !outfit->bIsHelmetAvaliable))
+	{
+		if (m_netcoop_tp_helmet) netcoop_tp_helmet_release();
+		return;
+	}
+	const shared_str sect = helmet->cNameSect();
+	if (!m_netcoop_tp_helmet || m_netcoop_tp_helmet_sect != sect)
+	{
+		netcoop_tp_helmet_release();
+		if (!pSettings->section_exist(sect) || !pSettings->line_exist(sect, "visual")) return;
+		const LPCSTR visual = pSettings->r_string(sect, "visual");
+		if (!visual || !visual[0]) return;
+		m_netcoop_tp_helmet = ::Render->model_Create(visual);
+		if (!m_netcoop_tp_helmet) return;
+		m_netcoop_tp_helmet_sect = sect;
+	}
+	IKinematics* body = smart_cast<IKinematics*>(Visual());
+	if (!body) return;
+	const u16 head_bone = body->LL_BoneID("bip01_head");
+	if (head_bone == BI_NONE) return;
+	Fmatrix head, offset, xform;
+	head.mul_43(XFORM(), body->LL_GetTransform(head_bone));
+	// Align upright helmet world mesh (+Y up, +Z forward) with bip01_head (+X up, +Z forward).
+	offset.setXYZ(0.f, 0.f, -PI_DIV_2);
+	offset.c.set(0.05f, 0.0f, 0.01f);
+	xform.mul_43(head, offset);
+	if (IKinematics* model = smart_cast<IKinematics*>(m_netcoop_tp_helmet))
+	{
+		model->CalculateBones(TRUE);
+		static xr_vector<Fmatrix> rest;
+		model->LL_GetBindTransform(rest);
+		for (u16 id = 0; id < model->LL_BoneCount(); ++id)
+		{
+			CBoneInstance& bone = model->LL_GetBoneInstance(id);
+			bone.mTransform = rest[id];
+			bone.mRenderTransform.mul_43(bone.mTransform, model->LL_GetData(id).m2b_transform);
+		}
+	}
+	::Render->set_Transform(&xform);
+	::Render->add_Visual(m_netcoop_tp_helmet);
 }
 
 // New Way's third-person data of an item: its Enhanced Animations section

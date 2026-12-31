@@ -433,6 +433,20 @@ void CPHElement::PhDataUpdate(dReal step)
 	const dReal* linear_velocity = dBodyGetLinearVel(m_body);
 	const dReal* angular_velocity = dBodyGetAngularVel(m_body);
 
+	// F-PHNAN: runtime guard against ODE solver NaN/Inf explosions that stretch models.
+	if (!dV_valid(linear_velocity))
+	{
+		dBodySetLinearVel(m_body, 0.f, 0.f, 0.f);
+		linear_velocity = dBodyGetLinearVel(m_body);
+	}
+	if (!dV_valid(angular_velocity))
+	{
+		dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
+		angular_velocity = dBodyGetAngularVel(m_body);
+	}
+	if (fis_zero(m_l_scale) || !_valid(m_l_scale)) m_l_scale = 1.f;
+	if (fis_zero(m_w_scale) || !_valid(m_w_scale)) m_w_scale = 1.f;
+
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	///////////////scale velocity///////////////////////////////////////////////////////////////////////////////////////
@@ -515,7 +529,24 @@ void CPHElement::PhDataUpdate(dReal step)
 
 	////////////////secure rotation////////////////////////////////////////////////////////////////////////////////////////
 	{
+		if (!dQ_valid(dBodyGetQuaternion(m_body)))
+		{
+			dQuaternion q = {1.f, 0.f, 0.f, 0.f};
+			dBodySetQuaternion(m_body, q);
+			dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
+		}
 		VERIFY(dQ_valid(dBodyGetQuaternion(m_body)));
+	}
+
+	if (!dV_valid(dBodyGetPosition(m_body)) || !valid_pos(cast_fv(dBodyGetPosition(m_body)), phBoundaries))
+	{
+		Fvector safe_pos;
+		m_body_interpolation.GetPosition(safe_pos, 0);
+		if (valid_pos(safe_pos, phBoundaries))
+			dBodySetPosition(m_body, safe_pos.x, safe_pos.y, safe_pos.z);
+		dBodySetLinearVel(m_body, 0.f, 0.f, 0.f);
+		dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
+		dBodyDisable(m_body);
 	}
 
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

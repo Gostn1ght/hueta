@@ -1036,7 +1036,9 @@ void CAI_Stalker::net_Import(NET_Packet& P)
 
 	float health;
 	P.r_float(health);
-	SetfHealth(health);
+	// F-DEADONEWAY: a dead NPC replica on a pure client never resurrects from a late snapshot.
+	if (!(netcoop::pure_client() && !g_Alive() && health > 0.f))
+		SetfHealth(health);
 	//	fEntityHealth = health;
 
 	P.r_u32(N.dwTimeStamp);
