@@ -61,6 +61,7 @@ function player(id, char, faction)
     function o:character_rank() return self.rank_ end
     function o:character_reputation() return self.rep end
     function o:change_character_rank(v) self.rank_ = self.rank_ + v end
+    function o:change_character_reputation(v) self.rep = self.rep + v end
     function o:give_money(v) self.money = self.money + v end
     function o:set_character_community(c) self.community = c end
     function o:item_in_slot() return nil end
@@ -84,9 +85,15 @@ r.on_monster_death({}, killer); assert(killer.rank_ > 1000)
 -- Enemies are fair game: bandits do not count.
 for i = 1, 6 do r.on_npc_death(npc(100 + i, "bandit"), killer) end
 assert(killer.community == "actor_stalker", "killing enemies is not a crime")
--- R6: an unprovoked kill of a friendly/neutral NPC immediately makes a renegade with a 7-day bounty.
+-- R6 + Stage 4: an unprovoked kill of a friendly/neutral NPC applies -30 reputation and makes a renegade.
 r.on_npc_death(npc(201, "stalker"), killer)
+assert(killer.rep == -30, "friendly/neutral NPC kill must apply -30 reputation, got " .. tostring(killer.rep))
 assert(killer.community == "actor_renegade", "an unprovoked friendly/neutral kill makes a renegade")
+-- Stage 4: killing a friendly/neutral player applies -300 reputation.
+local victim_p = player(11, "victim_1", "stalker")
+local killer_p = player(12, "killer_1", "stalker")
+r.on_player_death(11, 12)
+assert(killer_p.rep == -300, "friendly/neutral player kill must apply -300 reputation, got " .. tostring(killer_p.rep))
 local b = r.bounty_of("bad_1"); assert(b and b.reward >= 5000 + 2500, "wanted with a reward")
 assert(netcoop_factions.apply_problem(killer, "stalker"), "cannot just apply while wanted")
 -- Another player collects the bounty once.

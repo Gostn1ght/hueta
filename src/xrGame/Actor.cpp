@@ -683,6 +683,13 @@ void CActor::Hit(SHit* pHDS)
 		if(netcoop::enabled() && !netcoop::pure_client() && HDS.hit_type==ALife::eHitTypeTelepatic &&
            HDS.who && HDS.who!=this && HDS.power>0 && (HDS.power>=GetfHealth() || HDS.power>=conditions().GetPsyHealth())
            && netcoop::lz_controller(ID(),HDS.who->ID()))return;
+		if (netcoop::enabled() && !netcoop::pure_client() && HDS.who && HDS.who != this && HDS.power > 0.f)
+		{
+			if (smart_cast<CActor*>(HDS.who))
+				HDS.power *= g_netcoop_pvp_damage_scale;
+			else if (smart_cast<CEntityAlive*>(HDS.who))
+				HDS.power *= g_netcoop_pve_player_damage_scale;
+		}
         inherited::Hit(&HDS);
 	}
 

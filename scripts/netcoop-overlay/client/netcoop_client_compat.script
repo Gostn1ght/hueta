@@ -1103,9 +1103,9 @@ local function set_state(n)
  if old==2 then level.enable_input();level.remove_pp_effector(9364) end
  if n==2 then
     level.disable_input()
-    show_text("������ ��������")
+    show_text("Ïîòåðÿ ñîçíàíèÿ")
     pcall(level.add_pp_effector,"black_infinite.ppe",9364,true)
- elseif n==1 then show_text("�������������   [O] �����") end
+ elseif n==1 then show_text("Çîìáèðîâàííûé   [O] Ãîëîñ") end
 end
 function lz_reset_state()
  set_state(0)
@@ -1313,7 +1313,7 @@ function on_script_message(channel, data)
 		if netcoop_faction_ui then netcoop_faction_ui.receive(data) end
 		return
 	elseif channel == "player_rank" then
-		-- Rank and reputation are kept by the server (doc 47 §3).
+		-- Rank and reputation are kept by the server (doc 47 Â§3).
 		local rank, reputation = string.match(data or "", "^(%-?[%d%.]+)|(%-?[%d%.]+)$")
 		local actor = db.actor
 		if actor and rank then
@@ -1358,6 +1358,9 @@ function on_script_message(channel, data)
 		return
 	elseif channel == "stash_spot" or channel == "stash_spot_remove" then
 		use_stash_spot(data, channel == "stash_spot_remove")
+		return
+	elseif channel == "corpse_spot" or channel == "corpse_spot_remove" then
+		use_stash_spot(data, channel == "corpse_spot_remove")
 		return
 	end
 	if channel ~= "weather" and channel ~= "weather_edit" and channel ~= "map_known" then
@@ -1575,7 +1578,7 @@ local function server_weapon_kit_use(item)
 	if wpn and item_weapon and item_weapon.attach_scope then
 		item_weapon.attach_scope(item, wpn)
 	elseif actor_menu and actor_menu.set_msg then
-		actor_menu.set_msg(1, "Нет подходящего базового оружия в инвентаре", 3)
+		actor_menu.set_msg(1, "ÐÐµÑ Ð¿Ð¾Ð´ÑÐ¾Ð´ÑÑÐµÐ³Ð¾ Ð±Ð°Ð·Ð¾Ð²Ð¾Ð³Ð¾ Ð¾ÑÑÐ¶Ð¸Ñ Ð² Ð¸Ð½Ð²ÐµÐ½ÑÐ°ÑÐµ", 3)
 	end
 end
 
@@ -2166,7 +2169,7 @@ function disable_client_item_mutators()
 		item_weapon.ammo_aggregation_full = function() end
 	end
 	-- Reputation is server-authoritative; suppress SP client game_statistics reputation alerts
-	-- (prevents false "Репутация ухудшилась" during technician dialogues or mutant/enemy kills).
+	-- (prevents false "Ð ÐµÐ¿ÑÑÐ°ÑÐ¸Ñ ÑÑÑÐ´ÑÐ¸Ð»Ð°ÑÑ" during technician dialogues or mutant/enemy kills).
 	if game_statistics then
 		game_statistics.check_for_reputation_change = function() end
 		game_statistics.increment_reputation = function() end

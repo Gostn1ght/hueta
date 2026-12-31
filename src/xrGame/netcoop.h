@@ -36,6 +36,11 @@ extern int g_netcoop_metrics;
 // Other players shown at the present moment (prediction from the newest
 // snapshot and the owner's velocity) instead of ~0.1 s in the past.
 extern int g_netcoop_player_predict;
+// Separate PvP vs PvE damage multipliers (server-authoritative).
+extern float g_netcoop_pvp_damage_scale;
+extern float g_netcoop_pve_player_damage_scale;
+extern float g_netcoop_pve_npc_damage_scale;
+extern float g_netcoop_pve_headshot_scale;
 
 namespace netcoop { bool actor_floor_clip(CActor* actor,const Fvector& from,const Fvector& target,Fvector& output,LPCSTR phase); }
 

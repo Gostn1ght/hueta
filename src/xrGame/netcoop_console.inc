@@ -98,8 +98,21 @@ static bool server_banned(const xr_string& login, const xr_string& device)
 	xr_string key = login;
 	to_lower(key);
 	for (const BanEntry& entry : s_bans)
-		if (entry.login == key || (!device.empty() && !entry.device.empty() && constant_time_equal(entry.device, device)))
+	{
+		if (entry.login == key)
 			return true;
+		if (!device.empty())
+		{
+			if (!entry.device.empty() && constant_time_equal(entry.device, device))
+				return true;
+			if (entry.device.empty())
+			{
+				Account* banned_acc = account_find(entry.login.c_str());
+				if (banned_acc && !banned_acc->device.empty() && constant_time_equal(banned_acc->device, device))
+					return true;
+			}
+		}
+	}
 	return false;
 }
 

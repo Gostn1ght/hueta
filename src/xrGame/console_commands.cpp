@@ -2484,6 +2484,12 @@ public:
 	}
 };
 
+// Separate PvP vs PvE damage multipliers (server-authoritative).
+float g_netcoop_pvp_damage_scale = 0.65f;
+float g_netcoop_pve_player_damage_scale = 1.0f;
+float g_netcoop_pve_npc_damage_scale = 1.0f;
+float g_netcoop_pve_headshot_scale = 1.5f;
+
 //netanomaly: load test, netcoop_bots <count> [address]; 0 disconnects all bots
 class CCC_NetcoopBots : public IConsole_Command
 {
@@ -2873,6 +2879,10 @@ void CCC_RegisterCommands()
 	CMD4(CCC_Integer, "netcoop_interp_ms", &g_netcoop_interp_ms, 0, 500);
 	CMD4(CCC_Integer, "netcoop_metrics", &g_netcoop_metrics, 0, 1);
 	CMD4(CCC_Integer, "netcoop_player_predict", &g_netcoop_player_predict, 0, 1);
+	CMD4(CCC_Float, "netcoop_pvp_damage_scale", &g_netcoop_pvp_damage_scale, 0.05f, 5.0f);
+	CMD4(CCC_Float, "netcoop_pve_player_damage_scale", &g_netcoop_pve_player_damage_scale, 0.05f, 5.0f);
+	CMD4(CCC_Float, "netcoop_pve_npc_damage_scale", &g_netcoop_pve_npc_damage_scale, 0.05f, 5.0f);
+	CMD4(CCC_Float, "netcoop_pve_headshot_scale", &g_netcoop_pve_headshot_scale, 0.5f, 5.0f);
 	CMD4(CCC_Integer, "lua_gcstep", &psLUA_GCSTEP, 1, 1000);
 
 	// demonized: GC step that is used for repeated calls on second thread while frame is rendering, limit to small values

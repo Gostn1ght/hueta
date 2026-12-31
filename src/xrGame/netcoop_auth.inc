@@ -359,6 +359,12 @@ static bool finish_auth(xrServer* server, PendingAuth* pending)
 		reject(server, CL, "The world master is unavailable; try again in a minute");
 		return false;
 	}
+	// Automated HWID anti-ban-evasion: check hardware/login ban BEFORE creating any new account.
+	if (server_banned(pending->login, pending->device))
+	{
+		reject(server, CL, "You are banned on this server");
+		return false;
+	}
 	Account* a = account_find(pending->login.c_str());
 	bool link_firebase = false;
 	if (pending->create)
@@ -367,6 +373,21 @@ static bool finish_auth(xrServer* server, PendingAuth* pending)
 		{
 			reject(server, CL, "Account already exists, use Login");
 			return false;
+		}
+		// Automated HWID anti-multi-account: 1 player account per PC (admin accounts exempt so staff can test).
+		if (!pending->device.empty())
+		{
+			for (const auto& entry : s_accounts)
+			{
+				if (entry.second.role != role_admin && !entry.second.device.empty() &&
+					constant_time_equal(entry.second.device, pending->device))
+				{
+					Msg("[Lost Zone] registration blocked for '%s': device already bound to '%s'",
+						pending->login.c_str(), entry.second.login.c_str());
+					reject(server, CL, "An account is already registered on this device");
+					return false;
+				}
+			}
 		}
 		Account created;
         created.firebase_uid = pending->firebase_uid;
@@ -432,7 +453,23 @@ static bool finish_auth(xrServer* server, PendingAuth* pending)
 		Msg("[Lost Zone] account '%s' linked to Google after password proof", a->login.c_str());
 	}
     if (a->device.empty() && !pending->device.empty())
-    { a->device = pending->device; a->touched = true;a->change_fields|=1; s_accounts_dirty = true; accounts_save(); }
+    {
+        if (a->role != role_admin)
+        {
+            for (const auto& entry : s_accounts)
+            {
+                if (entry.first != in_use.login && entry.second.role != role_admin && !entry.second.device.empty() &&
+                    constant_time_equal(entry.second.device, pending->device))
+                {
+                    Msg("[Lost Zone] device bind blocked for '%s': device already bound to '%s'",
+                        a->login.c_str(), entry.second.login.c_str());
+                    reject(server, CL, "An account is already registered on this device");
+                    return false;
+                }
+            }
+        }
+        a->device = pending->device; a->touched = true;a->change_fields|=1; s_accounts_dirty = true; accounts_save();
+    }
     // Retain the old column for save-format compatibility, but it is no
     // longer an admission gate. Migrate only AFTER credentials, device and
     // explicit bans have been checked; failed logins cannot edit accounts.

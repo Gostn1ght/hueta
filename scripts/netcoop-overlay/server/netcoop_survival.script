@@ -1,44 +1,128 @@
--- Five lives: reserve half of the original equipment, move the same items
--- to the next body, never create replacement copies or reroll on reconnect.
+-- Death loot & survival reservation:
+-- Keep all equipped slots (outfit, helmet, detector, weapons, belt, etc.)
+-- EXCEPT the PDA (slot 8 / device_pda_*), which ALWAYS drops with the backpack.
+-- Track the player's corpse as an owner-only stash marker until it despawns.
+local PDA_SLOT = 8
+local sent_corpse_spots = {} -- actor_id -> body_id
 local function records()
  local state=alife_storage_manager.get_state()
  state.netcoop_survival=state.netcoop_survival or {}
  return state.netcoop_survival
 end
+local function corpse_stashes()
+ local state=alife_storage_manager.get_state()
+ state.netcoop_corpse_stashes=state.netcoop_corpse_stashes or {}
+ return state.netcoop_corpse_stashes
+end
 local function char_of(actor) return netcoop_actor_character(actor:id()) end
+local function is_pda(item)
+ if not item then return false end
+ if item.section then
+  local sec = item:section()
+  if type(sec) == "string" and sec:find("^device_pda_") then return true end
+ end
+ return false
+end
+local function find_online_actor_for_char(char)
+ if not (netcoop_players and level and level.object_by_id) then return nil end
+ for id in string.gmatch(netcoop_players() or "", "%d+") do
+  local obj = level.object_by_id(tonumber(id))
+  if obj and char_of(obj) == char then return obj end
+ end
+ return nil
+end
+local function register_corpse_stash(char, actor)
+ if char == "" or not actor then return end
+ corpse_stashes()[char] = { body = actor:id(), name = actor:character_name() or char }
+ if netcoop_corpses and netcoop_corpses.note_player_corpse then
+  netcoop_corpses.note_player_corpse(actor)
+ end
+end
+function sync_corpse_spots()
+ if not (alife and netcoop_send_to_actor) then return end
+ local sim = alife()
+ local stashes = corpse_stashes()
+ for char, info in pairs(stashes) do
+  local se = sim and info.body and sim:object(info.body) or nil
+  local owner = find_online_actor_for_char(char)
+  if not se then
+   if owner then
+    netcoop_send_to_actor(owner:id(), "corpse_spot_remove", tostring(info.body))
+    if sent_corpse_spots[owner:id()] == info.body then sent_corpse_spots[owner:id()] = nil end
+   end
+   stashes[char] = nil
+  elseif owner and owner:id() ~= info.body then
+   local alive = not owner.alive or owner:alive()
+   if alive and sent_corpse_spots[owner:id()] ~= info.body then
+    sent_corpse_spots[owner:id()] = info.body
+    netcoop_send_to_actor(owner:id(), "corpse_spot", tostring(info.body) .. "|" .. tostring(info.name or char))
+   end
+  end
+ end
+end
+function on_corpse_removed(body_id)
+ if not body_id then return end
+ local stashes = corpse_stashes()
+ for char, info in pairs(stashes) do
+  if info.body == body_id then
+   local owner = find_online_actor_for_char(char)
+   if owner and netcoop_send_to_actor then
+    netcoop_send_to_actor(owner:id(), "corpse_spot_remove", tostring(body_id))
+    if sent_corpse_spots[owner:id()] == body_id then sent_corpse_spots[owner:id()] = nil end
+   end
+   stashes[char] = nil
+  end
+ end
+end
 function prepare(actor, remaining)
  local char=char_of(actor)
  if char=="" then return false end
  local list=records()
  local prior=list[char]
  if prior and prior.body==actor:id() then
+  register_corpse_stash(char, actor)
   if netcoop_npc_loot then netcoop_npc_loot.note_player_death(actor) end
   return true
  end
+ register_corpse_stash(char, actor)
  if remaining==0 then
   list[char]=nil
   if netcoop_npc_loot then netcoop_npc_loot.note_player_death(actor) end
   return true
  end
- local pda=actor:item_in_slot(8)
- if not pda then actor:iterate_inventory(function(_,item)
-  if not pda and item.section and item:section():find("^device_pda_") then pda=item end
- end,actor) end
- local candidates,keep,slots={},{},{}
- for slot=1,16 do local item=actor:item_in_slot(slot);if item then slots[item:id()]=slot end end
- actor:iterate_inventory(function(_,item)
-  if pda and item:id()==pda:id() then keep[#keep+1]=item:id()
-  elseif item:parent() and item:parent():id()==actor:id() then candidates[#candidates+1]=item:id() end
- end,actor)
- table.sort(candidates)
- -- Fisher-Yates, one persisted draw per death. Child objects stay with
- -- their weapon/container; the PDA is excluded from the 50% draw.
- for i=#candidates,2,-1 do local j=math.random(i);candidates[i],candidates[j]=candidates[j],candidates[i] end
- for i=1,math.ceil(#candidates/2) do keep[#keep+1]=candidates[i] end
+ local keep,slots,seen={},{},{}
+ for slot=1,16 do
+  if slot~=PDA_SLOT then
+   local item=actor:item_in_slot(slot)
+   if item and not is_pda(item) then
+    local id=item:id()
+    if not seen[id] then
+     seen[id]=true
+     keep[#keep+1]=id
+     slots[id]=slot
+    end
+   end
+  end
+ end
+ if actor.iterate_belt then
+  actor:iterate_belt(function(_,item)
+   if item and not is_pda(item) then
+    local id=item:id()
+    if not seen[id] then
+     seen[id]=true
+     keep[#keep+1]=id
+    end
+   end
+  end,actor)
+ end
  table.sort(keep)
+ local dropped=0
+ actor:iterate_inventory(function(_,item)
+  if item:parent() and item:parent():id()==actor:id() and not seen[item:id()] then dropped=dropped+1 end
+ end,actor)
  list[char]={body=actor:id(),name=actor:character_name(),remaining=remaining,items=keep,slots=slots}
  if netcoop_npc_loot then netcoop_npc_loot.note_player_death(actor) end
- printf("[diag][survival] actor=%s remaining=%s retained=%s dropped=%s pda=%s",actor:id(),remaining,#keep,#candidates-math.ceil(#candidates/2),pda and pda:id() or "none")
+ printf("[diag][survival] actor=%s remaining=%s retained_slots=%s dropped_ruck_and_pda=%s",actor:id(),remaining,#keep,dropped)
  return true
 end
 function reserved(char, name)
@@ -141,12 +225,16 @@ end
 function complete(actor)
  local char=char_of(actor)
  local r=records()[char]
- if not r then return end
+ if not r then
+  sync_corpse_spots()
+  return
+ end
  for _,id in ipairs(r.items) do
   local item=level.object_by_id(id)
   if not item or not item:parent() or item:parent():id()~=actor:id() then return end
  end
  records()[char]=nil
+ sync_corpse_spots()
 end
 function protected_body(id)
  for _,r in pairs(records()) do if r.body==id then return true end end

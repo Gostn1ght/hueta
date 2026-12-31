@@ -392,6 +392,18 @@ void CAI_Stalker::Hit(SHit* pHDS)
 		}
 	}
 
+	if (netcoop::enabled() && !netcoop::pure_client() && player_attacker && hit_power > 0.f)
+	{
+		hit_power *= g_netcoop_pve_npc_damage_scale;
+		if (HDS.hit_type == ALife::eHitTypeFireWound && Visual() && HDS.boneID != BI_NONE)
+		{
+			IKinematics* K = smart_cast<IKinematics*>(Visual());
+			LPCSTR bname = K ? K->LL_BoneName_dbg(HDS.boneID) : nullptr;
+			if (bname && (strstr(bname, "head") || strstr(bname, "neck") || strstr(bname, "eye") || strstr(bname, "jaw")))
+				hit_power *= g_netcoop_pve_headshot_scale;
+		}
+	}
+
 	HDS.power = hit_power;
 
 	if (g_Alive())

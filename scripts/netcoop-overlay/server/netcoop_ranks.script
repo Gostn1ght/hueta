@@ -20,6 +20,8 @@
 --     and zombified stalkers is no bad kill (spec 8.2).
 
 local MONSTER_RANK = 50 / 16  -- GAMMA: killed_monsters rank 50, divided twice by 4
+local BAD_KILL_NPC_REP = -30
+local BAD_KILL_PLAYER_REP = -300
 local RENEGADE_KILLS, RENEGADE_GOODWILL = 5, -1500
 local KILL_WINDOW = 12 * 3600  -- real seconds (3 game days at time factor 6)
 local BOUNTY_TIME = 7 * 24 * 3600
@@ -121,9 +123,20 @@ local function forgive(obj, char)
 	printf("[Lost Zone][ranks] %s is no longer a renegade: back to %s", char, back)
 end
 
+local function sync_player_rank(obj)
+	if obj and netcoop_send_to_actor then
+		netcoop_send_to_actor(obj:id(), "player_rank", string.format("%s|%s", tostring(obj:character_rank()), tostring(obj:character_reputation())))
+	end
+end
+
 local function record(killer,npc)
 	local char = char_of(killer)
 	if char == "" then return end
+	local rep_delta = npc and BAD_KILL_NPC_REP or BAD_KILL_PLAYER_REP
+	if killer.change_character_reputation then
+		killer:change_character_reputation(rep_delta)
+	end
+	sync_player_rank(killer)
 	local count = 0
 	store().store_update("ratings", char, function(data)
 		local recent = {}

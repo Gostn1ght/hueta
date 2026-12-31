@@ -47,6 +47,10 @@ local function note_death(victim)
 	if k ~= nil then tracked()[k] = os.time() end
 end
 
+function note_player_corpse(victim)
+	note_death(victim)
+end
+
 local function player_positions()
 	local list = {}
 	for id in string.gmatch(netcoop_players and netcoop_players() or "", "%d+") do
@@ -154,7 +158,9 @@ local function process_removals(sim)
 				end
 			end
 			for _, item in ipairs(children[id] or {}) do sim:release(item, true) end
+			local released_id = se.id
 			sim:release(se, true)
+			if netcoop_survival and netcoop_survival.on_corpse_removed then netcoop_survival.on_corpse_removed(released_id) end
 			removing[id] = nil
 			tracked()[id] = nil
 		end
@@ -191,7 +197,7 @@ function update()
 	local removed = 0
 	for id, seen in pairs(list) do
 		local se = lookup_se(sim, id)
-		if not is_corpse(se) then
+		if not is_corpse(se, true) then
 			list[id] = nil
 		elseif not removing[id] then
 			if near_player(se.position, players) then
@@ -202,6 +208,7 @@ function update()
 			end
 		end
 	end
+	if netcoop_survival and netcoop_survival.sync_corpse_spots then netcoop_survival.sync_corpse_spots() end
 	if removed > 0 then printf("[Lost Zone][corpses] %s corpse(s) removed (no player near)", tostring(removed)) end
 end
 
