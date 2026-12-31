@@ -133,6 +133,7 @@ public:
         }
     }
     void close(){finish();mode=0;}
+    bool is_typing() const { return typing; }
     bool key(int k,EUIMessages action){
         if(choosing){
             if(k==DIK_ESCAPE && action==WINDOW_KEY_PRESSED)choosing=false;

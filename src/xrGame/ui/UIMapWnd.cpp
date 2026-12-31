@@ -34,7 +34,7 @@ bool CUIMapWnd::InkKey(int key, EUIMessages action)
 }
 bool CUIMapWnd::InkTyping() const
 {
-    return ink && ink->typing;
+    return ink && ink->is_typing();
 }
 
 CUIMapWnd* g_map_wnd = NULL; // quick temporary solution -(
