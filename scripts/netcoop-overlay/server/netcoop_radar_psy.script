@@ -9,9 +9,9 @@ local BUCKET = "world_state"
 local KEY = "brain_scorcher"
 local ADMIN_KEY_SEC = "lz_radar_admin_key"
 
-local BAD_HELMET_COST = 500000
-local GOOD_HELMET_COST = 850000
-local BAD_HELMET_GOODWILL = 500
+local BAD_HELMET_COST = 17000
+local GOOD_HELMET_COST = 25000
+local BAD_HELMET_GOODWILL = 1000
 local GOOD_HELMET_GOODWILL = 1000
 
 local PSY_MAPS = {
@@ -223,8 +223,9 @@ function command_buy_psy_helmet(actor, args)
 	if relation_registry and relation_registry.community_goodwill then
 		gw = relation_registry.community_goodwill("ecolog", actor:id()) or 0
 	end
-	if gw < req_gw then
-		return string.format("! ecologist goodwill too low (%s / %s required; complete quests for scientists)", tostring(gw), tostring(req_gw))
+	local rep = actor.character_reputation and actor:character_reputation() or 0
+	if gw < req_gw and rep < req_gw then
+		return string.format("! reputation/ecologist goodwill too low (%s / %s required; complete quests for scientists)", tostring(math.max(gw, rep)), tostring(req_gw))
 	end
 	if actor:object(sec) then
 		return "! you already have this psy-helmet"
@@ -487,7 +488,8 @@ local function hook_sakharov_dialogs()
 		if not a then return false end
 		if a:object(sec) then return false end
 		local gw = relation_registry and relation_registry.community_goodwill and relation_registry.community_goodwill("ecolog", a:id()) or 0
-		return a:money() >= cost and gw >= req_gw
+		local rep = a.character_reputation and a:character_reputation() or 0
+		return a:money() >= cost and (gw >= req_gw or rep >= req_gw)
 	end
 	dialogs_yantar.actor_can_afford_bad_psi_helmet = function() return check_helmet(BAD_HELMET_COST, BAD_HELMET_GOODWILL, "bad_psy_helmet") end
 	dialogs_yantar.actor_can_afford_good_psi_helmet = function() return check_helmet(GOOD_HELMET_COST, GOOD_HELMET_GOODWILL, "good_psy_helmet") end

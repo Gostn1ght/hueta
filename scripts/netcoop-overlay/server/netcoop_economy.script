@@ -1,0 +1,277 @@
+----------------------------------------------------------------------
+-- Stage 7 Economy:
+--   * Reputation-tiered trade (0 -> 500 -> 1000 -> 1500 -> 2000 -> 3000)
+--   * Dynamic multi-factor pricing & discounts
+--   * Craft-only rare items (Veles / Svarog detectors cannot be bought)
+--   * Working Technician Workbenches (first 3 tool quests -> free forever;
+--     otherwise paid 5-minute access) & recipe research
+--   * Mortal quest/story NPCs replaced after a delay by a random NPC
+----------------------------------------------------------------------
+
+WORKBENCH_RENT_COST = 1000
+WORKBENCH_RENT_SECONDS = 300 -- 5 minutes
+NPC_REPLACE_DELAY = 900      -- 15 minutes
+
+local CRAFT_ONLY_ITEMS = {
+	detector_veles = true,
+	detector_svarog = true,
+	detector_scientific = true,
+}
+
+local TOOLKIT_SECTIONS = {
+	basic = "itm_basickit",
+	advanced = "itm_advancedkit",
+	expert = "itm_expertkit",
+}
+
+local workbench_leases = {} -- [char] = { [tech_id] = expires_ts }
+
+local function store() return netcoop_factions end
+local function now() return os.time() end
+local function char_of(obj) return obj and netcoop_actor_character and netcoop_actor_character(obj:id()) or "" end
+
+local function replacements()
+	local st = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
+	if not st then return {} end
+	st.netcoop_npc_replacements = st.netcoop_npc_replacements or {}
+	return st.netcoop_npc_replacements
+end
+
+local function effective_rep(actor, trader)
+	if not actor then return 0 end
+	local rep = actor.character_reputation and actor:character_reputation() or 0
+	local gw = 0
+	if trader and relation_registry and relation_registry.community_goodwill then
+		local tcomm = character_community and character_community(trader) or ""
+		tcomm = (tcomm:gsub("^actor_", ""))
+		if tcomm ~= "" then
+			gw = relation_registry.community_goodwill(tcomm, actor:id()) or 0
+		end
+	end
+	return math.max(rep, gw)
+end
+
+---------------------------------------------------------------- reputation-tiered trade & craft-only items
+function is_craft_only(section)
+	return section ~= nil and CRAFT_ONLY_ITEMS[section] == true
+end
+
+function required_rep_for_item(section, base_price)
+	if not section then return 0 end
+	local p = tonumber(base_price) or 0
+	local is_gear = section:find("^wpn_") or section:find("_outfit") or section:find("^helm_") or section:find("^exo_")
+	if p >= 80000 or section:find("^exo_") then return 3000 end
+	if p >= 45000 then return 2000 end
+	if p >= 25000 then return 1500 end
+	if p >= 12000 then return 1000 end
+	if is_gear and p >= 4000 then return 500 end
+	return 0
+end
+
+function can_buy_item(actor, trader, section, base_price)
+	if is_craft_only(section) then
+		return false, "craft_only"
+	end
+	local req = required_rep_for_item(section, base_price)
+	if req <= 0 then return true end
+	local rep = effective_rep(actor, trader)
+	if rep < req then
+		return false, string.format("reputation %s required (have %s)", tostring(req), tostring(math.floor(rep)))
+	end
+	return true
+end
+
+function can_buy_item_native(actor_id, trader_id, section, base_price)
+	local actor = level and level.object_by_id and level.object_by_id(actor_id)
+	local trader = level and level.object_by_id and level.object_by_id(trader_id)
+	local ok = can_buy_item(actor, trader, section, base_price)
+	return ok == true
+end
+
+---------------------------------------------------------------- dynamic multi-factor pricing
+function market_factor(level_name, ts)
+	-- Deterministic hourly Zone scarcity / supply wave in [0.90, 1.12].
+	local hour = math.floor((ts or now()) / 3600)
+	local h = hour * 37
+	local lname = tostring(level_name or "")
+	for i = 1, #lname do h = (h * 17 + string.byte(lname, i)) % 1009 end
+	return 0.90 + (h % 23) * 0.01
+end
+
+function dynamic_price(actor, trader, base_price, is_sell)
+	base_price = tonumber(base_price) or 0
+	if base_price <= 0 then return 0 end
+	local rep = effective_rep(actor, trader)
+	local char = char_of(actor)
+	local rep_norm = math.max(-1.0, math.min(1.0, rep / 3000.0))
+	local mkt = market_factor(level and level.name and level.name() or "", now())
+	local class_disc = 0
+	if netcoop_classes and netcoop_classes.perk_bonus and char ~= "" then
+		class_disc = netcoop_classes.perk_bonus(char, "repair_disc") or 0
+	end
+	local mult
+	if is_sell then
+		-- Player selling to trader: higher rep & market demand increase payout.
+		mult = (1.0 + rep_norm * 0.15) * mkt
+	else
+		-- Player buying from trader: higher rep & mechanic perk give discounts.
+		mult = (1.0 - rep_norm * 0.20 - math.min(0.15, class_disc)) * mkt
+	end
+	mult = math.max(0.65, math.min(1.50, mult))
+	return math.max(1, math.floor(base_price * mult + 0.5))
+end
+
+function dynamic_price_native(actor_id, trader_id, base_price, is_sell)
+	local actor = level and level.object_by_id and level.object_by_id(actor_id)
+	local trader = level and level.object_by_id and level.object_by_id(trader_id)
+	return dynamic_price(actor, trader, base_price, is_sell)
+end
+
+---------------------------------------------------------------- technician workbenches & research
+function has_free_workbench(char, tech_id)
+	if not (char and char ~= "" and tech_id and store() and store().store_get) then return false end
+	local data = store().store_get("tech_tools", char)
+	local t = data[tostring(tech_id)]
+	return t ~= nil and t.basic == true and t.advanced == true and t.expert == true
+end
+
+function deliver_tools(actor, tech_id, tier)
+	if not actor then return false, "no actor" end
+	local char = char_of(actor)
+	if char == "" then return false, "character unknown" end
+	tech_id = tostring(tech_id or "")
+	tier = string.lower(tostring(tier or ""))
+	local sec = TOOLKIT_SECTIONS[tier]
+	if tech_id == "" or not sec then return false, "usage: tech tools <tech_id> <basic|advanced|expert>" end
+	local kit = actor.object and actor:object(sec)
+	if not kit then return false, "missing toolkit item: " .. sec end
+	if alife_release then alife_release(kit) end
+	local unlocked = false
+	store().store_update("tech_tools", char, function(data)
+		data[tech_id] = data[tech_id] or {}
+		data[tech_id][tier] = true
+		unlocked = (data[tech_id].basic and data[tech_id].advanced and data[tech_id].expert) == true
+		return true
+	end)
+	if unlocked then
+		printf("[Lost Zone][tech] %s completed all 3 toolkits for %s: free workbench forever", char, tech_id)
+		return true, "all 3 toolkits delivered: workbench is now FREE forever"
+	end
+	return true, string.format("delivered %s tools to %s", tier, tech_id)
+end
+
+function rent_workbench(actor, tech_id)
+	if not actor then return false, "no actor" end
+	local char = char_of(actor)
+	if char == "" then return false, "character unknown" end
+	tech_id = tostring(tech_id or "default")
+	if has_free_workbench(char, tech_id) then
+		return true, "workbench is already free forever for you"
+	end
+	local cash = actor.money and actor:money() or 0
+	if cash < WORKBENCH_RENT_COST then
+		return false, string.format("need %s RU for 5-minute workbench access", tostring(WORKBENCH_RENT_COST))
+	end
+	actor:give_money(-WORKBENCH_RENT_COST)
+	workbench_leases[char] = workbench_leases[char] or {}
+	workbench_leases[char][tech_id] = now() + WORKBENCH_RENT_SECONDS
+	return true, string.format("workbench rented for 5 minutes (-%s RU)", tostring(WORKBENCH_RENT_COST))
+end
+
+function can_use_workbench(actor, tech_id)
+	if not actor then return false, "no actor" end
+	local char = char_of(actor)
+	if char == "" then return false, "character unknown" end
+	tech_id = tostring(tech_id or "default")
+	if has_free_workbench(char, tech_id) then return true, "free" end
+	local exp = workbench_leases[char] and workbench_leases[char][tech_id] or 0
+	if exp > now() then return true, "rented" end
+	return false, string.format("deliver 3 toolkits for free access or pay %s RU for 5 min", tostring(WORKBENCH_RENT_COST))
+end
+
+function research_recipe(actor, recipe_section)
+	if not actor then return false, "no actor" end
+	recipe_section = string.match(tostring(recipe_section or ""), "^([%w_]+)$")
+	if not recipe_section then return false, "invalid recipe section" end
+	if netcoop_workshop and netcoop_workshop.learn_recipe then
+		netcoop_workshop.learn_recipe(actor:id(), recipe_section)
+	end
+	local char = char_of(actor)
+	if char ~= "" and store() and store().store_update then
+		store().store_update("researched", char, function(d)
+			d[recipe_section] = now()
+			return true
+		end)
+	end
+	return true, "researched " .. recipe_section
+end
+
+---------------------------------------------------------------- mortal quest/story NPCs with delayed replacement
+local function is_replaceable_npc(victim)
+	if not victim then return false end
+	if netcoop_traders and netcoop_traders.is_service_npc and netcoop_traders.is_service_npc(victim) then return true end
+	if get_object_story_id and get_object_story_id(victim:id()) then return true end
+	return false
+end
+
+function on_npc_death(victim, killer)
+	if not is_replaceable_npc(victim) then return end
+	local lname = level and level.name and level.name() or ""
+	local pos = victim:position()
+	local comm = character_community and character_community(victim) or "stalker"
+	local list = replacements()
+	local key = tostring(victim:section()) .. "_" .. tostring(victim:id())
+	list[key] = {
+		section = victim:section(),
+		community = comm,
+		level = lname,
+		x = pos.x, y = pos.y, z = pos.z,
+		lvid = victim:level_vertex_id(),
+		gvid = victim:game_vertex_id(),
+		replace_at = now() + NPC_REPLACE_DELAY,
+	}
+	printf("[Lost Zone][mortal_npc] %s died on %s; random replacement scheduled in %ss", tostring(victim:name()), lname, tostring(NPC_REPLACE_DELAY))
+end
+
+function update()
+	local sim = alife and alife()
+	if not sim then return end
+	local lname = level and level.name and level.name() or ""
+	local ts = now()
+	local list = replacements()
+	for key, entry in pairs(list) do
+		if entry.level == lname and ts >= (entry.replace_at or 0) then
+			local pos = vector and vector():set(entry.x, entry.y, entry.z) or nil
+			if pos then
+				local ok, se = pcall(sim.create, sim, entry.section, pos, entry.lvid, entry.gvid)
+				if ok and se then
+					printf("[Lost Zone][mortal_npc] spawned replacement %s (%s) on %s", tostring(entry.section), tostring(se.id), lname)
+				end
+			end
+			list[key] = nil
+		end
+	end
+end
+
+function command_workbench(actor, args)
+	local verb, a1, a2 = string.match(args or "", "^(%S*)%s*(%S*)%s*(%S*)$")
+	if verb == "rent" then
+		local ok, msg = rent_workbench(actor, a1 ~= "" and a1 or "default")
+		return (ok and "* " or "! ") .. tostring(msg)
+	elseif verb == "tools" then
+		local ok, msg = deliver_tools(actor, a1, a2)
+		return (ok and "* " or "! ") .. tostring(msg)
+	elseif verb == "research" then
+		local ok, msg = research_recipe(actor, a1)
+		return (ok and "* " or "! ") .. tostring(msg)
+	elseif verb == "status" then
+		local ok, why = can_use_workbench(actor, a1 ~= "" and a1 or "default")
+		return (ok and "* workbench access: " or "! ") .. tostring(why)
+	end
+	return "! usage: workbench rent <tech_id>|tools <tech_id> <basic|advanced|expert>|research <recipe>|status <tech_id>"
+end
+
+function on_game_start()
+	if not (netcoop_enabled and netcoop_enabled()) or (netcoop_pure_client and netcoop_pure_client()) then return end
+	RegisterScriptCallback("npc_on_death_callback", on_npc_death)
+end

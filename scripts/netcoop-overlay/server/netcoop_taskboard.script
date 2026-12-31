@@ -19,6 +19,63 @@ local ACTUALLY_SIM = {
 }
 
 local offers = {} -- player id -> { [task_id .. "|" .. npc_id] = true }
+-- Stage 7: unique active task locks (no two players get the same task simultaneously)
+-- and finite NPC task pool (max 3 tasks per NPC per 30-min cycle).
+local active_task_locks = {} -- task_id -> { char = string, expires = unix_ts }
+local npc_task_quota = {}    -- npc_id -> { count = int, reset_at = unix_ts }
+local TASK_LOCK_TTL = 3600
+local NPC_QUOTA_MAX = 3
+local NPC_QUOTA_WINDOW = 1800
+
+local function char_of(actor_id)
+	return actor_id and netcoop_actor_character and netcoop_actor_character(actor_id) or tostring(actor_id or "")
+end
+
+function is_task_locked_by_other(task_id, actor_id)
+	local lock = active_task_locks[task_id]
+	if not lock then return false end
+	if (os.time and os.time() or 0) >= (lock.expires or 0) then
+		active_task_locks[task_id] = nil
+		return false
+	end
+	return lock.char ~= char_of(actor_id)
+end
+
+function lock_task(task_id, actor_id)
+	active_task_locks[task_id] = { char = char_of(actor_id), expires = (os.time and os.time() or 0) + TASK_LOCK_TTL }
+end
+
+function unlock_task(task_id)
+	active_task_locks[task_id] = nil
+end
+
+function npc_quota_exhausted(npc_id)
+	local q = npc_task_quota[npc_id]
+	if not q then return false end
+	if (os.time and os.time() or 0) >= (q.reset_at or 0) then
+		npc_task_quota[npc_id] = nil
+		return false
+	end
+	return (q.count or 0) >= NPC_QUOTA_MAX
+end
+
+local function consume_npc_quota(npc_id)
+	local ts = os.time and os.time() or 0
+	local q = npc_task_quota[npc_id]
+	if not q or ts >= (q.reset_at or 0) then
+		npc_task_quota[npc_id] = { count = 1, reset_at = ts + NPC_QUOTA_WINDOW }
+	else
+		q.count = (q.count or 0) + 1
+	end
+end
+
+function format_reward_preview(task_id)
+	local ini = task_manager and task_manager.task_ini
+	local money = (ini and ini.r_string_ex and tonumber(ini:r_string_ex(task_id, "reward_money"))) or 2500
+	local rep = (ini and ini.r_string_ex and tonumber(ini:r_string_ex(task_id, "reward_reputation"))) or 25
+	local gw = (ini and ini.r_string_ex and tonumber(ini:r_string_ex(task_id, "reward_goodwill"))) or 50
+	return string.format(" [Reward: %s RU | +%s rep | +%s goodwill]", tostring(money), tostring(rep), tostring(gw))
+end
 
 local function send(id, text)
 	if netcoop_send_to_actor then netcoop_send_to_actor(id, "taskboard", text) end
@@ -84,12 +141,14 @@ local function list(id)
 		for _, task in ipairs(data[category] or {}) do
 			local npc = level.object_by_id(task.npc_id)
 			local taken = (type(netcoop_task_taken) == "function") and netcoop_task_taken(id, task.task_id)
-			if npc and not taken then
+			if npc and not taken and not is_task_locked_by_other(task.task_id, id) and not npc_quota_exhausted(task.npc_id) then
 				local details = board.get_details(task) or {}
 				local blocked = false
 				pcall(function() blocked = dialogs.has_tasks_by_npc(npc) end)
-				out[#out + 1] = { c = category, n = task.npc_id, t = task.task_id, d = task.task_description or "",
-					tt = details.task_title or "", td = details.task_details or "", ti = details.task_icon or "", b = blocked }
+				local preview = format_reward_preview(task.task_id)
+				local td = (details.task_details or "") .. preview
+				out[#out + 1] = { c = category, n = task.npc_id, t = task.task_id, d = (task.task_description or "") .. preview,
+					tt = details.task_title or "", td = td, ti = details.task_icon or "", b = blocked }
 				shown[task.task_id .. "|" .. task.npc_id] = true
 			end
 		end
@@ -110,7 +169,7 @@ local function accept(id, task_id, npc_id)
 		npc:position():distance_to(db.actor:position()) <= range + 10) then return send(id, "refused|npc") end
 	local blocked = false
 	pcall(function() blocked = dialogs.has_tasks_by_npc(npc) end)
-	if blocked then return send(id, "refused|limit") end
+	if blocked or is_task_locked_by_other(task_id, id) or npc_quota_exhausted(npc_id) then return send(id, "refused|limit") end
 	local tm = task_manager.get_task_manager()
 	local prev = tm.task_info and tm.task_info[task_id]
 	local was_active = (db.actor:get_task(task_id, true) ~= nil)
@@ -130,6 +189,8 @@ local function accept(id, task_id, npc_id)
 	local given = (not was_active) and now_active
 	if given then
 		offers[id][task_id .. "|" .. npc_id] = nil
+		lock_task(task_id, id)
+		consume_npc_quota(npc_id)
 	end
 	send(id, (given and "accepted|" or "refused|taken|") .. task_id)
 	printf("[Lost Zone][taskboard] %s %s %s from %s", tostring(id), given and "took" or "could not take", task_id, npc:name())
@@ -216,9 +277,9 @@ function jobs_view(char)
         for key in (netcoop_store_keys("bounties") or ""):gmatch("%S+") do
             local b=netcoop_ranks.bounty_of(key)
             if b and b["until"]>os.time() and key~=char and #out<math.floor(JOBS_SHOWN/2) then
-                out[#out+1]={id="wanted_"..key,bounty=true,title="Ðîçûñê. "..clean(b.name,40),
-                  text=string.format("Ëèêâèäèðîâàòü ðåíåãàòà %s. Íàãðàäó ïîëó÷èò òîò, êòî âûïîëíèò çàêàç. Îñòàëîñü %d ÷.",clean(b.name,40),math.ceil((b["until"]-os.time())/3600)),
-                  reward=b.reward,by_name=b.dealer or "Òîðãîâåö",level=b.location or "l01_escape",at=b["until"]-604800}
+                out[#out+1]={id="wanted_"..key,bounty=true,title="ÃÃ®Ã§Ã»Ã±Ãª. "..clean(b.name,40),
+                  text=string.format("Ã‹Ã¨ÃªÃ¢Ã¨Ã¤Ã¨Ã°Ã®Ã¢Ã Ã²Ã¼ Ã°Ã¥Ã­Ã¥Ã£Ã Ã²Ã  %s. ÃÃ Ã£Ã°Ã Ã¤Ã³ Ã¯Ã®Ã«Ã³Ã·Ã¨Ã² Ã²Ã®Ã², ÃªÃ²Ã® Ã¢Ã»Ã¯Ã®Ã«Ã­Ã¨Ã² Ã§Ã ÃªÃ Ã§. ÃŽÃ±Ã²Ã Ã«Ã®Ã±Ã¼ %d Ã·.",clean(b.name,40),math.ceil((b["until"]-os.time())/3600)),
+                  reward=b.reward,by_name=b.dealer or "Ã’Ã®Ã°Ã£Ã®Ã¢Ã¥Ã¶",level=b.location or "l01_escape",at=b["until"]-604800}
             end
         end
     end

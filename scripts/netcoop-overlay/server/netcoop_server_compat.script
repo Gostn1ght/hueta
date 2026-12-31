@@ -2164,7 +2164,7 @@ function on_game_start()
 			if srv_tick_slot == 0 then
 				owned_objects_update(); stash_visits_update(); stash_fill_update(); keep_switch_distance()
 			elseif srv_tick_slot == 1 then
-				if netcoop_transit then netcoop_transit.update() end; if netcoop_factions then netcoop_factions.update_online() end; if netcoop_ranks then netcoop_ranks.update() end; if netcoop_squads then netcoop_squads.update() end
+				if netcoop_transit then netcoop_transit.update() end; if netcoop_factions then netcoop_factions.update_online() end; if netcoop_ranks then netcoop_ranks.update() end; if netcoop_squads then netcoop_squads.update() end; if netcoop_economy then netcoop_economy.update() end
 			elseif srv_tick_slot == 2 then
 				if netcoop_corpses then netcoop_corpses.update() end; if netcoop_traders then netcoop_traders.update() end; if netcoop_box_contents then netcoop_box_contents.update() end; if netcoop_mines then netcoop_mines.update() end
 			else

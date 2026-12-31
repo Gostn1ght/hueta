@@ -175,13 +175,37 @@ void server_on_trade(xrServer* server, xrClientData* CL, NET_Packet& P)
 			finish(false, "Item does not meet this trader's conditions");
 			return;
 		}
-		const u32 price = trade->GetItemPrice(items[i], partner_buys);
+		u32 price = trade->GetItemPrice(items[i], partner_buys);
 		if (price == 0)
 		{
 			trade->StopTrade();
 			finish(false, partner_buys ? "Trader does not buy this item"
 			                                                  : "Trader does not sell this item");
 			return;
+		}
+		// Stage 7: reputation-tiered trade, craft-only items (Veles), and dynamic multi-factor pricing.
+		if (!partner_buys)
+		{
+			::luabind::functor<bool> allowed_fn;
+			if (ai().script_engine().functor("netcoop_economy.can_buy_item_native", allowed_fn))
+			{
+				try {
+					if (!allowed_fn(int(actor->ID()), int(partner_id), items[i]->object().cNameSect_str(), int(price)))
+					{
+						trade->StopTrade();
+						finish(false, "Insufficient reputation or craft-only item");
+						return;
+					}
+				} catch (...) {}
+			}
+		}
+		::luabind::functor<int> price_fn;
+		if (ai().script_engine().functor("netcoop_economy.dynamic_price_native", price_fn))
+		{
+			try {
+				const int adjusted = price_fn(int(actor->ID()), int(partner_id), int(price), partner_buys);
+				if (adjusted > 0) price = u32(adjusted);
+			} catch (...) {}
 		}
 		total += price;
 	}

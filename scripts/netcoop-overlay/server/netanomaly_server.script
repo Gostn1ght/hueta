@@ -374,6 +374,10 @@ function on_client_command(cid, name, entity_id, text, role)
 	elseif cmd == "perm" then
 		if not netcoop_private then return "! private territory module is not loaded" end
 		return netcoop_private.command_perm(server_actor(entity_id), args)
+
+	elseif cmd == "workbench" then
+		if not netcoop_economy then return "! economy module is not loaded" end
+		return netcoop_economy.command_workbench(server_actor(entity_id), args)
 	end
 
 	if not admin then
