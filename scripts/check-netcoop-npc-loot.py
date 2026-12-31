@@ -208,16 +208,19 @@ local corpse=objects[66]
 function corpse:character_name() return "Chosen name" end
 local pda=make(72, {_parent=66, _w=1})
 local loot=make(71, {_parent=66, _w=2})
-function corpse:item_in_slot(slot) return slot==8 and pda or nil end
+local outfit=objects[67]
+function corpse:item_in_slot(slot)
+    if slot==8 then return pda end
+    if slot==7 then return outfit end
+    return nil
+end
 assert(netcoop_survival.prepare(corpse,4))
 assert(db.storage[66].object==corpse and valuable[66])
 local record=world.netcoop_survival.owner
-assert(#record.items==2 and netcoop_survival.item_reserved(66,72))
+-- Stage 4: equipped non-PDA slots (outfit=67) are reserved; PDA (72) and backpack (71) drop.
+assert(#record.items==1 and netcoop_survival.item_reserved(66,67) and not netcoop_survival.item_reserved(66,72))
 local npc=make(75, {_alive=true, _pos=vec(5,0)})
-local retained, ordinary
-for _,id in ipairs({67,71}) do
-    if netcoop_survival.item_reserved(66,id) then retained=objects[id] else ordinary=objects[id] end
-end
+local retained, ordinary = outfit, loot
 assert(retained and ordinary)
 local function select()
     db.storage[75]={corpse_detection={selected_corpse_id=66}}
@@ -234,7 +237,7 @@ assert(ordinary._parent==66 and retained._parent==66 and pda._parent==66)
 corpse._closed=false
 select()
 xr_corpse_detection.get_all_from_corpse(npc)
-assert(ordinary._parent==75 and retained._parent==66 and pda._parent==66)
+assert(ordinary._parent==75 and pda._parent==75 and retained._parent==66)
 run_events()
 select()
 xr_corpse_detection.get_all_from_corpse(npc)
@@ -244,7 +247,7 @@ fresh.character_name=corpse.character_name
 function fresh:item_in_slot() return nil end
 assert(netcoop_survival.claim(fresh)~="pending")
 netcoop_survival.complete(fresh)
-assert(retained._parent==76 and pda._parent==76 and ordinary._parent==75)
+assert(retained._parent==76 and pda._parent==75 and ordinary._parent==75)
 assert(not netcoop_survival.protected_body(66))
 assert(netcoop_survival.prepare(fresh,0) and valuable[76])
 ''')
