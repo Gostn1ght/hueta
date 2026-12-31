@@ -167,30 +167,17 @@ void server_on_trade(xrServer* server, xrClientData* CL, NET_Packet& P)
 		}
 	}
 
-	for (u32 i = 0; i < items.size(); ++i)
+	// Stage 7: reputation-tiered trade & craft-only items (Veles/Svarog).
+	if (!partner_buys)
 	{
-		if (!server_trade_item_allowed(partner_id, items[i], partner_buys))
+		::luabind::functor<bool> allowed_fn;
+		if (ai().script_engine().functor("netcoop_economy.can_buy_item_native", allowed_fn))
 		{
-			trade->StopTrade();
-			finish(false, "Item does not meet this trader's conditions");
-			return;
-		}
-		u32 price = trade->GetItemPrice(items[i], partner_buys);
-		if (price == 0)
-		{
-			trade->StopTrade();
-			finish(false, partner_buys ? "Trader does not buy this item"
-			                                                  : "Trader does not sell this item");
-			return;
-		}
-		// Stage 7: reputation-tiered trade, craft-only items (Veles), and dynamic multi-factor pricing.
-		if (!partner_buys)
-		{
-			::luabind::functor<bool> allowed_fn;
-			if (ai().script_engine().functor("netcoop_economy.can_buy_item_native", allowed_fn))
+			for (u32 i = 0; i < items.size(); ++i)
 			{
+				const u32 base_p = trade->GetItemPrice(items[i], false);
 				try {
-					if (!allowed_fn(int(actor->ID()), int(partner_id), items[i]->object().cNameSect_str(), int(price)))
+					if (!allowed_fn(int(actor->ID()), int(partner_id), items[i]->object().cNameSect_str(), int(base_p)))
 					{
 						trade->StopTrade();
 						finish(false, "Insufficient reputation or craft-only item");
@@ -199,19 +186,37 @@ void server_on_trade(xrServer* server, xrClientData* CL, NET_Packet& P)
 				} catch (...) {}
 			}
 		}
-		::luabind::functor<int> price_fn;
-		if (ai().script_engine().functor("netcoop_economy.dynamic_price_native", price_fn))
+	}
+
+	for (u32 i = 0; i < items.size(); ++i)
+	{
+		if (!server_trade_item_allowed(partner_id, items[i], partner_buys))
 		{
-			try {
-				const int adjusted = price_fn(int(actor->ID()), int(partner_id), int(price), partner_buys);
-				if (adjusted > 0) price = u32(adjusted);
-			} catch (...) {}
+			trade->StopTrade();
+			finish(false, "Item does not meet this trader's conditions");
+			return;
+		}
+		const u32 price = trade->GetItemPrice(items[i], partner_buys);
+		if (price == 0)
+		{
+			trade->StopTrade();
+			finish(false, partner_buys ? "Trader does not buy this item"
+			                                                  : "Trader does not sell this item");
+			return;
 		}
 		total += price;
 	}
 
 	if (partner_buys)
 	{
+		::luabind::functor<int> price_fn;
+		if (ai().script_engine().functor("netcoop_economy.dynamic_price_native", price_fn))
+		{
+			try {
+				const int adj = price_fn(int(actor->ID()), int(partner_id), int(total), true);
+				if (adj > 0) total = u32(adj);
+			} catch (...) {}
+		}
 		if (!partner->InfinitiveMoney() && partner->get_money() < total)
 		{
 			trade->StopTrade();
@@ -219,11 +224,22 @@ void server_on_trade(xrServer* server, xrClientData* CL, NET_Packet& P)
 			return;
 		}
 	}
-	else if (actor->get_money() < total)
+	else
 	{
-		trade->StopTrade();
-		finish(false, "Not enough money");
-		return;
+		::luabind::functor<int> price_fn;
+		if (ai().script_engine().functor("netcoop_economy.dynamic_price_native", price_fn))
+		{
+			try {
+				const int adj = price_fn(int(actor->ID()), int(partner_id), int(total), false);
+				if (adj > 0) total = u32(adj);
+			} catch (...) {}
+		}
+		if (actor->get_money() < total)
+		{
+			trade->StopTrade();
+			finish(false, "Not enough money");
+			return;
+		}
 	}
 
 	if (partner_buys)
