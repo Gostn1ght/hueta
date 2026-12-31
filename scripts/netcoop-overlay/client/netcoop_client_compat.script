@@ -1368,6 +1368,12 @@ function on_script_message(channel, data)
 	elseif channel == "player_class" then
 		if use_player_class then use_player_class(data) end
 		return
+	elseif channel == "private_circle" then
+		if use_private_circle then use_private_circle(data) end
+		return
+	elseif channel == "friend_list" then
+		if use_friend_list then use_friend_list(data) end
+		return
 	end
 	if channel ~= "weather" and channel ~= "weather_edit" and channel ~= "map_known" then
 		printf("[Lost Zone] server message %s: %s", tostring(channel), tostring(data))
@@ -1740,8 +1746,36 @@ function use_stash_spot(data, remove)
 end
 
 -- Stage 5: Death Safe-Zone Spawn Map & Class Sync
+-- Stage 6: Resident-Only 20m Private Circles & Friend List (random colors + hover)
 local death_spawn_wnd = nil
 netcoop_client_class = netcoop_client_class or nil
+netcoop_private_circles = netcoop_private_circles or {}
+netcoop_client_friends = netcoop_client_friends or {}
+
+function use_private_circle(data)
+	netcoop_private_circles = {}
+	if type(data) ~= "string" or data == "" then return end
+	for entry in string.gmatch(data, "[^;]+") do
+		local owner, x, y, z, r = string.match(entry, "^([^|]+)|([%-%d%.]+)|([%-%d%.]+)|([%-%d%.]+)|([%d%.]+)$")
+		if owner then
+			netcoop_private_circles[#netcoop_private_circles + 1] = {
+				owner = owner, x = tonumber(x), y = tonumber(y), z = tonumber(z), radius = tonumber(r) or 20.0
+			}
+		end
+	end
+end
+
+function use_friend_list(data)
+	netcoop_client_friends = {}
+	if type(data) ~= "string" or data == "" then return end
+	for entry in string.gmatch(data, "[^;]+") do
+		local id, name, color, loc, map = string.match(entry, "^(%d+)|([^|]*)|([^|]*)|([^|]*)|([01])$")
+		id = tonumber(id)
+		if id then
+			netcoop_client_friends[id] = { name = name, color = color, location = loc, map = (map == "1") }
+		end
+	end
+end
 
 function use_player_class(data)
 	local cls, lvl, xp, next_xp, bonus = string.match(data or "", "^([%w_]+)|(%d+)|(%d+)|(%d+)|([%d%.]+)$")
@@ -2270,6 +2304,16 @@ function disable_client_item_mutators()
 			if res and res ~= "" and res ~= "unknown" then return res end
 			local obj = id and level and level.object_by_id and level.object_by_id(id) or nil
 			if not obj then return res end
+			-- Stage 6: hovering over another player shows ONLY their faction unless they are in friends (then nickname).
+			local cls = obj.clsid and obj:clsid()
+			if (cls == clsid.script_actor or cls == clsid.actor) and db and db.actor and id ~= db.actor:id() then
+				local fr = netcoop_client_friends and netcoop_client_friends[id]
+				if fr and fr.name and fr.name ~= "" then return fr.name end
+				local comm = character_community and character_community(obj) or ""
+				comm = (comm:gsub("^actor_", ""))
+				if comm ~= "" and game and game.translate_string then return game.translate_string(comm) end
+				return comm ~= "" and comm or res
+			end
 			if obj.character_name then
 				local ok, cname = pcall(obj.character_name, obj)
 				if ok and cname and cname ~= "" then return cname end

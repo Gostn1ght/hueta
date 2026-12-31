@@ -103,6 +103,15 @@ function on_player_death(victim)
 	local zones = zones_for_level(lname)
 	if #zones == 0 then return end
 	local entries = {}
+	-- Stage 6: include the player's sleeping bag (with cooldown) as a respawn point if placed on this level.
+	if netcoop_private and netcoop_private.get_sleeping_bag then
+		local bag, cd = netcoop_private.get_sleeping_bag(char, lname)
+		if bag then
+			local bag_open = (cd == 0)
+			local bag_label = bag_open and "Sleeping Bag" or ("Sleeping Bag (CD " .. tostring(cd) .. "s)")
+			entries[#entries + 1] = string.format("sleepbag|%s|personal|%s", bag_label, bag_open and "1" or "0")
+		end
+	end
 	for _, z in ipairs(zones) do
 		local open = is_zone_open(victim, char, pfac, z.faction)
 		entries[#entries + 1] = string.format("%s|%s|%s|%s", z.id, z.label, z.faction, open and "1" or "0")
@@ -117,6 +126,13 @@ function select_spawn(obj, zone_id)
 	zone_id = string.match(zone_id or "", "^([%w_]+)$")
 	if not zone_id then return "! respawn_select <zone_id>" end
 	local lname = level and level.name and level.name() or ""
+	if zone_id == "sleepbag" and netcoop_private and netcoop_private.get_sleeping_bag then
+		local bag, cd = netcoop_private.get_sleeping_bag(char, lname)
+		if not bag then return "! you have no sleeping bag on this level" end
+		if cd > 0 then return string.format("! sleeping bag on cooldown (%ss left)", tostring(cd)) end
+		chosen_store()[char] = { id = "sleepbag", label = "Sleeping Bag", level = lname, x = bag.x, y = bag.y, z = bag.z, is_bag = true }
+		return "* respawn set to Sleeping Bag"
+	end
 	local pfac = faction_of(obj)
 	for _, z in ipairs(zones_for_level(lname)) do
 		if z.id == zone_id then
@@ -142,6 +158,9 @@ function consume_spawn(char, faction)
 	local entry = store[char]
 	if entry and entry.level == lname then
 		store[char] = nil
+		if entry.is_bag and netcoop_private and netcoop_private.mark_sleeping_bag_used then
+			netcoop_private.mark_sleeping_bag_used(char)
+		end
 		if v.set then v:set(entry.x, entry.y, entry.z) else v.x, v.y, v.z = entry.x, entry.y, entry.z end
 		printf("[Lost Zone][spawn_map] %s spawning at chosen safe zone %s", char, tostring(entry.id))
 		return v

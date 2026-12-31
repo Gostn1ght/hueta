@@ -142,6 +142,41 @@ local function first_update()
 	if netcoop_command then netcoop_command("radio get") end
 end
 
+-- Stage 6: Side voice speaker indicator (nickname for friends, faction/nearby for strangers).
+local active_speakers = {}
+local last_voice_notice = 0
+function on_speaker(speaker_id, mode, muffle)
+	local now = time_global and time_global() or 0
+	local label = "Nearby"
+	local friends = netcoop_client_compat and netcoop_client_compat.netcoop_client_friends or _G.netcoop_client_friends
+	local fr = friends and friends[speaker_id]
+	if fr and fr.name and fr.name ~= "" then
+		label = fr.name
+	else
+		local obj = level and level.object_by_id and level.object_by_id(speaker_id)
+		local comm = obj and character_community and character_community(obj) or ""
+		comm = (comm:gsub("^actor_", ""))
+		if comm ~= "" and game and game.translate_string then
+			label = game.translate_string(comm)
+		end
+	end
+	active_speakers[speaker_id] = { label = label, mode = mode, muffle = muffle or 0, at = now }
+	if now - last_voice_notice >= 900 and actor_menu and actor_menu.set_msg then
+		last_voice_notice = now
+		local names = {}
+		for id, info in pairs(active_speakers) do
+			if now - info.at <= 1200 then
+				names[#names + 1] = info.label .. (info.mode == 1 and " [Radio]" or "")
+			else
+				active_speakers[id] = nil
+			end
+		end
+		if #names > 0 then
+			actor_menu.set_msg(1, "Voice: " .. table.concat(names, ", "), 2)
+		end
+	end
+end
+
 function on_game_start()
 	if not (netcoop_pure_client and netcoop_pure_client()) then return end
 	RegisterScriptCallback("actor_on_first_update", first_update)

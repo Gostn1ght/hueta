@@ -328,6 +328,11 @@ void client_on_voice(NET_Packet& P)
 		voice_record_heard(speaker, mode, placed ? &pos : nullptr, u16(first + i), bytes, length);
 	}
 	if (mode == 0) s_voice_heard[speaker] = Device.dwTimeGlobal;
+	::luabind::functor<void> on_spk;
+	if (ai().script_engine().functor("netcoop_voice_ui.on_speaker", on_spk))
+	{
+		try { on_spk(int(speaker), int(mode), p.muffle); } catch (...) {}
+	}
 }
 
 // The icon above the heads of players talking nearby.

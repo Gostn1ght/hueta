@@ -117,6 +117,17 @@ bool CDestroyablePhysicsObject::netcoop_capture_saved_health(CSE_Abstract* entit
 //void CDestroyablePhysicsObject::Hit							(float P,Fvector &dir,CObject *who,s16 element,Fvector p_in_object_space, float impulse,  ALife::EHitType hit_type)
 void CDestroyablePhysicsObject::Hit(SHit* pHDS)
 {
+	// Stage 6: breakable furniture/objects inside a 20m private territory cannot be destroyed by weapons or grenades.
+	if (netcoop::enabled() && !netcoop::pure_client())
+	{
+		::luabind::functor<bool> is_protected;
+		if (ai().script_engine().functor("netcoop_private.is_protected_object", is_protected))
+		{
+			try {
+				if (is_protected(int(ID()), Position())) return;
+			} catch (...) {}
+		}
+	}
 	SHit HDS = *pHDS;
 	callback(GameObject::eHit)(
 		lua_game_object(),

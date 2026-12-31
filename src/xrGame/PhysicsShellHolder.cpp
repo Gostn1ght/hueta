@@ -331,6 +331,16 @@ void CPhysicsShellHolder::Hit(SHit* pHDS)
 		((pHDS->hit_type == ALife::eHitTypeBurn) || (pHDS->hit_type == ALife::eHitTypeLightBurn));
 	if (!is_special_burn_hit_2_self)
 	{
+		// Stage 6: placed furniture (non-door) ignores physical impulse from bolts/weapons/explosions.
+		if (pSettings &&
+			(pSettings->line_exist(cNameSect(), "placeable_type") || pSettings->line_exist(cNameSect(), "item_section")) &&
+			!strstr(cNameSect_str(), "door"))
+		{
+			SHit zero_imp = *pHDS;
+			zero_imp.impulse = 0.f;
+			PHHit(zero_imp);
+			return;
+		}
 		PHHit(*pHDS);
 	}
 }

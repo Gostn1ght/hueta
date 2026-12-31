@@ -2432,7 +2432,19 @@ function can_access(object_id, login)
 	if not entry then return true end
 	if entry.prop_pending then return false end
 	if entry.bag_phase == "deploy" or entry.bag_phase == "pack" then return false end
-	return entry.owner == login or (entry.access ~= nil and entry.access[login] == true)
+	if entry.owner == login or (entry.access ~= nil and entry.access[login] == true) then return true end
+	-- Stage 6: granular PDA friend permissions (doors, stashes, build).
+	if netcoop_private and netcoop_private.has_perm and entry.owner and login and login ~= "" then
+		local sec = tostring(entry.section or "")
+		if entry.kind == "stash" then
+			return netcoop_private.has_perm(entry.owner, login, "stashes")
+		elseif sec:find("door", 1, true) then
+			return netcoop_private.has_perm(entry.owner, login, "doors")
+		else
+			return netcoop_private.has_perm(entry.owner, login, "build")
+		end
+	end
+	return false
 end
 
 local function indoor(pos)
@@ -2523,6 +2535,9 @@ local function furniture_forbidden(pos, actor, section, allow_outdoors)
 	if zone then
 		return "furniture cannot be placed in a safe zone (" .. zone .. ")"
 	end
+	if netcoop_private and netcoop_private.can_build_at and not netcoop_private.can_build_at(actor, pos) then
+		return "this 20m territory is private; resident build permission required"
+	end
 	if not allow_outdoors and not indoor(pos) and not (section and netcoop_furniture and netcoop_furniture.outdoors(section)) then return "furniture can be placed only indoors" end
 	return nil
 end
@@ -2561,7 +2576,10 @@ end
 local function furniture_pickup(actor, obj, login)
 	if not alife_object(obj:id()) then return "this furniture is no longer available" end
 	local entry = owned()[obj:id()]
-	if entry and entry.owner ~= login then return "only the player who placed it can pick it up" end
+	if entry and entry.owner ~= login then
+		local allowed = netcoop_private and netcoop_private.has_perm and netcoop_private.has_perm(entry.owner, login, "build")
+		if not allowed then return "only the player who placed it or a resident with build access can pick it up" end
+	end
 	local wrapper = bind_hf_base and bind_hf_base.get_wrapper(obj:id())
 	if not wrapper and netcoop_furniture then wrapper=netcoop_furniture.door_wrapper(obj) end
 	if not wrapper and ini_sys then

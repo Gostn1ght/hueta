@@ -1,0 +1,273 @@
+----------------------------------------------------------------------
+-- 20m Private Territory, Resident-Only Circle, Sleeping Bags with CD,
+-- and Granular PDA Friend Permissions + Random Friend Map Colors (Stage 6)
+----------------------------------------------------------------------
+
+PRIVATE_RADIUS = 20.0
+SLEEPING_BAG_CD = 600 -- 10 real minutes respawn cooldown
+
+local PALETTE = {
+	"#4FC3F7", "#81C784", "#FFB74D", "#E57373", "#BA68C8",
+	"#4DB6AC", "#FFF176", "#F06292", "#9575CD", "#64B5F6",
+	"#AED581", "#FF8A65",
+}
+
+local function store() return netcoop_factions end
+local function now() return os.time() end
+local function login_of(obj) return obj and netcoop_actor_login and string.lower(netcoop_actor_login(obj:id()) or "") or "" end
+local function char_of(obj) return obj and netcoop_actor_character and netcoop_actor_character(obj:id()) or "" end
+
+local function state_tables()
+	local st = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
+	if not st then return {}, {} end
+	st.netcoop_privates = st.netcoop_privates or {}
+	st.netcoop_sleepbags = st.netcoop_sleepbags or {}
+	return st.netcoop_privates, st.netcoop_sleepbags
+end
+
+local function dist2d(ax, az, bx, bz)
+	local dx, dz = ax - bx, az - bz
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function pick_friend_color(owner_login, friend_login)
+	local hash = 0
+	local key = tostring(owner_login) .. ":" .. tostring(friend_login)
+	for i = 1, #key do
+		hash = (hash * 31 + string.byte(key, i)) % 1000003
+	end
+	return PALETTE[(hash % #PALETTE) + 1]
+end
+
+---------------------------------------------------------------- friend permissions
+-- Per-owner table in store bucket "friend_perms":
+--   [friend_login] = { map=bool, doors=bool, stashes=bool, build=bool, location=bool, color="#RRGGBB" }
+function get_perms(owner_login, friend_login)
+	owner_login = string.lower(tostring(owner_login or ""))
+	friend_login = string.lower(tostring(friend_login or ""))
+	if owner_login == "" or friend_login == "" then return nil end
+	if not (store() and store().store_get) then return nil end
+	local all = store().store_get("friend_perms", owner_login)
+	return all[friend_login]
+end
+
+function has_perm(owner_login, friend_login, perm)
+	owner_login = string.lower(tostring(owner_login or ""))
+	friend_login = string.lower(tostring(friend_login or ""))
+	if owner_login == "" or friend_login == "" then return false end
+	if owner_login == friend_login then return true end
+	local p = get_perms(owner_login, friend_login)
+	if not p then return false end
+	if p[perm] == true then return true end
+	-- Full house access ("build") implies doors and stashes access as well.
+	if (perm == "doors" or perm == "stashes") and p.build == true then return true end
+	return false
+end
+
+function set_perm(owner_obj, friend_login, perm, enabled)
+	local owner = login_of(owner_obj)
+	if owner == "" then return false, "login unknown" end
+	friend_login = string.lower(tostring(friend_login or ""))
+	if friend_login == "" or friend_login == owner then return false, "invalid friend login" end
+	if not ({ map = true, doors = true, stashes = true, build = true, location = true })[perm] then
+		return false, "perm must be map|doors|stashes|build|location"
+	end
+	local color = pick_friend_color(owner, friend_login)
+	local ok, msg = store().store_update("friend_perms", owner, function(all)
+		all[friend_login] = all[friend_login] or { color = color }
+		all[friend_login][perm] = enabled and true or false
+		if not all[friend_login].color then all[friend_login].color = color end
+		return true
+	end)
+	if not ok then return false, msg end
+	sync_circles_and_friends()
+	return true, string.format("%s: %s = %s (color %s)", friend_login, perm, enabled and "on" or "off", color)
+end
+
+---------------------------------------------------------------- 20m private territory
+function find_private_at(pos, lname)
+	if not pos then return nil end
+	lname = lname or (level and level.name and level.name() or "")
+	local privates = state_tables()
+	local px, pz = pos.x or pos[1], pos.z or pos[3]
+	for owner, p in pairs(privates) do
+		if p.level == lname and dist2d(px, pz, p.x, p.z) <= (p.radius or PRIVATE_RADIUS) then
+			return owner, p
+		end
+	end
+	return nil
+end
+
+-- Called from C++ CDestroyablePhysicsObject::Hit: furniture/objects inside any
+-- 20m private territory are indestructible by weapons and grenades.
+function is_protected_object(obj_id, pos)
+	if not pos then return false end
+	local owner = find_private_at(pos)
+	return owner ~= nil
+end
+
+function can_build_at(actor, pos)
+	local login = login_of(actor)
+	local owner = find_private_at(pos)
+	if not owner then return true end
+	return has_perm(owner, login, "build")
+end
+
+function claim_private(actor)
+	if not actor then return false, "no actor" end
+	local login = login_of(actor)
+	if login == "" then return false, "login unknown" end
+	local pos = actor:position()
+	local lname = level and level.name and level.name() or ""
+	if netcoop_server_compat and netcoop_server_compat.prop_placement_failure then
+		local why = netcoop_server_compat.prop_placement_failure(actor, pos)
+		if why and why:find("safe zone", 1, true) then
+			return false, "cannot claim private territory inside a safe zone"
+		end
+	end
+	local privates = state_tables()
+	for other, p in pairs(privates) do
+		if other ~= login and p.level == lname and dist2d(pos.x, pos.z, p.x, p.z) < (PRIVATE_RADIUS * 2.0) then
+			return false, "too close to another player's 20m private territory"
+		end
+	end
+	privates[login] = {
+		owner = login,
+		char = char_of(actor),
+		level = lname,
+		x = pos.x,
+		y = pos.y,
+		z = pos.z,
+		radius = PRIVATE_RADIUS,
+		claimed_at = now(),
+	}
+	sync_circles_and_friends()
+	printf("[Lost Zone][private] %s claimed 20m private at %s (%s, %s, %s)", login, lname, tostring(pos.x), tostring(pos.y), tostring(pos.z))
+	return true, string.format("20m private claimed on %s", lname)
+end
+
+function unclaim_private(actor)
+	if not actor then return false, "no actor" end
+	local login = login_of(actor)
+	local privates = state_tables()
+	if not privates[login] then return false, "you have no private territory" end
+	privates[login] = nil
+	sync_circles_and_friends()
+	return true, "private territory removed"
+end
+
+---------------------------------------------------------------- sleeping bags with respawn CD
+function place_sleeping_bag(actor)
+	if not actor then return false, "no actor" end
+	local login = login_of(actor)
+	local char = char_of(actor)
+	if login == "" or char == "" then return false, "character unknown" end
+	local pos = actor:position()
+	local lname = level and level.name and level.name() or ""
+	if not can_build_at(actor, pos) then
+		return false, "you need resident/build permission to place a sleeping bag here"
+	end
+	local _, bags = state_tables()
+	local prev = bags[char]
+	bags[char] = {
+		login = login,
+		level = lname,
+		x = pos.x,
+		y = pos.y,
+		z = pos.z,
+		last_used = prev and prev.last_used or 0,
+	}
+	printf("[Lost Zone][private] %s placed sleeping bag on %s", char, lname)
+	return true, "sleeping bag respawn point set (CD " .. tostring(SLEEPING_BAG_CD) .. "s)"
+end
+
+function get_sleeping_bag(char, lname)
+	if not char or char == "" then return nil end
+	local _, bags = state_tables()
+	local bag = bags[char]
+	if not bag then return nil end
+	if lname and bag.level ~= lname then return nil end
+	local rem = math.max(0, (bag.last_used or 0) + SLEEPING_BAG_CD - now())
+	return bag, rem
+end
+
+function mark_sleeping_bag_used(char)
+	local _, bags = state_tables()
+	if bags[char] then
+		bags[char].last_used = now()
+		return true
+	end
+	return false
+end
+
+---------------------------------------------------------------- resident-only circle & friend list sync
+function sync_circles_and_friends()
+	if not (netcoop_players and netcoop_send_to_actor and level and level.object_by_id) then return end
+	local lname = level.name and level.name() or ""
+	local privates = state_tables()
+	local online_actors = {}
+	for id in string.gmatch(netcoop_players() or "", "%d+") do
+		local obj = level.object_by_id(tonumber(id))
+		if obj then
+			online_actors[#online_actors + 1] = {
+				id = obj:id(),
+				obj = obj,
+				login = login_of(obj),
+				name = obj.character_name and obj:character_name() or "",
+			}
+		end
+	end
+	for _, viewer in ipairs(online_actors) do
+		-- 1. Send ONLY private circles where viewer is owner or has `build` (resident) permission.
+		local circles = {}
+		for owner, p in pairs(privates) do
+			if p.level == lname and has_perm(owner, viewer.login, "build") then
+				circles[#circles + 1] = string.format("%s|%.2f|%.2f|%.2f|%.1f", owner, p.x, p.y, p.z, p.radius or PRIVATE_RADIUS)
+			end
+		end
+		netcoop_send_to_actor(viewer.id, "private_circle", table.concat(circles, ";"))
+
+		-- 2. Send friends visible to viewer (random color + optional location + map visibility).
+		local flist = {}
+		for _, other in ipairs(online_actors) do
+			if other.id ~= viewer.id then
+				local p = get_perms(other.login, viewer.login)
+				if p and (p.map or p.doors or p.stashes or p.build or p.location) then
+					local loc = p.location and lname or ""
+					local col = p.color or pick_friend_color(viewer.login, other.login)
+					flist[#flist + 1] = string.format("%s|%s|%s|%s|%s",
+						tostring(other.id),
+						(other.name:gsub("[|;\n\r]", " ")),
+						col,
+						loc,
+						p.map and "1" or "0")
+				end
+			end
+		end
+		netcoop_send_to_actor(viewer.id, "friend_list", table.concat(flist, ";"))
+	end
+end
+
+function command_private(actor, args)
+	local verb = string.match(args or "", "^(%S*)")
+	if verb == "claim" then
+		local ok, msg = claim_private(actor)
+		return (ok and "* " or "! ") .. tostring(msg)
+	elseif verb == "unclaim" or verb == "remove" then
+		local ok, msg = unclaim_private(actor)
+		return (ok and "* " or "! ") .. tostring(msg)
+	elseif verb == "bag" or verb == "sleepbag" then
+		local ok, msg = place_sleeping_bag(actor)
+		return (ok and "* " or "! ") .. tostring(msg)
+	end
+	return "! usage: private claim|unclaim|bag"
+end
+
+function command_perm(actor, args)
+	local friend, perm, val = string.match(args or "", "^(%S+)%s+(%S+)%s+(%S+)$")
+	if friend and perm and val then
+		local ok, msg = set_perm(actor, friend, perm, val == "on" or val == "1" or val == "true")
+		return (ok and "* " or "! ") .. tostring(msg)
+	end
+	return "! usage: perm <friend_login> <map|doors|stashes|build|location> <on|off>"
+end
