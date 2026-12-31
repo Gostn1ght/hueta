@@ -63,17 +63,19 @@ BOOL CPhysicObject::net_Spawn(CSE_Abstract* DC)
 	netcoop_apply_debris_collision();
     // There is no client authority over props, including the interval before
     // their first dedicated physics packet. Keep the collider solid but fixed.
+    if(netcoop::pure_client()) {
+        for(u16 i=0;i<PPhysicsShell()->get_ElementsNumber();++i)
+            PPhysicsShell()->get_ElementByStoreOrder(i)->Fix();
+    }
     // Stage 6: placed furniture (non-door placeables) must also stay completely
     // static on the dedicated server so touching/jumping/bolts/adjacent props
     // never cause jitter or push furniture underground.
-    const bool is_static_furniture = netcoop::enabled() && pSettings &&
+    if (netcoop::enabled() && !netcoop::pure_client() && PPhysicsShell() && pSettings &&
         (pSettings->line_exist(cNameSect(), "placeable_type") || pSettings->line_exist(cNameSect(), "item_section")) &&
-        !strstr(cNameSect_str(), "door");
-    if ((netcoop::pure_client() || is_static_furniture) && PPhysicsShell()) {
+        !strstr(cNameSect_str(), "door")) {
         for (u16 i = 0; i < PPhysicsShell()->get_ElementsNumber(); ++i)
             PPhysicsShell()->get_ElementByStoreOrder(i)->Fix();
-        if (is_static_furniture)
-            PPhysicsShell()->Disable();
+        PPhysicsShell()->Disable();
     }
 
 	setVisible(TRUE);
