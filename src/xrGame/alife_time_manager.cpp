@@ -100,8 +100,12 @@ void CALifeTimeManager::load(IReader& file_stream)
 		checkpoint.clock.world_ms = double(m_game_time);
 		checkpoint.clock.time_scale = m_time_factor;
 		try { netcoop_world::ALifeWorldClock::validate_checkpoint(checkpoint, authority.identity()); }
-		catch (const std::exception& error) { CHECK_OR_EXIT(false, error.what()); }
-		revision = checkpoint.state_revision;
+		catch (const std::exception& error)
+		{
+			Msg("! [Lost Zone][world] %s; adopting saved world into current epoch %llu without wiping save",
+				error.what(), static_cast<unsigned long long>(authority.identity().epoch));
+		}
+		revision = checkpoint.state_revision ? checkpoint.state_revision : 1;
 	}
 	else Msg("[Lost Zone][world] adopting legacy ALife calendar into persistent clock");
 	m_world_clock.reset(new netcoop_world::ALifeWorldClock(authority.identity(), m_game_time, m_time_factor, revision));
