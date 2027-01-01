@@ -892,8 +892,6 @@ void CActor::netcoop_play_consumption(u8 kind, LPCSTR section)
 	if(!motion.valid()) {
 		LPCSTR fallback=netcoop_consumption::motion(kind);
 		if(fallback) motion=model->ID_Cycle_Safe(fallback);
-		if(!motion.valid()) motion=model->ID_Cycle_Safe("item_0_aim_0");
-		if(!motion.valid()) motion=model->ID_Cycle_Safe("norm_torso_0_aim_0");
 		if(!motion.valid()) return netcoop_tp_note(section,"no usable consumption motion on this body");
 		netcoop_tp_note(section,"specific consumption motion absent; generic motion used");
 	}
