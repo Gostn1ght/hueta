@@ -1374,6 +1374,11 @@ function on_script_message(channel, data)
 	elseif channel == "friend_list" then
 		if use_friend_list then use_friend_list(data) end
 		return
+	elseif channel == "lab_portal_news" then
+		if type(data) == "string" and data ~= "" and actor_menu and actor_menu.set_msg then
+			actor_menu.set_msg(1, data, 10)
+		end
+		return
 	end
 	if channel ~= "weather" and channel ~= "weather_edit" and channel ~= "map_known" then
 		printf("[Lost Zone] server message %s: %s", tostring(channel), tostring(data))

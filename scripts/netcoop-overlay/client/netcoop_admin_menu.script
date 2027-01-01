@@ -18,11 +18,14 @@ end
 local function entries()
 	local tr = game.translate_string
 	local out = {
-		{ name = "Телепорт по локациям", functor = { open_map_tp }, hide_ui = 0 },
+		{ name = "Г’ГҐГ«ГҐГЇГ®Г°ГІ ГЇГ® Г«Г®ГЄГ Г¶ГЁГїГ¬", functor = { open_map_tp }, hide_ui = 0 },
 		{ name = tr("st_lz_admin_god"), functor = { send, "god" }, hide_ui = 0 },
 		{ name = tr("st_lz_car_noclip"), functor = { send, "noclip" }, hide_ui = 0 },
 		{ name = tr("st_lz_admin_faction_status"), functor = { send, "faction status" }, hide_ui = 0 },
 		{ name = tr("st_lz_admin_pardon_me"), functor = { send, "faction pardon me" }, hide_ui = 0 },
+		{ name = "Lab Portal (spawn ahead)", functor = { send, "lab_portal spawn" }, hide_ui = 1 },
+		{ name = "Lab Portal (open door)", functor = { send, "lab_portal open_door" }, hide_ui = 0 },
+		{ name = "Limansk Psy: Toggle", functor = { send, "limansk_psy toggle" }, hide_ui = 0 },
 	}
 	for _, faction in ipairs(FACTIONS) do
 		out[#out + 1] = { name = tr("st_lz_admin_faction") .. ": " .. tr(faction), functor = { send, "faction set " .. faction }, hide_ui = 0 }

@@ -90,6 +90,17 @@ void CRender::render_lights(light_Package& LP)
 			else
 			{
 				LR.compute_xf_spot(L);
+				// F-LSHCUT (Stage 9): demote micro/distant shadowed lights to unshadowed
+				// point/spot lights instead of burning a full shadow-map pass.
+				if (L->X.S.size <= 48 || (L->vis.distance > 45.f && L->range < 8.f))
+				{
+					if (L->flags.type == IRender_Light::POINT || L->flags.type == IRender_Light::OMNIPART)
+						LP.v_point.push_back(L);
+					else
+						LP.v_spot.push_back(L);
+					source.erase(source.begin() + it);
+					it--;
+				}
 			}
 		}
 	}

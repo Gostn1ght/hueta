@@ -7,6 +7,7 @@ local RAID_TICK_MS = 60000
 
 local BUCKET = "world_state"
 local KEY = "brain_scorcher"
+local LIMANSK_KEY = "limansk_psy"
 local ADMIN_KEY_SEC = "lz_radar_admin_key"
 
 local BAD_HELMET_COST = 17000
@@ -45,6 +46,7 @@ local EXPEDITION_SQUADS = {
 }
 
 local radar_active = true
+local limansk_psy_active = true
 local last_poll_tg = 0
 local last_psy_tg = 0
 local last_raid_tg = 0
@@ -53,6 +55,37 @@ local broadcasted_once = false
 
 function is_radar_active()
 	return radar_active
+end
+
+function is_limansk_psy_active()
+	return limansk_psy_active
+end
+
+function command_limansk_psy(actor, args, admin)
+	local verb = string.lower(string.match(args or "", "^(%S*)") or "")
+	if verb == "" or verb == "status" then
+		return "~ Limansk psy-emitter: " .. (limansk_psy_active and "ON" or "OFF")
+	end
+	if verb ~= "on" and verb ~= "off" and verb ~= "toggle" then
+		return "! usage: limansk_psy on|off|toggle|status"
+	end
+	local lname = level and level.name and level.name() or ""
+	if not admin and lname ~= "l10_limansk" then
+		return "! you must be on Limansk (or admin) to toggle the Limansk psy-emitter"
+	end
+	local new_state = (verb == "toggle") and (not limansk_psy_active) or (verb == "on")
+	limansk_psy_active = new_state
+	if netcoop_factions and netcoop_factions.store_update then
+		pcall(netcoop_factions.store_update, BUCKET, LIMANSK_KEY, function(data)
+			data = type(data) == "table" and data or {}
+			data.active = new_state
+			data.updated_at = os.time and os.time() or 0
+			return true
+		end)
+	end
+	if netcoop_broadcast then pcall(netcoop_broadcast, "limansk_psy_state", new_state and "1" or "0") end
+	printf("[Lost Zone][limansk_psy] active=%s", tostring(new_state))
+	return "* Limansk psy-emitter is now " .. (new_state and "ON" or "OFF")
 end
 
 local function has_good_psy_helmet(actor)
@@ -354,8 +387,12 @@ end
 local function psy_field_tick(tg)
 	if tg < last_psy_tg + PSY_TICK_MS then return end
 	last_psy_tg = tg
-	if not radar_active then return end
 	local lname = level and level.name and level.name() or ""
+	if lname == "l10_limansk" then
+		if not limansk_psy_active then return end
+	elseif not radar_active then
+		return
+	end
 	local strength = PSY_MAPS[lname]
 	if not strength then return end
 

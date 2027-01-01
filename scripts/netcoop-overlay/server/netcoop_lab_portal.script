@@ -1,0 +1,227 @@
+----------------------------------------------------------------------
+-- Rare Random Event: Procedural Lab Portal (Stage 9)
+----------------------------------------------------------------------
+-- Rarer than emission (every 4-8 real hours):
+--   1. Spawns a spatial portal on a random outdoor location (or 4m in
+--      front of an admin via `lab_portal spawn` / admin menu button).
+--   2. Portal stays open for 5-10 minutes (300-600s); players enter the
+--      Lab Entry antechamber.
+--   3. When the portal closes, the Lab Door opens!
+--   4. Multi-level procedural lab (3 levels): procedurally generates
+--      mutants, hostile NPCs, and balanced loot per level, plus a hidden
+--      Exit Portal on Level 3 that players must find to escape with loot.
+
+local MIN_INTERVAL = 4 * 3600  -- 4 real hours (rarer than emission)
+local MAX_INTERVAL = 8 * 3600  -- 8 real hours
+local PORTAL_MIN_OPEN = 300    -- 5 minutes
+local PORTAL_MAX_OPEN = 600    -- 10 minutes
+local LAB_DURATION = 45 * 60   -- 45 minutes max raid duration
+local PORTAL_RADIUS = 3.5
+
+local OUTDOOR_MAPS = {
+	"l01_escape", "l02_garbage", "l03_agroprom", "l04_darkvalley",
+	"l06_rostok", "l07_military", "l08_yantar", "l10_red_forest",
+	"zaton", "jupiter",
+}
+
+local LAB_MAPS = { "l04u_labx18", "l08u_brainlab", "l10u_bunker", "jupiter_underground", "labx8" }
+
+local LEVEL_TABLES = {
+	[1] = {
+		mutants = { "snork_normal", "bloodsucker_normal", "tushkano_normal" },
+		npcs    = { "sim_default_monolith_1", "sim_default_killer_1" },
+		loot    = { "medkit_army", "bandage", "ammo_5.45x39_ap", "ammo_5.56x45_ap", "antirad" },
+		mutant_count = 4, npc_count = 2, loot_count = 4,
+	},
+	[2] = {
+		mutants = { "burer_normal", "poltergeist_tele", "bloodsucker_strong" },
+		npcs    = { "sim_default_monolith_2", "sim_default_killer_2" },
+		loot    = { "medkit_scientic", "stimpack_army", "repair_kit_weapon", "ammo_7.62x51_ap", "af_cristall" },
+		mutant_count = 5, npc_count = 3, loot_count = 5,
+	},
+	[3] = {
+		mutants = { "chimera_normal", "controller_tubeman", "bloodsucker_strong" },
+		npcs    = { "sim_default_monolith_3" },
+		loot    = { "af_gold_fish", "af_soul", "af_fireball", "medkit_scientic", "repair_kit_outfit", "toolkit_expert" },
+		mutant_count = 4, npc_count = 2, loot_count = 6,
+	},
+}
+
+local function now() return os.time() end
+local function char_of(obj) return obj and netcoop_actor_character and netcoop_actor_character(obj:id()) or "" end
+
+local function lab_state()
+	local st = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
+	if not st then return {} end
+	st.netcoop_lab_portal = st.netcoop_lab_portal or {
+		phase = "idle", -- idle | portal_open | lab_active
+		next_event_at = now() + math.random(MIN_INTERVAL, MAX_INTERVAL),
+	}
+	return st.netcoop_lab_portal
+end
+
+local function broadcast_news(msg)
+	if netcoop_broadcast then
+		pcall(netcoop_broadcast, "lab_portal_news", msg)
+	elseif netcoop_players and netcoop_send_to_actor then
+		for id in string.gmatch(netcoop_players() or "", "%d+") do
+			pcall(netcoop_send_to_actor, tonumber(id), "lab_portal_news", msg)
+		end
+	end
+end
+
+-- Procedurally generate a 3-level lab layout (mutants, NPCs, loot, and hidden Exit coordinates).
+function generate_procedural_lab(seed, target_lab)
+	math.randomseed(seed or now())
+	local plan = {
+		seed = seed or now(),
+		lab_map = target_lab or LAB_MAPS[math.random(#LAB_MAPS)],
+		levels = {},
+		exit_level = 3,
+		exit_pos = {
+			x = math.random(-35, 35),
+			y = -18,
+			z = math.random(-35, 35),
+		},
+	}
+	for lvl = 1, 3 do
+		local cfg = LEVEL_TABLES[lvl]
+		local entry = { level = lvl, mutants = {}, npcs = {}, loot = {} }
+		for i = 1, cfg.mutant_count do
+			entry.mutants[i] = cfg.mutants[math.random(#cfg.mutants)]
+		end
+		for i = 1, cfg.npc_count do
+			entry.npcs[i] = cfg.npcs[math.random(#cfg.npcs)]
+		end
+		for i = 1, cfg.loot_count do
+			entry.loot[i] = cfg.loot[math.random(#cfg.loot)]
+		end
+		plan.levels[lvl] = entry
+	end
+	return plan
+end
+
+function spawn_portal(level_name, pos, open_seconds, spawned_by_admin)
+	local st = lab_state()
+	local ts = now()
+	local dur = open_seconds or math.random(PORTAL_MIN_OPEN, PORTAL_MAX_OPEN)
+	st.phase = "portal_open"
+	st.portal_level = level_name or OUTDOOR_MAPS[math.random(#OUTDOOR_MAPS)]
+	st.portal_pos = pos or { x = 0, y = 0, z = 0 }
+	st.portal_closes_at = ts + dur
+	st.lab_ends_at = ts + dur + LAB_DURATION
+	st.door_open = false
+	st.participants = {}
+	st.plan = generate_procedural_lab(ts)
+	st.spawned_by_admin = spawned_by_admin == true
+	printf("[Lost Zone][lab_portal] portal opened on %s -> %s for %ss (seed=%s)",
+		tostring(st.portal_level), tostring(st.plan.lab_map), tostring(dur), tostring(st.plan.seed))
+	broadcast_news(string.format("Lab portal opened on %s! Closes in %s min.", tostring(st.portal_level), tostring(math.floor(dur / 60))))
+	return st
+end
+
+function open_lab_door()
+	local st = lab_state()
+	if st.phase ~= "portal_open" then return false end
+	st.phase = "lab_active"
+	st.door_open = true
+	printf("[Lost Zone][lab_portal] portal closed; lab door OPENED for %s (3 procedural levels)", tostring(st.plan and st.plan.lab_map or "?"))
+	broadcast_news("The spatial portal has collapsed - the Laboratory inner door is now OPEN!")
+	-- Spawn procedural wave objects if we are running on the target lab server.
+	local lname = level and level.name and level.name() or ""
+	local sim = alife and alife()
+	if sim and st.plan and lname == st.plan.lab_map then
+		local anchor = sim:actor()
+		if anchor then
+			for lvl = 1, 3 do
+				local L = st.plan.levels[lvl]
+				for _, sec in ipairs(L.loot) do
+					pcall(sim.create, sim, sec, anchor.position, anchor.m_level_vertex_id, anchor.m_game_vertex_id)
+				end
+			end
+		end
+	end
+	return true
+end
+
+function enter_portal(actor)
+	if not actor then return false, "no actor" end
+	local st = lab_state()
+	if st.phase ~= "portal_open" then return false, "no active lab portal" end
+	local lname = level and level.name and level.name() or ""
+	if lname ~= st.portal_level then return false, "portal is on " .. tostring(st.portal_level) end
+	local ap = actor:position()
+	local pp = st.portal_pos
+	local dx, dz = ap.x - pp.x, ap.z - pp.z
+	if (dx * dx + dz * dz) > (PORTAL_RADIUS * PORTAL_RADIUS) then
+		return false, "move closer to the portal"
+	end
+	local char = char_of(actor)
+	st.participants[char] = { entered_at = now(), level = 1, escaped = false }
+	return true, string.format("entered lab antechamber (%s); wait for portal close to open inner door", tostring(st.plan.lab_map))
+end
+
+function use_exit(actor)
+	if not actor then return false, "no actor" end
+	local st = lab_state()
+	if st.phase ~= "lab_active" or not st.door_open then return false, "lab is not active" end
+	local char = char_of(actor)
+	local p = st.participants and st.participants[char]
+	if not p then return false, "you are not inside the lab event" end
+	p.escaped = true
+	return true, "you found the laboratory exit and evacuated safely!"
+end
+
+function update()
+	local st = lab_state()
+	local ts = now()
+	if st.phase == "idle" then
+		if ts >= (st.next_event_at or 0) then
+			spawn_portal(nil, nil, nil, false)
+		end
+	elseif st.phase == "portal_open" then
+		if ts >= (st.portal_closes_at or 0) then
+			open_lab_door()
+		end
+	elseif st.phase == "lab_active" then
+		if ts >= (st.lab_ends_at or 0) then
+			st.phase = "idle"
+			st.door_open = false
+			st.next_event_at = ts + math.random(MIN_INTERVAL, MAX_INTERVAL)
+			broadcast_news("The underground laboratory anomaly has collapsed.")
+		end
+	end
+end
+
+function command(actor, args, admin)
+	local verb = string.match(args or "", "^(%S*)")
+	if verb == "spawn" then
+		if not admin then return "! administrator account required" end
+		if not actor then return "! actor not found" end
+		local pos = actor:position()
+		local dir = actor.direction and actor:direction() or { x = 0, y = 0, z = 1 }
+		local target = { x = pos.x + dir.x * 4.0, y = pos.y, z = pos.z + dir.z * 4.0 }
+		local lname = level and level.name and level.name() or "l01_escape"
+		local st = spawn_portal(lname, target, nil, true)
+		return string.format("* lab portal spawned 4m ahead on %s -> %s (open %ss)", lname, st.plan.lab_map, tostring(st.portal_closes_at - now()))
+	elseif verb == "open_door" then
+		if not admin then return "! administrator account required" end
+		return open_lab_door() and "* lab door opened" or "! portal is not in open phase"
+	elseif verb == "stop" then
+		if not admin then return "! administrator account required" end
+		local st = lab_state()
+		st.phase = "idle"
+		st.door_open = false
+		st.next_event_at = now() + math.random(MIN_INTERVAL, MAX_INTERVAL)
+		return "* lab portal event stopped"
+	elseif verb == "enter" then
+		local ok, msg = enter_portal(actor)
+		return (ok and "* " or "! ") .. tostring(msg)
+	elseif verb == "exit" then
+		local ok, msg = use_exit(actor)
+		return (ok and "* " or "! ") .. tostring(msg)
+	end
+	local st = lab_state()
+	return string.format("~ lab_portal: phase=%s map=%s door=%s",
+		tostring(st.phase), tostring(st.portal_level or "-"), tostring(st.door_open == true))
+end

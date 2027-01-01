@@ -378,6 +378,14 @@ function on_client_command(cid, name, entity_id, text, role)
 	elseif cmd == "workbench" then
 		if not netcoop_economy then return "! economy module is not loaded" end
 		return netcoop_economy.command_workbench(server_actor(entity_id), args)
+
+	elseif cmd == "lab_portal" then
+		if not netcoop_lab_portal then return "! lab portal module is not loaded" end
+		return netcoop_lab_portal.command(server_actor(entity_id), args, admin)
+
+	elseif cmd == "limansk_psy" then
+		if not netcoop_radar_psy then return "! radar module is not loaded" end
+		return netcoop_radar_psy.command_limansk_psy(server_actor(entity_id), args, admin)
 	end
 
 	if not admin then
