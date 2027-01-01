@@ -2,7 +2,7 @@ param([Parameter(Mandatory=$true)][string]$Root)
 $ErrorActionPreference = 'Stop'
 $rootPath = [IO.Path]::GetFullPath($Root)
 $stamp = [DateTime]::UtcNow.ToString('yyyyMMdd_HHmmss_fff')
-$destination = Join-Path $rootPath 'appdata\diagnostics'
+$destination = Join-Path $rootPath 'Master\diagnostics'
 $staging = Join-Path $destination ('report_' + $stamp)
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
 $utf8 = New-Object Text.UTF8Encoding($false)
@@ -47,18 +47,30 @@ try {
         }
     }
     Save-Text 'native-versions.json' (ConvertTo-Json -InputObject $files -Depth 3)
-    $cluster = Join-Path $rootPath 'appdata\server\netcoop_cluster'
-    if (Test-Path -LiteralPath $cluster) {
-        Get-ChildItem -LiteralPath $cluster -File | Where-Object {
-            $_.Name -match '^(admission_\d+\.json|status_\d+\.txt|host_view_native\.json|host_mode_[a-z0-9_]+\.txt|host_master_paused\.txt)$' -and $_.Length -lt 1048576
-        } | ForEach-Object {Save-Text $_.Name (Redact-Lines ([IO.File]::ReadAllText($_.FullName)))}
+    foreach ($relCluster in @('Master\netcoop_cluster','appdata\server\netcoop_cluster')) {
+        $cluster = Join-Path $rootPath $relCluster
+        if (Test-Path -LiteralPath $cluster) {
+            Get-ChildItem -LiteralPath $cluster -File | Where-Object {
+                $_.Name -match '^(admission_\d+\.json|status_\d+\.txt|host_view_native\.json|host_mode_[a-z0-9_]+\.txt|host_master_paused\.txt)$' -and $_.Length -lt 1048576
+            } | ForEach-Object {Save-Text $_.Name (Redact-Lines ([IO.File]::ReadAllText($_.FullName)))}
+            break
+        }
     }
-    $plan = Join-Path $rootPath 'appdata\server\netcoop_cluster.ltx'
-    if (Test-Path -LiteralPath $plan) {Save-Text 'cluster-plan.ltx' (Redact-Lines ([IO.File]::ReadAllText($plan)))}
+    foreach ($relPlan in @('Master\netcoop_cluster.ltx','appdata\server\netcoop_cluster.ltx')) {
+        $plan = Join-Path $rootPath $relPlan
+        if (Test-Path -LiteralPath $plan) {Save-Text 'cluster-plan.ltx' (Redact-Lines ([IO.File]::ReadAllText($plan))); break}
+    }
     $logs = @()
-    foreach ($relative in @('appdata\master\logs','appdata\server\netcoop_cluster','appdata\server\logs','appdata\logs','appdata\player\logs')) {
+    foreach ($relative in @('Master\netcoop_cluster','Master\logs','appdata\master\logs','appdata\server\netcoop_cluster','appdata\server\logs','appdata\logs','appdata\player\logs')) {
         $folder = Join-Path $rootPath $relative
         if (Test-Path -LiteralPath $folder) {$logs += Get-ChildItem -LiteralPath $folder -File -Filter '*.log'}
+    }
+    $serversRoot = Join-Path $rootPath 'Master\Servers'
+    if (Test-Path -LiteralPath $serversRoot) {
+        Get-ChildItem -LiteralPath $serversRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            $locLogs = Join-Path $_.FullName 'logs'
+            if (Test-Path -LiteralPath $locLogs) {$logs += Get-ChildItem -LiteralPath $locLogs -File -Filter '*.log'}
+        }
     }
     $index = 0
     foreach ($file in ($logs | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 80)) {

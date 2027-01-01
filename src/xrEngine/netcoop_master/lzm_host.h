@@ -26,7 +26,7 @@ class HostController
         PlanLocation plan;std::string start,world,mode="off",state="stopped",detail;
         bool demand=true,loading=false,expected=false,blocked=false;
         HANDLE process=nullptr;DWORD pid=0,exit=0;unsigned failures=0,players=0;
-        uint64_t launched=0,retry_at=0,healthy_at=0;bool has_exit=false;
+        uint64_t launched=0,retry_at=0,healthy_at=0,stop_requested_at=0;bool has_exit=false;
         double peak_commit=0,loading_peak_commit=0,working_set=0,private_commit=0;
         bool sample_startup_peak=false;
         uint64_t memory_reported=0;
@@ -112,7 +112,9 @@ class HostController
     void stop_map(Map& m) {
         if(!m.process) return;
         write(folder_+L"\\host_stop_"+std::to_wstring(m.plan.port)+L".txt","stop|"+std::to_string(m.pid));
-        m.expected=true;transition(m,"saving","requested saved exit; no forced termination");
+        m.expected=true;
+        if(!m.stop_requested_at) m.stop_requested_at=GetTickCount64();
+        transition(m,"saving","requested saved exit");
     }
     void reset_startup_request(Map& m,bool adopted) {
         // Requests belong to an operator session, not to a future window.
@@ -132,7 +134,7 @@ class HostController
     }
     void command(Map& m) {
         const auto source=file("host_command_",m),claimed=source+L"."+std::to_wstring(GetCurrentProcessId())+L".claimed";
-        if(!MoveFileExW(source.c_str(),claimed.c_str(),0)) return;
+        if(!MoveFileExW(source.c_str(),claimed.c_str(),MOVEFILE_REPLACE_EXISTING)) return;
         const auto action=read(claimed);DeleteFileW(claimed.c_str());
         if(action!="start" && action!="stop" && action!="restart" && action!="auto") {log_line("[diag][host] invalid command for "+m.plan.name);return;}
         m.mode=action=="stop" ? "off":action=="auto" ? "auto":"on";
@@ -171,7 +173,13 @@ class HostController
                     transition(m,"stopped","saved or deliberate clean exit");
                 }
             }
-            m.expected=false;return;
+            m.expected=false;m.stop_requested_at=0;return;
+        }
+        if(m.expected && m.stop_requested_at && GetTickCount64()-m.stop_requested_at>25000) {
+            log_line("[diag][host] graceful stop timeout (>25s) map="+m.plan.name+" pid="+std::to_string(m.pid)+"; terminating hung process");
+            TerminateProcess(m.process,0);
+            m.stop_requested_at=GetTickCount64();
+            return;
         }
         if(m.mode=="off" && !m.expected) stop_map(m);
         if(!m.expected && master_epoch_) {
@@ -244,8 +252,10 @@ class HostController
     void launch(Map& m) {
         if(adopt(m) || m.blocked) return;
         const auto log=m.plan.name=="k00_marsh" ? "srv":"srv_"+m.plan.name;
-        std::wstring args=L"\""+exe_+L"\" -nosplashwindow -noprefetch -netcoop -multi_instance -netcoop_background -logname "+widen(log)+
-            L" -fsltx fsgame_server.ltx -netport "+std::to_wstring(m.plan.port)+L" -netcoop_start_location="+widen(m.start)+L" -netcoop_world="+widen(m.world)+
+        const auto per_map_fsgame=root_+L"\\Master\\Servers\\"+widen(m.plan.name)+L"\\fsgame.ltx";
+        const std::wstring fsgame_arg=exists(per_map_fsgame) ? (L"Master\\Servers\\"+widen(m.plan.name)+L"\\fsgame.ltx") : std::wstring(L"fsgame_server.ltx");
+        std::wstring args=L"\""+exe_+L"\" -nosplashwindow -noprefetch -netcoop -multi_instance -netcoop_background -ignore_save_incompatibility -logname "+widen(log)+
+            L" -fsltx "+fsgame_arg+L" -netport "+std::to_wstring(m.plan.port)+L" -netcoop_start_location="+widen(m.start)+L" -netcoop_world="+widen(m.world)+
             L" -netcoop_hibernate=1 "+(m.demand ? std::wstring(L"-netcoop_idle_exit=180 "):L"")+
             L"-start \"server(all/single/alife/new/portsv="+std::to_wstring(m.plan.port)+L"/maxplayers=129)\" \"client(localhost/name=serverauthority/port="+
             std::to_wstring(m.plan.port)+L"/portcl="+std::to_wstring(m.plan.port+1)+L")\"";
@@ -309,7 +319,7 @@ class HostController
         }
     }
 public:
-    HostController(const std::wstring& root,const std::wstring& plan):root_(root),folder_(root+L"\\appdata\\server\\netcoop_cluster"),exe_(root+L"\\dedicated\\LostZoneServerDX11.exe") {
+    HostController(const std::wstring& root,const std::wstring& plan):root_(root),folder_(root+L"\\Master\\netcoop_cluster"),exe_(root+L"\\dedicated\\LostZoneServerDX11.exe") {
         std::filesystem::create_directories(folder_);
         std::string hash=sha256_hex(lower(narrow(root)));for(auto& c:hash) if(c>='a' && c<='f') c-=32;
         mutex_=CreateMutexW(nullptr,FALSE,(L"Local\\LostZoneCluster_"+widen(hash)).c_str());

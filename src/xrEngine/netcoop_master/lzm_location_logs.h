@@ -42,7 +42,14 @@ public:
     void poll(const std::filesystem::path& root,const std::vector<std::string>& maps) {
         struct Pick {std::filesystem::path path;std::filesystem::file_time_type stamp;};
         std::map<std::string,Pick> files;
-        for(const auto& directory:{root/L"appdata"/L"server"/L"logs",root/L"appdata"/L"logs"}) {
+        std::vector<std::filesystem::path> dirs = {
+            root / L"Master" / L"logs",
+            root / L"appdata" / L"server" / L"logs",
+            root / L"appdata" / L"logs"
+        };
+        for (const auto& map : maps)
+            dirs.push_back(root / L"Master" / L"Servers" / widen(map) / L"logs");
+        for(const auto& directory : dirs) {
             std::error_code error;
             for(std::filesystem::directory_iterator it(directory,error),end;!error && it!=end;it.increment(error)) {
                 if(!it->is_regular_file(error) || it->is_symlink(error)) continue;

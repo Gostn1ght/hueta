@@ -881,8 +881,8 @@ void CActor::netcoop_consumption_end(CBlend* blend)
 
 void CActor::netcoop_play_consumption(u8 kind, LPCSTR section)
 {
-	if (!netcoop::pure_client() || this == Level().CurrentControlEntity() || !g_Alive() ||
-		netcoop_seated() || m_rp_index >= 0) return;
+	if (!netcoop::pure_client() || !g_Alive() || netcoop_seated() || m_rp_index >= 0) return;
+	if (this == Level().CurrentControlEntity() && cam_active == eacFirstEye) return;
 	// New Way's motion for this item when it has one, else the kind's
 	LPCSTR name = netcoop_tp_motion(section);
 	if (!name) name = netcoop_consumption::motion(kind);
@@ -892,6 +892,8 @@ void CActor::netcoop_play_consumption(u8 kind, LPCSTR section)
 	if(!motion.valid()) {
 		LPCSTR fallback=netcoop_consumption::motion(kind);
 		if(fallback) motion=model->ID_Cycle_Safe(fallback);
+		if(!motion.valid()) motion=model->ID_Cycle_Safe("item_0_aim_0");
+		if(!motion.valid()) motion=model->ID_Cycle_Safe("norm_torso_0_aim_0");
 		if(!motion.valid()) return netcoop_tp_note(section,"no usable consumption motion on this body");
 		netcoop_tp_note(section,"specific consumption motion absent; generic motion used");
 	}

@@ -165,6 +165,9 @@ function finish()
 	vortexes = {}
 	local mgr = manager()
 	mgr.started, mgr.finished = false, true
+	if not mgr.last_psi_storm_time and game and game.get_game_time then
+		mgr.last_psi_storm_time = game.get_game_time()
+	end
 	mgr.last_psi_storm_time = game.get_game_time()
 	local state = alife_storage_manager.get_state()
 	if state.netcoop_psi_slot then state.netcoop_psi_done = state.netcoop_psi_slot end
@@ -192,6 +195,9 @@ function install()
 	mgr.finish = function() return finish() end
 	mgr.skip_psi_storm = function() return finish() end
 	mgr.started, mgr.finished = false, true
+	if not mgr.last_psi_storm_time and game and game.get_game_time then
+		mgr.last_psi_storm_time = game.get_game_time()
+	end
 end
 
 local function vortex_payload(id, v)

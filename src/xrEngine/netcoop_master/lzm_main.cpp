@@ -162,7 +162,7 @@ int master_main(const std::vector<std::wstring>& argv)
         Args a = parse(argv);
         // <root>\dedicated\LostZoneServerDX11.exe: the server folder is one level up.
         std::wstring root = a.root ? full_path(*a.root) : parent(exe_folder());
-        std::wstring config = a.config ? full_path(*a.config) : root + L"\\appdata\\master\\config.json";
+        std::wstring config = a.config ? full_path(*a.config) : root + L"\\Master\\config.json";
         if (a.mode == L"init")
         {
             if (!a.config) throw Invalid("init requires --config");
@@ -188,13 +188,13 @@ int master_main(const std::vector<std::wstring>& argv)
         const auto lock_name=L"Local\\LostZoneMaster_"+widen(sha256_hex(lower(narrow(full_path(root)))));
         instance.handle=CreateMutexW(nullptr,FALSE,lock_name.c_str());
         if (!instance.handle || GetLastError()==ERROR_ALREADY_EXISTS) throw Unavailable("the master for this folder is already open");
-        std::wstring plan = a.cluster ? full_path(*a.cluster) : root + L"\\appdata\\server\\netcoop_cluster.ltx";
+        std::wstring plan = a.cluster ? full_path(*a.cluster) : root + L"\\Master\\netcoop_cluster.ltx";
         Service::Options service;
         service.config = config;
         service.port = a.port;
         service.cluster = plan;
         if(!a.config && !a.selftest) service.runtime_root=root;
-        const std::wstring journal = a.log_file ? full_path(*a.log_file) : new_journal(root+L"\\appdata\\server\\netcoop_cluster");
+        const std::wstring journal = a.log_file ? full_path(*a.log_file) : new_journal(root+L"\\Master\\netcoop_cluster");
         open_journal(journal,a.mode!=L"serve");
         if (!a.config && !a.selftest)
         {
@@ -205,7 +205,7 @@ int master_main(const std::vector<std::wstring>& argv)
         service.gateway_port = a.gateway_port ? *a.gateway_port : (exists(plan) ? read_entry_port(plan) : 0);
         if (service.gateway_port < 0 || service.gateway_port > 65535) throw Invalid("the player entry needs a valid port and the location plan");
         if(a.mode==L"bootstrap") return 0; // preparation only: no listeners or processes
-        std::wstring journal_folder = root + L"\\appdata\\server\\netcoop_cluster";
+        std::wstring journal_folder = root + L"\\Master\\netcoop_cluster";
         if (a.mode == L"serve")
         {
             Service running(service);
@@ -216,6 +216,7 @@ int master_main(const std::vector<std::wstring>& argv)
         }
         WindowOptions window;
         window.service = service;
+        window.runtime_root = root;
         window.roster_folder = parent(plan) + L"\\netcoop_cluster";
         window.log_folder = parent(journal);
         if (a.selftest) window.selftest = full_path(*a.selftest);
@@ -229,7 +230,7 @@ int master_main(const std::vector<std::wstring>& argv)
             std::string reason=error.what();
             static const std::regex sensitive("password|passwd|token|secret|signing_key|authorization",std::regex::icase);
             if(std::regex_search(reason,sensitive)) reason="Приватная конфигурация недействительна; проверьте журнал мастера.";
-            MessageBoxW(nullptr,(L"Мастер не запустился.\n\n"+widen(reason)+L"\n\nЖурнал: appdata\\server\\netcoop_cluster\\master_*.log").c_str(),L"Lost Zone — мастер сервера",MB_OK|MB_ICONERROR);
+            MessageBoxW(nullptr,(L"Мастер не запустился.\n\n"+widen(reason)+L"\n\nЖурнал: Master\\netcoop_cluster\\master_*.log").c_str(),L"Lost Zone — мастер сервера",MB_OK|MB_ICONERROR);
         }
         HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
         if (err && err != INVALID_HANDLE_VALUE)

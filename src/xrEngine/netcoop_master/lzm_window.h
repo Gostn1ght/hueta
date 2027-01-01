@@ -11,7 +11,8 @@ namespace lzm
 struct WindowOptions
 {
     Service::Options service;
-    std::wstring roster_folder;  // <root>\appdata\server\netcoop_cluster
+    std::wstring runtime_root;   // <root>
+    std::wstring roster_folder;  // <root>\Master\netcoop_cluster
     std::wstring log_folder;     // opened by "Журналы"
     std::wstring selftest;       // CI: result JSON, then close
 };

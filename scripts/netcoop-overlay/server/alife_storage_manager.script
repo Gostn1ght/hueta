@@ -273,7 +273,13 @@ function CALifeStorageManager_load(fname)
 		return
 	end
 
-	m_data = marshal.decode(data)
+	local ok_dec, decoded = pcall(marshal.decode, data)
+	if ok_dec and type(decoded) == "table" then
+		m_data = decoded
+	else
+		printe("!Error: Failed to decode %s (update compatibility fallback to empty state): %s", tostring(path), tostring(decoded))
+		m_data = {}
+	end
 	
 	--ProcessEventQueueState(m_data,false)
 	

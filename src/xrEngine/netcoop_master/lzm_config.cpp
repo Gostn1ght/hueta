@@ -216,8 +216,10 @@ static void migrate_server_archives(const std::wstring& root)
 
 void prepare_engine_cluster(const std::wstring& root, const std::wstring& config_path, const std::wstring& plan_path)
 {
+    const auto old_appdata_master=root+L"\\appdata\\master\\config.json";
     const auto relocated_legacy=root+L"\\appdata\\master\\legacy-runtime\\config.json";
-    const auto legacy_config=exists(relocated_legacy) ? relocated_legacy:root+L"\\hoster\\master\\runtime\\config.json";
+    const auto legacy_config=exists(old_appdata_master) ? old_appdata_master
+        : (exists(relocated_legacy) ? relocated_legacy : root+L"\\hoster\\master\\runtime\\config.json");
     const auto active_config=exists(config_path) ? config_path:legacy_config;
     if(exists(active_config)) {
         const auto port=load_config(active_config).value("port",38477);
@@ -239,17 +241,32 @@ void prepare_engine_cluster(const std::wstring& root, const std::wstring& config
     std::string root_bytes(size_t(root_size),'\0');
     WideCharToMultiByte(CP_ACP,0,absolute_root.data(),int(absolute_root.size()),root_bytes.data(),root_size,nullptr,nullptr);
     for(size_t at=filesystem.find("{ROOT}");at!=std::string::npos;at=filesystem.find("{ROOT}",at+root_bytes.size())) filesystem.replace(at,6,root_bytes);
-    // Worlds now write a durable outbox owned by the master. Its worker commits
-    // complete engine/Lua pairs into SQLite and restores them before map launch.
-    std::istringstream lines(filesystem);std::string line;std::ostringstream rewritten;
-    while(std::getline(lines,line)) {
-        if(trim(line.substr(0,line.find('=')))=="$game_saves$")
-            line="$game_saves$ = true | false | "+root_bytes+"appdata\\master\\pending\\worlds\\ | | *.scop;*.scoc";
-        rewritten<<line<<"\n";
-    }
+    auto build_fsgame=[&](const std::string& saves_rel,const std::string& logs_rel) {
+        std::istringstream lines(filesystem);std::string line;std::ostringstream out;
+        while(std::getline(lines,line)) {
+            const auto key=trim(line.substr(0,line.find('=')));
+            if(key=="$app_data_root$")
+                line="$app_data_root$ = true | false | "+root_bytes+"Master\\";
+            else if(key=="$game_saves$")
+                line="$game_saves$ = true | false | "+root_bytes+saves_rel+" | | *.scop;*.scoc";
+            else if(key=="$logs$" && !logs_rel.empty())
+                line="$logs$ = true | false | "+root_bytes+logs_rel;
+            out<<line<<"\n";
+        }
+        return out.str();
+    };
     const auto fsgame=root+L"\\fsgame_server.ltx";
-    if(!exists(fsgame) || read_file(fsgame)!=rewritten.str()) write_new(fsgame,rewritten.str(),true);
-    log_line("[diag][filesystem] dedicated filesystem prepared; A-Life outbox is appdata/master/pending/worlds");
+    const auto root_fsgame=build_fsgame("Master\\Servers\\default\\saves\\","Master\\logs\\");
+    if(!exists(fsgame) || read_file(fsgame)!=root_fsgame) write_new(fsgame,root_fsgame,true);
+    log_line("[diag][filesystem] dedicated filesystem prepared; master data in Master/ and per-location saves in Master/Servers/<location>/");
+    // Auto-migrate legacy appdata/server/netcoop_cluster.ltx into Master/netcoop_cluster.ltx.
+    const auto legacy_plan=root+L"\\appdata\\server\\netcoop_cluster.ltx";
+    if (!exists(plan_path) && exists(legacy_plan))
+    {
+        make_parent(plan_path);
+        CopyFileW(legacy_plan.c_str(),plan_path.c_str(),TRUE);
+        log_line("[diag][migration] migrated cluster plan from appdata/server to Master");
+    }
     const std::string old_plan=exists(plan_path) ? read_file(plan_path):"";
     const std::string complete=complete_cluster_plan(old_plan);
     if (complete!=old_plan)
@@ -263,6 +280,16 @@ void prepare_engine_cluster(const std::wstring& root, const std::wstring& config
         log_line("[diag][cluster] plan completed: all 33 maps have UDP ports and launch sections; previous addresses preserved");
     }
     const auto locations=read_cluster(plan_path);
+    // Generate isolated per-location fsgame.ltx inside Master/Servers/<map>/.
+    for (const auto& map:locations)
+    {
+        const auto server_dir=root+L"\\Master\\Servers\\"+widen(map.name);
+        std::filesystem::create_directories(server_dir+L"\\saves");
+        std::filesystem::create_directories(server_dir+L"\\logs");
+        const auto loc_fsgame=server_dir+L"\\fsgame.ltx";
+        const auto content=build_fsgame("Master\\Servers\\"+map.name+"\\saves\\","Master\\Servers\\"+map.name+"\\logs\\");
+        if (!exists(loc_fsgame) || read_file(loc_fsgame)!=content) write_new(loc_fsgame,content,true);
+    }
     if (!exists(config_path))
     {
         const auto legacy=legacy_config;
@@ -303,7 +330,7 @@ void prepare_engine_cluster(const std::wstring& root, const std::wstring& config
             }
             config["database"]="world.sqlite";
             write_new(config_path,python_dumps(config,false,2),false);
-            log_line("[diag][migration] legacy master copied to appdata/master; SQLite snapshot verified; original retained");
+            log_line("[diag][migration] legacy master copied to Master/; SQLite snapshot verified; original retained");
         }
         else
         {
@@ -312,7 +339,8 @@ void prepare_engine_cluster(const std::wstring& root, const std::wstring& config
             const uint64_t seed=std::stoull(token_hex(8),nullptr,16)&0x3fffffffffffffffULL;
             double calendar=63676137600000.0;
             std::error_code error;
-            for (const auto& f:std::filesystem::directory_iterator(root+L"\\appdata\\server\\netcoop_cluster",error))
+            for (const auto& cluster_dir : { root+L"\\Master\\netcoop_cluster", root+L"\\appdata\\server\\netcoop_cluster" })
+            for (const auto& f:std::filesystem::directory_iterator(cluster_dir,error))
             {
                 const auto name=f.path().filename().string();
                 if (name.rfind("clock_",0)!=0 || f.path().extension()!=L".txt") continue;
@@ -320,15 +348,14 @@ void prepare_engine_cluster(const std::wstring& root, const std::wstring& config
                 if (in>>stamp>>game && std::isfinite(game) && game>calendar && game<3e17) calendar=game;
             }
             create_config(config_path,maps,id ? id:1,seed,calendar,10.0);
-            log_line("[diag][master] new private configuration created in appdata/master");
+            log_line("[diag][master] new private configuration created in Master/");
         }
     }
     for (const auto& map:locations) add_location_credential(config_path,map.name);
-    // Refresh every file from the same final credential set. A stale local key
-    // must not survive merely because its filesystem timestamp is recent.
+    // Refresh every file from the same final credential set inside Master/.
     for (const auto& map:locations)
-        create_writer_config(config_path,root+L"\\appdata\\server\\netcoop_world_writer_"+widen(map.name)+L".json",map.name,true);
-    create_bridge_config(config_path,root+L"\\appdata\\server\\netcoop_world_bridge.json",true,true);
+        create_writer_config(config_path,root+L"\\Master\\netcoop_world_writer_"+widen(map.name)+L".json",map.name,true);
+    create_bridge_config(config_path,root+L"\\Master\\netcoop_world_bridge.json",true,true);
     const auto config=load_config(config_path);
     log_line(format("[diag][master] bootstrap complete maps=%zu api=127.0.0.1:%lld entry_tcp=%d",locations.size(),
         (long long)as_int(config["port"]),read_entry_port(plan_path)));

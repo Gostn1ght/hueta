@@ -205,9 +205,11 @@ void CRenderTarget::accum_direct(u32 sub_phase)
 			float w_dir = g_pGamePersistent->Environment().CurrentEnv->wind_direction;
 			float w_speed = g_pGamePersistent->Environment().CurrentEnv->wind_velocity * 0.001f;
 			clamp(w_speed, 0.1f, 1.0f);
+			float w_boost = g_pGamePersistent->Environment().m_clouds_shadow_speed;
+			clamp(w_boost, 0.1f, 20.0f);
 			Fvector normal;
 			normal.setHP(-w_dir, 0);
-			w_shift -= 0.005f * w_speed * Device.fTimeDelta;
+			w_shift -= 0.005f * w_speed * w_boost * Device.fTimeDelta;
 			Fvector position;
 			position.set(0, 0, 0);
 			m_xform.build_camera_dir(position, direction, normal);
@@ -518,9 +520,11 @@ void CRenderTarget::accum_direct_cascade(u32 sub_phase, Fmatrix& xform, Fmatrix&
 			float w_dir = g_pGamePersistent->Environment().CurrentEnv->wind_direction;
 			float w_speed = g_pGamePersistent->Environment().CurrentEnv->wind_velocity * 0.001f;
 			clamp(w_speed, 0.1f, 1.0f);
+			float w_boost = g_pGamePersistent->Environment().m_clouds_shadow_speed;
+			clamp(w_boost, 0.1f, 20.0f);
 			Fvector normal;
 			normal.setHP(-w_dir, 0);
-			w_shift -= 0.005f * w_speed * Device.fTimeDelta;
+			w_shift -= 0.005f * w_speed * w_boost * Device.fTimeDelta;
 			Fvector position;
 			position.set(0, 0, 0);
 			m_xform.build_camera_dir(position, direction, normal);

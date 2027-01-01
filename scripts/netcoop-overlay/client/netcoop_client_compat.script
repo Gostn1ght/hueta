@@ -755,8 +755,7 @@ local function install_weather_follow()
 	if not engine_change_time and level and level.change_game_time then
 		engine_change_time = level.change_game_time
 		level.change_game_time = function(days, hours, mins)
-			local trace = debug and debug.traceback and debug.traceback() or ""
-			if is_admin() and string.find(trace, "debug_cmd_list", 1, true) then
+			if is_admin() then
 				netcoop_command(string.format("time %d %d %d", math.max(0, math.floor(tonumber(days) or 0)),
 					math.max(0, math.floor(tonumber(hours) or 0)), math.max(0, math.floor(tonumber(mins) or 0))))
 			end
@@ -783,11 +782,27 @@ local function use_server_weather(data)
 		wm.levelWeather = wm.levelWeather or "default"
 	end
 	applying_server_weather = true
-	local setter = engine_set_weather or level.set_weather
-	pcall(setter, name, first or forced == "1")
+	if forced == "2" and not first and level and level.set_weather_smooth then
+		pcall(level.set_weather_smooth, name)
+	else
+		local setter = engine_set_weather or level.set_weather
+		pcall(setter, name, first or forced == "1")
+	end
 	applying_server_weather = false
 	applied_actual = level.get_weather and level.get_weather() or name
-	printf("[Lost Zone] server weather: %s%s", name, (first or forced == "1") and " (now)" or "")
+	printf("[Lost Zone] server weather: %s%s", tostring(name), (first or forced == "1") and " (now)" or (forced == "2" and " (smooth)" or ""))
+end
+
+local function use_pre_surge(data)
+	local kind, pct = string.match(data or "", "^([^|]+)|(%d+)$")
+	if not (level and level.set_clouds_shadow_speed) then return end
+	if kind == "emission" or kind == "psi_storm" then
+		local p = math.max(0, math.min(1, (tonumber(pct) or 0) / 100))
+		local speed = 1.0 + 11.0 * p * p
+		pcall(level.set_clouds_shadow_speed, speed)
+	else
+		pcall(level.set_clouds_shadow_speed, 1.0)
+	end
 end
 
 -- The weather editor's shared state (server: netcoop_server_compat
@@ -1379,12 +1394,52 @@ function on_script_message(channel, data)
 			actor_menu.set_msg(1, data, 10)
 		end
 		return
+	elseif channel == "lab_portal_fx" then
+		local kind = string.match(data or "", "^([^|]+)")
+		if kind == "open" then
+			local _, lvl, sx, sy, sz = string.match(data or "", "^([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)")
+			local cur_lvl = level and level.name and level.name() or ""
+			local x, y, z = tonumber(sx), tonumber(sy), tonumber(sz)
+			if lvl == cur_lvl and x and y and z then
+				local pos = vector():set(x, y + 1.35, z)
+				if not _G._lz_portal_pt then
+					_G._lz_portal_pt = particles_object("anomaly2\\teleport_idle")
+				end
+				if _G._lz_portal_pt and not _G._lz_portal_pt:playing() then
+					pcall(function() _G._lz_portal_pt:play_at_pos(pos) end)
+				end
+				if not _G._lz_portal_snd then
+					_G._lz_portal_snd = sound_object("anomaly\\teleport_idle")
+				end
+				if _G._lz_portal_snd and not _G._lz_portal_snd:playing() then
+					pcall(function() _G._lz_portal_snd:play_at_pos(db.actor, pos, 0, sound_object.s3d + sound_object.looped) end)
+				end
+			end
+		elseif kind == "flash" then
+			local _, sx, sy, sz = string.match(data or "", "^([^|]+)|([^|]+)|([^|]+)|([^|]+)")
+			local x, y, z = tonumber(sx), tonumber(sy), tonumber(sz)
+			if x and y and z then
+				local pos = vector():set(x, y + 1.35, z)
+				pcall(function()
+					local fl = particles_object("anomaly2\\teleport_out_00")
+					fl:play_at_pos(pos)
+					local snd = sound_object("anomaly\\teleport_work_2")
+					snd:play_at_pos(db.actor, pos, 0, sound_object.s3d)
+				end)
+			end
+		elseif kind == "close" then
+			if _G._lz_portal_pt then pcall(function() _G._lz_portal_pt:stop() end) _G._lz_portal_pt = nil end
+			if _G._lz_portal_snd then pcall(function() _G._lz_portal_snd:stop() end) _G._lz_portal_snd = nil end
+		end
+		return
 	end
-	if channel ~= "weather" and channel ~= "weather_edit" and channel ~= "map_known" then
+	if channel ~= "weather" and channel ~= "weather_edit" and channel ~= "map_known" and channel ~= "pre_surge" then
 		printf("[Lost Zone] server message %s: %s", tostring(channel), tostring(data))
 	end
 	if channel == "weather" then
 		use_server_weather(data)
+	elseif channel == "pre_surge" then
+		use_pre_surge(data)
 	elseif channel == "weather_edit" then
 		use_weather_edit(data)
 	elseif channel == "map_known" then

@@ -57,7 +57,7 @@ def main():
         if out.exists() or out==source or out.is_relative_to(source):p.error('Use a new output outside the source candidate')
         metadata=json.loads((source/'server-release.json').read_text(encoding='utf-8'))
         if metadata.get('schema')!=2 or metadata.get('compatible_client_release')!=a.version:p.error('Wrong canonical release metadata/version')
-        if any((source/name).exists() for name in ('client','server','bin','hoster','notices','appdata')):p.error('Not a canonical public server')
+        if any((source/name).exists() for name in ('client','server','bin','hoster','notices','appdata','Master')):p.error('Not a canonical public server')
         listed={row['path']:row for row in metadata['files']}
         listed['server-release.json']={'size':(source/'server-release.json').stat().st_size}
         required={'dedicated/LostZoneMaster.exe','dedicated/LostZoneServerDX11.exe','dedicated/sqlite3.dll',

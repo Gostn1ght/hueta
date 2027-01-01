@@ -966,7 +966,67 @@ end
 -- shows it at the same game time; a transition shorter than a game minute
 -- switches at once, as the administrator's "now" did on one map.
 local master_weather_key
+local weather_smooth = false
+local pre_surge_active = false
+local pre_surge_next = 0
+local PRE_SURGE_REAL_SEC = 75
+local function compute_pre_surge(master)
+	if not (master and netcoop_master and netcoop_master.seconds_until) then return nil, 0 end
+	local scale = tonumber(master.scale) or 10
+	if scale <= 0 then scale = 10 end
+	local window = PRE_SURGE_REAL_SEC * scale
+	local em_wait = netcoop_master.seconds_until(master, "emission")
+	local psi_wait = netcoop_master.seconds_until(master, "psi_storm")
+	if em_wait and em_wait > 0 and em_wait <= window then
+		return "emission", math.max(0, math.min(100, math.floor((1 - em_wait / window) * 100)))
+	end
+	if psi_wait and psi_wait > 0 and psi_wait <= window then
+		return "psi_storm", math.max(0, math.min(100, math.floor((1 - psi_wait / window) * 100)))
+	end
+	-- Also keep racing cloud shadows during early WARNING phase of an active surge/psi-storm.
+	if netcoop_master.event_due then
+		local em_due, em_el = netcoop_master.event_due(master, "emission", nil)
+		if em_due and (tonumber(em_el) or 0) < 45 then
+			return "emission", 100
+		end
+		local psi_due, psi_el = netcoop_master.event_due(master, "psi_storm", nil)
+		if psi_due and (tonumber(psi_el) or 0) < 35 then
+			return "psi_storm", 100
+		end
+	end
+	return nil, 0
+end
 local function apply_master_weather(wm, master)
+	local pre_kind, pre_pct = compute_pre_surge(master)
+	local now_ms = time_global()
+	if pre_kind then
+		if (not pre_surge_active) or now_ms >= pre_surge_next then
+			pre_surge_active = true
+			pre_surge_next = now_ms + 1000
+			if netcoop_broadcast then
+				netcoop_broadcast("pre_surge", pre_kind .. "|" .. tostring(pre_pct))
+			end
+		end
+		local pre_weather = pre_kind == "psi_storm" and "w_storm1" or "w_cloudy2_dark"
+		local pre_key = "pre_surge:" .. pre_kind .. ":" .. pre_weather
+		if pre_key ~= master_weather_key then
+			master_weather_key = pre_key
+			wm.weather_file = pre_weather
+			if level.set_weather_smooth then
+				pcall(level.set_weather_smooth, pre_weather)
+			else
+				pcall(level.set_weather, pre_weather, false)
+			end
+			weather_sent, weather_next, weather_forced, weather_smooth = nil, 0, false, true
+			printf("[Lost Zone][master] pre-surge weather (%s) -> %s", tostring(pre_kind), tostring(pre_weather))
+		end
+		return
+	elseif pre_surge_active then
+		pre_surge_active = false
+		if netcoop_broadcast then netcoop_broadcast("pre_surge", "none|0") end
+		master_weather_key = nil
+		weather_smooth = true
+	end
 	local target = netcoop_master.weather_cycle(master)
 	if not target then return end
 	local w = master.weather
@@ -995,7 +1055,7 @@ local function apply_master_weather(wm, master)
 	math.randomseed(os.time() + time_global())
 	weather_sent, weather_next, weather_forced = nil, 0, now
 	if not ok then printf("[Lost Zone] master weather error: %s", tostring(err)) end
-	printf("[Lost Zone][master] weather %s%s", target, now and " (now)" or "")
+	printf("[Lost Zone][master] weather %s%s", tostring(target), now and " (now)" or "")
 end
 
 -- The weather editor's live changes (owner 2026-10-23: what an administrator
@@ -1009,7 +1069,7 @@ local EDIT_BUCKET, EDIT_KEY, EDIT_VALUES = "weather_edit", "zone", 64
 local edit_text_sent, edit_next, edit_resend = nil, 0, 0
 local function finite(n) return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge end
 local edit_ranges={rain_density={0,1},fog_density={0,1},fog_distance={10,1000},far_plane={50,1500},
- wind_velocity={0,30},wind_direction={0,360},sky_rotation={0,360},thunderbolt_period={1,120},
+ wind_velocity={0,1000},wind_direction={0,360},sky_rotation={0,360},thunderbolt_period={1,120},
  thunderbolt_duration={0.01,2},sun_shafts_intensity={0,1},water_intensity={0,5},tree_amplitude_intensity={0,2}}
 local edit_colors={sky_color=3,fog_color=3,rain_color=3,ambient_color=3,sun_color=3,clouds_color=4,hemisphere_color=4}
 local function edit_allowed(par,entry)
@@ -1153,9 +1213,10 @@ local function server_world_tick()
 	local weather = wm.weather_file or (level.get_weather and level.get_weather()) or ""
 	if weather ~= "" and (weather ~= weather_sent or now >= weather_next) then
 		weather_sent, weather_next = weather, now + 5000
-		-- "name|1": switch at once (admin "now"); otherwise a transition.
-		if netcoop_broadcast then netcoop_broadcast("weather", weather .. (weather_forced and "|1" or "")) end
-		weather_forced = false
+		-- "name|1": switch at once (admin "now"); "name|2": smooth crossfade (pre/post-surge); otherwise transition.
+		local mode = weather_forced and "|1" or (weather_smooth and "|2" or "")
+		if netcoop_broadcast then netcoop_broadcast("weather", weather .. mode) end
+		weather_forced, weather_smooth = false, false
 	end
 end
 

@@ -101,6 +101,12 @@ function generate_procedural_lab(seed, target_lab)
 	return plan
 end
 
+local function broadcast_portal_fx(payload)
+	if netcoop_broadcast then
+		pcall(netcoop_broadcast, "lab_portal_fx", payload)
+	end
+end
+
 function spawn_portal(level_name, pos, open_seconds, spawned_by_admin)
 	local st = lab_state()
 	local ts = now()
@@ -114,9 +120,13 @@ function spawn_portal(level_name, pos, open_seconds, spawned_by_admin)
 	st.participants = {}
 	st.plan = generate_procedural_lab(ts)
 	st.spawned_by_admin = spawned_by_admin == true
+	st.last_fx_sync = 0
 	printf("[Lost Zone][lab_portal] portal opened on %s -> %s for %ss (seed=%s)",
 		tostring(st.portal_level), tostring(st.plan.lab_map), tostring(dur), tostring(st.plan.seed))
-	broadcast_news(string.format("Lab portal opened on %s! Closes in %s min.", tostring(st.portal_level), tostring(math.floor(dur / 60))))
+	broadcast_portal_fx(string.format("open|%s|%s|%s|%s|%s",
+		tostring(st.portal_level), tostring(st.portal_pos.x), tostring(st.portal_pos.y), tostring(st.portal_pos.z), tostring(st.plan.lab_map)))
+	broadcast_news(string.format("Spatial Lab Portal opened on %s -> %s! Closes in %s min.",
+		tostring(st.portal_level), tostring(st.plan.lab_map), tostring(math.floor(dur / 60))))
 	return st
 end
 
@@ -125,6 +135,7 @@ function open_lab_door()
 	if st.phase ~= "portal_open" then return false end
 	st.phase = "lab_active"
 	st.door_open = true
+	broadcast_portal_fx("close")
 	printf("[Lost Zone][lab_portal] portal closed; lab door OPENED for %s (3 procedural levels)", tostring(st.plan and st.plan.lab_map or "?"))
 	broadcast_news("The spatial portal has collapsed - the Laboratory inner door is now OPEN!")
 	-- Spawn procedural wave objects if we are running on the target lab server.
@@ -136,6 +147,9 @@ function open_lab_door()
 			for lvl = 1, 3 do
 				local L = st.plan.levels[lvl]
 				for _, sec in ipairs(L.loot) do
+					pcall(sim.create, sim, sec, anchor.position, anchor.m_level_vertex_id, anchor.m_game_vertex_id)
+				end
+				for _, sec in ipairs(L.mutants) do
 					pcall(sim.create, sim, sec, anchor.position, anchor.m_level_vertex_id, anchor.m_game_vertex_id)
 				end
 			end
@@ -157,8 +171,20 @@ function enter_portal(actor)
 		return false, "move closer to the portal"
 	end
 	local char = char_of(actor)
+	if st.participants[char] and (now() - (st.participants[char].entered_at or 0)) < 5 then
+		return true, "entering portal..."
+	end
 	st.participants[char] = { entered_at = now(), level = 1, escaped = false }
-	return true, string.format("entered lab antechamber (%s); wait for portal close to open inner door", tostring(st.plan.lab_map))
+	broadcast_portal_fx(string.format("flash|%s|%s|%s", tostring(pp.x), tostring(pp.y), tostring(pp.z)))
+	-- Real cluster transit to the target underground laboratory if available.
+	local target_map = st.plan and st.plan.lab_map or "l04u_labx18"
+	if netcoop_transit and netcoop_transit.begin_transfer then
+		pcall(netcoop_transit.begin_transfer, actor:id(), target_map)
+	elseif netcoop_send_to_actor then
+		pcall(netcoop_send_to_actor, actor:id(), "lab_portal_news",
+			"Entered spatial portal -> " .. tostring(target_map) .. "! Wait for door or use transit.")
+	end
+	return true, string.format("entered spatial portal -> %s", tostring(target_map))
 end
 
 function use_exit(actor)
@@ -182,6 +208,31 @@ function update()
 	elseif st.phase == "portal_open" then
 		if ts >= (st.portal_closes_at or 0) then
 			open_lab_door()
+		else
+			-- Periodically sync visible portal particles/sound to all clients on this map.
+			if ts - (st.last_fx_sync or 0) >= 3 then
+				st.last_fx_sync = ts
+				if st.portal_pos then
+					broadcast_portal_fx(string.format("open|%s|%s|%s|%s|%s",
+						tostring(st.portal_level), tostring(st.portal_pos.x), tostring(st.portal_pos.y), tostring(st.portal_pos.z),
+						tostring(st.plan and st.plan.lab_map or "l04u_labx18")))
+				end
+			end
+			-- Auto-teleport any player who steps into the visible portal sphere.
+			local lname = level and level.name and level.name() or ""
+			if lname == st.portal_level and st.portal_pos and netcoop_players then
+				local pp = st.portal_pos
+				for id_str in string.gmatch(netcoop_players() or "", "%d+") do
+					local o = level.object_by_id and level.object_by_id(tonumber(id_str))
+					if o and o.alive and o:alive() and o.position then
+						local ap = o:position()
+						local dx, dy, dz = ap.x - pp.x, ap.y - pp.y, ap.z - pp.z
+						if (dx * dx + dz * dz) <= (PORTAL_RADIUS * PORTAL_RADIUS) and math.abs(dy) <= 3.0 then
+							enter_portal(o)
+						end
+					end
+				end
+			end
 		end
 	elseif st.phase == "lab_active" then
 		if ts >= (st.lab_ends_at or 0) then

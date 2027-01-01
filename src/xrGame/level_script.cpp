@@ -209,6 +209,12 @@ void set_weather_smooth(LPCSTR weather_name)
     
 }
 
+void set_clouds_shadow_speed(float mult)
+{
+    clamp(mult, 0.1f, 20.0f);
+    g_pGamePersistent->Environment().m_clouds_shadow_speed = mult;
+}
+
 bool set_weather_fx(LPCSTR weather_name)
 {
 	return (g_pGamePersistent->Environment().SetWeatherFX(weather_name));
@@ -2586,6 +2592,7 @@ void CLevel::script_register(lua_State* L)
             def("get_weather_weight", get_weather_weight),
             def("set_weather_weight", set_weather_weight),
             def("set_weather_smooth", set_weather_smooth),
+            def("set_clouds_shadow_speed", set_clouds_shadow_speed),
 
 			def("environment", environment),
 

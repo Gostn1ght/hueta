@@ -927,7 +927,7 @@ HttpResponse Service::handle_entry(HttpRequest& request)
             return respond(200, { { "schema", 1 }, { "location", location.name }, { "host", "" }, { "port", location.port } });
         };
         if(!ready()) return respond(503,{{"schema",1},{"state","recovering"},{"location",""},{"retry_seconds",3}});
-        if(!runtime_root_.empty() && GetFileAttributesW((runtime_root_+L"\\appdata\\server\\netcoop_cluster\\host_master_paused.txt").c_str())!=INVALID_FILE_ATTRIBUTES)
+        if(!runtime_root_.empty() && GetFileAttributesW((runtime_root_+L"\\Master\\netcoop_cluster\\host_master_paused.txt").c_str())!=INVALID_FILE_ATTRIBUTES)
             return respond(503,{{"schema",1},{"state","disabled"},{"location",""},{"retry_seconds",0}});
         if (account && valid_account(*account) && slot >= 0 && slot <= 10)
         {

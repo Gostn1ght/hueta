@@ -55,6 +55,8 @@ local function install()
 						e.console, e.functor = nil, { send, "god" }
 					elseif e.cmd == "surge start" then
 						e.cmd, e.functor = nil, { send, "emission start" }
+					elseif e.cmd == "psi_storm start" then
+						e.cmd, e.functor = nil, { send, "psi start" }
 					elseif f and f == launcher.start_faction_changer then
 						table.remove(list, i)
 					end

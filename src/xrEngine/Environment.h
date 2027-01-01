@@ -295,6 +295,7 @@ public:
 
 	float wind_strength_factor;
 	float wind_gust_factor;
+	float m_clouds_shadow_speed = 1.0f;
 
 	float wetness_factor;
 

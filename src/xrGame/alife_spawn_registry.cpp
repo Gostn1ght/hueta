@@ -99,7 +99,7 @@ struct dummy
 
 static bool ignore_save_incompatibility()
 {
-	return (!!strstr(Core.Params, "-ignore_save_incompatibility"));
+	return (!!strstr(Core.Params, "-ignore_save_incompatibility")) || (!!strstr(Core.Params, "-netcoop"));
 }
 
 void CALifeSpawnRegistry::load(IReader& file_stream, xrGUID* save_guid)

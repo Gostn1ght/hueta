@@ -254,7 +254,10 @@ static void world_orders_update()
 		netcoop_world::OrderResult result;
 		if (!s_admission.poll_order(it->first, result)) { ++it; continue; }
 		if (result.state == netcoop_world::OrderState::Done)
+		{
 			Msg("[Lost Zone][master] %s: carried out by the world master for every location", it->second.c_str());
+			s_world_shadow_bridge.wake_now();
+		}
 		else
 			Msg("! [Lost Zone][master] %s: %s", it->second.c_str(), result.reason);
 		it = s_world_orders.erase(it);

@@ -1,6 +1,8 @@
 ﻿#include "lzm_store.h"
 
 #include <windows.h>
+#include <algorithm>
+#include <filesystem>
 
 namespace lzm
 {
@@ -210,6 +212,44 @@ Store::Store(const std::wstring& file) : path(file)
         db.exec("PRAGMA synchronous=FULL");
         if (db.scalar("PRAGMA quick_check") != "ok") throw Unavailable("database integrity check failed");
         auto tables = db.all("SELECT name FROM sqlite_master WHERE type='table'");
+        if (existed && !tables.empty())
+        {
+            // Protect world.sqlite on every startup/update with a rolling VACUUM INTO backup (keep last 5).
+            try
+            {
+                const std::filesystem::path db_path(path);
+                const std::filesystem::path backups_dir = db_path.parent_path() / L"backups";
+                std::error_code ec;
+                std::filesystem::create_directories(backups_dir, ec);
+                SYSTEMTIME st{};
+                GetSystemTime(&st);
+                const std::wstring stamp = widen(format("%04u%02u%02u_%02u%02u%02u_%03u",
+                    st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds));
+                const std::filesystem::path dest = backups_dir / (L"world_" + stamp + L".sqlite");
+                const std::filesystem::path tmp = backups_dir / (L"world_" + stamp + L".tmp");
+                db.exec("VACUUM INTO ?", { narrow(tmp.wstring()) });
+                if (MoveFileExW(tmp.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                {
+                    std::vector<std::filesystem::path> existing;
+                    for (const auto& entry : std::filesystem::directory_iterator(backups_dir, ec))
+                    {
+                        if (entry.is_regular_file(ec) && entry.path().extension() == L".sqlite")
+                            existing.push_back(entry.path());
+                    }
+                    std::sort(existing.begin(), existing.end());
+                    while (existing.size() > 5)
+                    {
+                        std::filesystem::remove(existing.front(), ec);
+                        existing.erase(existing.begin());
+                    }
+                }
+                else
+                {
+                    DeleteFileW(tmp.c_str());
+                }
+            }
+            catch (...) {}
+        }
         if (tables.empty())
         {
             if (existed) throw Unavailable("existing database has no schema; refusing to create another world");

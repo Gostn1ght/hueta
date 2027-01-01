@@ -1,7 +1,7 @@
 $fs_root$ = false | false | {ROOT}
 $game_arch_mp$ = false | false | {ROOT}resources\mp\
 ;abbreviation           = recurs| notif	| root			 | add				| ext			| description
-$app_data_root$ = true | false | {ROOT}appdata\server\
+$app_data_root$ = true | false | {ROOT}Master\
 ; Lost Zone: every resource archive in one folder, mounted in name order (a later
 ; name overrides an earlier one): 00 base, 10 configs, 20 levels, 30 meshes,
 ; 40 sounds, 50 textures, 60 mods, 70 patches, 80 addons, 90 Lost Zone,
@@ -26,7 +26,7 @@ $level$                 = false	| false	| $game_levels$
 $game_scripts$ = true | false | $game_data$ | scripts\
 $logs$                  = true 	| false	| $app_data_root$| logs\
 $screenshots$           = true 	| false	| $app_data_root$| screenshots\
-$game_saves$ = true | false | {ROOT}appdata\master\pending\worlds\ | | *.scop;*.scoc
+$game_saves$ = true | false | {ROOT}Master\Servers\default\saves\ | | *.scop;*.scoc
 $downloads$             = false	| false	| $app_data_root$
 $game_text$				= true 	| false	| $game_config$	 | text\
 $textures_ui$ 			= true 	| true 	| $textures$	 | ui\

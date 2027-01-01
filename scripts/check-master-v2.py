@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='lz native v2 ') as temporary:
     for mode in ('storage', 'host'):
         subprocess.run([str(exe), mode + '-selftest', str(root / mode)], check=True, timeout=90)
     game = root / 'bootstrap'
-    plan = game / 'appdata/server/netcoop_cluster.ltx'
+    plan = game / 'Master/netcoop_cluster.ltx'
     plan.parent.mkdir(parents=True)
     resources=game/'resources';resources.mkdir()
     archive_name='99_v2_000047_30_server_configs_000.db0'
@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='lz native v2 ') as temporary:
     assert conflict.returncode!=0 and (resources/archive_name).read_bytes()==b'conflicting archive'
     assert (resources/'server'/archive_name).read_bytes()==b'inert old server archive'
     (resources/archive_name).unlink() # inert test fixture only
-    migrated = game / 'appdata/master/config.json'
+    migrated = game / 'Master/config.json'
     actual = json.loads(migrated.read_text())
     assert actual['world_id'] == 71 and actual['seed'] == 9
     assert actual['signing_key'] == original['signing_key']
@@ -66,10 +66,11 @@ with tempfile.TemporaryDirectory(prefix='lz native v2 ') as temporary:
     text = plan.read_text()
     assert 'k00_marsh = 127.0.0.1:18001' in text and 'l01_escape = 127.0.0.1:18003' in text
     assert 'l01_escape = custom_start' in text and 'entry_port = 9446' in text
-    assert 'appdata\\master\\pending\\worlds\\' in (game / 'fsgame_server.ltx').read_text()
+    assert 'Master\\Servers\\default\\saves\\' in (game / 'fsgame_server.ltx').read_text()
+    assert 'Master\\Servers\\l08_yantar\\saves\\' in (game / 'Master/Servers/l08_yantar/fsgame.ltx').read_text()
     assert 'l08_yantar = 127.0.0.1:1319' in text and 'l13u_warlab = 127.0.0.1:1359' in text
     assert len([c for c in actual['credentials'] if c.startswith('location:')]) == 38
-    writer = game / 'appdata/server/netcoop_world_writer_l08_yantar.json'
+    writer = game / 'Master/netcoop_world_writer_l08_yantar.json'
     damaged = json.loads(writer.read_text())
     damaged['token'] = 'x' * 64
     writer.write_text(json.dumps(damaged))
@@ -86,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix='lz native v2 ') as temporary:
     shutil.copytree(legacy,relocated/'appdata/master/legacy-runtime')
     shutil.copy2(game/'fsgame_server.template',relocated/'fsgame_server.template')
     subprocess.run([str(exe),'bootstrap','--root',str(relocated)],check=True,timeout=30)
-    assert json.loads((relocated/'appdata/master/config.json').read_text())['world_id']==71
+    assert json.loads((relocated/'Master/config.json').read_text())['world_id']==71
     assert not (relocated/'hoster').exists()
 print('PASS actual native bootstrap: all 33 ports, custom settings retained, stale credentials repaired, consistent live-WAL migration, idempotent rerun; no game started')
 print('PASS actual native archive migration: root server overrides relocated, identical overlay duplicate removed, conflicting files both retained, client archive untouched; no game started')

@@ -55,6 +55,7 @@ public:
     // identity/epoch mismatch, expired holdover or missing accepted bootstrap.
     // This API grants no authority to apply the projection to game state.
     bool read_projection(const WorldStateSnapshot& local, MasterProjection& output) noexcept;
+    void wake_now() noexcept;
     void stop() noexcept;
 };
 }

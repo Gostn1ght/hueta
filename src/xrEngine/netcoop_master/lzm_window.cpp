@@ -315,17 +315,15 @@ HostView read_host_view(const std::wstring& folder)
     return v;
 }
 
-// <root>\appdata\server\netcoop_cluster -> <root>
-std::wstring runtime_root(const std::wstring& cluster_folder)
+// <root>\Master\netcoop_cluster (or legacy <root>\appdata\server\netcoop_cluster) -> <root>
+std::wstring runtime_root(const WindowOptions& options)
 {
-    std::wstring root = cluster_folder;
-    for (int i = 0; i < 3; ++i)
-    {
-        size_t cut = root.find_last_of(L"\\/");
-        if (cut == std::wstring::npos) return L"";
-        root.resize(cut);
-    }
-    return root;
+    if (!options.runtime_root.empty()) return options.runtime_root;
+    std::filesystem::path p(options.roster_folder);
+    auto parent1 = p.parent_path();
+    if (_wcsicmp(parent1.filename().c_str(), L"Master") == 0)
+        return parent1.parent_path().wstring();
+    return parent1.parent_path().parent_path().wstring();
 }
 
 bool write_host_command(const std::wstring& folder, const std::string& map, const std::string& action)
@@ -417,7 +415,7 @@ bool ensure_watchdog(State& s, bool fresh)
     if(s.host) return true;
     if(!s.options.selftest.empty()) return fresh;
     try {
-        s.host=std::make_unique<HostController>(runtime_root(s.options.roster_folder),s.options.service.cluster);
+        s.host=std::make_unique<HostController>(runtime_root(s.options),s.options.service.cluster);
         s.host->enabled(s.service && s.service->ready());return true;
     } catch(const std::exception& error) {log_line("[diag][host] controller unavailable: "+std::string(error.what()));return false;}
 }
@@ -1407,11 +1405,11 @@ void click(State& s, int id)
         s.tab=2;layout(s);SetFocus(s.input);InvalidateRect(s.hwnd,nullptr,FALSE);break;
     }
     case B_DIAGNOSTICS: {
-        const auto root=std::filesystem::path(s.options.roster_folder).parent_path().parent_path().parent_path().wstring();
+        const auto root=runtime_root(s.options);
         std::wstring args=L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \""+root+L"\\dedicated\\CollectDiagnostics.ps1\" -Root \""+root+L"\"";
         STARTUPINFOW start{sizeof(start)};PROCESS_INFORMATION process{};
         if(CreateProcessW(nullptr,args.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,root.c_str(),&start,&process)) {
-            CloseHandle(process.hThread);CloseHandle(process.hProcess);set_status(s,"Сбор диагностики запущен. Архив появится в appdata/diagnostics.",C_ACCENT);
+            CloseHandle(process.hThread);CloseHandle(process.hProcess);set_status(s,"Сбор диагностики запущен. Архив появится в Master/diagnostics.",C_ACCENT);
         } else set_status(s,"Не удалось запустить сбор диагностики. Проверьте полный комплект сервера.",C_RED);
         break;
     }

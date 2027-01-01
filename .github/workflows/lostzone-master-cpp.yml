@@ -76,17 +76,17 @@ jobs:
         shell: pwsh
         run: |
           $work = Join-Path $env:RUNNER_TEMP 'window'
-          New-Item -ItemType Directory -Force (Join-Path $work 'appdata\server') | Out-Null
-          Set-Content -Encoding ascii (Join-Path $work 'appdata\server\netcoop_cluster.ltx') "[cluster]`r`nentry_port = 0`r`n[locations]`r`nk00_marsh = 127.0.0.1:1267`r`n"
+          New-Item -ItemType Directory -Force (Join-Path $work 'Master') | Out-Null
+          Set-Content -Encoding ascii (Join-Path $work 'Master\netcoop_cluster.ltx') "[cluster]`r`nentry_port = 0`r`n[locations]`r`nk00_marsh = 127.0.0.1:1267`r`n"
           Set-Content -Encoding ascii (Join-Path $work 'fsgame_server.template') '$fs_root$ = false | false | {ROOT}'
           & master-test\LostZoneMasterTest.exe bootstrap --root $work
           if ($LASTEXITCODE) { throw 'Native complete plan bootstrap failed' }
           $config = Join-Path $work 'master\runtime\config.json'
           & master-test\LostZoneMasterTest.exe init --config $config --location k00_marsh --world-id 7 --seed 9 --initial-ms 63676137600000 --scale 10
           if ($LASTEXITCODE) { throw "init failed $LASTEXITCODE" }
-          & master-test\LostZoneMasterTest.exe writer-config --config $config --location k00_marsh --destination (Join-Path $work 'appdata\server\netcoop_world_writer_k00_marsh.json') --replace --add-location
+          & master-test\LostZoneMasterTest.exe writer-config --config $config --location k00_marsh --destination (Join-Path $work 'Master\netcoop_world_writer_k00_marsh.json') --replace --add-location
           if ($LASTEXITCODE) { throw "writer-config failed $LASTEXITCODE" }
-          & master-test\LostZoneMasterTest.exe bridge-config --config $config --destination (Join-Path $work 'appdata\server\netcoop_world_bridge.json') --authority --replace
+          & master-test\LostZoneMasterTest.exe bridge-config --config $config --destination (Join-Path $work 'Master\netcoop_world_bridge.json') --authority --replace
           if ($LASTEXITCODE) { throw "bridge-config failed $LASTEXITCODE" }
           $result = Join-Path $work 'selftest.json'
           $p = Start-Process master-test\LostZoneMaster.exe -ArgumentList @('window','--config',"`"$config`"",'--root',"`"$work`"",'--gateway-port','0','--initialized','--selftest',"`"$result`"") -PassThru -Wait
@@ -95,7 +95,7 @@ jobs:
           if (-not $json.ok) { throw "window selftest failed" }
           if (-not $json.screenshot) { throw "window screenshot was not captured" }
           Copy-Item ($result + '.bmp') master-test\master-window.bmp
-          Get-Content (Join-Path $work 'appdata\server\netcoop_world_bridge.json') | Select-String -Pattern '"authority"' | Out-Null
+          Get-Content (Join-Path $work 'Master\netcoop_world_bridge.json') | Select-String -Pattern '"authority"' | Out-Null
       - uses: actions/upload-artifact@v4
         if: always()
         with:

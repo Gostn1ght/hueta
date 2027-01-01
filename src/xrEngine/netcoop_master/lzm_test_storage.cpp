@@ -30,7 +30,7 @@ static void wait_storage(lzm::WorldFiles& files) {
 }
 int lzm_storage_fixture(const std::wstring& folder) {
     using namespace lzm;
-    const std::filesystem::path root(folder),legacy=root/L"appdata/server/savedgames",pending=root/L"appdata/master/pending/worlds";
+    const std::filesystem::path root(folder),legacy=root/L"appdata/server/savedgames",pending=root/L"Master/Servers/k00_marsh/saves";
     assert(!std::filesystem::exists(root));std::filesystem::create_directories(root);
     const auto plan=root/L"cluster.ltx";put_file(plan,"[locations]\nk00_marsh=127.0.0.1:45671\n");
     Store store((root/L"world.sqlite").wstring());World world(store,71,9,1000,10);
@@ -138,7 +138,7 @@ struct HostControllerFixture {
         assert(!std::filesystem::exists(root));std::filesystem::create_directories(root);
         const auto plan=root+L"\\plan.ltx";
         put_file(plan,"[locations]\nk00_marsh=127.0.0.1:45671\nl01_escape=127.0.0.1:45673\n[launch]\nk00_marsh=hidden_base\nl01_escape=rookie_village\n[on_demand]\nk00_marsh=1\nl01_escape=1\n");
-        const auto mailbox=root+L"\\appdata\\server\\netcoop_cluster";
+        const auto mailbox=root+L"\\Master\\netcoop_cluster";
         std::filesystem::create_directories(mailbox);
         put_file(mailbox+L"\\host_mode_k00_marsh.txt","on");
         put_file(mailbox+L"\\host_mode_l01_escape.txt","auto");
@@ -289,8 +289,8 @@ struct HostControllerFixture {
         assert(LocationLogs::map_for("xray_srv_test.log",names)=="k00_marsh");
         assert(LocationLogs::map_for("xray_srv_l02_garbage_test.log",names).empty());
         assert(LocationLogs::map_for("master.log",names).empty());
-        const auto marsh=root+L"\\appdata\\server\\logs\\xray_srv_test.log";
-        const auto escape=root+L"\\appdata\\logs\\xray_srv_l01_escape_test.log";
+        const auto marsh=root+L"\\Master\\Servers\\k00_marsh\\logs\\xray_srv_test.log";
+        const auto escape=root+L"\\Master\\Servers\\l01_escape\\logs\\xray_srv_l01_escape_test.log";
         put_file(marsh,"first\npartial");put_file(escape,"\xCF\xF0\xE8\xE2\xE5\xF2\n");
         std::vector<std::string> journal;set_log_sink([&](const std::string& line){journal.push_back(line);});
         LocationLogs logs;logs.poll(root,names);

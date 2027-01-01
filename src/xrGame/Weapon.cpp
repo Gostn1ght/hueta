@@ -2342,6 +2342,15 @@ void CWeapon::UpdateAddonsVisibility()
 				pWeaponVisual->LL_SetBoneVisible(gbone, want, TRUE);
 		}
 	}
+	// Hide detached floating machine-gun belt links on 3P world models (no 3P belt physics).
+	for (LPCSTR belt_name : { "ammo_belt", "belt", "link_1", "link_2", "link_3", "link_4", "link_5",
+	                          "bullet_1", "bullet_2", "bullet_3", "bullet_4", "bullet_5",
+	                          "bullet_6", "bullet_7", "bullet_8", "bullet_9", "bullet_10" })
+	{
+		const u16 bbone = pWeaponVisual->LL_BoneID(belt_name);
+		if (bbone != BI_NONE && pWeaponVisual->LL_GetBoneVisible(bbone))
+			pWeaponVisual->LL_SetBoneVisible(bbone, FALSE, TRUE);
+	}
 
 	pWeaponVisual->CalculateBones_Invalidate();
 	pWeaponVisual->CalculateBones(TRUE);

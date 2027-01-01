@@ -74,7 +74,8 @@ int64_t World::real_ms()
 {
     std::lock_guard<std::recursive_mutex> guard(store.lock);
     int64_t value = wall_ms();
-    if (value < last_wall_ms_) throw Unavailable("lease clock regressed");
+    // Clamp minor NTP backward steps instead of breaking all active location leases.
+    if (value < last_wall_ms_) return last_wall_ms_;
     last_wall_ms_ = value;
     return value;
 }

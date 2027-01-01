@@ -100,7 +100,23 @@ class Director:
 
     def _weather(self, now, state):
         _, timeline = self._read("weather")
+        for ev_name in ("emission", "psi_storm"):
+            _, ev = self._read(ev_name)
+            if ev is not None and "times" in ev:
+                warn = float(ev["times"]["WARNING"])
+                ended = float(ev["times"]["ENDED"])
+                if now >= warn - 900000.0 and now < ended:
+                    return None
         change_at = state.get("weather_change_at")
+        planned_id = state.get("weather_id")
+        if timeline is not None:
+            cur_id = timeline.get("timeline_id") or ""
+            if cur_id and planned_id != cur_id:
+                period = self.config["weather_period_hours"]
+                settled = float(timeline["times"].get("SETTLED", now)) if "times" in timeline else now
+                state["weather_id"] = cur_id
+                state["weather_change_at"] = max(now, settled) + max(1, period) * HOUR
+                return None
         if timeline is not None and change_at is not None and now < change_at:
             return None
         rng = self._rng(state, "weather")
@@ -111,6 +127,9 @@ class Director:
         transition = self.config["weather_transition_hours"] * HOUR
         self._schedule("weather", {"TRANSITION": start, "SETTLED": start + transition},
                        {"source": current, "target": target, "seed": rng.getrandbits(63)})
+        _, after_tl = self._read("weather")
+        if after_tl is not None and "timeline_id" in after_tl:
+            state["weather_id"] = after_tl["timeline_id"]
         period = self.config["weather_period_hours"]
         hours = rng.randint(max(1, -(-period * 2 // 3)), period)
         state["weather_change_at"] = start + hours * HOUR

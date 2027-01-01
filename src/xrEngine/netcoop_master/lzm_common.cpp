@@ -650,7 +650,10 @@ int64_t monotonic_ns()
     static LARGE_INTEGER frequency = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
-    return int64_t(double(now.QuadPart) * 1e9 / double(frequency.QuadPart));
+    const int64_t freq = frequency.QuadPart > 0 ? frequency.QuadPart : 1;
+    const int64_t secs = now.QuadPart / freq;
+    const int64_t rem = now.QuadPart % freq;
+    return secs * 1000000000LL + (rem * 1000000000LL) / freq;
 }
 
 int64_t wall_ms()

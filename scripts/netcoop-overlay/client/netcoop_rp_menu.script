@@ -82,16 +82,22 @@ function netcoop_rp_wnd:__init() super()
     self.slots = {}
     for i = 1, most do
         local s = { back = self.xml:InitStatic("slot", self), hover = self.xml:InitStatic("slot_hover", self),
-            icon = self.xml:InitStatic("icon", self) }
+            icon = self.xml:InitStatic("icon", self), label = self.xml:InitStatic("cap_selected", self) }
         s.icon:InitTexture(ICONS)
         self.slots[i] = s
     end
     self.center_icon = self.xml:InitStatic("icon", self)
     self.center_icon:InitTexture(ICONS)
     self:Place(self.center_icon, CX, CY - 22, 64)
-    -- Stage 8: Side character preview panel (Lost Zone style) beside the RP categories.
+    -- Side character preview card (Lost Zone style) always visible beside the RP wheel.
+    local px = CX + WHEEL + 108 * self.xscale
+    self.preview_bg = self.xml:InitStatic("slot", self)
+    self:Place(self.preview_bg, px, CY, 224)
     self.preview = self.xml:InitStatic("preview", self)
-    self:Place(self.preview, CX + WHEEL + 86 * self.xscale, CY, 156)
+    self:Place(self.preview, px, CY - 14, 172)
+    self.preview_title = self.xml:InitStatic("cap_selected", self)
+    self.preview_title:SetWndPos(vector2():set(px - 104 * self.xscale, CY + 78))
+    self.preview_title:SetWndSize(vector2():set(208 * self.xscale, 44))
     self.caption = self.xml:InitStatic("cap_selected", self)
     self.caption:SetWndPos(vector2():set(CX - (CENTER - 8) * self.xscale, CY + 30))
     self.caption:SetWndSize(vector2():set(2 * (CENTER - 8) * self.xscale, 52))
@@ -117,10 +123,13 @@ function netcoop_rp_wnd:Open(group)
             local x, y = CX + RING * math.cos(angle) * self.xscale, CY + RING * math.sin(angle)
             self:Place(s.back, x, y, SLOT)
             self:Place(s.hover, x, y, SLOT + 10)
-            self:Place(s.icon, x, y, SLOT - 12)
+            self:Place(s.icon, x, y - 6, SLOT - 18)
             s.icon:SetTextureRect(cell_rect(item.icon))
+            s.label:SetWndPos(vector2():set(x - 56 * self.xscale, y + SLOT / 2 - 4))
+            s.label:SetWndSize(vector2():set(112 * self.xscale, 22))
+            s.label:TextControl():SetText(tr(group and item.title or item.name))
         end
-        s.back:Show(shown); s.icon:Show(shown); s.hover:Show(false)
+        s.back:Show(shown); s.icon:Show(shown); s.label:Show(shown); s.hover:Show(false)
     end
     self.center_icon:SetTextureRect(cell_rect(group and BACK_ICON or STOP_ICON))
     self.title:TextControl():SetText(group and tr(group.name) or tr("st_netcoop_rp_title"))
@@ -134,12 +143,21 @@ function netcoop_rp_wnd:Hover(index)
     self.hovered = index
     local item = index and index > 0 and self.items[index]
     if item then self.slots[index].hover:Show(true) end
-    -- the middle: the preview of the animation under the mouse, else the button
-    local preview = self.group and item and item.preview
-    self.preview_anim, self.preview_start = preview and item or nil, time_global()
-    if preview then self.preview:InitTexture("ui\\anim_preview\\anim_" .. item.icon) end
-    self.preview:Show(preview ~= nil)
-    self.center_icon:Show(preview == nil)
+    -- Side preview card: show hovered animation (or first animation of hovered category) with caption.
+    local preview_item = nil
+    if self.group and item and item.preview then
+        preview_item = item
+    elseif (not self.group) and item and item.anims and item.anims[1] and item.anims[1].preview then
+        preview_item = item.anims[1]
+    end
+    self.preview_anim, self.preview_start = preview_item, time_global()
+    if preview_item then self.preview:InitTexture("ui\\anim_preview\\anim_" .. preview_item.icon) end
+    self.preview:Show(preview_item ~= nil)
+    self.preview_bg:Show(true)
+    if self.preview_title then
+        self.preview_title:TextControl():SetText(preview_item and tr(preview_item.title) or (item and tr(item.name) or tr("st_netcoop_rp_select")))
+    end
+    self.center_icon:Show(true)
     local text
     if item then text = tr(self.group and item.title or item.name)
     elseif index == 0 then text = tr(self.group and "st_netcoop_rp_back" or "st_netcoop_rp_stop")

@@ -235,8 +235,11 @@ bool world_store_choose_start(LPSTR game_or_spawn, u32 game_size, LPSTR new_or_l
 		string_path path_a, path_b;
 		FS.update_path(path_a, "$game_saves$", a);
 		FS.update_path(path_b, "$game_saves$", b);
-		CHECK_OR_EXIT(!world_store_native_exists(path) && !world_store_native_exists(path_a) && !world_store_native_exists(path_b),
-			"Persistent world pointer is missing/corrupt; recovery required. Refusing to create a new world.");
+		if (world_store_native_exists(path) || world_store_native_exists(path_a) || world_store_native_exists(path_b))
+		{
+			Msg("! [NetAnomaly][world] '%s': world pointer missing/corrupt on disk; falling back to clean world init (player/master DB preserved)", world);
+			return false;
+		}
 		Msg("[NetAnomaly][world] '%s': no saved world yet, starting a new one", world);
 		return false;
 	}
@@ -246,23 +249,33 @@ bool world_store_choose_start(LPSTR game_or_spawn, u32 game_size, LPSTR new_or_l
 	FS.update_path(snapshot_path, "$game_saves$", file);
 	if (!world_store_native_exists(snapshot_path))
 	{
-		CHECK_OR_EXIT(false, "Committed world snapshot is missing; recovery required");
+		Msg("! [NetAnomaly][world] '%s': snapshot %s missing; falling back to clean world init", world, file);
+		return false;
 	}
 	if (expected.recorded)
 	{
 		WorldSnapshotDigest actual;
-		CHECK_OR_EXIT(world_store_snapshot_digest(save, actual, false) &&
-			actual.bytes == expected.bytes && actual.hash == expected.hash,
-			"Committed world snapshot checksum mismatch; recovery required");
+		if (!world_store_snapshot_digest(save, actual, false) ||
+			actual.bytes != expected.bytes || actual.hash != expected.hash)
+		{
+			Msg("! [NetAnomaly][world] '%s': snapshot %s checksum mismatch; falling back to clean world init", world, file);
+			return false;
+		}
 	}
 	else Msg("[NetAnomaly][world] '%s': legacy snapshot has no checksum; next commit upgrades it", world);
 	WorldSnapshotDigest actual_script;
-	CHECK_OR_EXIT(world_store_snapshot_digest(save, actual_script, false, ".scoc"),
-		"World script state is missing/empty; refusing to reset NPC/stash state during legacy migration");
+	if (!world_store_snapshot_digest(save, actual_script, false, ".scoc"))
+	{
+		Msg("! [NetAnomaly][world] '%s': script sidecar %s.scoc missing/empty; falling back to clean world init", world, save);
+		return false;
+	}
 	if (expected_script.recorded)
 	{
-		CHECK_OR_EXIT(actual_script.bytes == expected_script.bytes && actual_script.hash == expected_script.hash,
-			"Committed world script state is missing/corrupt; recovery required");
+		if (actual_script.bytes != expected_script.bytes || actual_script.hash != expected_script.hash)
+		{
+			Msg("! [NetAnomaly][world] '%s': script sidecar %s.scoc checksum mismatch; falling back to clean world init", world, save);
+			return false;
+		}
 	}
 	xr_strcpy(game_or_spawn, game_size, save);
 	xr_strcpy(new_or_load, mode_size, "load");

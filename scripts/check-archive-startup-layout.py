@@ -34,7 +34,8 @@ def check(role,text):
         for alias in ('$fs_root$','$game_data$','$game_config$','$game_scripts$'):
             assert alias in known,f'{role} scans archives before defining {alias}'
         system=ntpath.join(known['$game_config$'],'system.ltx')
-        assert system==BASE+'appdata\\'+('player' if role=='client' else 'server')+'\\configs\\system.ltx'
+        expected_sys = BASE + ('appdata\\player\\configs\\system.ltx' if role == 'client' else 'Master\\configs\\system.ltx')
+        assert system==expected_sys, f'expected {expected_sys}, got {system}'
     # Registration is last-writer-wins. Defaults must not override physical
     # user settings or loose mod assets that were discovered earlier.
     mounted={}

@@ -445,7 +445,36 @@ std::optional<std::string> Director::weather(double now, json& state)
 {
     auto [version, timeline] = read("weather");
     (void)version;
+    // Hold off random weather changes during pre-surge buildup or active emission/psi-storm.
+    for (const char* ev_name : { "emission", "psi_storm" })
+    {
+        auto [ev_ver, ev] = read(ev_name);
+        (void)ev_ver;
+        if (!ev.is_null() && ev.contains("times"))
+        {
+            const double warn = as_number(ev["times"]["WARNING"]);
+            const double ended = as_number(ev["times"]["ENDED"]);
+            if (now >= warn - 900000.0 && now < ended) return std::nullopt;
+        }
+    }
     json change_at = state.contains("weather_change_at") ? state["weather_change_at"] : json();
+    json planned_id = state.contains("weather_id") ? state["weather_id"] : json();
+    if (!timeline.is_null())
+    {
+        const std::string cur_id = timeline.value("timeline_id", std::string());
+        // If an administrator replaced the weather timeline, adopt it and honor it for a full period
+        // instead of immediately overwriting it on the next Director tick or time advance.
+        if (!cur_id.empty() && (!planned_id.is_string() || planned_id.get<std::string>() != cur_id))
+        {
+            const int64_t period = as_int(config_["weather_period_hours"]);
+            const double settled = timeline.contains("times") && timeline["times"].contains("SETTLED")
+                                       ? as_number(timeline["times"]["SETTLED"])
+                                       : now;
+            state["weather_id"] = cur_id;
+            state["weather_change_at"] = std::max(now, settled) + double(std::max<int64_t>(1, period)) * HOUR;
+            return std::nullopt;
+        }
+    }
     if (!timeline.is_null() && !change_at.is_null() && now < as_number(change_at)) return std::nullopt;
     PyRandom random = rng(state, "weather");
     if (!state.contains("weather_history")) state["weather_history"] = json::array();
@@ -457,6 +486,10 @@ std::optional<std::string> Director::weather(double now, json& state)
     uint64_t seed = random.getrandbits(63);
     schedule("weather", { { "TRANSITION", start }, { "SETTLED", start + transition } },
              { { "source", current }, { "target", target }, { "seed", int64_t(seed) } });
+    auto [after_ver, after_tl] = read("weather");
+    (void)after_ver;
+    if (!after_tl.is_null() && after_tl.contains("timeline_id"))
+        state["weather_id"] = after_tl["timeline_id"];
     int64_t period = as_int(config_["weather_period_hours"]);
     int64_t hours = random.randint(std::max<int64_t>(1, ceil_two_thirds(period)), period);
     state["weather_change_at"] = start + double(hours) * HOUR;

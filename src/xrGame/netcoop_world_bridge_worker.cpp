@@ -31,7 +31,7 @@ struct WorldBridgeWorker::State
     std::uint64_t local_world,local_seed,local_epoch;
     std::mutex lock;
     std::condition_variable wake;
-    bool stopping=false, pending=false, successful=false;
+    bool stopping=false, pending=false, successful=false, force_poll=false;
     BridgeBootstrap incoming{};
     std::uint64_t sent=0, received=0;
     unsigned last_http=0,last_transport=0;
@@ -71,7 +71,11 @@ struct WorldBridgeWorker::State
             std::unique_lock<std::mutex> guard(lock);
             incoming=std::move(result);successful=ok;sent=started;received=finished;pending=true;
             last_http=http;last_transport=transport;
-            if (wake.wait_for(guard,std::chrono::seconds(5),[this]{return stopping;})) return;
+            if (wake.wait_for(guard,std::chrono::seconds(5),[this]{return stopping || force_poll;}))
+            {
+                if (stopping) return;
+                force_poll = false;
+            }
         }
     }
     bool matches_local(const WorldStateSnapshot& local) const noexcept
@@ -174,6 +178,15 @@ bool WorldBridgeWorker::read_projection(const WorldStateSnapshot& local, MasterP
     catch (...) {}
     output={};
     return false;
+}
+void WorldBridgeWorker::wake_now() noexcept
+{
+    if (!state_) return;
+    {
+        std::lock_guard<std::mutex> guard(state_->lock);
+        state_->force_poll = true;
+    }
+    state_->wake.notify_all();
 }
 void WorldBridgeWorker::stop() noexcept
 {

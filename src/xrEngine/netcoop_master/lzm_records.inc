@@ -40,7 +40,7 @@ void Service::initialize_records(const std::wstring& root)
     for(const auto& row:store_->db.all("SELECT bucket,key,data FROM master_record")) {
         const auto bucket=record_name(row["bucket"]),key=record_name(row["key"]);
         std::string bytes;if(!base64_decode(row["data"].get<std::string>(),bytes) || bytes.size()>65536) throw Invalid("invalid master record image");
-        const auto directory=root+L"\\appdata\\server\\netcoop_store_cache\\"+widen(bucket);
+        const auto directory=root+L"\\Master\\netcoop_store_cache\\"+widen(bucket);
         std::filesystem::create_directories(directory);
         const auto path=directory+L"\\"+widen(key)+L".txt",temporary=path+L".native.tmp";
         {std::ofstream out(temporary,std::ios::binary|std::ios::trunc);if(!out || !(out<<bytes)) throw Unavailable("cannot export master record cache");}

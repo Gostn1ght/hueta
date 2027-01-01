@@ -2,15 +2,15 @@ $ErrorActionPreference='Stop'
 $temporary=[IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $fixture=Join-Path $temporary ('lz-diagnostics-'+[Guid]::NewGuid().ToString('N'))
 try {
-    $logs=Join-Path $fixture 'appdata\server\logs'
+    $logs=Join-Path $fixture 'Master\Servers\l08_yantar\logs'
     [IO.Directory]::CreateDirectory($logs) | Out-Null
     [IO.File]::WriteAllText((Join-Path $logs 'xray_srv_l08_yantar_fixture.log'),"[diag][admission] map=l08_yantar phase=ready`r`nAuthorization: Bearer private-fixture-marker`r`npassword=private-fixture-marker`r`n")
-    [IO.File]::WriteAllText((Join-Path $fixture 'appdata\server\netcoop_accounts.txt'),'private-fixture-marker')
-    $master=Join-Path $fixture 'appdata\master'
+    $master=Join-Path $fixture 'Master'
     [IO.Directory]::CreateDirectory($master) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $master 'netcoop_accounts.txt'),'private-fixture-marker')
     [IO.File]::WriteAllText((Join-Path $master 'config.json'),'private-fixture-marker')
     & (Join-Path $PSScriptRoot 'dist\CollectDiagnostics.ps1') -Root $fixture | Out-Null
-    $zip=Get-ChildItem -LiteralPath (Join-Path $fixture 'appdata\diagnostics') -Filter '*.zip' | Select-Object -First 1
+    $zip=Get-ChildItem -LiteralPath (Join-Path $fixture 'Master\diagnostics') -Filter '*.zip' | Select-Object -First 1
     if (-not $zip) {throw 'Diagnostic ZIP missing'}
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive=[IO.Compression.ZipFile]::OpenRead($zip.FullName)
