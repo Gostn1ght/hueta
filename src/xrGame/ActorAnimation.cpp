@@ -881,8 +881,8 @@ void CActor::netcoop_consumption_end(CBlend* blend)
 
 void CActor::netcoop_play_consumption(u8 kind, LPCSTR section)
 {
-	if (!netcoop::pure_client() || !g_Alive() || netcoop_seated() || m_rp_index >= 0) return;
-	if (this == Level().CurrentControlEntity() && cam_active == eacFirstEye) return;
+	if (!netcoop::pure_client() || this == Level().CurrentControlEntity() || !g_Alive() ||
+		netcoop_seated() || m_rp_index >= 0) return;
 	// New Way's motion for this item when it has one, else the kind's
 	LPCSTR name = netcoop_tp_motion(section);
 	if (!name) name = netcoop_consumption::motion(kind);
