@@ -75,6 +75,8 @@ void CWeaponKnife::Load(LPCSTR section)
 	m_NextHitDivideFactor = pSettings->r_float(section, "splash_hit_divide_factor");
 
 	knife_material_idx = GMLib.GetMaterialIdx(KNIFE_MATERIAL_NAME);
+	// Stage 11: ensure every knife/axe/melee weapon always maps to KNIFE_SLOT.
+	m_ItemCurrPlace.base_slot_id = KNIFE_SLOT;
 }
 
 bool CWeaponKnife::NeedBlendAnm()

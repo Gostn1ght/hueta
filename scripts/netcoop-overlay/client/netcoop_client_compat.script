@@ -2361,6 +2361,23 @@ function on_game_start()
 	if gameplay_disguise then gameplay_disguise.try_to_disguise = function() end end
 	RegisterScriptCallback("on_key_press", zombie_key)
     RegisterScriptCallback("actor_on_update",state_tick)
+    RegisterScriptCallback("actor_on_update", function()
+        local now_tg = time_global and time_global() or 0
+        if now_tg < (_G.__lz_stance_next or 0) then return end
+        _G.__lz_stance_next = now_tg + 200
+        local a = db and db.actor
+        if not (a and a:alive() and netcoop_command) then return end
+        local w = a:active_item()
+        if not (w and IsWeapon and IsWeapon(w)) then return end
+        local alt = (w.weapon_in_grenade_mode and false) or (axr_main and axr_main.weapon_is_zoomed and w.get_zoom_type and w:get_zoom_type() == 1) and 1 or 0
+        local las = (w.is_laser_on and w:is_laser_on()) and 1 or 0
+        local scp = (w.get_scope_index and tonumber(w:get_scope_index())) or 0
+        local sig = string.format("%s %s %s", tostring(alt), tostring(las), tostring(scp))
+        if sig ~= _G.__lz_stance_sig then
+            _G.__lz_stance_sig = sig
+            netcoop_command("wpn_stance " .. sig)
+        end
+    end)
     RegisterScriptCallback("on_key_press", door_key)
 	-- Keep the faction relations the engine read from the table: base-game's
 	-- reset_all_relations (run when no faction select window marked a new

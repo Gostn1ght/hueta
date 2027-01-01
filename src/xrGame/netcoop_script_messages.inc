@@ -100,6 +100,19 @@ void client_on_script(NET_Packet& P)
 		if (known && actor) actor->netcoop_show_community(known->index);
 		return;
 	}
+	if (!xr_strcmp(channel, "netcoop_wpn_stance"))
+	{
+		// Stage 11: sync remote player's 3P canted/alt-aim, laser, and exact scope index.
+		unsigned id = 0, alt_aim = 0, laser_on = 0, scope_idx = 0;
+		if (sscanf(data, "%u|%u|%u|%u", &id, &alt_aim, &laser_on, &scope_idx) != 4 || id >= 0xffff) return;
+		CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(u16(id)));
+		if (actor && actor != Level().CurrentControlEntity())
+		{
+			if (CWeapon* wpn = smart_cast<CWeapon*>(actor->inventory().ActiveItem()))
+				wpn->netcoop_apply_stance(alt_aim != 0, laser_on != 0, u8(scope_idx));
+		}
+		return;
+	}
 	if (!xr_strcmp(channel, "netcoop_consumption"))
 	{
 		unsigned id=0, kind=0;

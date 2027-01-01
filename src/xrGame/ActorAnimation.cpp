@@ -1128,7 +1128,13 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 							case CWeapon::eReload:
 								if (!R3)
 								{
-									M_torso = TW->reload;
+									// Stage 11: belt-fed and drum weapons use reload_1 when available for authentic heavy 3P reload.
+									LPCSTR wsec = W->cNameSect_str();
+									const bool heavy_mag = (W->GetAmmoMagSize() >= 60) ||
+										(wsec && (strstr(wsec, "pkm") || strstr(wsec, "pkp") || strstr(wsec, "rpd") ||
+										strstr(wsec, "m249") || strstr(wsec, "m60") || strstr(wsec, "rpk") || strstr(wsec, "drum")));
+									const MotionID reload_anim = (heavy_mag && TW->reload_1.valid()) ? TW->reload_1 : TW->reload;
+									M_torso = reload_anim;
 									// Netcoop: another player's reload plays once per
 									// reload; then the torso holds the weapon.
 									if (netcoop::pure_client() && Remote())
@@ -1136,7 +1142,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 										const u32 serial = W->GetStateSerial();
 										if (m_netcoop_reload_done_serial == serial)
 											M_torso = TW->moving[moving_idx];
-										else if (m_current_torso == TW->reload && m_current_torso_blend &&
+										else if (m_current_torso == reload_anim && m_current_torso_blend &&
 											m_current_torso_blend->timeCurrent + Device.fTimeDelta >= m_current_torso_blend->timeTotal)
 										{
 											m_netcoop_reload_done_serial = serial;
@@ -1146,17 +1152,26 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 								}
 								else
 								{
-									CWeapon::EWeaponSubStates sub_st = W->GetReloadState();
-									switch (sub_st)
+									// Stage 11: shell-fed shotguns and bolt-actions on remote clients cycle shell-insertion
+									// (TW->reload_1) instead of getting stuck on magazine reload (TW->reload).
+									if (netcoop::pure_client() && Remote() && TW->reload_1.valid())
 									{
-									case CWeapon::eSubstateReloadBegin: M_torso = TW->reload;
-										break;
-									case CWeapon::eSubstateReloadInProcess: M_torso = TW->reload_1;
-										break;
-									case CWeapon::eSubstateReloadEnd: M_torso = TW->reload_2;
-										break;
-									default: M_torso = TW->reload;
-										break;
+										M_torso = TW->reload_1;
+									}
+									else
+									{
+										CWeapon::EWeaponSubStates sub_st = W->GetReloadState();
+										switch (sub_st)
+										{
+										case CWeapon::eSubstateReloadBegin: M_torso = TW->reload;
+											break;
+										case CWeapon::eSubstateReloadInProcess: M_torso = TW->reload_1;
+											break;
+										case CWeapon::eSubstateReloadEnd: M_torso = TW->reload_2;
+											break;
+										default: M_torso = TW->reload;
+											break;
+										}
 									}
 								}
 								break;

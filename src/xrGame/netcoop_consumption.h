@@ -16,9 +16,14 @@ inline const char* motion(unsigned kind)
 inline unsigned kind(const char* section, const char* category)
 {
     if (!section || !category) return 255;
-    if (!std::strcmp(category,"i_medical"))
+    if (!std::strcmp(category,"i_medical") ||
+        std::strstr(section,"medkit") || std::strstr(section,"stimpack") ||
+        std::strstr(section,"saline") || std::strstr(section,"morphine") ||
+        std::strstr(section,"yadulin") || std::strstr(section,"vinca") ||
+        std::strstr(section,"tetanus") || std::strstr(section,"ibuprofen") ||
+        std::strstr(section,"jgut") || std::strstr(section,"tourniquet"))
     {
-        if (!std::strncmp(section,"bandage",7)) return 1;
+        if (!std::strncmp(section,"bandage",7) || std::strstr(section,"jgut") || std::strstr(section,"tourniquet")) return 1;
         if (!std::strncmp(section,"antirad",7)) return 2;
         return 0;
     }

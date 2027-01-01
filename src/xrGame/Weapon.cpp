@@ -1558,6 +1558,22 @@ void CWeapon::UpdateCL()
 	UpdateHUDAddonsVisibility();
 	//ïîäñâåòêà îò âûñòðåëà
 	UpdateLight();
+	// Stage 11: 3P laser dot and canted/alt-aim tilt on remote actors.
+	netcoop_update_tp_laser();
+	if (m_netcoop_base_offset_ready && netcoop::enabled() && smart_cast<CActor*>(H_Parent()))
+	{
+		const bool canted = m_netcoop_alt_aim || (H_Parent() == Level().CurrentEntity() && m_zoomtype == 1 && IsZoomed());
+		if (canted)
+		{
+			Fmatrix roll;
+			roll.rotateZ(0.73f);
+			m_Offset.mul_43(m_netcoop_base_offset, roll);
+		}
+		else
+		{
+			m_Offset = m_netcoop_base_offset;
+		}
+	}
 
 	//íàðèñîâàòü ïàðòèêëû
 	UpdateFlameParticles();
@@ -1653,6 +1669,7 @@ void CWeapon::signal_HideComplete()
 	m_fBACKW_ShootingFactor = 0.f;
 	if (H_Parent())
 		setVisible(FALSE);
+	if (m_netcoop_laser_dot) m_netcoop_laser_dot.destroy();
 	SetPending(FALSE);
 }
 
@@ -2289,6 +2306,43 @@ void CWeapon::UpdateAddonsVisibility()
 		//		Log("gl", pWeaponVisual->LL_GetBoneVisible			(bone_id));
 	}
 
+	// Stage 11: 3P visibility for modular/BaS named scope, silencer, and GL bones.
+	if (!m_scopes.empty())
+	{
+		const bool scope_on = IsScopeAttached();
+		const shared_str active_scope = (scope_on && m_cur_scope < m_scopes.size()) ? m_scopes[m_cur_scope] : shared_str();
+		for (u32 i = 0; i < m_scopes.size(); ++i)
+		{
+			const u16 sbone = pWeaponVisual->LL_BoneID(m_scopes[i]);
+			if (sbone != BI_NONE)
+			{
+				const BOOL want = (scope_on && m_scopes[i] == active_scope) ? TRUE : FALSE;
+				if (pWeaponVisual->LL_GetBoneVisible(sbone) != want)
+					pWeaponVisual->LL_SetBoneVisible(sbone, want, TRUE);
+			}
+		}
+	}
+	for (LPCSTR sil_name : { "silencer", "muzzle_silencer" })
+	{
+		const u16 sbone = pWeaponVisual->LL_BoneID(sil_name);
+		if (sbone != BI_NONE && SilencerAttachable())
+		{
+			const BOOL want = IsSilencerAttached() ? TRUE : FALSE;
+			if (pWeaponVisual->LL_GetBoneVisible(sbone) != want)
+				pWeaponVisual->LL_SetBoneVisible(sbone, want, TRUE);
+		}
+	}
+	for (LPCSTR gl_name : { "grenade_launcher", "gl" })
+	{
+		const u16 gbone = pWeaponVisual->LL_BoneID(gl_name);
+		if (gbone != BI_NONE && GrenadeLauncherAttachable())
+		{
+			const BOOL want = IsGrenadeLauncherAttached() ? TRUE : FALSE;
+			if (pWeaponVisual->LL_GetBoneVisible(gbone) != want)
+				pWeaponVisual->LL_SetBoneVisible(gbone, want, TRUE);
+		}
+	}
+
 	pWeaponVisual->CalculateBones_Invalidate();
 	pWeaponVisual->CalculateBones(TRUE);
 }
@@ -2530,6 +2584,20 @@ void CWeapon::reload(LPCSTR section)
 		m_Offset.setHPB(ypr.x, ypr.y, ypr.z);
 		m_Offset.translate_over(pos);
 	}
+	// Stage 11: clamp extreme modded 3P world offsets so weapons sit cleanly in hands,
+	// and fix axe/melee handle orientation in bip01_r_hand.
+	clamp(m_Offset.c.x, -0.08f, 0.08f);
+	clamp(m_Offset.c.y, -0.08f, 0.08f);
+	clamp(m_Offset.c.z, -0.10f, 0.12f);
+	if (section && (strstr(section, "axe") || strstr(section, "tomahawk") || strstr(section, "hatchet") || strstr(section, "shovel") || strstr(section, "hammer")))
+	{
+		Fmatrix axe_fix;
+		axe_fix.setXYZ(0.f, 0.f, -PI_DIV_2 * 0.5f);
+		axe_fix.c.set(0.01f, -0.02f, 0.02f);
+		m_Offset.mulB_43(axe_fix);
+	}
+	m_netcoop_base_offset = m_Offset;
+	m_netcoop_base_offset_ready = true;
 	netcoop_load_prone_attachment(section);
 
 	m_StrapOffset = m_Offset;
@@ -3300,6 +3368,49 @@ void CWeapon::netcoop_set_addons(u8 flags)
 	InitAddons();
 	UpdateAddonsVisibility();
 	m_BriefInfo_CalcFrame = 0;
+}
+
+void CWeapon::netcoop_apply_stance(bool alt_aim, bool laser_on, u8 scope_idx)
+{
+	m_netcoop_alt_aim = alt_aim;
+	m_netcoop_laser_on = laser_on;
+	if (!m_scopes.empty() && scope_idx < m_scopes.size() && m_cur_scope != scope_idx)
+	{
+		m_cur_scope = scope_idx;
+		InitAddons();
+		UpdateAddonsVisibility();
+	}
+	if (!m_netcoop_laser_on && m_netcoop_laser_dot)
+		m_netcoop_laser_dot.destroy();
+}
+
+void CWeapon::netcoop_update_tp_laser()
+{
+	if (!netcoop::pure_client() || !m_netcoop_laser_on || !H_Parent() || H_Parent() == Level().CurrentEntity() || !getVisible())
+	{
+		if (m_netcoop_laser_dot) m_netcoop_laser_dot.destroy();
+		return;
+	}
+	Fvector start = XFORM().c;
+	Fvector dir = XFORM().k;
+	if (fis_zero(dir.square_magnitude())) return;
+	dir.normalize();
+	collide::rq_result rq;
+	float dist = 60.f;
+	if (Level().ObjectSpace.RayPick(start, dir, dist, collide::rqtBoth, rq, H_Parent()))
+		dist = _max(0.2f, rq.range - 0.05f);
+	Fvector hit_pos;
+	hit_pos.mad(start, dir, dist);
+	if (!m_netcoop_laser_dot)
+	{
+		m_netcoop_laser_dot = ::Render->light_create();
+		m_netcoop_laser_dot->set_type(IRender_Light::POINT);
+		m_netcoop_laser_dot->set_shadow(false);
+		m_netcoop_laser_dot->set_color(0.15f, 1.0f, 0.25f);
+		m_netcoop_laser_dot->set_range(0.45f);
+	}
+	m_netcoop_laser_dot->set_active(true);
+	m_netcoop_laser_dot->set_position(hit_pos);
 }
 
 u32 CWeapon::ef_main_weapon_type() const

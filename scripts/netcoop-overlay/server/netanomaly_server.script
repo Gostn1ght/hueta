@@ -386,6 +386,13 @@ function on_client_command(cid, name, entity_id, text, role)
 	elseif cmd == "limansk_psy" then
 		if not netcoop_radar_psy then return "! radar module is not loaded" end
 		return netcoop_radar_psy.command_limansk_psy(server_actor(entity_id), args, admin)
+
+	elseif cmd == "wpn_stance" then
+		local alt_aim, laser_on, scope_idx = string.match(args or "", "^([01])%s+([01])%s+(%d+)$")
+		if alt_aim and netcoop_broadcast then
+			netcoop_broadcast("netcoop_wpn_stance", string.format("%s|%s|%s|%s", tostring(entity_id), alt_aim, laser_on, scope_idx))
+		end
+		return ""
 	end
 
 	if not admin then

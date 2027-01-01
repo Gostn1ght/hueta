@@ -830,6 +830,14 @@ public:
 	// bottom first, as runs) and its addons.
 	void netcoop_set_magazine(u8 ammo_type, const u8* types, const u16* counts, u32 runs);
 	void netcoop_set_addons(u8 flags);
+	// Stage 11: 3P canted/alt-aim, laser beam dot, and exact scope bone sync.
+	bool m_netcoop_alt_aim = false;
+	bool m_netcoop_laser_on = false;
+	bool m_netcoop_base_offset_ready = false;
+	Fmatrix m_netcoop_base_offset;
+	ref_light m_netcoop_laser_dot;
+	void netcoop_apply_stance(bool alt_aim, bool laser_on, u8 scope_idx);
+	void netcoop_update_tp_laser();
 
 	virtual void OnMagazineEmpty();
 	void SpawnAmmo(u32 boxCurr = 0xffffffff,
