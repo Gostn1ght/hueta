@@ -1427,6 +1427,28 @@ function on_script_message(channel, data)
 					snd:play_at_pos(db.actor, pos, 0, sound_object.s3d)
 				end)
 			end
+		elseif kind == "exit" then
+			local _, lvl, sx, sy, sz = string.match(data or "", "^([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)")
+			local cur_lvl = level and level.name and level.name() or ""
+			local x, y, z = tonumber(sx), tonumber(sy), tonumber(sz)
+			if lvl == cur_lvl and x and y and z then
+				local pos = vector():set(x, y + 1.35, z)
+				if not _G._lz_exit_pt then
+					_G._lz_exit_pt = particles_object("anomaly2\\teleport_idle")
+				end
+				if _G._lz_exit_pt and not _G._lz_exit_pt:playing() then
+					pcall(function() _G._lz_exit_pt:play_at_pos(pos) end)
+				end
+				if not _G._lz_exit_snd then
+					_G._lz_exit_snd = sound_object("anomaly\\teleport_idle")
+				end
+				if _G._lz_exit_snd and not _G._lz_exit_snd:playing() then
+					pcall(function() _G._lz_exit_snd:play_at_pos(db.actor, pos, 0, sound_object.s3d + sound_object.looped) end)
+				end
+			end
+		elseif kind == "exit_close" then
+			if _G._lz_exit_pt then pcall(function() _G._lz_exit_pt:stop() end) _G._lz_exit_pt = nil end
+			if _G._lz_exit_snd then pcall(function() _G._lz_exit_snd:stop() end) _G._lz_exit_snd = nil end
 		elseif kind == "close" then
 			if _G._lz_portal_pt then pcall(function() _G._lz_portal_pt:stop() end) _G._lz_portal_pt = nil end
 			if _G._lz_portal_snd then pcall(function() _G._lz_portal_snd:stop() end) _G._lz_portal_snd = nil end

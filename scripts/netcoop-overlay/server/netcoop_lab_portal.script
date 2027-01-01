@@ -1,22 +1,30 @@
 ----------------------------------------------------------------------
--- Rare Random Event: Procedural Lab Portal (Stage 9)
+-- Rare Random Event: 3-Floor Procedural Lab Portal (000166)
 ----------------------------------------------------------------------
--- Rarer than emission (every 4-8 real hours):
---   1. Spawns a spatial portal on a random outdoor location (or 4m in
---      front of an admin via `lab_portal spawn` / admin menu button).
---   2. Portal stays open for 5-10 minutes (300-600s); players enter the
---      Lab Entry antechamber.
---   3. When the portal closes, the Lab Door opens!
---   4. Multi-level procedural lab (3 levels): procedurally generates
---      mutants, hostile NPCs, and balanced loot per level, plus a hidden
---      Exit Portal on Level 3 that players must find to escape with loot.
+-- Cross-cluster event synchronized via Master shared store ("lab_portal"/"active"):
+--   1. Spawns a visible glowing spatial portal on a random outdoor location
+--      (or 4m ahead of an admin via `lab_portal spawn` / F7 admin menu).
+--   2. Portal stays open 5-10 min (300-600s). Stepping into the portal
+--      flashes and transfers the player via `netcoop_admin_change_level`
+--      into the target underground Lab instance (`collaider`, `bunker_a1`,
+--      `l13u_warlab`, `labx8`, `l04u_labx18`, `l08u_brainlab`).
+--   3. When the portal closes, the Lab Door opens and the Lab server
+--      procedurally builds a 3-floor dungeon from valid AI vertices:
+--        - Modular barricades, lights, crates & loot stashes per floor
+--        - Balanced procedural waves of mutants & hostile NPCs (Levels 1-3)
+--        - Hidden glowing Exit Portal on Level 3 that evacuates players back
+--          to the surface with all collected loot.
+--   4. On raid end or `lab_portal stop`, all spawned dungeon entities are
+--      cleanly released so the next raid generates a brand-new layout.
 
-local MIN_INTERVAL = 4 * 3600  -- 4 real hours (rarer than emission)
-local MAX_INTERVAL = 8 * 3600  -- 8 real hours
-local PORTAL_MIN_OPEN = 300    -- 5 minutes
-local PORTAL_MAX_OPEN = 600    -- 10 minutes
-local LAB_DURATION = 45 * 60   -- 45 minutes max raid duration
-local PORTAL_RADIUS = 3.5
+local MIN_INTERVAL    = 4 * 3600  -- 4 real hours (rarer than emission)
+local MAX_INTERVAL    = 8 * 3600  -- 8 real hours
+local PORTAL_MIN_OPEN = 300       -- 5 minutes
+local PORTAL_MAX_OPEN = 600       -- 10 minutes
+local LAB_DURATION    = 45 * 60   -- 45 minutes max raid duration
+local PORTAL_RADIUS   = 3.5
+local STORE_BUCKET    = "lab_portal"
+local STORE_KEY       = "active"
 
 local OUTDOOR_MAPS = {
 	"l01_escape", "l02_garbage", "l03_agroprom", "l04_darkvalley",
@@ -24,40 +32,110 @@ local OUTDOOR_MAPS = {
 	"zaton", "jupiter",
 }
 
-local LAB_MAPS = { "l04u_labx18", "l08u_brainlab", "l10u_bunker", "jupiter_underground", "labx8" }
+local LAB_MAPS = { "collaider", "bunker_a1", "l13u_warlab", "labx8", "l04u_labx18", "l08u_brainlab" }
+
+local MODULAR_PROPS = {
+	"placeable_metal_crate",
+	"placeable_wood_crate",
+	"placeable_cabinet",
+	"placeable_table",
+	"placeable_gas_lamp",
+	"placeable_gas_lamp_gamma",
+}
 
 local LEVEL_TABLES = {
 	[1] = {
 		mutants = { "snork_normal", "bloodsucker_normal", "tushkano_normal" },
 		npcs    = { "sim_default_monolith_1", "sim_default_killer_1" },
 		loot    = { "medkit_army", "bandage", "ammo_5.45x39_ap", "ammo_5.56x45_ap", "antirad" },
-		mutant_count = 4, npc_count = 2, loot_count = 4,
+		mutant_count = 4, npc_count = 2, loot_count = 5, prop_count = 6,
 	},
 	[2] = {
 		mutants = { "burer_normal", "poltergeist_tele", "bloodsucker_strong" },
 		npcs    = { "sim_default_monolith_2", "sim_default_killer_2" },
 		loot    = { "medkit_scientic", "stimpack_army", "repair_kit_weapon", "ammo_7.62x51_ap", "af_cristall" },
-		mutant_count = 5, npc_count = 3, loot_count = 5,
+		mutant_count = 6, npc_count = 3, loot_count = 6, prop_count = 7,
 	},
 	[3] = {
 		mutants = { "chimera_normal", "controller_tubeman", "bloodsucker_strong" },
 		npcs    = { "sim_default_monolith_3" },
 		loot    = { "af_gold_fish", "af_soul", "af_fireball", "medkit_scientic", "repair_kit_outfit", "toolkit_expert" },
-		mutant_count = 4, npc_count = 2, loot_count = 6,
+		mutant_count = 4, npc_count = 2, loot_count = 6, prop_count = 8,
 	},
+}
+
+-- Runtime tracking on the local dedicated server (not serialized to shared store).
+local runtime = {
+	built_seed = nil,
+	spawned_ids = {},
+	exit_pos = nil,
+	last_fx_sync = 0,
+	last_store_poll = 0,
+	recent_transfers = {},
 }
 
 local function now() return os.time() end
 local function char_of(obj) return obj and netcoop_actor_character and netcoop_actor_character(obj:id()) or "" end
 
-local function lab_state()
+local function local_state()
 	local st = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
 	if not st then return {} end
 	st.netcoop_lab_portal = st.netcoop_lab_portal or {
-		phase = "idle", -- idle | portal_open | lab_active
+		phase = "idle",
 		next_event_at = now() + math.random(MIN_INTERVAL, MAX_INTERVAL),
 	}
 	return st.netcoop_lab_portal
+end
+
+-- Cross-cluster shared state (Master SQLite master_record) so outdoor & lab servers stay in sync.
+local function read_shared_state()
+	if not (netcoop_store_read and netcoop_transit and netcoop_transit.deserialize) then return nil end
+	local raw = netcoop_store_read(STORE_BUCKET, STORE_KEY)
+	if not raw or raw == "" then return nil end
+	local ok, tbl = pcall(netcoop_transit.deserialize, raw)
+	if ok and type(tbl) == "table" and tbl.phase then return tbl end
+	return nil
+end
+
+local function write_shared_state(st)
+	if not (netcoop_store_read and netcoop_store_swap and netcoop_transit and netcoop_transit.serialize) then return end
+	local wire = netcoop_transit.serialize({
+		phase = st.phase,
+		seed = st.plan and st.plan.seed or 0,
+		portal_level = st.portal_level,
+		portal_pos = st.portal_pos,
+		portal_closes_at = st.portal_closes_at,
+		lab_ends_at = st.lab_ends_at,
+		door_open = st.door_open == true,
+		lab_map = st.plan and st.plan.lab_map or "collaider",
+		spawned_by_admin = st.spawned_by_admin == true,
+	})
+	for _ = 1, 5 do
+		local old = netcoop_store_read(STORE_BUCKET, STORE_KEY) or ""
+		if netcoop_store_swap(STORE_BUCKET, STORE_KEY, old, wire) then return end
+	end
+end
+
+local function lab_state()
+	local st = local_state()
+	local ts = now()
+	if ts - (runtime.last_store_poll or 0) >= 2 then
+		runtime.last_store_poll = ts
+		local shared = read_shared_state()
+		if shared and shared.phase then
+			st.phase = shared.phase
+			st.portal_level = shared.portal_level
+			st.portal_pos = shared.portal_pos
+			st.portal_closes_at = shared.portal_closes_at
+			st.lab_ends_at = shared.lab_ends_at
+			st.door_open = shared.door_open == true
+			st.spawned_by_admin = shared.spawned_by_admin == true
+			if shared.seed and shared.seed > 0 and (not st.plan or st.plan.seed ~= shared.seed) then
+				st.plan = generate_procedural_lab(shared.seed, shared.lab_map)
+			end
+		end
+	end
+	return st
 end
 
 local function broadcast_news(msg)
@@ -70,11 +148,32 @@ local function broadcast_news(msg)
 	end
 end
 
--- Procedurally generate a 3-level lab layout (mutants, NPCs, loot, and hidden Exit coordinates).
+local function broadcast_portal_fx(payload)
+	if netcoop_broadcast then
+		pcall(netcoop_broadcast, "lab_portal_fx", payload)
+	end
+end
+
+local function section_exists(sec)
+	return sec and ini_sys and ini_sys.section_exist and ini_sys:section_exist(sec)
+end
+
+-- Deterministic PRNG helper for cross-server procedural generation from seed.
+local function pick_valid_prop(rng_idx)
+	local valid = {}
+	for _, s in ipairs(MODULAR_PROPS) do
+		if section_exists(s) then valid[#valid + 1] = s end
+	end
+	if #valid == 0 then return nil end
+	return valid[((rng_idx - 1) % #valid) + 1]
+end
+
+-- Procedurally generate a 3-level lab blueprint (mutants, NPCs, loot, props, and hidden Exit).
 function generate_procedural_lab(seed, target_lab)
-	math.randomseed(seed or now())
+	local s = tonumber(seed) or now()
+	math.randomseed(s)
 	local plan = {
-		seed = seed or now(),
+		seed = s,
 		lab_map = target_lab or LAB_MAPS[math.random(#LAB_MAPS)],
 		levels = {},
 		exit_level = 3,
@@ -86,7 +185,7 @@ function generate_procedural_lab(seed, target_lab)
 	}
 	for lvl = 1, 3 do
 		local cfg = LEVEL_TABLES[lvl]
-		local entry = { level = lvl, mutants = {}, npcs = {}, loot = {} }
+		local entry = { level = lvl, mutants = {}, npcs = {}, loot = {}, props = {} }
 		for i = 1, cfg.mutant_count do
 			entry.mutants[i] = cfg.mutants[math.random(#cfg.mutants)]
 		end
@@ -96,19 +195,138 @@ function generate_procedural_lab(seed, target_lab)
 		for i = 1, cfg.loot_count do
 			entry.loot[i] = cfg.loot[math.random(#cfg.loot)]
 		end
+		for i = 1, cfg.prop_count do
+			entry.props[i] = math.random(1, 1000)
+		end
 		plan.levels[lvl] = entry
 	end
+	math.randomseed(os.time() + (time_global and time_global() or 0))
 	return plan
 end
 
-local function broadcast_portal_fx(payload)
-	if netcoop_broadcast then
-		pcall(netcoop_broadcast, "lab_portal_fx", payload)
+-- Collect valid AI vertices across the current Lab map sorted by distance from the entrance.
+local function sample_lab_vertices(anchor_pos, max_samples)
+	if not (level and level.vertex_position) then return {} end
+	local pts = {}
+	local limit = max_samples or 90
+	local step = 137
+	local lvid = 1
+	local consecutive_fail = 0
+	for _ = 1, 400 do
+		local ok, p = pcall(level.vertex_position, lvid)
+		if ok and p and p.x == p.x and p.y == p.y and p.z == p.z then
+			consecutive_fail = 0
+			local dx = p.x - anchor_pos.x
+			local dy = p.y - anchor_pos.y
+			local dz = p.z - anchor_pos.z
+			local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+			if dist > 4.0 and dist < 260.0 then
+				pts[#pts + 1] = { lvid = lvid, pos = p, dist = dist }
+				if #pts >= limit then break end
+			end
+		else
+			consecutive_fail = consecutive_fail + 1
+			if consecutive_fail > 20 then break end
+		end
+		lvid = lvid + step
 	end
+	table.sort(pts, function(a, b) return a.dist < b.dist end)
+	return pts
+end
+
+-- Clean up all previously spawned procedural dungeon entities on this Lab server.
+function cleanup_dungeon()
+	local sim = alife and alife()
+	if sim and runtime.spawned_ids then
+		for _, id in ipairs(runtime.spawned_ids) do
+			local se = sim:object(id)
+			if se then pcall(sim.release, sim, se, true) end
+		end
+	end
+	runtime.spawned_ids = {}
+	runtime.built_seed = nil
+	runtime.exit_pos = nil
+	broadcast_portal_fx("exit_close")
+end
+
+-- Procedurally materialize all 3 floors (props, mutants, hostile NPCs, loot & Level 3 Exit) on the Lab server.
+local function materialize_dungeon(st)
+	if not (st and st.plan) then return false end
+	if runtime.built_seed == st.plan.seed then return true end
+	local sim = alife and alife()
+	if not sim then return false end
+	local anchor = sim:actor()
+	if not anchor then return false end
+	cleanup_dungeon()
+	runtime.built_seed = st.plan.seed
+	math.randomseed(st.plan.seed)
+
+	local gvid = anchor.m_game_vertex_id
+	local pts = sample_lab_vertices(anchor.position, 90)
+	local total_pts = #pts
+	local function pick_floor_spot(lvl)
+		if total_pts == 0 then
+			return anchor.position, anchor.m_level_vertex_id
+		end
+		local lo = math.max(1, math.floor((lvl - 1) * total_pts / 3) + 1)
+		local hi = math.max(lo, math.floor(lvl * total_pts / 3))
+		local spot = pts[math.random(lo, hi)]
+		return spot.pos, spot.lvid
+	end
+
+	local function spawn_one(sec, pos, lvid)
+		if not section_exists(sec) then return nil end
+		local ok, se = pcall(sim.create, sim, sec, pos, lvid, gvid)
+		if ok and se and se.id then
+			runtime.spawned_ids[#runtime.spawned_ids + 1] = se.id
+			return se
+		end
+		return nil
+	end
+
+	for lvl = 1, 3 do
+		local L = st.plan.levels[lvl]
+		if L then
+			for _, pseed in ipairs(L.props or {}) do
+				local psec = pick_valid_prop(pseed)
+				if psec then
+					local pos, lvid = pick_floor_spot(lvl)
+					spawn_one(psec, pos, lvid)
+				end
+			end
+			for _, msec in ipairs(L.mutants or {}) do
+				local pos, lvid = pick_floor_spot(lvl)
+				spawn_one(msec, pos, lvid)
+			end
+			for _, nsec in ipairs(L.npcs or {}) do
+				local pos, lvid = pick_floor_spot(lvl)
+				spawn_one(nsec, pos, lvid)
+			end
+			for _, lsec in ipairs(L.loot or {}) do
+				local pos, lvid = pick_floor_spot(lvl)
+				spawn_one(lsec, pos, lvid)
+			end
+		end
+	end
+
+	-- Place the hidden glowing Exit Portal in the deepest room of Floor 3.
+	if total_pts > 0 then
+		local far = pts[total_pts]
+		runtime.exit_pos = { x = far.pos.x, y = far.pos.y, z = far.pos.z }
+	else
+		runtime.exit_pos = { x = anchor.position.x + 12, y = anchor.position.y, z = anchor.position.z + 12 }
+	end
+
+	math.randomseed(os.time() + (time_global and time_global() or 0))
+	printf("[Lost Zone][lab_portal] materialized 3-floor procedural dungeon seed=%s entities=%s exit=(%s,%s,%s)",
+		tostring(st.plan.seed), tostring(#runtime.spawned_ids),
+		tostring(math.floor(runtime.exit_pos.x)), tostring(math.floor(runtime.exit_pos.y)), tostring(math.floor(runtime.exit_pos.z)))
+	broadcast_news("Процедурная лаборатория (3 уровня) сформирована! Найдите скрытый выход на 3-м уровне.")
+	return true
 end
 
 function spawn_portal(level_name, pos, open_seconds, spawned_by_admin)
-	local st = lab_state()
+	local st = local_state()
 	local ts = now()
 	local dur = open_seconds or math.random(PORTAL_MIN_OPEN, PORTAL_MAX_OPEN)
 	st.phase = "portal_open"
@@ -120,13 +338,14 @@ function spawn_portal(level_name, pos, open_seconds, spawned_by_admin)
 	st.participants = {}
 	st.plan = generate_procedural_lab(ts)
 	st.spawned_by_admin = spawned_by_admin == true
-	st.last_fx_sync = 0
+	runtime.last_fx_sync = 0
+	write_shared_state(st)
 	printf("[Lost Zone][lab_portal] portal opened on %s -> %s for %ss (seed=%s)",
 		tostring(st.portal_level), tostring(st.plan.lab_map), tostring(dur), tostring(st.plan.seed))
 	broadcast_portal_fx(string.format("open|%s|%s|%s|%s|%s",
 		tostring(st.portal_level), tostring(st.portal_pos.x), tostring(st.portal_pos.y), tostring(st.portal_pos.z), tostring(st.plan.lab_map)))
-	broadcast_news(string.format("Spatial Lab Portal opened on %s -> %s! Closes in %s min.",
-		tostring(st.portal_level), tostring(st.plan.lab_map), tostring(math.floor(dur / 60))))
+	broadcast_news(string.format("Пространственный портал в лабораторию открылся на %s! Закроется через %s мин.",
+		tostring(st.portal_level), tostring(math.max(1, math.floor(dur / 60)))))
 	return st
 end
 
@@ -135,25 +354,13 @@ function open_lab_door()
 	if st.phase ~= "portal_open" then return false end
 	st.phase = "lab_active"
 	st.door_open = true
+	write_shared_state(st)
 	broadcast_portal_fx("close")
 	printf("[Lost Zone][lab_portal] portal closed; lab door OPENED for %s (3 procedural levels)", tostring(st.plan and st.plan.lab_map or "?"))
-	broadcast_news("The spatial portal has collapsed - the Laboratory inner door is now OPEN!")
-	-- Spawn procedural wave objects if we are running on the target lab server.
+	broadcast_news("Входной портал схлопнулся — гермодверь в 3-уровневую процедурную лабораторию ОТКРЫТА!")
 	local lname = level and level.name and level.name() or ""
-	local sim = alife and alife()
-	if sim and st.plan and lname == st.plan.lab_map then
-		local anchor = sim:actor()
-		if anchor then
-			for lvl = 1, 3 do
-				local L = st.plan.levels[lvl]
-				for _, sec in ipairs(L.loot) do
-					pcall(sim.create, sim, sec, anchor.position, anchor.m_level_vertex_id, anchor.m_game_vertex_id)
-				end
-				for _, sec in ipairs(L.mutants) do
-					pcall(sim.create, sim, sec, anchor.position, anchor.m_level_vertex_id, anchor.m_game_vertex_id)
-				end
-			end
-		end
+	if st.plan and lname == st.plan.lab_map then
+		materialize_dungeon(st)
 	end
 	return true
 end
@@ -170,19 +377,21 @@ function enter_portal(actor)
 	if (dx * dx + dz * dz) > (PORTAL_RADIUS * PORTAL_RADIUS) then
 		return false, "move closer to the portal"
 	end
-	local char = char_of(actor)
-	if st.participants[char] and (now() - (st.participants[char].entered_at or 0)) < 5 then
+	local aid = actor:id()
+	if runtime.recent_transfers[aid] and (now() - runtime.recent_transfers[aid]) < 8 then
 		return true, "entering portal..."
 	end
+	runtime.recent_transfers[aid] = now()
+	local char = char_of(actor)
+	st.participants = st.participants or {}
 	st.participants[char] = { entered_at = now(), level = 1, escaped = false }
 	broadcast_portal_fx(string.format("flash|%s|%s|%s", tostring(pp.x), tostring(pp.y), tostring(pp.z)))
-	-- Real cluster transit to the target underground laboratory if available.
-	local target_map = st.plan and st.plan.lab_map or "l04u_labx18"
-	if netcoop_transit and netcoop_transit.begin_transfer then
-		pcall(netcoop_transit.begin_transfer, actor:id(), target_map)
+	local target_map = st.plan and st.plan.lab_map or "collaider"
+	if netcoop_admin_change_level then
+		pcall(netcoop_admin_change_level, aid, target_map)
 	elseif netcoop_send_to_actor then
-		pcall(netcoop_send_to_actor, actor:id(), "lab_portal_news",
-			"Entered spatial portal -> " .. tostring(target_map) .. "! Wait for door or use transit.")
+		pcall(netcoop_send_to_actor, aid, "lab_portal_news",
+			"Вход в портал -> " .. tostring(target_map) .. " (ожидайте перехода).")
 	end
 	return true, string.format("entered spatial portal -> %s", tostring(target_map))
 end
@@ -191,35 +400,50 @@ function use_exit(actor)
 	if not actor then return false, "no actor" end
 	local st = lab_state()
 	if st.phase ~= "lab_active" or not st.door_open then return false, "lab is not active" end
+	local aid = actor:id()
+	if runtime.recent_transfers[aid] and (now() - runtime.recent_transfers[aid]) < 8 then
+		return true, "evacuating..."
+	end
+	runtime.recent_transfers[aid] = now()
 	local char = char_of(actor)
-	local p = st.participants and st.participants[char]
-	if not p then return false, "you are not inside the lab event" end
-	p.escaped = true
-	return true, "you found the laboratory exit and evacuated safely!"
+	st.participants = st.participants or {}
+	st.participants[char] = st.participants[char] or { entered_at = now(), level = 3 }
+	st.participants[char].escaped = true
+	local ep = runtime.exit_pos
+	if ep then
+		broadcast_portal_fx(string.format("flash|%s|%s|%s", tostring(ep.x), tostring(ep.y), tostring(ep.z)))
+	end
+	local return_map = st.portal_level or "l01_escape"
+	if netcoop_send_to_actor then
+		pcall(netcoop_send_to_actor, aid, "lab_portal_news", "Вы нашли выход из лаборатории! Эвакуация на " .. tostring(return_map) .. "...")
+	end
+	if netcoop_admin_change_level then
+		pcall(netcoop_admin_change_level, aid, return_map)
+	end
+	return true, "evacuated safely to " .. tostring(return_map)
 end
 
 function update()
 	local st = lab_state()
 	local ts = now()
+	local lname = level and level.name and level.name() or ""
 	if st.phase == "idle" then
-		if ts >= (st.next_event_at or 0) then
+		if runtime.built_seed then cleanup_dungeon() end
+		if lname == "l01_escape" and ts >= (st.next_event_at or 0) then
 			spawn_portal(nil, nil, nil, false)
 		end
 	elseif st.phase == "portal_open" then
 		if ts >= (st.portal_closes_at or 0) then
 			open_lab_door()
 		else
-			-- Periodically sync visible portal particles/sound to all clients on this map.
-			if ts - (st.last_fx_sync or 0) >= 3 then
-				st.last_fx_sync = ts
-				if st.portal_pos then
+			if ts - (runtime.last_fx_sync or 0) >= 3 then
+				runtime.last_fx_sync = ts
+				if lname == st.portal_level and st.portal_pos then
 					broadcast_portal_fx(string.format("open|%s|%s|%s|%s|%s",
 						tostring(st.portal_level), tostring(st.portal_pos.x), tostring(st.portal_pos.y), tostring(st.portal_pos.z),
-						tostring(st.plan and st.plan.lab_map or "l04u_labx18")))
+						tostring(st.plan and st.plan.lab_map or "collaider")))
 				end
 			end
-			-- Auto-teleport any player who steps into the visible portal sphere.
-			local lname = level and level.name and level.name() or ""
 			if lname == st.portal_level and st.portal_pos and netcoop_players then
 				local pp = st.portal_pos
 				for id_str in string.gmatch(netcoop_players() or "", "%d+") do
@@ -239,7 +463,33 @@ function update()
 			st.phase = "idle"
 			st.door_open = false
 			st.next_event_at = ts + math.random(MIN_INTERVAL, MAX_INTERVAL)
-			broadcast_news("The underground laboratory anomaly has collapsed.")
+			write_shared_state(st)
+			cleanup_dungeon()
+			broadcast_news("Аномальная подземная лаборатория схлопнулась.")
+		elseif st.plan and lname == st.plan.lab_map then
+			if runtime.built_seed ~= st.plan.seed then
+				materialize_dungeon(st)
+			end
+			if runtime.exit_pos then
+				if ts - (runtime.last_fx_sync or 0) >= 3 then
+					runtime.last_fx_sync = ts
+					broadcast_portal_fx(string.format("exit|%s|%s|%s|%s",
+						tostring(lname), tostring(runtime.exit_pos.x), tostring(runtime.exit_pos.y), tostring(runtime.exit_pos.z)))
+				end
+				if netcoop_players then
+					local ep = runtime.exit_pos
+					for id_str in string.gmatch(netcoop_players() or "", "%d+") do
+						local o = level.object_by_id and level.object_by_id(tonumber(id_str))
+						if o and o.alive and o:alive() and o.position then
+							local ap = o:position()
+							local dx, dy, dz = ap.x - ep.x, ap.y - ep.y, ap.z - ep.z
+							if (dx * dx + dz * dz) <= (PORTAL_RADIUS * PORTAL_RADIUS) and math.abs(dy) <= 3.0 then
+								use_exit(o)
+							end
+						end
+					end
+				end
+			end
 		end
 	end
 end
@@ -254,17 +504,20 @@ function command(actor, args, admin)
 		local target = { x = pos.x + dir.x * 4.0, y = pos.y, z = pos.z + dir.z * 4.0 }
 		local lname = level and level.name and level.name() or "l01_escape"
 		local st = spawn_portal(lname, target, nil, true)
-		return string.format("* lab portal spawned 4m ahead on %s -> %s (open %ss)", lname, st.plan.lab_map, tostring(st.portal_closes_at - now()))
+		return string.format("* lab portal spawned 4m ahead on %s -> %s (open %ss)", tostring(lname), tostring(st.plan.lab_map), tostring(st.portal_closes_at - now()))
 	elseif verb == "open_door" then
 		if not admin then return "! administrator account required" end
-		return open_lab_door() and "* lab door opened" or "! portal is not in open phase"
+		return open_lab_door() and "* lab door opened (3-floor procedural dungeon active)" or "! portal is not in open phase"
 	elseif verb == "stop" then
 		if not admin then return "! administrator account required" end
-		local st = lab_state()
+		local st = local_state()
 		st.phase = "idle"
 		st.door_open = false
 		st.next_event_at = now() + math.random(MIN_INTERVAL, MAX_INTERVAL)
-		return "* lab portal event stopped"
+		write_shared_state(st)
+		broadcast_portal_fx("close")
+		cleanup_dungeon()
+		return "* lab portal event stopped and procedural dungeon cleaned"
 	elseif verb == "enter" then
 		local ok, msg = enter_portal(actor)
 		return (ok and "* " or "! ") .. tostring(msg)
@@ -273,6 +526,6 @@ function command(actor, args, admin)
 		return (ok and "* " or "! ") .. tostring(msg)
 	end
 	local st = lab_state()
-	return string.format("~ lab_portal: phase=%s map=%s door=%s",
-		tostring(st.phase), tostring(st.portal_level or "-"), tostring(st.door_open == true))
+	return string.format("~ lab_portal: phase=%s map=%s lab=%s door=%s",
+		tostring(st.phase), tostring(st.portal_level or "-"), tostring(st.plan and st.plan.lab_map or "-"), tostring(st.door_open == true))
 end
