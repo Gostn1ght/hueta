@@ -4,6 +4,7 @@
 ----------------------------------------------------------------------
 
 PRIVATE_RADIUS = 20.0
+PRIVATE_MATURE_SECONDS = 1800 -- 30 minutes spent inside the 20m zone to activate private
 SLEEPING_BAG_CD = 600 -- 10 real minutes respawn cooldown
 
 local PALETTE = {
@@ -85,37 +86,72 @@ function set_perm(owner_obj, friend_login, perm, enabled)
 end
 
 ---------------------------------------------------------------- 20m private territory
-function find_private_at(pos, lname)
+function find_private_at(pos, lname, include_pending)
 	if not pos then return nil end
 	lname = lname or (level and level.name and level.name() or "")
 	local privates = state_tables()
 	local px, pz = pos.x or pos[1], pos.z or pos[3]
 	for owner, p in pairs(privates) do
 		if p.level == lname and dist2d(px, pz, p.x, p.z) <= (p.radius or PRIVATE_RADIUS) then
-			return owner, p
+			if include_pending or p.active ~= false then
+				return owner, p
+			end
 		end
 	end
 	return nil
 end
 
+-- Check whether owner has placed a door, a stash box, and a sleeping bag within 20m.
+function has_claim_requirements(login, char, pos, lname)
+	local has_door, has_stash, has_bag = false, false, false
+	local px, pz = pos.x or pos[1], pos.z or pos[3]
+	local _, bags = state_tables()
+	local bag = bags[char]
+	if bag and bag.level == lname and dist2d(px, pz, bag.x, bag.z) <= PRIVATE_RADIUS then
+		has_bag = true
+	end
+	local st = alife_storage_manager and alife_storage_manager.get_state and alife_storage_manager.get_state()
+	local owned = st and st.netcoop_owned or {}
+	for obj_id, entry in pairs(owned) do
+		if entry and string.lower(tostring(entry.owner or "")) == login then
+			local obj = level and level.object_by_id and level.object_by_id(obj_id)
+			local op = obj and obj.position and obj:position() or entry.pos
+			if op and dist2d(px, pz, op.x or op[1], op.z or op[3]) <= PRIVATE_RADIUS then
+				local sec = string.lower(tostring(entry.section or ""))
+				if entry.kind == "stash" or sec:find("box", 1, true) or sec:find("stash", 1, true) or sec:find("case", 1, true) then
+					has_stash = true
+				end
+				if sec:find("door", 1, true) then
+					has_door = true
+				end
+				if sec:find("sleep", 1, true) or sec:find("bed", 1, true) or sec:find("mattress", 1, true) then
+					has_bag = true
+				end
+			end
+		end
+	end
+	return has_door, has_stash, has_bag
+end
+
 -- Called from C++ CDestroyablePhysicsObject::Hit: furniture/objects inside any
--- 20m private territory are indestructible by weapons and grenades.
+-- active 20m private territory are indestructible by weapons and grenades.
 function is_protected_object(obj_id, pos)
 	if not pos then return false end
-	local owner = find_private_at(pos)
+	local owner = find_private_at(pos, nil, false)
 	return owner ~= nil
 end
 
 function can_build_at(actor, pos)
 	local login = login_of(actor)
-	local owner = find_private_at(pos)
+	local owner = find_private_at(pos, nil, true)
 	if not owner then return true end
 	return has_perm(owner, login, "build")
 end
 
-function claim_private(actor)
+function claim_private(actor, skip_req_check)
 	if not actor then return false, "no actor" end
 	local login = login_of(actor)
+	local char = char_of(actor)
 	if login == "" then return false, "login unknown" end
 	local pos = actor:position()
 	local lname = level and level.name and level.name() or ""
@@ -131,19 +167,71 @@ function claim_private(actor)
 			return false, "too close to another player's 20m private territory"
 		end
 	end
+	if not skip_req_check then
+		local has_door, has_stash, has_bag = has_claim_requirements(login, char, pos, lname)
+		if not (has_door and has_stash and has_bag) then
+			local missing = {}
+			if not has_bag then missing[#missing + 1] = "sleeping bag" end
+			if not has_door then missing[#missing + 1] = "door" end
+			if not has_stash then missing[#missing + 1] = "stash box" end
+			return false, "place within 20m first: " .. table.concat(missing, ", ")
+		end
+	end
 	privates[login] = {
 		owner = login,
-		char = char_of(actor),
+		char = char,
 		level = lname,
 		x = pos.x,
 		y = pos.y,
 		z = pos.z,
 		radius = PRIVATE_RADIUS,
 		claimed_at = now(),
+		last_tick = now(),
+		mature_sec = 0,
+		active = false,
 	}
 	sync_circles_and_friends()
-	printf("[Lost Zone][private] %s claimed 20m private at %s (%s, %s, %s)", login, lname, tostring(pos.x), tostring(pos.y), tostring(pos.z))
-	return true, string.format("20m private claimed on %s", lname)
+	printf("[Lost Zone][private] %s started 20m private activation at %s (%s, %s, %s) - stay 30 min inside",
+		login, lname, tostring(pos.x), tostring(pos.y), tostring(pos.z))
+	return true, string.format("20m private started on %s: stay inside for 30 min to activate", lname)
+end
+
+-- Periodic server tick: advances 30-minute in-zone activation timer when owner is inside their 20m private.
+function update()
+	if not (netcoop_players and level and level.object_by_id) then return end
+	local lname = level.name and level.name() or ""
+	local privates = state_tables()
+	local ts = now()
+	local by_login = {}
+	for id in string.gmatch(netcoop_players() or "", "%d+") do
+		local obj = level.object_by_id(tonumber(id))
+		if obj and (not obj.alive or obj:alive()) then
+			by_login[login_of(obj)] = obj
+		end
+	end
+	local changed = false
+	for owner, p in pairs(privates) do
+		if p.level == lname and p.active == false then
+			local dt = math.max(0, math.min(60, ts - (p.last_tick or ts)))
+			p.last_tick = ts
+			local actor = by_login[owner]
+			if actor then
+				local ap = actor:position()
+				if dist2d(ap.x, ap.z, p.x, p.z) <= (p.radius or PRIVATE_RADIUS) then
+					p.mature_sec = (p.mature_sec or 0) + dt
+					if p.mature_sec >= PRIVATE_MATURE_SECONDS then
+						p.active = true
+						changed = true
+						printf("[Lost Zone][private] %s 20m private on %s is now ACTIVE!", owner, lname)
+						if netcoop_send_to_actor then
+							netcoop_send_to_actor(actor:id(), "lab_portal_news", "Your 20m private territory is now ACTIVE!")
+						end
+					end
+				end
+			end
+		end
+	end
+	if changed then sync_circles_and_friends() end
 end
 
 function unclaim_private(actor)

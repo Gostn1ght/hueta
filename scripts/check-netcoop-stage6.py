@@ -57,10 +57,23 @@ local owner = make_player(1, "alice", "Alice", 50, 50)
 local friend = make_player(2, "bob", "Bob", 55, 50)
 local stranger = make_player(3, "eve", "Eve", 58, 50)
 
--- 1. Claim 20m private territory
+-- 1. Claim 20m private territory requires sleeping bag + door + stash box + 30 min inside
+local ok_early, msg_early = netcoop_private.claim_private(owner)
+assert(not ok_early and msg_early:find("door", 1, true), "must require door/stash/bag first: " .. tostring(msg_early))
+assert(netcoop_private.place_sleeping_bag(owner))
+state.netcoop_owned = {
+    [101] = { owner = "alice", kind = "furniture", section = "placeable_door_wood", pos = {x = 52, y = 0, z = 50} },
+    [102] = { owner = "alice", kind = "stash", section = "inv_backpack", pos = {x = 53, y = 0, z = 50} },
+}
 local ok, msg = netcoop_private.claim_private(owner)
 assert(ok, msg)
-assert(netcoop_private.is_protected_object(999, {x = 65, y = 0, z = 50}), "inside 20m private must be indestructible")
+assert(not netcoop_private.is_protected_object(999, {x = 65, y = 0, z = 50}), "pending private is not active yet")
+-- Stay inside 20m for 30 minutes (30 ticks of 60s) -> private activates!
+for _ = 1, 30 do
+    clock = clock + 60
+    netcoop_private.update()
+end
+assert(netcoop_private.is_protected_object(999, {x = 65, y = 0, z = 50}), "active 20m private must be indestructible")
 assert(not netcoop_private.is_protected_object(999, {x = 80, y = 0, z = 50}), "outside 20m private not protected")
 
 -- 2. Granular friend permissions
